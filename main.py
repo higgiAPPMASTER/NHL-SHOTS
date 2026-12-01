@@ -144,7 +144,13 @@ HIT_THRESH_SAVES   = 55.0  # % hit rate to qualify (goalie saves)
 UNDER_THRESH       = 60.0  # under-rate % to qualify as a fade candidate (under cards/track)
 UNDER_MIN_VO       = 2     # min H/A games vs THIS opponent for a vs-opp under
 UNDER_MIN_ANY      = 3     # min H/A games vs anyone for an any-opp under
-SEASONS       = ["20252026","20242025","20232024","20222023","20212022"]  # for points game logs
+# Player game-log history: the CURRENT NHL season (July boundary) is always
+# included first, then every previously configured season is kept.  Without
+# the current season, "last 10" / vs-team windows silently read last season.
+_NHL_TODAY_SEASON = (f"{date.today().year}{date.today().year + 1}" if date.today().month >= 7
+                     else f"{date.today().year - 1}{date.today().year}")
+SEASONS       = list(dict.fromkeys([_NHL_TODAY_SEASON, "20252026", "20242025", "20232024",
+                                    "20222023", "20212022"]))  # for player game logs
 TOP_N       = 10     # final picks count
 SEM_NHL     = 14     # concurrent NHL API calls
 
@@ -5766,7 +5772,7 @@ async def _nhl_alt_scan_scoped(date_str, system, shared_games=None, progress=Non
 
 
 def _nhl_alt_coach_cache_get(date_key: str, system: str):
-    version = 9
+    version = 10
     path = _CACHE_DIR / f"nhl_alt_coach_v{version}_{system}_{date_key}.json"
     try:
         if path.exists() and time.time() - path.stat().st_mtime < _NHL_ALT_COACH_TTL:
@@ -5780,7 +5786,7 @@ def _nhl_alt_coach_cache_get(date_key: str, system: str):
 
 def _nhl_alt_coach_cache_set(date_key: str, system: str, payload: dict) -> None:
     try:
-        version = 9
+        version = 10
         (_CACHE_DIR / f"nhl_alt_coach_v{version}_{system}_{date_key}.json").write_text(
             json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     except Exception as exc:
@@ -6097,7 +6103,11 @@ async def _build_nhl_alt_coach(
                 return sorted(
                     [g for group in groups if isinstance(group, list) for g in group],
                     key=lambda g: g.get("date", ""), reverse=True)
-            return await _nhl_player_logs(player["id"], sem)
+            # Last 10 and vs-team windows must include the current NHL season
+            # (the configured history seasons stop at the previous season).
+            return await _nhl_player_logs(
+                player["id"], sem,
+                get_season_for_date(date.fromisoformat(date_str)))
         finally:
             completed += 1
             _nhl_alt_note("Loading eligible player histories", completed, len(people))
@@ -7299,8 +7309,8 @@ async def run_picks(
             player_profiles.append(profile)
             profile_seen.add(key)
 
-    # Form boards need this season even though ordinary model history uses
-    # its existing configured seasons. Do not change those model inputs.
+    # Form boards re-read this season with a short-lived cache so Hot/Cold
+    # always has the freshest games; model history already includes it.
     _progress = _nhl_pipeline_progress({
         "stage": "Loading current-season Hot/Cold history...",
         "done": 0, "total": len(pool), "pct": 98})
