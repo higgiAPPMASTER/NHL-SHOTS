@@ -15046,6 +15046,7 @@ def _nhl_coach_identity(row: dict) -> tuple:
 def _nhl_coach_board_groups(board: dict) -> dict:
     """Match the UI's exact side, probability, price, sorting and preset caps."""
     candidates, pm_models, seen, board_rows, funnel_rows = [], [], set(), [], []
+    category_seen = set()
     games = {team: g for g in board.get("games") or []
              for team in (g.get("homeTeam"), g.get("awayTeam"))}
     board = {**board, **_nhl_form_pick_groups(board)}
@@ -15081,7 +15082,8 @@ def _nhl_coach_board_groups(board: dict) -> dict:
                 "stat_key": stat_key, "side": side,
                 "line": line if line is not None else p.get("dispLine", 0.5),
                 "odds": float(odds) if priced else None,
-                "book": p.get("under_book" if side == "UNDER" else "over_book", ""),
+                "book": (p.get("under_book" if side == "UNDER" else "over_book")
+                         or p.get("book") or ""),
                 "score": model, "app_probability": model / 100 if model is not None else None,
                 "implied_probability": implied / 100 if priced else None,
                 "coach_edge": model - implied if priced and model is not None else None,
@@ -15093,12 +15095,21 @@ def _nhl_coach_board_groups(board: dict) -> dict:
                 funnel_rows.append({**row, "pricing_status": "priced_app_pick" if priced else "unpriced_model",
                                     "coach_model_only": not priced})
             identity = _nhl_coach_identity(row)
-            if identity in seen:
+            # Category presets dedupe within their own category only. A Cold or
+            # Double Cold/Hot play is often the identical line/price as an
+            # ordinary market row (Double rows are also Hot/Cold rows); a global
+            # dedupe silently dropped them, leaving those presets empty.
+            category_identity = (market, side) + identity
+            if category_identity in category_seen:
                 continue
-            seen.add(identity)
+            category_seen.add(category_identity)
             row["pricing_status"] = "priced_app_pick" if priced else "unpriced_model"
             row["coach_model_only"] = not priced
             board_rows.append(row)
+            # Edge presets keep one entry per identical play across categories.
+            if identity in seen:
+                continue
+            seen.add(identity)
             if priced and row["coach_edge"] is not None and row["coach_edge"] > 0:
                 row["pricing_status"] = "priced_positive_edge"
                 candidates.append(row)
@@ -15241,6 +15252,161 @@ def _nhl_store_coach_groups(date_str: str, system: str, groups: dict,
             "category": _NHL_COACH_PRESET_SNAP_CATS[system], "side": "ALL",
             "wins": 0, "losses": 0, "locked": False, "detail": payload,
         }], "app,date,category,side")
+
+
+_NHL_COACH_FORM_BACKFILL_CAT = "__coach_form_backfill_v1__"
+
+
+def _nhl_coach_form_rows_from_snapshot(snapshot: list, label: str, side: str,
+                                       preset: str, opponents: dict) -> list:
+    """Coach Top 10 for one form category, exactly as the saved pregame record froze it."""
+    picked, players = [], set()
+    rows = [p for p in snapshot if isinstance(p, dict)
+            and p.get("category") == label
+            and str(p.get("side") or "OVER").upper() == side
+            and not p.get("is_overflow")]
+    def rank_of(p):
+        try:
+            return int(p.get("rank"))
+        except (TypeError, ValueError):
+            return 999
+    for p in sorted(rows, key=rank_of):
+        player = str(p.get("name") or "").strip().casefold()
+        if not player or player in players or not p.get("pid"):
+            continue
+        players.add(player)
+        score = p.get("appProbability")
+        if score is None:
+            score = p.get("coach_probability") if p.get("coach_probability") is not None else p.get("score")
+        try:
+            model = float(score)
+            if not math.isfinite(model) or model <= 0:
+                model = None
+            else:
+                model = max(0.0, min(100.0, model))
+        except (TypeError, ValueError):
+            model = None
+        odds = p.get("odds")
+        implied = _nhl_alt_implied(odds) if odds not in (None, "", 0, "0") else None
+        priced = implied is not None and p.get("line") is not None
+        if priced:
+            try:
+                priced = math.isfinite(float(odds)) and float(odds) >= -1000
+            except (TypeError, ValueError):
+                priced = False
+        picked.append({
+            "name": p.get("name"), "pid": p.get("pid"), "team": p.get("team"),
+            "opponent": p.get("opponent") or opponents.get(p.get("team"), ""),
+            "category": label, "stat_key": p.get("stat_key"), "side": side,
+            "line": p.get("line") if p.get("line") is not None else 0.5,
+            "odds": float(odds) if priced else None,
+            "book": (p.get("book") or "") if priced else "",
+            "score": model,
+            "app_probability": model / 100 if model is not None else None,
+            "implied_probability": implied / 100 if priced else None,
+            "coach_edge": model - implied if priced and model is not None else None,
+            "rank": len(picked) + 1, "is_overflow": False,
+            "game_start": p.get("game_start"), "result": "PENDING",
+            "actual": None, "profit": None,
+            "pricing_status": "priced_app_pick" if priced else "unpriced_model",
+            "coach_model_only": not priced,
+            "preset": preset, "captured_at": p.get("captured_at"),
+            "backfilled_from_record": True,
+        })
+        if len(picked) >= 10:
+            break
+    return picked
+
+
+def _nhl_backfill_coach_form_presets(systems=("A", "B", "C", "D")) -> dict:
+    """Rebuild Hot/Cold/Double Hot/Double Cold Coach presets from saved pregame records.
+
+    The live capture dropped form plays whose line/price matched another
+    category, so these presets were empty or short. Every past date is rebuilt
+    from that system's frozen pregame record snapshot (the same Top 10 the
+    Hot / Cold Record tracks). Only form presets change; every other preset is
+    untouched, and a form preset with no saved record rows is left as it was.
+    """
+    summary = {}
+    form_presets = [(label, side, f"{label} {side} · Top 10")
+                    for _, label, _, _, side, _ in _NHL_FORM_SPECS]
+    for system in systems:
+        changed_dates, added = [], 0
+        manifests = _nhl_coach_storage_rows(_NHL_COACH_PRESET_SNAP_CATS[system])
+        for saved in manifests:
+            ds, payload = saved.get("date"), saved.get("detail")
+            if not ds or not isinstance(payload, dict) or not isinstance(payload.get("presets"), dict):
+                continue
+            # Strict read: a storage error stops the backfill (retried later)
+            # instead of being mistaken for a day without saved picks.
+            snap = _nhl_coach_storage_rows(_NHL_SYSTEM_SNAP_CATS[system], ds)
+            snapshot = snap[0].get("detail") if snap and isinstance(snap[0], dict) else None
+            if not isinstance(snapshot, list) or not snapshot:
+                continue
+            with _NHL_COACH_PRESET_LOCK:
+                # Re-read under the lock so a concurrent live capture is never lost.
+                current = _nhl_coach_storage_rows(_NHL_COACH_PRESET_SNAP_CATS[system], ds)
+                payload = current[0].get("detail") if current else None
+                if not isinstance(payload, dict) or not isinstance(payload.get("presets"), dict):
+                    continue
+                presets = {key: list(rows) for key, rows in payload["presets"].items()}
+                opponents = {p.get("team"): p.get("opponent") for rows in presets.values()
+                             for p in rows if isinstance(p, dict)
+                             and p.get("team") and p.get("opponent")}
+                changed = False
+                for label, side, preset in form_presets:
+                    rebuilt = _nhl_coach_form_rows_from_snapshot(
+                        snapshot, label, side, preset, opponents)
+                    if not rebuilt:
+                        continue
+                    existing = presets.get(preset) or []
+                    def members(rows):
+                        return {(str(p.get("name") or "").strip().casefold(),
+                                 p.get("stat_key"), str(p.get("line")), str(p.get("odds")))
+                                for p in rows}
+                    if members(existing) == members(rebuilt):
+                        continue
+                    stamp = datetime.utcnow().isoformat() + "Z"
+                    presets[preset] = [{**p, "captured_at": p.get("captured_at") or stamp}
+                                       for p in rebuilt]
+                    added += len(rebuilt)
+                    changed = True
+                if not changed:
+                    continue
+                payload = {**payload, "presets": presets,
+                           "revision": int(payload.get("revision") or 0) + 1,
+                           "updated_at": datetime.utcnow().isoformat() + "Z",
+                           "formBackfill": _NHL_COACH_FORM_BACKFILL_CAT}
+                if not _nhl_sb_upsert("mpa_track_ledger", [{
+                        "app": _NHL_TRK_APP, "date": ds,
+                        "category": _NHL_COACH_PRESET_SNAP_CATS[system], "side": "ALL",
+                        "wins": 0, "losses": 0, "locked": False, "detail": payload,
+                }], "app,date,category,side", retries=2):
+                    raise RuntimeError(f"Coach form backfill could not be saved for {system} {ds}")
+                changed_dates.append(ds)
+        summary[system] = {"dates": changed_dates, "rows": added}
+        logger.info("NHL Coach form backfill %s: %d dates, %d rows",
+                    system, len(changed_dates), added)
+    return summary
+
+
+def _nhl_coach_form_backfill_once() -> None:
+    """Run the form-preset backfill once per deployment marker, then grade it."""
+    done = _nhl_sb_get("mpa_track_ledger", {
+        "app": f"eq.{_NHL_TRK_APP}", "category": f"eq.{_NHL_COACH_FORM_BACKFILL_CAT}",
+        "select": "date", "limit": "1"})
+    if done:
+        return
+    if not _NHL_SB_URL or not _NHL_SB_KEY:
+        return
+    summary = _nhl_backfill_coach_form_presets()
+    _nhl_sb_upsert("mpa_track_ledger", [{
+        "app": _NHL_TRK_APP, "date": _nhl_record_today(),
+        "category": _NHL_COACH_FORM_BACKFILL_CAT, "side": "ALL",
+        "wins": 0, "losses": 0, "locked": True,
+        "detail": {"completed_at": datetime.utcnow().isoformat() + "Z",
+                   "summary": summary},
+    }], "app,date,category,side", retries=2)
 
 
 async def _nhl_capture_daily_coach(date_str: str, board: dict, system: str):
@@ -16788,6 +16954,10 @@ def _nhl_update_track_ledger(include_date: str = ""):
 
 def _nhl_trk_bg():
     try:
+        _nhl_coach_form_backfill_once()
+    except Exception:
+        logger.exception("NHL Coach form backfill failed; it will retry next catch-up")
+    try:
         _nhl_update_track_ledger()
     except Exception as e:
         print(f"[nhl_track] bg error: {e}")
@@ -18161,6 +18331,24 @@ async def nhl_track_record(
         _bt_th.Thread(target=_nhl_trk_bg, daemon=True).start()
     record_scope = "hotcold" if str(scope).lower() == "hotcold" else "main"
     return JSONResponse(_nhl_track_record_payload(record_system, scope=record_scope))
+
+@app.get("/api/nhl/coach-form-backfill")
+async def nhl_coach_form_backfill(admin: str = "", token: str = ""):
+    """Admin: rebuild Hot/Cold/Double Hot/Double Cold Coach presets from saved
+    pregame records, then settle them. Safe to repeat."""
+    if not _nhl_bet_admin_ok(token, admin):
+        return JSONResponse({"error": "admin token required"}, status_code=403)
+    def work():
+        summary = _nhl_backfill_coach_form_presets()
+        warnings = _nhl_update_coach_presets_ledger()
+        return summary, warnings
+    try:
+        summary, warnings = await asyncio.get_running_loop().run_in_executor(None, work)
+    except Exception as exc:
+        logger.exception("NHL Coach form backfill endpoint failed")
+        return JSONResponse({"error": str(exc) or "Coach form backfill failed"}, status_code=503)
+    return JSONResponse({"ok": True, "summary": summary, "gradingWarnings": warnings[:50]})
+
 
 @app.get("/api/nhl/coach-track")
 async def nhl_coach_track(
