@@ -21789,6 +21789,11 @@ _T3_SNAP_CAT = "__t3_picks__"
 _T3_LOCK = _t3_th.Lock()
 _T3_CACHE: dict = {}
 _T3_RESULTS = ("WIN", "LOSS", "PUSH")
+# Full Category Tickets (own record): the whole Top 10 bet in fixed groups by
+# position (2 legs: 1-2, 3-4, 5-6, 7-8, 9-10; 3 legs: 1-3, 4-6, 7-9; 4 legs:
+# 1-4, 5-8; 5 legs: 1-5, 6-10). A group with too few plays is never shortened;
+# a group with an unpriced or ungraded play is skipped whole.
+_T3F_SNAP_CAT = "__t3full_picks__"
 
 
 def _t3_today() -> str:
@@ -21958,25 +21963,36 @@ def _t3_started(p, now_utc) -> bool:
         return False
 
 
-def _t3_rank(boards: dict, n: int) -> dict:
+def _t3_groups(rows: list, n: int, full: bool) -> list:
+    """One category's ticket(s) for a day as (start position, plays).
+    Top Picks = its first N priced plays; Full Category = fixed N-play groups
+    down the whole Top 10 (positions 1-N, N+1-2N, ...)."""
+    top = _t3_top(rows)
+    if full:
+        return [(s, top[s:s + n]) for s in range(0, len(top) - n + 1, n)]
+    return [(0, [p for p in top if _t3_odds(p.get("odds")) is not None][:n])]
+
+
+def _t3_rank(boards: dict, n: int, full: bool = False) -> dict:
     """{group: [qualified categories, best ROI first]} for an N-leg parlay."""
     found = []
     for k, days in boards.items():
         tickets = []
         for d in sorted(days):
-            pr = [p for p in _t3_top(days[d]) if _t3_odds(p.get("odds")) is not None][:n]
-            if len(pr) < n or any(p.get("result") not in _T3_RESULTS for p in pr):
-                continue
-            live = [p for p in pr if p["result"] != "PUSH"]
-            if not live:
-                continue
-            dd = 1.0
-            for p in live:
-                dd *= _t3_dec(_t3_odds(p["odds"]))
-            win = all(p["result"] == "WIN" for p in live)
-            tickets.append((d, round(_T3_STAKE * (dd - 1) if win else -_T3_STAKE, 2), win,
-                            tuple(_t3_name(p.get("name")) for p in pr),
-                            sum(p["result"] == "WIN" for p in live), len(live)))
+            for s, pr in _t3_groups(days[d], n, full):
+                if len(pr) < n or any(_t3_odds(p.get("odds")) is None or p.get("result") not in _T3_RESULTS
+                                      for p in pr):
+                    continue
+                live = [p for p in pr if p["result"] != "PUSH"]
+                if not live:
+                    continue
+                dd = 1.0
+                for p in live:
+                    dd *= _t3_dec(_t3_odds(p["odds"]))
+                win = all(p["result"] == "WIN" for p in live)
+                tickets.append((d, round(_T3_STAKE * (dd - 1) if win else -_T3_STAKE, 2), win,
+                                tuple(_t3_name(p.get("name")) for p in pr),
+                                sum(p["result"] == "WIN" for p in live), len(live), s))
         if tickets:
             found.append((k, tuple(tickets)))
     # Systems / boards with identical parlays are one category (e.g. "System A/B").
@@ -22015,6 +22031,7 @@ def _t3_history(force: bool = False) -> dict:
             return ent
         boards = _t3_history_boards()
         ranked = {n: _t3_rank(boards, n) for n in _T3_SIZES}
+        ranked_full = {n: _t3_rank(boards, n, True) for n in _T3_SIZES}
         # Leg results by (category key, date, play) for grading this record.
         results = {}
         for k, days in boards.items():
@@ -22022,7 +22039,7 @@ def _t3_history(force: bool = False) -> dict:
                 for p in rows:
                     if p.get("result"):
                         results.setdefault(k, {}).setdefault(d, {})[_t3_gkey(p)] = (p["result"], p.get("actual"))
-        ent = {"ts": _t3_time.time(), "ranked": ranked, "results": results}
+        ent = {"ts": _t3_time.time(), "ranked": ranked, "ranked_full": ranked_full, "results": results}
         _T3_CACHE["hist"] = ent
         return ent
 
@@ -22066,29 +22083,68 @@ def _t3_select(ranked: list, today: dict, n: int, now_utc) -> list:
     return out
 
 
-def _t3_snap_read(date_str: str):
-    rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_T3_SNAP_CAT}",
+def _t3_select_full(ranked: list, today: dict, n: int, now_utc) -> list:
+    """Full Category Tickets: the 3 best categories, each with every complete,
+    priced, unstarted N-play group from today's Top 10 (never shortened).
+    No play repeats inside the same size."""
+    out, used, cats = [], set(), 0
+    for c in ranked:
+        groups, used_key = [], None
+        for k in c["keys"]:
+            rows = today.get(k)
+            if rows:
+                groups, used_key = _t3_groups(rows, n, True), k
+                break
+        tickets = [(s, pr) for s, pr in groups
+                   if len(pr) == n and all(_t3_odds(p.get("odds")) is not None and not _t3_started(p, now_utc)
+                                           for p in pr)]
+        if not tickets:
+            continue
+        ids = {_t3_ident(p) for _, pr in tickets for p in pr}
+        if ids & used:
+            continue
+        used |= ids
+        cats += 1
+        for s, pr in tickets:
+            dd = 1.0
+            for p in pr:
+                dd *= _t3_dec(_t3_odds(p["odds"]))
+            out.append({"key": used_key, "keys": c["keys"], "legs_n": n, "section": c["section"],
+                        "board": c["board"], "side": c["side"], "system": c["system"],
+                        "cat_no": cats, "pos": f"Picks {s + 1}-{s + n}",
+                        "hist": {x: c[x] for x in ("parlays", "wins", "losses", "net", "roi", "leg_hit", "first", "last")},
+                        "legs": [_t3_leg_out(p, now_utc) for p in pr], "parlay_odds": _t3_amer(dd),
+                        "payout": round(_T3_STAKE * (dd - 1), 2)})
+        if cats == _T3_PER_SIZE:
+            break
+    return out
+
+
+def _t3_snap_read(date_str: str, cat: str = _T3_SNAP_CAT):
+    rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{cat}",
                      "side": "eq.ALL", "date": f"eq.{date_str}", "select": "date,detail"})
     d = rows[0].get("detail") if rows else None
     return d if isinstance(d, dict) else {}
 
 
-def _t3_build(capture: bool = True) -> dict:
-    """Today's Top 3 ROI parlays per size. Each size's saved parlays lock once
-    any of their games starts; until then the latest run replaces them."""
+def _t3_build(capture: bool = True, full: bool = False) -> dict:
+    """Today's Top 3 ROI parlays per size (Top Picks, or Full Category Tickets
+    when full=True; each saved in its own record). Each size's saved parlays
+    lock once any of their games starts; until then the latest run replaces them."""
     from datetime import timezone as _tz
     now_utc = datetime.now(_tz.utc)
     today = _t3_today()
     hist = _t3_history()
     tb = _t3_today_boards(today)
-    saved = _t3_snap_read(today) if capture else {}
+    cat = _T3F_SNAP_CAT if full else _T3_SNAP_CAT
+    saved = _t3_snap_read(today, cat) if capture else {}
     saved_sizes = saved.get("sizes") or {}
     groups, sizes_out = [], {}
     for g in _T3_GROUPS:
         sz = []
         for n in _T3_SIZES:
             sk = f"{g}|{n}"
-            ranked = (hist["ranked"].get(n) or {}).get(g) or []
+            ranked = (hist["ranked_full" if full else "ranked"].get(n) or {}).get(g) or []
             prev = saved_sizes.get(sk)
             locked = bool(prev) and any(_t3_started(l, now_utc) for par in prev for l in par.get("legs") or [])
             if locked:
@@ -22097,17 +22153,18 @@ def _t3_build(capture: bool = True) -> dict:
                     for l in par.get("legs") or []:
                         l["started"] = _t3_started(l, now_utc)
             else:
-                picks = _t3_select(ranked, tb, n, now_utc)
+                picks = (_t3_select_full if full else _t3_select)(ranked, tb, n, now_utc)
             sizes_out[sk] = picks
             sz.append({"legs": n, "qualified": len(ranked), "locked": locked, "picks": picks})
         groups.append({"label": g, "sizes": sz})
     if capture and any(sizes_out.values()) and sizes_out != saved_sizes:
-        ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": _T3_SNAP_CAT, "side": "ALL",
+        ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": cat, "side": "ALL",
                           "wins": 0, "losses": 0, "locked": False,
                           "detail": {"sizes": sizes_out, "updated_at": now_utc.isoformat()}}])
-        print(f"[t3] {'saved' if ok else 'FAILED to save'} Top 3 ROI parlays for {today}")
+        label = "Full Category Tickets" if full else "Top 3 ROI parlays"
+        print(f"[t3] {'saved' if ok else 'FAILED to save'} {label} for {today}")
     return {"date": today, "stake": _T3_STAKE, "min_parlays": _T3_MIN_PARLAYS,
-            "groups": groups, "ranked_at": hist["ts"]}
+            "mode": "full" if full else "top", "groups": groups, "ranked_at": hist["ts"]}
 
 
 _T3_CAPTURE = {"last": 0.0, "running": False}
@@ -22130,16 +22187,21 @@ def _t3_capture_bg():
             _t3_build(capture=True)
         except Exception as exc:
             print(f"[t3] capture after run failed: {exc!r}")
+        try:
+            _t3_build(capture=True, full=True)
+        except Exception as exc:
+            print(f"[t3] Full Category Tickets capture after run failed: {exc!r}")
         finally:
             _T3_CAPTURE["running"] = False
     _t3_th.Thread(target=_go, daemon=True).start()
 
 
-def _t3_record() -> dict:
-    """Saved Top 3 ROI parlays graded from the same plays' own category results."""
+def _t3_record(full: bool = False) -> dict:
+    """Saved Top 3 ROI parlays (or Full Category Tickets) graded from the same
+    plays' own category results."""
     hist = _t3_history()
     res = hist["results"]
-    snaps = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_T3_SNAP_CAT}",
+    snaps = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_T3F_SNAP_CAT if full else _T3_SNAP_CAT}",
                       "side": "eq.ALL", "select": "date,detail", "order": "date.desc"}, page=50)
     groups = {g: {"label": g, "sizes": {n: {"legs": n, "parlays": 0, "wins": 0, "losses": 0, "pushes": 0,
                                              "pending": 0, "net": 0.0} for n in _T3_SIZES}, "days": []}
@@ -22192,6 +22254,7 @@ def _t3_record() -> dict:
                     st["net"] += net
                 day.setdefault(g, []).append({"legs_n": n, "section": par.get("section"), "board": par.get("board"),
                                               "side": par.get("side"), "system": par.get("system"),
+                                              "pos": par.get("pos"),
                                               "parlay_odds": par.get("parlay_odds"), "result": out, "net": net,
                                               "legs": legs})
         for g, pars in day.items():
@@ -22206,7 +22269,7 @@ def _t3_record() -> dict:
             st["roi"] = round(st["net"] / (_T3_STAKE * st["parlays"]) * 100, 1) if st["parlays"] else None
             sz.append(st)
         out.append({"label": g, "sizes": sz, "days": groups[g]["days"]})
-    return {"stake": _T3_STAKE, "groups": out}
+    return {"stake": _T3_STAKE, "mode": "full" if full else "top", "groups": out}
 
 
 def _t3_api_routes(app_obj, prefix: str = "/api/top3-roi"):
@@ -22227,6 +22290,23 @@ def _t3_api_routes(app_obj, prefix: str = "/api/top3-roi"):
         except Exception as exc:
             print(f"[t3] record failed: {exc!r}")
             return _JR({"detail": "Top 3 ROI record is unavailable right now. Please retry."}, status_code=503)
+
+    @app_obj.get(prefix + "/full")
+    async def t3_full_today():
+        try:
+            return _JR(await asyncio.to_thread(_t3_build, True, True))
+        except Exception as exc:
+            print(f"[t3] Full Category Tickets build failed: {exc!r}")
+            return _JR({"detail": "Full Category Tickets are unavailable right now. Please retry."}, status_code=503)
+
+    @app_obj.get(prefix + "/full/record")
+    async def t3_full_record():
+        try:
+            return _JR(await asyncio.to_thread(_t3_record, True))
+        except Exception as exc:
+            print(f"[t3] Full Category Tickets record failed: {exc!r}")
+            return _JR({"detail": "Full Category Tickets record is unavailable right now. Please retry."},
+                       status_code=503)
 
 
 _T3_APP = "nhl_top3_roi"
@@ -22345,6 +22425,10 @@ _T3_UI = r"""
 .t3-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
 .t3-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
 .t3-tab.on{background:#10b981;color:#04130d;border-color:#10b981}
+.t3-mode.on{background:#6366f1;color:#fff;border-color:#6366f1}
+.t3-tk{border-top:1px dashed #23314d;margin-top:8px;padding-top:6px}
+.t3-tk-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.76rem;color:#cbd5e1;font-weight:700}
+.t3-tk-h b{color:#a5b4fc}
 .t3-body{padding:14px 18px 22px}
 .t3-note{font-size:.76rem;color:#94a3b8;margin:0 0 12px;line-height:1.45}
 .t3-group{font-size:1rem;font-weight:800;color:#fbbf24;margin:16px 0 8px;letter-spacing:.02em}
@@ -22381,16 +22465,20 @@ _T3_UI = r"""
 <div id="t3Ov" role="dialog" aria-modal="true" aria-labelledby="t3Title" onclick="if(event.target===this)closeT3Roi()">
   <div id="t3Panel">
     <div class="t3-bar"><span class="t3-title" id="t3Title">&#127942; Top 3 ROI Plays</span><button type="button" class="t3-close" onclick="closeT3Roi()" aria-label="Close">&#10005; Close</button></div>
-    <div class="t3-tabs" role="tablist">
+    <div class="t3-tabs" role="tablist" aria-label="Betting method">
+      <button type="button" class="t3-tab t3-mode on" id="t3ModeTop" role="tab" onclick="t3Mode('top')">Top Picks</button>
+      <button type="button" class="t3-tab t3-mode" id="t3ModeFull" role="tab" onclick="t3Mode('full')">Full Category Tickets</button>
+    </div>
+    <div class="t3-tabs" role="tablist" aria-label="View">
       <button type="button" class="t3-tab on" id="t3TabToday" role="tab" onclick="t3Show('today')">Today's Parlays</button>
-      <button type="button" class="t3-tab" id="t3TabRec" role="tab" onclick="t3Show('record')">Top 3 ROI Record</button>
+      <button type="button" class="t3-tab" id="t3TabRec" role="tab" onclick="t3Show('record')">Top Picks Record</button>
     </div>
     <div class="t3-body" id="t3Body"></div>
   </div>
 </div>
 <script>
 (function(){
-var T3={tab:'today',busy:false};
+var T3={tab:'today',mode:'top',busy:false};
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function money(v){if(v==null)return '-';var n=Number(v);return (n<0?'-$':'$')+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
 function odds(v){if(v==null||v==='')return '-';var n=Number(v);return n>0?'+'+n:String(n);}
@@ -22406,7 +22494,31 @@ function legsTable(legs,graded){
       '<td class="r">'+esc(odds(l.odds))+'<div class="sub bk">'+esc(l.book||'')+'</div></td>'+res+'</tr>';
   }).join('')+'</table>';
 }
+function renderFullToday(d){
+  var h='<p class="t3-note">Full Category Tickets: for each parlay size, the 3 categories with the best ROI from betting their WHOLE Top 10 in fixed groups (2 legs: picks 1-2, 3-4, 5-6, 7-8, 9-10; 3 legs: 1-3, 4-6, 7-9; 4 legs: 1-4, 5-8; 5 legs: 1-5, 6-10), from this app\'s own graded records. One play per player, $'+esc(d.stake)+' per ticket; Overs and Unders never mixed; only categories with '+esc(d.min_parlays)+'+ graded tickets qualify. Groups with too few plays are never shortened; a group with an unpriced or started play is skipped. No play repeats inside the same size. Saved pregame and frozen once a game starts.</p>';
+  (d.groups||[]).forEach(function(g){
+    if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
+    g.sizes.forEach(function(sz){
+      h+='<div class="t3-size"><div class="t3-size-h"><b>'+sz.legs+'-Leg Tickets</b><span>'+sz.qualified+' qualified categories'+(sz.locked?' &middot; <span class="t3-lock">LOCKED &middot; games started</span>':'')+'</span></div>';
+      if(!sz.picks.length){h+='<div class="t3-empty">'+(sz.qualified?'No qualified category has a complete group of '+sz.legs+' priced, unstarted plays today.':'No category has '+esc(d.min_parlays)+'+ graded '+sz.legs+'-leg tickets saved yet.')+'</div></div>';return;}
+      var cats=[];
+      sz.picks.forEach(function(p){var c=cats[cats.length-1];if(!c||c.no!==p.cat_no){c={no:p.cat_no,first:p,tickets:[]};cats.push(c);}c.tickets.push(p);});
+      cats.forEach(function(c,i){
+        var p=c.first,hs=p.hist||{},stake=Number(d.stake)*c.tickets.length;
+        h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">#'+(i+1)+' '+catName(p)+'</span><span class="t3-roi '+cls(hs.roi)+'">ROI '+pct(hs.roi)+'</span></div>'+
+          '<div class="t3-hist">'+hs.wins+'-'+hs.losses+' in '+hs.parlays+' tickets &middot; net '+money(hs.net)+(hs.leg_hit!=null?' &middot; legs hit '+hs.leg_hit+'%':'')+' &middot; '+esc(hs.first)+' to '+esc(hs.last)+' &middot; today: '+c.tickets.length+' ticket'+(c.tickets.length===1?'':'s')+' ('+money(stake)+')</div>';
+        c.tickets.forEach(function(t){
+          h+='<div class="t3-tk"><div class="t3-tk-h"><b>'+esc(t.pos||'')+'</b><span>Odds '+esc(odds(t.parlay_odds))+' &middot; Pays '+money(t.payout)+' on $'+esc(d.stake)+'</span></div>'+legsTable(t.legs,false)+'</div>';
+        });
+        h+='</div>';
+      });
+      h+='</div>';
+    });
+  });
+  return h;
+}
 function renderToday(d){
+  if(d.mode==='full')return renderFullToday(d);
   var h='<p class="t3-note">For each parlay size, the 3 categories with the best ROI from this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player, $'+esc(d.stake)+' per parlay; Overs and Unders never mixed; only categories with '+esc(d.min_parlays)+'+ parlays qualify). Today\'s parlay = each category\'s top priced plays that have not started. No play repeats inside the same size. Saved pregame and frozen once a game starts.</p>';
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
@@ -22425,17 +22537,19 @@ function renderToday(d){
   return h;
 }
 function renderRecord(d){
-  var h='<p class="t3-note">Every saved Top 3 ROI parlay, graded from the same plays\' results in their own categories. $'+esc(d.stake)+' per parlay. Pushed legs drop out of the parlay; pending parlays do not count.</p>';
+  var full=d.mode==='full';
+  var h=full?'<p class="t3-note">Every saved Full Category Ticket, graded from the same plays\' results in their own categories. $'+esc(d.stake)+' per ticket. Pushed legs drop out of the ticket; pending tickets do not count. Separate from the Top Picks record.</p>'
+    :'<p class="t3-note">Every saved Top 3 ROI parlay, graded from the same plays\' results in their own categories. $'+esc(d.stake)+' per parlay. Pushed legs drop out of the parlay; pending parlays do not count.</p>';
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
     h+='<table class="t3-tbl"><thead><tr><th>Size</th><th>W-L</th><th>Push</th><th>Pending</th><th>Net</th><th>ROI</th></tr></thead><tbody>'+
       g.sizes.map(function(s){return '<tr><td>'+s.legs+'-Leg</td><td>'+s.wins+'-'+s.losses+'</td><td>'+s.pushes+'</td><td>'+s.pending+'</td><td class="'+cls(s.net)+'">'+money(s.net)+'</td><td class="'+(s.roi==null?'':cls(s.roi))+'">'+(s.roi==null?'-':pct(s.roi))+'</td></tr>';}).join('')+'</tbody></table>';
-    if(!g.days.length){h+='<div class="t3-empty">No saved Top 3 ROI parlays yet.</div>';return;}
+    if(!g.days.length){h+='<div class="t3-empty">'+(full?'No saved Full Category Tickets yet.':'No saved Top 3 ROI parlays yet.')+'</div>';return;}
     g.days.forEach(function(day){
       var net=0,w=0,l=0,p=0;day.parlays.forEach(function(x){if(x.result==='WIN')w++;else if(x.result==='LOSS')l++;else if(x.result==='PENDING')p++;if(x.net!=null)net+=x.net;});
       h+='<details class="t3-day"><summary><span>'+esc(day.date)+'</span><span>'+w+'-'+l+(p?' &middot; '+p+' pending':'')+' &middot; <span class="'+cls(net)+'">'+money(net)+'</span></span></summary>';
       day.parlays.forEach(function(x){
-        h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">'+x.legs_n+'-Leg &middot; '+catName(x)+'</span><span><span class="t3-res t3-'+esc(x.result)+'">'+esc(x.result)+'</span> '+(x.net!=null?'<span class="'+cls(x.net)+'">'+money(x.net)+'</span>':'')+'</span></div>'+
+        h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">'+x.legs_n+'-Leg &middot; '+(x.pos?esc(x.pos)+' &middot; ':'')+catName(x)+'</span><span><span class="t3-res t3-'+esc(x.result)+'">'+esc(x.result)+'</span> '+(x.net!=null?'<span class="'+cls(x.net)+'">'+money(x.net)+'</span>':'')+'</span></div>'+
           legsTable(x.legs||[],true)+'<div class="t3-tot"><span>Parlay odds <b>'+esc(odds(x.parlay_odds))+'</b></span></div></div>';
       });
       h+='</details>';
@@ -22445,14 +22559,15 @@ function renderRecord(d){
 }
 function load(){
   var body=document.getElementById('t3Body');if(!body)return;
-  var tab=T3.tab;
-  body.innerHTML='<div class="t3-empty">Loading '+(tab==='today'?"today's Top 3 ROI parlays":'the Top 3 ROI record')+'... (first load reads every saved record, so it can take a minute)</div>';
-  fetch(tab==='today'?'/api/top3-roi':'/api/top3-roi/record',{credentials:'include',cache:'no-store'})
+  var tab=T3.tab,mode=T3.mode,full=mode==='full';
+  body.innerHTML='<div class="t3-empty">Loading '+(tab==='today'?(full?"today's Full Category Tickets":"today's Top 3 ROI parlays"):(full?'the Full Category Tickets record':'the Top 3 ROI record'))+'... (first load reads every saved record, so it can take a minute)</div>';
+  fetch('/api/top3-roi'+(full?'/full':'')+(tab==='today'?'':'/record'),{credentials:'include',cache:'no-store'})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
-    .then(function(j){if(T3.tab!==tab)return;try{body.innerHTML=tab==='today'?renderToday(j):renderRecord(j);}catch(e){console.error(e);body.innerHTML='<div class="t3-empty">Could not display this view: '+esc(e.message)+'</div>';}})
-    .catch(function(e){if(T3.tab!==tab)return;body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="t3Show(\''+tab+'\')">Retry</button></div>';});
+    .then(function(j){if(T3.tab!==tab||T3.mode!==mode)return;try{body.innerHTML=tab==='today'?renderToday(j):renderRecord(j);}catch(e){console.error(e);body.innerHTML='<div class="t3-empty">Could not display this view: '+esc(e.message)+'</div>';}})
+    .catch(function(e){if(T3.tab!==tab||T3.mode!==mode)return;body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="t3Show(\''+tab+'\')">Retry</button></div>';});
 }
-window.t3Show=function(tab){T3.tab=tab;document.getElementById('t3TabToday').classList.toggle('on',tab==='today');document.getElementById('t3TabRec').classList.toggle('on',tab==='record');load();};
+window.t3Show=function(tab){T3.tab=tab;document.getElementById('t3TabToday').classList.toggle('on',tab==='today');var rec=document.getElementById('t3TabRec');rec.classList.toggle('on',tab==='record');rec.textContent=T3.mode==='full'?'Full Category Record':'Top Picks Record';load();};
+window.t3Mode=function(mode){T3.mode=mode;document.getElementById('t3ModeTop').classList.toggle('on',mode==='top');document.getElementById('t3ModeFull').classList.toggle('on',mode==='full');t3Show(T3.tab);};
 window.openT3Roi=function(){var ov=document.getElementById('t3Ov');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';t3Show(T3.tab);};
 window.closeT3Roi=function(){var ov=document.getElementById('t3Ov');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeT3Roi();});
