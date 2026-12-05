@@ -1963,6 +1963,63 @@ async def get_team_sf_map(season: str = "20252026") -> Dict[str, float]:
     }
 
 
+async def get_team_opp_saves_logs(season: str = "20252026") -> Dict[str, List[Dict]]:
+    """Saves Funnel: per team, each regular-season game's saves made by the
+    goalie(s) FACING that team (team shots for minus team goals for).
+
+    One paged league-wide stats call; newest game first per team."""
+    import urllib.parse
+    sort_p = urllib.parse.quote(
+        '[{"property":"gameDate","direction":"DESC"},{"property":"teamId","direction":"ASC"}]')
+    base = (f"{NHL_STATS}/team/summary?isAggregate=false&isGame=true&sort={sort_p}"
+            f"&cayenneExp=gameTypeId=2 and seasonId<={season} and seasonId>={season}")
+    rows = []
+    async with httpx.AsyncClient(follow_redirects=True, timeout=20) as c:
+        sd = await _fetch(f"{NHL_API}/standings/now", c)
+        start = 0
+        for _ in range(40):
+            page = await _fetch(f"{base}&start={start}&limit=100", c)
+            if not page:
+                if start == 0:
+                    return {}
+                raise RuntimeError("Team game log page failed")
+            data = page.get("data") or []
+            rows.extend(data)
+            start += len(data)
+            total = page.get("total")
+            if not data or len(data) < 100 or (isinstance(total, int) and start >= total):
+                break
+    name_to_abbrev = {
+        t.get("teamName", {}).get("default", ""): t.get("teamAbbrev", {}).get("default", "")
+        for t in ((sd or {}).get("standings") or [])}
+    out: Dict[str, List[Dict]] = {}
+    seen = set()
+    for r in rows:
+        full = r.get("teamFullName") or ""
+        abbr = r.get("teamAbbrev") or name_to_abbrev.get(full) or _nhl_match_team_name(full)
+        day = str(r.get("gameDate") or "")[:10]
+        shots = r.get("shotsFor")
+        if shots in (None, ""):
+            shots = r.get("shotsForPerGame")
+        goals = r.get("goalsFor")
+        try:
+            shots, goals = float(shots), float(goals)
+        except (TypeError, ValueError):
+            continue
+        if not abbr or not day or not math.isfinite(shots) or not math.isfinite(goals) or shots < goals:
+            continue
+        key = (abbr, r.get("gameId") or day)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.setdefault(abbr, []).append({
+            "date": day, "opponent": r.get("opponentTeamAbbrev") or "",
+            "homeRoad": r.get("homeRoad") or "", "value": int(round(shots - goals))})
+    for games in out.values():
+        games.sort(key=lambda g: g["date"], reverse=True)
+    return out
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 #  NHL Game Predictor — team-level win / total model
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3656,12 +3713,17 @@ async def get_shot_lines(
             and not _oc.get("goals_ou_requested", False)
         )
         cached_live_pp = live_odds_date and "pp" not in _oc
+        # Books often post goalie Saves lines after skater props. A saved pull
+        # with no Saves lines must not hide later-posted goalie lines for the
+        # rest of the cache window; re-pull until genuine Saves lines arrive.
+        cached_live_saves = live_odds_date and not _oc.get("sv")
         cached_live_books = live_odds_date and (
             _oc.get("quote_provenance_version") != 2
             or not _nhl_odds_cache_has_books(_oc)
         )
         if (not cached_live_alternates and not cached_live_goals_ou
                 and not cached_live_books and not cached_live_pp
+                and not cached_live_saves
                 and not (not live_odds_date and not cached_lines)):
             _NHL_STANDARD_PP_LINES[target_date] = _oc.get("pp", {})
             return (
@@ -4426,6 +4488,9 @@ def _nhl_hot_cold_players(pool, logs_map, target_date, points_lines, profiles,
 _NHL_SHOT_FUNNEL_TIER = 10  # opponent must be a bottom-10 (Over) / top-10 (Under) shots-against team
 _NHL_SHOT_FUNNEL_TOP = 10   # Top 10 Over and Top 10 Under
 _NHL_SHOT_FUNNEL_VS_HITS = 3  # at least 3 hits in the last 5 meetings with the opponent
+_NHL_SAVES_FUNNEL_GOALIE_HITS = 3   # goalie Over/Under his line in 3 of his last 5 starts
+_NHL_SAVES_FUNNEL_TEAM_GAMES = 10   # opponent's last 10 current-season games
+_NHL_SAVES_FUNNEL_TEAM_RATE = 70    # goalies facing them Over/Under today's line in 7 of 10
 
 
 def _nhl_shot_funnel_players(pool, logs_map, target_date, sa_map, games):
@@ -4545,16 +4610,18 @@ def _nhl_shot_funnel_players(pool, logs_map, target_date, sa_map, games):
     return out
 
 
-def _nhl_saves_funnel_players(goalies, target_date, sf_map, games, sv_lines_map):
+def _nhl_saves_funnel_players(goalies, target_date, sf_map, games, sv_lines_map, team_logs=None):
     """Saves Funnel: genuine Goalie Saves line + opponent shots-for tier + form.
 
     Goalies are today's starters from the existing Saves starter policy
     (Confirmed, or explicitly Expected/Likely). OVER: opponent is one of the
     10 teams taking the MOST shots per game, the goalie went Over his line in
-    4 of his last 5 current-season starts (October: the Hot/Cold minimum at
-    80%) and Over in at least 3 of his last 5 starts vs that team (any
-    season). UNDER is the mirror: one of the 10 teams taking the FEWEST shots,
-    Under 4/5 recent and Under 3+ of 5 vs them. Separate board/record."""
+    3 of his last 5 current-season starts (October: the Hot/Cold minimum at
+    60%), and the goalies FACING that opponent made more saves than today's
+    line in 7 of the opponent's last 10 current-season games (70%; October
+    uses the same minimum). UNDER is the mirror: one of the 10 teams taking
+    the FEWEST shots, Under 3/5 recent, opponent's games Under 7 of 10.
+    Separate board/record."""
     ranked = sorted(((t, float(v)) for t, v in (sf_map or {}).items() if v and float(v) > 0),
                     key=lambda x: (-x[1], x[0]))
     if len(ranked) < _NHL_SHOT_FUNNEL_TIER * 2:
@@ -4581,6 +4648,16 @@ def _nhl_saves_funnel_players(goalies, target_date, sf_map, games, sv_lines_map)
         if not isinstance(actual, dict):
             actual = _nhl_last5_display_stats(game)
         return num(actual.get("saves"))
+
+    season = get_season_for_date(date.fromisoformat(str(target_date)[:10]))
+    season_start, season_end = f"{season[:4]}-07-01", f"{season[4:]}-07-01"
+
+    def team_games(team):
+        # Current season, strictly before the target date (no replay leakage).
+        return [g for g in (team_logs or {}).get(team) or []
+                if season_start <= g.get("date", "") < season_end
+                and g.get("date", "") < str(target_date)[:10]
+                and isinstance(g.get("value"), (int, float))]
 
     out, seen_goalies = [], set()
     for goalie in goalies or []:
@@ -4613,15 +4690,16 @@ def _nhl_saves_funnel_players(goalies, target_date, sf_map, games, sv_lines_map)
         recent = [saves_of(g) for g in recent_games]
         if len(recent_games) < minimum_games or any(v is None for v in recent):
             continue
-        meetings = [g for g in history if g.get("opponent") == opp][:5]
-        versus = [(g, saves_of(g)) for g in meetings]
-        versus = [(g, v) for g, v in versus if v is not None]
         hit = (lambda v: v > line) if side == "OVER" else (lambda v: v < line)
         hits = sum(1 for v in recent if hit(v))
-        if hits * 5 < len(recent) * 4:
+        if hits * 5 < len(recent) * _NHL_SAVES_FUNNEL_GOALIE_HITS:
+            continue
+        # Opponent vs today's line: saves made by the goalies facing them.
+        versus = [(g, g["value"]) for g in team_games(opp)][:_NHL_SAVES_FUNNEL_TEAM_GAMES]
+        if len(versus) < min(minimum_games, _NHL_SAVES_FUNNEL_TEAM_GAMES):
             continue
         opp_hits = sum(1 for _, v in versus if hit(v))
-        if opp_hits < _NHL_SHOT_FUNNEL_VS_HITS:
+        if opp_hits * 100 < len(versus) * _NHL_SAVES_FUNNEL_TEAM_RATE:
             continue
         odds = num(quote.get("odds") if side == "OVER" else quote.get("under_odds"))
         if odds is None or odds < -1000 or not (odds <= -100 or odds >= 100):
@@ -7501,9 +7579,13 @@ async def run_picks(
         logger.exception("NHL Shots Funnel build failed")
         shot_funnel_players = []
     try:
-        funnel_sf_map = opponent_sf_map or await get_team_sf_map(season)
+        funnel_sf_map, funnel_team_logs = await asyncio.gather(
+            (asyncio.sleep(0, result=opponent_sf_map) if opponent_sf_map
+             else get_team_sf_map(season)),
+            get_team_opp_saves_logs(season))
         saves_funnel_players = _nhl_saves_funnel_players(
-            form_goalies, target_date, funnel_sf_map, games, sv_lines_map)
+            form_goalies, target_date, funnel_sf_map, games, sv_lines_map,
+            team_logs=funnel_team_logs)
     except Exception:
         logger.exception("NHL Saves Funnel build failed")
         saves_funnel_players = []
@@ -11169,7 +11251,7 @@ function _sfCard(raw,r){
     +'<div class="hc-row"><span>Market</span><b>'+mktName+' · '+r.side+' '+_nhlSafe(r.realLine)+'</b></div>'
     +'<div class="hc-row"><span>'+_nhlSafe(r.opponent)+(sv?' shots for':' shots against')+'</span><b>'+tier+'</b></div>'
     +(r.recentTotal==null?'':'<div class="hc-row"><span>Last '+_nhlSafe(r.recentTotal)+(sv?' starts':'')+' this season</span><b>'+_nhlSafe(r.recentHits)+'/'+_nhlSafe(r.recentTotal)+' '+word+(r.recentAverage!=null?' · avg '+_nhlSafe(r.recentAverage):'')+(recent?' <span style="color:#94a3b8;font-weight:600">('+recent+')</span>':'')+'</b></div>')
-    +(r.opponentTotal==null?'':'<div class="hc-row"><span>Last '+_nhlSafe(r.opponentTotal)+' vs '+_nhlSafe(r.opponent)+'</span><b>'+_nhlSafe(r.opponentHits)+'/'+_nhlSafe(r.opponentTotal)+' '+word+(vs?' <span style="color:#94a3b8;font-weight:600">('+vs+')</span>':'')+'</b></div>')
+    +(r.opponentTotal==null?'':'<div class="hc-row"><span>'+(sv?_nhlSafe(r.opponent)+' last '+_nhlSafe(r.opponentTotal)+' games (goalies facing them)':'Last '+_nhlSafe(r.opponentTotal)+' vs '+_nhlSafe(r.opponent))+'</span><b>'+_nhlSafe(r.opponentHits)+'/'+_nhlSafe(r.opponentTotal)+' '+word+(vs?' <span style="color:#94a3b8;font-weight:600">('+vs+')</span>':'')+'</b></div>')
     +'<div class="hc-row"><span>Lineup</span><b>'+(conf?lineup:'<span class="hc-tag hc-warn">'+lineup+'</span>')+_nhlInjuryBadge(r)+'</b></div>'
     +'<div class="hc-row"><span>'+r.side+' odds</span><b>'+odds+'</b></div>'
     +(r.appProbability!=null?'<div class="hc-row"><span>App probability</span><b>'+Math.round(Number(r.appProbability))+'%'+(r.edge!=null?' · edge '+(Number(r.edge)>0?'+':'')+Number(r.edge).toFixed(1):'')+'</b></div>':'')
@@ -11177,7 +11259,7 @@ function _sfCard(raw,r){
     +_nhlBetBtn(Object.assign({},r,{mkt:mktName,formCategory:sv?'Saves Funnel':'Shots Funnel'}),r.side)+'</article>';
 }
 function _nhlSavesFunnelSection(d,q){
-  var note='<div class="hc-note">Goalie Saves only, genuine sportsbook line required, today&#39;s starting goalies only (Confirmed, or Expected/Likely as labelled). <b>Over:</b> opponent is one of the 10 teams taking the most shots per game, the goalie went Over his line in 4 of his last 5 starts this season and Over in at least 3 of his last 5 starts vs that team. <b>Under:</b> the mirror &#8212; one of the 10 teams taking the fewest shots, Under in 4 of his last 5 and Under in at least 3 of his last 5 vs them. Top 10 each side, saved before puck drop to its own Saves Funnel Record.</div>';
+  var note='<div class="hc-note">Goalie Saves only, genuine sportsbook line required, today&#39;s starting goalies only (Confirmed, or Expected/Likely as labelled). <b>Over:</b> opponent is one of the 10 teams taking the most shots per game, the goalie went Over his line in 3 of his last 5 starts this season, and the goalies facing that opponent made more saves than today&#39;s line in at least 7 of the opponent&#39;s last 10 games this season. <b>Under:</b> the mirror &#8212; one of the 10 teams taking the fewest shots, Under in 3 of his last 5, and the opponent&#39;s last 10 games Under today&#39;s line at least 7 times. Top 10 each side, saved before puck drop to its own Saves Funnel Record.</div>';
   var html='<section id="nhl-section-saves-funnel" class="hc-section" style="margin-top:18px"><h3 style="font-size:1rem;color:#f8fafc;margin:0 0 8px">&#129508; Saves Funnel</h3>'+note;
   if(!Array.isArray(d.savesFunnelPlayers)&&!Array.isArray(d.savesFunnelOver)&&!Array.isArray(d.savesFunnelUnder))
     return html+'<div class="hc-note" style="color:#fbbf24">This board was saved before the Saves Funnel was added. Run the picks again to build it.</div></section>';
@@ -11643,7 +11725,7 @@ function _nhlHcHistory(p){
   var raw=window.__NHL_RAW__||{},dt=raw.targetDate||raw.date||window.__NHL_DATE__||(p.last5VenueStats||{}).asOf||'';
   var recent=_nhlCurrentSeasonGames(p.hotColdRecentGames,dt);
   return '<div class="hc-note"><b>'+_nhlSafe(p.form)+' form · '+_nhlSafe(p.mkt)+'</b><br/>Last '+recent.length+' games this NHL season, all venues (separate from the venue-matched Last 5 box). No previous-season backfill. History only, not a prediction. Pushes are not wins.'
-    +tbl('Last '+recent.length+' this season, all venues',recent)+tbl('Meetings vs '+_nhlSafe(p.opponent),p.hotColdOpponentGames||[])+'</div>';
+    +tbl('Last '+recent.length+' this season, all venues',recent)+tbl(p.funnel==='SAVES'?_nhlSafe(p.opponent)+' last '+(p.hotColdOpponentGames||[]).length+' games this season (saves by the goalies facing them)':'Meetings vs '+_nhlSafe(p.opponent),p.hotColdOpponentGames||[])+'</div>';
 }
 function _nhlLast5Box(p){
   var data=p.last5VenueStats,venue=(data&&data.venue)||p.homeRoad||p.last5HomeRoad||'';
