@@ -22890,3 +22890,265 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')window.close
 
 _t3_api_routes(app)
 HTML = HTML.replace("</body>", _T3_UI + "</body>", 1)
+
+
+# ─── Building Bank Protocol (display only, not tracked) ─────────────────────
+# Follows the MPA Consistent-Category Bank Plan report (app records through
+# Dec 4, 2026): a fixed core list of categories and ticket sizes. Single = the
+# category's first priced play in its Top 10; N-leg = its #1..#N plays, all
+# priced (-1000 or longer) or the ticket is skipped that day. Stakes are a share
+# of the user's Monday bank, computed in the browser.
+_BP_SPORT = "NHL"
+_BP_CORE = [
+    ('NHL', 'Main Top 10', 'Goalie Saves Under', 'Unders', 'A', 1, 48, 0.688, 0.275),
+    ('NHL', 'Edge Coach', 'Hot Shots OVER · Top 10', 'Overs', 'A', 1, 55, 0.655, 0.095),
+    ('NHL', 'Main Top 10', 'Points Over', 'Overs', 'A', 1, 63, 0.635, 0.067),
+    ('NHL', 'Edge Coach', 'Shots Funnel UNDER · Top 10', 'Unders', 'A', 2, 21, 0.429, 0.288),
+    ('NHL', 'Edge Coach', 'Double Cold Shots UNDER · Top 10', 'Unders', 'A', 2, 45, 0.533, 0.487),
+    ('NHL', 'Edge Coach', 'Points OVER · Top 10', 'Overs', 'A', 2, 50, 0.44, 0.184),
+    ('NHL', 'Edge Coach', 'Best Alt-Line Edge Top 10', 'Unders', 'A', 3, 51, 0.471, 0.104),
+    ('NHL', 'Hot / Cold', 'Hot Points', 'Overs', 'A', 4, 48, 0.167, 0.368),
+    ('NHL', 'Hot / Cold', 'Cold PP Points', 'Unders', 'A', 5, 40, 0.55, 0.393),
+    ('NHL', 'Hot / Cold', 'Hot Points', 'Overs', 'A', 5, 47, 0.149, 0.993),
+]
+_BP_CACHE: dict = {}
+_BP_LOCK = _t3_th.Lock()
+
+
+def _bp_build() -> dict:
+    from datetime import timezone as _tz
+    now_utc = datetime.now(_tz.utc)
+    today = _t3_today()
+    with _BP_LOCK:
+        ent = _BP_CACHE.get(today)
+        if ent and _t3_time.time() - ent[0] < 90:
+            tb = ent[1]
+        else:
+            tb = _t3_today_boards(today)
+            _BP_CACHE.clear()
+            _BP_CACHE[today] = (_t3_time.time(), tb)
+    out = []
+    for g, sec, board, side, system, n, bets, win, roi in _BP_CORE:
+        rows = tb.get("\u241f".join((g, sec, board, side, system))) or []
+        top = _t3_top(rows) if rows else []
+        legs, note = [], ""
+        if not top:
+            note = "No plays in this category today."
+        elif n == 1:
+            legs = [p for p in top if _t3_odds(p.get("odds")) is not None][:1]
+            if not legs:
+                note = "No play in this category has a sportsbook price today."
+        else:
+            grp = top[:n]
+            if len(grp) < n:
+                note = f"Only {len(grp)} play{'s' if len(grp) != 1 else ''} today; this ticket needs {n}. Skip today."
+            else:
+                miss = [i + 1 for i, p in enumerate(grp) if _t3_odds(p.get("odds")) is None]
+                if miss:
+                    note = ("Pick #" + ", #".join(str(x) for x in miss)
+                            + " has no price (or is shorter than -1000). Skip this ticket today.")
+                else:
+                    legs = grp
+        dd = 1.0
+        for p in legs:
+            dd *= _t3_dec(_t3_odds(p.get("odds")))
+        out.append({"group": g, "section": sec, "board": board, "side": side, "system": system,
+                    "legs_n": n, "hist": {"bets": bets, "win": win, "roi": roi},
+                    "legs": [_t3_leg_out(p, now_utc) for p in legs], "note": note,
+                    "dec": round(dd, 4) if legs else None,
+                    "parlay_odds": _t3_amer(dd) if legs else None})
+    return {"date": today, "sport": _BP_SPORT, "tickets": out}
+
+
+@app.get("/api/bank-protocol")
+async def bank_protocol_today():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await asyncio.to_thread(_bp_build))
+    except Exception as exc:
+        print(f"[bank-protocol] build failed: {exc!r}")
+        return _JR({"detail": "Building Bank Protocol is unavailable right now. Please retry."}, status_code=503)
+
+
+_BP_UI = r"""
+<style>
+#bpOv{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
+#bpOv.open{display:block}
+#bpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.bp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
+.bp-title{font-weight:800;font-size:1.1rem;color:#fff}
+.bp-btn{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.bp-body{padding:14px 18px 22px}
+.bp-note{font-size:.76rem;color:#94a3b8;margin:0 0 10px;line-height:1.45}
+.bp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#0f172a;border:1px solid #1f2a44;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.bp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#94a3b8;font-weight:700}
+.bp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
+.bp-ctl .chk{flex-direction:row;align-items:center;gap:6px;color:#e2e8f0}
+.bp-sum{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.bp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:120px}
+.bp-kpi span{display:block;font-size:.64rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.bp-kpi b{font-size:1.05rem;color:#fff}
+.bp-warn{border-radius:10px;padding:9px 12px;font-size:.8rem;font-weight:700;margin-bottom:10px}
+.bp-warn.red{background:#450a0a;border:1px solid #b91c1c;color:#fecaca}
+.bp-warn.amb{background:#422006;border:1px solid #b45309;color:#fde68a}
+.bp-size{border:1px solid #1f2a44;border-radius:12px;margin:0 0 14px;background:#0f172a}
+.bp-size-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #1f2a44;flex-wrap:wrap}
+.bp-size-h b{color:#34d399;font-size:.95rem}
+.bp-size-h span{font-size:.72rem;color:#94a3b8}
+.bp-tk{padding:10px 14px;border-bottom:1px solid #162036}
+.bp-tk:last-child{border-bottom:none}
+.bp-tk.off{opacity:.55}
+.bp-cat{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.bp-cat-n{font-weight:800;color:#fff;font-size:.9rem}
+.bp-cat-n small{color:#94a3b8;font-weight:600;font-size:.72rem;margin-left:6px}
+.bp-stake{font-weight:800;font-size:.92rem;color:#34d399;white-space:nowrap}
+.bp-hist{font-size:.72rem;color:#94a3b8;margin:3px 0 7px}
+.bp-tag{display:inline-block;font-size:.68rem;font-weight:800;border-radius:999px;padding:2px 8px;margin-top:4px}
+.bp-tag.skip{background:#334155;color:#e2e8f0}.bp-tag.cap{background:#7c2d12;color:#fed7aa}.bp-tag.st{background:#713f12;color:#fde68a}
+.bp-legs{width:100%;border-collapse:collapse;font-size:.78rem}
+.bp-legs td{padding:5px 6px;border-top:1px solid #162036;vertical-align:top}
+.bp-legs td.r{text-align:right;white-space:nowrap}
+.bp-legs .nm{font-weight:700;color:#e2e8f0}
+.bp-legs .sub{color:#94a3b8;font-size:.7rem}
+.bp-tot{display:flex;justify-content:flex-end;gap:14px;font-size:.76rem;color:#cbd5e1;margin-top:6px;flex-wrap:wrap}
+.bp-empty{font-size:.78rem;color:#64748b;padding:10px 14px}
+.bp-rules{background:#0f172a;border:1px solid #1f2a44;border-radius:12px;margin-top:6px}
+.bp-rules summary{cursor:pointer;padding:10px 14px;font-weight:800;color:#fbbf24;font-size:.86rem}
+.bp-rules ul,.bp-rules ol{margin:0;padding:0 18px 12px 34px;font-size:.78rem;color:#cbd5e1;line-height:1.5}
+.bp-tbl{width:calc(100% - 28px);margin:0 14px 12px;border-collapse:collapse;font-size:.76rem}
+.bp-tbl th,.bp-tbl td{padding:5px 7px;border-bottom:1px solid #1f2a44;text-align:left}
+.bp-tbl th{color:#818cf8;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
+@media (max-width:600px){#bpOv{padding:8px 4px}.bp-body{padding:10px}.bp-legs .bk{display:none}}
+</style>
+<div id="bpOv" role="dialog" aria-modal="true" aria-labelledby="bpTitle" onclick="if(event.target===this)closeBankProtocol()">
+  <div id="bpPanel">
+    <div class="bp-bar"><span class="bp-title" id="bpTitle">&#127974; Building Bank Protocol</span><span><button type="button" class="bp-btn" onclick="bpLoad()">Refresh</button> <button type="button" class="bp-btn" onclick="closeBankProtocol()" aria-label="Close">&#10005; Close</button></span></div>
+    <div class="bp-body">
+      <p class="bp-note">Tonight's bets from the Consistent-Category Bank Plan: only the core categories and ticket sizes in the report, built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below. Display only, not tracked.</p>
+      <div class="bp-ctl">
+        <label>Monday's bank ($)<input type="number" id="bpMon" min="0" step="1" oninput="bpSave()"></label>
+        <label>Current bank ($)<input type="number" id="bpCur" min="0" step="1" oninput="bpSave()"></label>
+        <label class="chk"><input type="checkbox" id="bpHalf" onchange="bpSave()"> Half stakes (first 2 weeks)</label>
+      </div>
+      <div id="bpOut"><div class="bp-empty">Loading...</div></div>
+      <details class="bp-rules"><summary>Plan rules</summary>
+        <ul>
+          <li><b>Stakes</b> are a share of Monday's bank: singles 1%, 2-leg 0.5%, 3, 4 and 5-leg 0.25% (minimum $1). Reset them every Monday.</li>
+          <li><b>Half stakes for the first 2 weeks.</b> Go to full stakes only if the core list is in profit on fresh bets after those 2 weeks.</li>
+          <li><b>Daily cap: 15% of the bank</b> across every sport you bet that night. If a night goes over, drop the 5-leg, then the 4-leg tickets.</li>
+          <li><b>Brakes:</b> down 20% from Monday's bank = half stakes for the rest of the week. Bank under $350 = stop and review before betting again.</li>
+          <li><b>Retire a category</b> after 6 straight losing singles (10 for 2-leg), or when its fresh bets are below -10% after 15 bets. Add one only at the Monday review.</li>
+          <li><b>Milestones:</b> each time the bank doubles ($1,000, $2,000, $4,000), take 25% of the profit out.</li>
+          <li>If a player is out, skip that single or ticket. Do not swap in another player. Bet a player only once per night as a single.</li>
+        </ul>
+        <div id="bpMiles"></div>
+      </details>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+var SPORT='NHL',KEY='bp_'+SPORT.toLowerCase()+'_',DATA=null,BUSY=false;
+var PCT={1:1,2:0.5,3:0.25,4:0.25,5:0.25},LEGN={1:'Singles',2:'2-Leg Parlays',3:'3-Leg Parlays',4:'4-Leg Parlays',5:'5-Leg Parlays'};
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function money(v){var n=Number(v)||0;return (n<0?'-$':'$')+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function odds(v){if(v==null||v==='')return '-';var n=Number(v);return n>0?'+'+n:String(n);}
+function num(id,def){var v=parseFloat((document.getElementById(id)||{}).value);return isFinite(v)&&v>0?v:def;}
+function when(s){if(!s)return '';var d=new Date(String(s));if(isNaN(d))d=new Date(String(s)+'Z');if(isNaN(d))return '';return d.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});}
+function nk(s){return String(s||'').toLowerCase().replace(/[^a-z ]/g,'').trim();}
+function restore(){
+  var m=localStorage.getItem(KEY+'mon'),c=localStorage.getItem(KEY+'cur'),h=localStorage.getItem(KEY+'half');
+  document.getElementById('bpMon').value=m||'500';document.getElementById('bpCur').value=c||m||'500';
+  document.getElementById('bpHalf').checked=h==null?true:h==='1';
+}
+window.bpSave=function(){
+  localStorage.setItem(KEY+'mon',String(num('bpMon',500)));localStorage.setItem(KEY+'cur',String(num('bpCur',num('bpMon',500))));
+  localStorage.setItem(KEY+'half',document.getElementById('bpHalf').checked?'1':'0');render();
+};
+function legsTable(legs){
+  return '<table class="bp-legs">'+legs.map(function(l,i){
+    return '<tr><td><div class="nm">#'+(i+1)+' '+esc(l.name)+(l.started?' <span class="bp-tag st">STARTED</span>':'')+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+(l.start?' &middot; '+esc(when(l.start)):'')+'</div></td>'+
+      '<td>'+esc(l.market)+' <b>'+esc(String(l.side||'').charAt(0))+' '+esc(l.line)+'</b></td>'+
+      '<td class="r">'+esc(odds(l.odds))+'<div class="sub bk">'+esc(l.book||'')+'</div></td></tr>';
+  }).join('')+'</table>';
+}
+function miles(){
+  var h='<table class="bp-tbl"><thead><tr><th>Bank</th><th>Single</th><th>2-leg</th><th>3-5 leg</th><th>Daily cap</th><th>Action</th></tr></thead><tbody>';
+  [[350,'Stop and review'],[500,'Start (half stakes for 2 weeks)'],[750,'-'],[1000,'Take out $125 (25% of profit)'],[2000,'Take out 25% of new profit'],[4000,'Same rule']].forEach(function(r){
+    var b=r[0];h+='<tr><td>$'+b.toLocaleString()+'</td><td>'+money(b*.01)+'</td><td>'+money(b*.005)+'</td><td>'+money(Math.max(1,b*.0025))+'</td><td>'+money(b*.15)+'</td><td>'+r[1]+'</td></tr>';
+  });
+  return h+'</tbody></table>';
+}
+function render(){
+  var out=document.getElementById('bpOut');if(!out)return;
+  document.getElementById('bpMiles').innerHTML=miles();
+  if(!DATA)return;
+  var mon=num('bpMon',500),cur=num('bpCur',mon),half=document.getElementById('bpHalf').checked;
+  var brake=cur<=mon*0.8,stop=cur<350,cap=Math.round(cur*0.15*100)/100;
+  var tks=(DATA.tickets||[]).map(function(t){
+    var s=Math.max(1,Math.round(mon*PCT[t.legs_n])/100);
+    if(half||brake)s=Math.max(1,Math.round(s*50)/100);
+    return {t:t,stake:s,state:'',why:''};
+  });
+  var used={};
+  tks.forEach(function(x){
+    var t=x.t;
+    if(!t.legs.length){x.state='skip';x.why=t.note||'Skip today.';return;}
+    if(t.legs.some(function(l){return l.started;})){x.state='started';x.why='A game in this ticket has started, so it is closed for tonight.';return;}
+    if(t.legs_n===1){var k=nk(t.legs[0].name);if(used[k]){x.state='skip';x.why='Player already bet as a single tonight ('+esc(used[k])+'). Bet a player only once per night as a single.';return;}used[k]=t.board;}
+    x.state='bet';
+  });
+  function total(){return tks.reduce(function(a,x){return a+(x.state==='bet'?x.stake:0);},0);}
+  [5,4].forEach(function(L){
+    for(var i=tks.length-1;i>=0&&total()>cap+1e-9;i--){var x=tks[i];if(x.state==='bet'&&x.t.legs_n===L){x.state='cap';x.why='Dropped to keep tonight under the 15% daily cap.';}}
+  });
+  var tot=total(),nBet=tks.filter(function(x){return x.state==='bet';}).length;
+  var h='';
+  if(stop)h+='<div class="bp-warn red">Bank is under $350. The plan says stop and review before betting again.</div>';
+  else if(brake)h+='<div class="bp-warn amb">Down 20% or more from Monday\'s bank: half stakes for the rest of the week (applied below).</div>';
+  if(tot>cap+1e-9)h+='<div class="bp-warn amb">Tonight is still over the 15% cap after dropping the 4 and 5-leg tickets. Trim the smallest-edge tickets yourself.</div>';
+  h+='<div class="bp-sum">'+
+    '<div class="bp-kpi"><span>Date</span><b>'+esc(DATA.date)+'</b></div>'+
+    '<div class="bp-kpi"><span>Tickets to bet</span><b>'+nBet+'</b></div>'+
+    '<div class="bp-kpi"><span>Total stake</span><b>'+money(tot)+'</b></div>'+
+    '<div class="bp-kpi"><span>Share of bank</span><b>'+(cur?(tot/cur*100).toFixed(1):'0')+'%</b></div>'+
+    '<div class="bp-kpi"><span>15% daily cap</span><b>'+money(cap)+'</b></div>'+
+    '<div class="bp-kpi"><span>Stake basis</span><b>'+((half||brake)?'Half':'Full')+'</b></div></div>';
+  h+='<p class="bp-note">The 15% cap covers every sport you bet tonight. If you are also betting another app tonight, keep the combined total under '+money(cap)+'.</p>';
+  [1,2,3,4,5].forEach(function(L){
+    var rows=tks.filter(function(x){return x.t.legs_n===L;});if(!rows.length)return;
+    var pctTxt=(PCT[L]*((half||brake)?0.5:1));
+    h+='<div class="bp-size"><div class="bp-size-h"><b>'+LEGN[L]+'</b><span>'+(L===1?'#1 priced play':'#1-#'+L+' together')+' &middot; '+pctTxt+'% of Monday\'s bank &middot; '+rows.length+' core categor'+(rows.length===1?'y':'ies')+'</span></div>';
+    rows.forEach(function(x){
+      var t=x.t,hs=t.hist||{},on=x.state==='bet';
+      var where=esc(t.section)+(SPORT==='NFL'?' &middot; '+esc(t.group):'')+(t.system?' &middot; System '+esc(t.system):'')+' &middot; '+esc(t.side);
+      var win=t.dec?x.stake*(t.dec-1):0;
+      h+='<div class="bp-tk'+(on?'':' off')+'"><div class="bp-cat"><span class="bp-cat-n">'+esc(t.board)+' <small>'+where+'</small></span>'+(on?'<span class="bp-stake">Bet '+money(x.stake)+'</span>':'')+'</div>'+
+        '<div class="bp-hist">Report: '+esc(hs.bets)+' '+(L===1?'bets':'tickets')+' &middot; '+esc(Math.round((hs.win||0)*100))+'% won &middot; ROI '+((hs.roi||0)>=0?'+':'')+esc(((hs.roi||0)*100).toFixed(1))+'%</div>';
+      if(t.legs.length)h+=legsTable(t.legs);
+      if(on)h+='<div class="bp-tot">'+(L>1?'<span>Parlay odds <b>'+esc(odds(t.parlay_odds))+'</b></span>':'')+'<span>Stake <b>'+money(x.stake)+'</b></span><span>To win <b>'+money(win)+'</b></span><span>Returns <b>'+money(x.stake+win)+'</b></span></div>';
+      else h+='<span class="bp-tag '+(x.state==='cap'?'cap':x.state==='started'?'st':'skip')+'">'+(x.state==='cap'?'DROPPED':x.state==='started'?'STARTED':'SKIP')+'</span> <span class="bp-hist">'+x.why+'</span>';
+      h+='</div>';
+    });
+    h+='</div>';
+  });
+  out.innerHTML=h;
+}
+window.bpLoad=function(){
+  var out=document.getElementById('bpOut');if(!out||BUSY)return;BUSY=true;
+  out.innerHTML='<div class="bp-empty">Loading tonight\'s core plays...</div>';
+  fetch('/api/bank-protocol',{credentials:'include',cache:'no-store'})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(j){DATA=j;try{render();}catch(e){console.error(e);out.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}})
+    .catch(function(e){out.innerHTML='<div class="bp-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="bp-btn" onclick="bpLoad()">Retry</button></div>';})
+    .then(function(){BUSY=false;});
+};
+window.openBankProtocol=function(){var ov=document.getElementById('bpOv');if(!ov)return;restore();ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';render();bpLoad();};
+window.closeBankProtocol=function(){var ov=document.getElementById('bpOv');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeBankProtocol();});
+})();
+</script>
+"""
+
+HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 1)
+HTML = HTML.replace("</body>", _BP_UI + "</body>", 1)
