@@ -23543,3 +23543,296 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')window.close
 
 HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 1)
 HTML = HTML.replace("</body>", _BP_UI + "</body>", 1)
+
+
+def _r30_source_boards():
+    return _t3_history_boards()
+
+
+
+# ─── Top 30 ROI Categories (separate, cumulative category report) ───────────
+# Never changes Top 3 ROI selection, its records, or any player-pick board.
+_R30_CACHE = {}
+_R30_LOCK = _t3_th.Lock()
+_R30_SIZES = (1, 2, 3, 4, 5)
+
+
+def _r30_tickets(rows, n, full):
+    # Preserve positions: an unpriced pick invalidates its whole fixed group,
+    # rather than promoting a lower-ranked player into that group.
+    top = _t3_top(rows)
+    if full:
+        return [(i, top[i:i+n]) for i in range(0, len(top)-n+1, n)]
+    # Top Picks matches the existing approved ROI reports' top-priced method.
+    priced = [p for p in top if _t3_odds(p.get("odds")) is not None]
+    return [(0, priced[:n])] if len(priced) >= n else []
+
+
+def _r30_ticket(plays, date_str, start):
+    odds = [_t3_odds(p.get("odds")) for p in plays]
+    if not plays or any(o is None for o in odds):
+        return None
+    results = [_t3_result(p.get("result")) for p in plays]
+    # Wait for every leg's final result, matching the approved reports.
+    if any(r is None for r in results):
+        result, net, returned = "PENDING", None, None
+    elif all(r == "PUSH" for r in results):
+        result, net, returned = "PUSH", 0.0, _T3_STAKE
+    elif "LOSS" in results:
+        result, net, returned = "LOSS", -_T3_STAKE, 0.0
+    else:
+        decimal = 1.0
+        for o, r in zip(odds, results):
+            if r != "PUSH":
+                decimal *= _t3_dec(o)
+        returned = round(_T3_STAKE * decimal, 2)
+        net, result = round(returned - _T3_STAKE, 2), "WIN"
+    signature = tuple((_t3_ident(p), str(p.get("line")), o, r)
+                      for p, o, r in zip(plays, odds, results))
+    return {"date": date_str, "position": start + 1, "legs": len(plays),
+            "result": result, "net": net, "returned": returned,
+            "_signature": signature}
+
+
+def _r30_summary(tickets):
+    w = sum(t["result"] == "WIN" for t in tickets)
+    l = sum(t["result"] == "LOSS" for t in tickets)
+    push = sum(t["result"] == "PUSH" for t in tickets)
+    pending = sum(t["result"] == "PENDING" for t in tickets)
+    net = round(sum(t["net"] or 0 for t in tickets), 2)
+    returned = round(sum(t["returned"] or 0 for t in tickets), 2)
+    # Match report ROI: all-push tickets refund the stake, and do not qualify
+    # toward the 15 decided-ticket minimum or the risked-stake denominator.
+    risked = round((w + l) * _T3_STAKE, 2)
+    return {"wins": w, "losses": l, "pushes": push, "pending": pending,
+            "tickets": len(tickets), "decided": w+l,
+            "bet": round(len(tickets)*_T3_STAKE, 2),
+            "pending_bet": round(pending*_T3_STAKE, 2),
+            "risked": risked, "returned": returned, "net": net,
+            "roi": round(net/risked*100, 1) if risked else None,
+            "first": min((t["date"] for t in tickets), default=None),
+            "last": max((t["date"] for t in tickets), default=None)}
+
+
+def _r30_report(boards, n, full):
+    merged = {}
+    for key, days in boards.items():
+        tickets = []
+        skipped = 0
+        for date_str in sorted(days):
+            for position, plays in _r30_tickets(days[date_str], n, full):
+                ticket = _r30_ticket(plays, date_str, position)
+                if ticket is None:
+                    skipped += 1
+                else:
+                    tickets.append(ticket)
+        if not tickets:
+            continue
+        parts = _t3_key_parts(key)
+        signature = (parts["group"], parts["section"], parts["board"], parts["side"],
+                     tuple((t["date"], t["position"], t["_signature"]) for t in tickets))
+        entry = merged.get(signature)
+        if entry is not None:
+            entry["keys"].append(key)
+            continue
+        merged[signature] = dict(parts, keys=[key], tickets_detail=tickets,
+                                 skipped=skipped, **_r30_summary(tickets))
+    groups = {g: [] for g in _T3_GROUPS}
+    for entry in merged.values():
+        entry["system"] = "/".join(sorted({
+            _t3_key_parts(k)["system"] for k in entry["keys"]
+            if _t3_key_parts(k)["system"]}))
+        groups.setdefault(entry["group"], []).append(entry)
+    out = []
+    for group, entries in groups.items():
+        qualified = [c for c in entries if c["decided"] >= _T3_MIN_PARLAYS]
+        qualified.sort(key=lambda c: (-c["roi"], -c["net"], -c["decided"],
+                                      c["section"], c["board"], c["system"]))
+        ranked = qualified[:30]
+        for rank, entry in enumerate(ranked, 1):
+            entry["rank"] = rank
+            # Cache only daily totals for the drill-down, not a second copy of
+            # every leg/signature across all ten ranking views.
+            daily = {}
+            for ticket in entry.pop("tickets_detail"):
+                daily.setdefault(ticket["date"], []).append(ticket)
+            entry["daily"] = [dict(date=d, **_r30_summary(daily[d]))
+                              for d in sorted(daily, reverse=True)]
+        out.append({"label": group, "qualified": len(qualified),
+                    "below_minimum": sum(c["decided"] < _T3_MIN_PARLAYS for c in entries),
+                    "categories": ranked})
+    return out
+
+
+def _r30_build(force=False):
+    with _R30_LOCK:
+        now = _t3_time.time()
+        date_str = _t3_today()
+        cached = _R30_CACHE.get("report")
+        if cached and not force and cached["as_of"] == date_str and now-cached["ts"] < _T3_CACHE_TTL:
+            return cached
+        boards = _r30_source_boards()
+        # Include today's original saved ranks and unresolved players without
+        # replacing a final result or rebuilding any of today's picks.
+        today = _t3_today_boards(date_str)
+        for key, rows in today.items():
+            days = boards.setdefault(key, {})
+            existing = days.get(date_str, [])
+            indexed = {(_t3_gkey(p), _t3_mkt(p)): p for p in existing}
+            combined, seen = [], set()
+            for p in rows:
+                ident = (_t3_gkey(p), _t3_mkt(p))
+                if ident in seen:
+                    continue
+                seen.add(ident)
+                graded = indexed.get(ident)
+                combined.append(dict(p, result=graded.get("result"),
+                                     actual=graded.get("actual"))
+                                if graded and graded.get("result") else dict(p))
+            combined.extend(p for p in existing
+                            if (_t3_gkey(p), _t3_mkt(p)) not in seen)
+            days[date_str] = combined
+        reports = {mode: {str(n): _r30_report(boards, n, mode == "full")
+                          for n in _R30_SIZES} for mode in ("top", "full")}
+        payload = {"ts": now, "as_of": date_str, "stake": _T3_STAKE,
+                   "min_tickets": _T3_MIN_PARLAYS, "reports": reports}
+        _R30_CACHE["report"] = payload
+        return payload
+
+
+def _r30_public(payload, mode, size, category=None):
+    groups = payload["reports"][mode][str(size)]
+    if category:
+        for group in groups:
+            for entry in group["categories"]:
+                if category in entry["keys"]:
+                    return {"category": {k: v for k, v in entry.items()
+                                         if k != "daily"},
+                            "days": entry["daily"]}
+        raise ValueError("This category is no longer in the current Top 30. Refresh the ranking.")
+    return {"as_of": payload["as_of"], "updated": payload["ts"],
+            "stake": payload["stake"], "min_tickets": payload["min_tickets"],
+            "mode": mode, "size": size,
+            "groups": [dict(label=g["label"], qualified=g["qualified"],
+                            below_minimum=g["below_minimum"],
+                            categories=[{k: v for k, v in c.items()
+                                         if k != "daily"} for c in g["categories"]])
+                       for g in groups]}
+
+
+@app.get("/api/top30-roi")
+async def roi30_categories(mode: str = "top", size: int = 1, refresh: bool = False,
+                           category: str = ""):
+    from fastapi.responses import JSONResponse as _JR
+    if mode not in ("top", "full") or size not in _R30_SIZES:
+        return _JR({"detail": "Choose Top Picks or Full Category and a size from 1 to 5."},
+                   status_code=400)
+    try:
+        payload = await asyncio.to_thread(_r30_build, refresh)
+        return _JR(_r30_public(payload, mode, size, category),
+                   headers={"Cache-Control": "no-store"})
+    except ValueError as exc:
+        return _JR({"detail": str(exc)}, status_code=404)
+    except Exception as exc:
+        print(f"[top30-roi] record read failed: {exc!r}")
+        return _JR({"detail": "Saved category results could not be read. Retry; no picks were changed."},
+                   status_code=503)
+
+
+@app.post("/api/top30-roi/results")
+async def roi30_results(mode: str = "top", size: int = 1):
+    from fastapi.responses import JSONResponse as _JR
+    if mode not in ("top", "full") or size not in _R30_SIZES:
+        return _JR({"detail": "Choose a valid method and ticket size."}, status_code=400)
+    try:
+        settled = await asyncio.to_thread(_t3_get_results, False)
+        payload = await asyncio.to_thread(_r30_build, True)
+        result = _r30_public(payload, mode, size)
+        result["grading"] = settled.get("grading") or {}
+        return _JR(result, headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        print(f"[top30-roi] settlement failed: {exc!r}")
+        return _JR({"detail": "Results could not be fully updated. Retry Get Results; saved picks are unchanged."},
+                   status_code=503)
+
+
+_R30_UI = r"""
+<style>
+#r30Ov{display:none;position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.84);overflow-y:auto;padding:20px 10px;color:#e2e8f0;font-family:system-ui,sans-serif}
+#r30Ov.open{display:block}
+#r30Panel{max-width:1250px;margin:auto;background:#0b1220;border:1px solid #334155;border-radius:12px}
+.r30-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;border-bottom:1px solid #334155;flex-wrap:wrap}
+.r30-controls{display:flex;flex-wrap:wrap;gap:8px;padding:12px 15px 0;align-items:center}
+#r30Ov button,#r30Stake{background:#172238;border:1px solid #475569;color:#e2e8f0;border-radius:7px;padding:8px 12px}
+#r30Ov button{cursor:pointer}#r30Ov button.on{background:#10b981;border-color:#10b981;color:#041b13;font-weight:800}
+#r30Ov button:disabled{opacity:.5;cursor:wait}#r30Body{padding:15px}.r30-note{color:#94a3b8;font-size:12px;line-height:1.6}
+.r30-scroll{overflow-x:auto;margin:12px 0 20px}.r30-table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+.r30-table th,.r30-table td{text-align:right;padding:9px 8px;border-bottom:1px solid #243047}
+.r30-table th{color:#a5b4fc}.r30-table th:nth-child(2),.r30-table td:nth-child(2){text-align:left;white-space:normal;min-width:215px}
+.r30-table td small{display:block;color:#94a3b8;margin-top:4px}.r30-pos{color:#34d399}.r30-neg{color:#f87171}
+.r30-category{border:0!important;background:none!important;padding:0!important;text-align:left;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.r30-detail{padding:12px;border:1px solid #334155;border-radius:8px;margin-bottom:15px}
+@media(max-width:600px){#r30Ov{padding:5px}.r30-head{padding:12px}.r30-controls{padding:10px 10px 0}#r30Body{padding:10px}}
+</style>
+<div id="r30Ov" role="dialog" aria-modal="true" aria-labelledby="r30Title" onclick="if(event.target===this)closeRoi30()">
+<div id="r30Panel">
+<div class="r30-head"><strong id="r30Title">Top 30 ROI Categories</strong><div><button type="button" id="r30Refresh" onclick="r30Load(true)">Refresh Rankings</button> <button type="button" id="r30Results" onclick="r30Load(false,true)">Get Results</button> <button type="button" onclick="closeRoi30()">Close</button></div></div>
+<div class="r30-controls" aria-label="Betting method"><button type="button" id="r30Top" class="on" onclick="r30Method('top')">Top Picks</button><button type="button" id="r30Full" onclick="r30Method('full')">Full Category</button></div>
+<div class="r30-controls" aria-label="Ticket size"><button type="button" data-r30-size="1" class="on" onclick="r30Size(1)">Singles</button><button type="button" data-r30-size="2" onclick="r30Size(2)">2 Legs</button><button type="button" data-r30-size="3" onclick="r30Size(3)">3 Legs</button><button type="button" data-r30-size="4" onclick="r30Size(4)">4 Legs</button><button type="button" data-r30-size="5" onclick="r30Size(5)">5 Legs</button><label>Amount per ticket $ <input id="r30Stake" type="number" min="0.01" step="0.01" value="500" inputmode="decimal" style="width:105px" oninput="r30Amount()"></label></div>
+<div id="r30Body" aria-live="polite"></div>
+</div></div>
+<script>
+(function(){
+'use strict';
+var MODE='top',SIZE=1,LAST=null,SEQ=0,SETTLING=false,FOCUS=null;
+var STAKE_KEY='mpa_r30_stake_nhl';
+function el(id){return document.getElementById(id);}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function amount(){var n=Number(el('r30Stake').value);return isFinite(n)&&n>=.01?n:500;}
+try{var saved=Number(localStorage.getItem(STAKE_KEY));if(isFinite(saved)&&saved>=.01)el('r30Stake').value=saved;}catch(e){}
+function money(n){n=Number(n||0)*amount()/500;return (n<0?'-$':'$')+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function pct(n){return n==null?'—':(n>0?'+':'')+Number(n).toFixed(1)+'%';}
+function cls(n){return n==null?'':Number(n)>=0?'r30-pos':'r30-neg';}
+function endpoint(){return '/api/top30-roi?mode='+MODE+'&size='+SIZE;}
+function req(url,method){return fetch(url,{method:method||'GET',credentials:'include',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});});}
+function summaryCells(c){return '<td>'+c.wins+'–'+c.losses+'</td><td>'+c.pushes+'</td><td>'+c.pending+'</td><td>'+money(c.bet)+'</td><td>'+money(c.returned)+'</td><td>'+money(c.pending_bet)+'</td><td class="'+cls(c.net)+'">'+money(c.net)+'</td><td class="'+cls(c.roi)+'"><b>'+pct(c.roi)+'</b></td>';}
+function headers(first){return '<tr><th>'+first+'</th><th>Category / Side / System</th><th>W–L</th><th>Push</th><th>Pending</th><th>Total Bet</th><th>Total Return</th><th>Pending Bet</th><th>Net</th><th>ROI</th></tr>';}
+function render(d){
+  var counts={1:'10 singles',2:'five 2-leg tickets: 1–2, 3–4, 5–6, 7–8, 9–10',3:'three 3-leg tickets: 1–3, 4–6, 7–9',4:'two 4-leg tickets: 1–4, 5–8',5:'two 5-leg tickets: 1–5, 6–10'};
+  var h='<p class="r30-note"><b>Running cumulative results across all saved dates, recalculated as daily results settle.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. At least '+d.min_tickets+' decided tickets required; fewer than 30 categories may qualify. Identical system tickets are merged, never double counted.</p>';
+  h+='<p class="r30-note">Ranking is ROI, not total profit. $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click a category for daily totals.</p>';
+  ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
+  h+='<div id="r30Detail"></div>';
+  (d.groups||[]).forEach(function(g,gi){
+    h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3><p class="r30-note">'+g.qualified+' qualified categories · '+g.below_minimum+' below the minimum · showing '+g.categories.length+' of up to 30. '+(g.label==='NEW model'?'Includes saved historical replay where no live NEW-model record exists; kept separate from OLD.':'')+'</p>';
+    if(!g.categories.length){h+='<p class="r30-note">No categories have enough decided tickets for this ranking yet.</p>';return;}
+    h+='<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank')+'</thead><tbody>';
+    g.categories.forEach(function(c,ci){h+='<tr><td>'+c.rank+'</td><td><button type="button" class="r30-category" data-r30-group="'+gi+'" data-r30-cat="'+ci+'">'+esc(c.board)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+' · '+c.decided+' decided'+(c.skipped?' · '+c.skipped+' unpriced groups skipped':'')+'</small></td>'+summaryCells(c)+'</tr>';});
+    h+='</tbody></table></div>';
+  });
+  el('r30Body').innerHTML=h;
+}
+window.r30Amount=function(){if(!el('r30Stake').checkValidity())return;try{localStorage.setItem(STAKE_KEY,String(amount()));}catch(e){}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}};
+function showDetail(d){var h='<div class="r30-detail"><button type="button" onclick="r30CloseDetail()">Close daily breakdown</button><h3>'+esc(d.category.board)+' · '+esc(d.category.side)+'</h3><div class="r30-scroll"><table class="r30-table"><thead>'+headers('Date')+'</thead><tbody>';d.days.forEach(function(day){h+='<tr><td>'+esc(day.date)+'</td><td>'+day.tickets+' ticket'+(day.tickets===1?'':'s')+'</td>'+summaryCells(day)+'</tr>';});el('r30Detail').innerHTML=h+'</tbody></table></div></div>';}
+window.r30CloseDetail=function(){FOCUS=null;el('r30Detail').innerHTML='';};
+el('r30Body').addEventListener('click',function(e){var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)],id=++SEQ;el('r30Detail').innerHTML='<p class="r30-note">Loading daily totals…</p>';req(endpoint()+'&category='+encodeURIComponent(c.keys[0])).then(function(j){if(id!==SEQ)return;FOCUS=j;showDetail(j);el('r30Detail').scrollIntoView({block:'start',behavior:'smooth'});}).catch(function(err){if(id===SEQ)el('r30Detail').textContent=err.message;});});
+window.r30Load=function(refresh,settle){
+  if(SETTLING)return;
+  var id=++SEQ,mode=MODE,size=SIZE;
+  LAST=null;FOCUS=null;
+  if(settle){SETTLING=true;el('r30Results').disabled=true;el('r30Refresh').disabled=true;}
+  el('r30Body').innerHTML='<p class="r30-note">'+(settle?'Getting final results, then recalculating cumulative rankings. This may take a few minutes.':'Calculating cumulative category ROI from saved records. First load can take a minute.')+'</p>';
+  var url=settle?'/api/top30-roi/results?mode='+MODE+'&size='+SIZE:endpoint()+(refresh?'&refresh=true':'');
+  req(url,settle?'POST':'GET').then(function(d){if(id!==SEQ||MODE!==mode||SIZE!==size)return;LAST=d;render(d);}).catch(function(e){if(id===SEQ)el('r30Body').innerHTML='<p class="r30-note">'+esc(e.message)+' <button type="button" onclick="r30Load(true)">Retry Rankings</button></p>';}).then(function(){if(settle){SETTLING=false;el('r30Results').disabled=false;el('r30Refresh').disabled=false;}});
+};
+window.r30Method=function(mode){if(SETTLING)return;MODE=mode;el('r30Top').classList.toggle('on',mode==='top');el('r30Full').classList.toggle('on',mode==='full');r30Load();};
+window.r30Size=function(size){if(SETTLING)return;SIZE=size;document.querySelectorAll('[data-r30-size]').forEach(function(b){b.classList.toggle('on',Number(b.dataset.r30Size)===size);});r30Load();};
+window.openRoi30=function(){el('r30Ov').classList.add('open');el('r30Ov').scrollTop=0;document.body.style.overflow='hidden';r30Load();};
+window.closeRoi30=function(){el('r30Ov').classList.remove('open');document.body.style.overflow='';};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('r30Ov').classList.contains('open'))closeRoi30();});
+})();
+</script>
+"""
+
+HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
+HTML = HTML.replace("</body>", _R30_UI + "</body>", 1)
