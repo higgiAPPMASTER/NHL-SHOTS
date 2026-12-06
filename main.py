@@ -22893,8 +22893,8 @@ HTML = HTML.replace("</body>", _T3_UI + "</body>", 1)
 
 
 # ─── Building Bank Protocol (own record) ─────────────────────────────────────
-# Follows the MPA Consistent-Category Bank Plan report (app records through
-# Dec 4, 2026): a fixed core list of categories and ticket sizes. Single = the
+# Core list = every category and ticket size (singles to 5-leg) in profit in
+# both halves of the season (app records through Dec 4, 2026). Single = the
 # category's first priced play in its Top 10; N-leg = its #1..#N plays, all
 # priced (-1000 or longer) or the ticket is skipped that day. Stakes are a share
 # of the user's Monday bank, computed in the browser. Every bettable ticket
@@ -22902,16 +22902,32 @@ HTML = HTML.replace("</body>", _T3_UI + "</body>", 1)
 # every other record; it never changes picks, boards or rankings).
 _BP_SPORT = "NHL"
 _BP_CORE = [
+    # Positive ROI in both halves of the season, singles to 5-leg
     ('NHL', 'Main Top 10', 'Goalie Saves Under', 'Unders', 'A', 1, 48, 0.688, 0.275),
     ('NHL', 'Edge Coach', 'Hot Shots OVER · Top 10', 'Overs', 'A', 1, 55, 0.655, 0.095),
+    ('NHL', 'Main Top 10', 'Shots on Goal Under', 'Unders', 'C', 1, 47, 0.66, 0.071),
     ('NHL', 'Main Top 10', 'Points Over', 'Overs', 'A', 1, 63, 0.635, 0.067),
+    ('NHL', 'Edge Coach', 'Cold Saves UNDER · Top 10', 'Unders', 'A', 1, 26, 0.615, 0.128),
+    ('NHL', 'Hot / Cold', 'Double Cold Shots', 'Unders', 'C', 1, 54, 0.722, 0.186),
+    ('NHL', 'Edge Coach', 'Points OVER · Top 10', 'Overs', 'A', 1, 55, 0.655, 0.104),
+    ('NHL', 'Hot / Cold', 'Hot Saves', 'Overs', 'B', 1, 26, 0.615, 0.151),
     ('NHL', 'Edge Coach', 'Shots Funnel UNDER · Top 10', 'Unders', 'A', 2, 21, 0.429, 0.288),
-    ('NHL', 'Edge Coach', 'Double Cold Shots UNDER · Top 10', 'Unders', 'A', 2, 45, 0.533, 0.487),
+    ('NHL', 'Hot / Cold', 'Double Cold Shots', 'Unders', 'A', 2, 43, 0.535, 0.5),
     ('NHL', 'Edge Coach', 'Points OVER · Top 10', 'Overs', 'A', 2, 50, 0.44, 0.184),
+    ('NHL', 'Special boards', 'Shots Funnel Over', 'Overs', 'A', 2, 18, 0.389, 0.119),
+    ('NHL', 'Hot / Cold', 'Hot PP Points', 'Overs', 'A', 2, 23, 0.261, 1.11),
+    ('NHL', 'Edge Coach', 'Safest Bets Top 10', 'Overs', 'A', 2, 25, 0.52, 0.154),
     ('NHL', 'Edge Coach', 'Best Alt-Line Edge Top 10', 'Unders', 'A', 3, 51, 0.471, 0.104),
-    ('NHL', 'Hot / Cold', 'Hot Points', 'Overs', 'A', 4, 48, 0.167, 0.368),
-    ('NHL', 'Hot / Cold', 'Cold PP Points', 'Unders', 'A', 5, 40, 0.55, 0.393),
-    ('NHL', 'Hot / Cold', 'Hot Points', 'Overs', 'A', 5, 47, 0.149, 0.993),
+    ('NHL', 'Edge Coach', 'Safest Bets Top 10', 'Overs', 'A', 3, 17, 0.412, 0.45),
+    ('NHL', 'Edge Coach', 'Assists OVER · Top 10', 'Overs', 'A', 3, 43, 0.163, 0.585),
+    ('NHL', 'Edge Coach', 'Shots on Goal OVER · Top 10', 'Overs', 'A', 3, 28, 0.286, 0.464),
+    ('NHL', 'Main Top 10', 'Points Over', 'Overs', 'D', 3, 63, 0.27, 0.217),
+    ('NHL', 'Hot / Cold', 'Hot Points', 'Overs', 'B', 4, 48, 0.167, 0.383),
+    ('NHL', 'Hot / Cold', 'Cold PP Points', 'Unders', 'C', 4, 40, 0.575, 0.21),
+    ('NHL', 'Hot / Cold', 'Double Cold PP Points', 'Unders', 'D', 4, 39, 0.538, 0.188),
+    ('NHL', 'Hot / Cold', 'Cold PP Points', 'Unders', 'B', 5, 40, 0.55, 0.395),
+    ('NHL', 'Hot / Cold', 'Hot Points', 'Overs', 'B', 5, 47, 0.149, 1.042),
+    ('NHL', 'Special boards', 'Top 30 PPG vs Team (Points (1+) Over)', 'Overs', '', 5, 26, 0.346, 0.449),
 ]
 _BP_CACHE: dict = {}
 _BP_LOCK = _t3_th.Lock()
@@ -23214,7 +23230,7 @@ _BP_UI = r"""
     </div>
     <div class="bp-body">
       <div id="bpToday">
-      <p class="bp-note">Tonight's bets from the Consistent-Category Bank Plan: only the core categories and ticket sizes in the report, built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below. Every ticket you can bet is saved before its games start (locked once one starts) and graded in the Bank Protocol Record.</p>
+      <p class="bp-note">Tonight's bets from every category and ticket size (singles to 5-leg) that was in profit in both halves of the season (app records through Dec 4, 2026), built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below. Every ticket you can bet is saved before its games start (locked once one starts) and graded in the Bank Protocol Record.</p>
       <div class="bp-ctl">
         <label>Monday's bank ($)<input type="number" id="bpMon" min="0" step="1" oninput="bpSave()"></label>
         <label>Current bank ($)<input type="number" id="bpCur" min="0" step="1" oninput="bpSave()"></label>
