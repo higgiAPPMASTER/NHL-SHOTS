@@ -22892,12 +22892,14 @@ _t3_api_routes(app)
 HTML = HTML.replace("</body>", _T3_UI + "</body>", 1)
 
 
-# ─── Building Bank Protocol (display only, not tracked) ─────────────────────
+# ─── Building Bank Protocol (own record) ─────────────────────────────────────
 # Follows the MPA Consistent-Category Bank Plan report (app records through
 # Dec 4, 2026): a fixed core list of categories and ticket sizes. Single = the
 # category's first priced play in its Top 10; N-leg = its #1..#N plays, all
 # priced (-1000 or longer) or the ticket is skipped that day. Stakes are a share
-# of the user's Monday bank, computed in the browser.
+# of the user's Monday bank, computed in the browser. Every bettable ticket
+# is saved pregame and graded in its own Bank Protocol Record (separate from
+# every other record; it never changes picks, boards or rankings).
 _BP_SPORT = "NHL"
 _BP_CORE = [
     ('NHL', 'Main Top 10', 'Goalie Saves Under', 'Unders', 'A', 1, 48, 0.688, 0.275),
@@ -22913,9 +22915,22 @@ _BP_CORE = [
 ]
 _BP_CACHE: dict = {}
 _BP_LOCK = _t3_th.Lock()
+_BP_SNAP_CAT = "__bank_protocol__"
 
 
-def _bp_build() -> dict:
+def _bp_tid(g, sec, board, side, system, n) -> str:
+    return "|".join((g, sec, board, side, system, str(n)))
+
+
+def _bp_sig(tickets: list) -> str:
+    return _t3_json.dumps([[t.get("id"), [[l.get("gk"), l.get("odds"), l.get("line")] for l in t.get("legs") or []]]
+                           for t in tickets], sort_keys=True, default=str)
+
+
+def _bp_build(capture: bool = True) -> dict:
+    """Tonight's core tickets. Every bettable ticket is saved to the Bank
+    Protocol Record; a saved ticket locks once any of its games starts, until
+    then the latest run replaces it."""
     from datetime import timezone as _tz
     now_utc = datetime.now(_tz.utc)
     today = _t3_today()
@@ -22927,9 +22942,27 @@ def _bp_build() -> dict:
             tb = _t3_today_boards(today)
             _BP_CACHE.clear()
             _BP_CACHE[today] = (_t3_time.time(), tb)
-    out = []
+    saved = None
+    if capture:
+        try:
+            saved = _t3_snap_read(today, _BP_SNAP_CAT)
+        except Exception as exc:
+            print(f"[bank-protocol] saved tickets could not be read: {exc!r}")
+    saved_t = {t.get("id"): t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)}
+    out, used = [], {}
     for g, sec, board, side, system, n, bets, win, roi in _BP_CORE:
-        rows = tb.get("\u241f".join((g, sec, board, side, system))) or []
+        tid = _bp_tid(g, sec, board, side, system, n)
+        key = "\u241f".join((g, sec, board, side, system))
+        hist = {"bets": bets, "win": win, "roi": roi}
+        prev = saved_t.get(tid)
+        if prev and prev.get("legs") and any(_t3_started(l, now_utc) for l in prev["legs"]):
+            t = dict(prev, hist=hist, locked=True, saved=True)
+            t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
+            if n == 1:
+                used.setdefault(_t3_name(t["legs"][0].get("name")), board)
+            out.append(t)
+            continue
+        rows = tb.get(key) or []
         top = _t3_top(rows) if rows else []
         legs, note = [], ""
         if not top:
@@ -22949,25 +22982,162 @@ def _bp_build() -> dict:
                             + " has no price (or is shorter than -1000). Skip this ticket today.")
                 else:
                     legs = grp
+        if not legs and prev and prev.get("legs"):
+            # Keep the ticket already saved from an earlier pregame run.
+            t = dict(prev, hist=hist, locked=False, saved=True)
+            t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
+            if n == 1:
+                used.setdefault(_t3_name(t["legs"][0].get("name")), board)
+            out.append(t)
+            continue
         dd = 1.0
         for p in legs:
             dd *= _t3_dec(_t3_odds(p.get("odds")))
-        out.append({"group": g, "section": sec, "board": board, "side": side, "system": system,
-                    "legs_n": n, "hist": {"bets": bets, "win": win, "roi": roi},
-                    "legs": [_t3_leg_out(p, now_utc) for p in legs], "note": note,
+        legs_out = [_t3_leg_out(p, now_utc) for p in legs]
+        dup = ""
+        if n == 1 and legs_out:
+            nk = _t3_name(legs_out[0].get("name"))
+            if nk in used:
+                dup = used[nk]
+            else:
+                used[nk] = board
+        out.append({"id": tid, "key": key, "group": g, "section": sec, "board": board, "side": side,
+                    "system": system, "legs_n": n, "hist": hist, "legs": legs_out, "note": note,
+                    "dup_of": dup, "locked": False, "saved": False,
                     "dec": round(dd, 4) if legs else None,
                     "parlay_odds": _t3_amer(dd) if legs else None})
+    if capture and saved is not None:
+        keep = []
+        for t in out:
+            if not t.get("legs") or t.get("dup_of"):
+                continue
+            if not t.get("locked") and any(l.get("started") for l in t["legs"]):
+                continue
+            keep.append({k: v for k, v in t.items() if k not in ("hist", "note", "locked", "saved")})
+        old = [t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)]
+        if keep and _bp_sig(keep) != _bp_sig(old):
+            ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": _BP_SNAP_CAT, "side": "ALL",
+                              "wins": 0, "losses": 0, "locked": False,
+                              "detail": {"sport": _BP_SPORT, "tickets": keep,
+                                         "updated_at": now_utc.isoformat()}}])
+            print(f"[bank-protocol] {'saved' if ok else 'FAILED to save'} {len(keep)} tickets for {today}")
+            if ok:
+                for t in out:
+                    if t.get("legs") and not t.get("dup_of") and any(k["id"] == t["id"] for k in keep):
+                        t["saved"] = True
+        elif keep:
+            for t in out:
+                if any(k["id"] == t["id"] for k in keep):
+                    t["saved"] = True
     return {"date": today, "sport": _BP_SPORT, "tickets": out}
+
+
+def _bp_record() -> dict:
+    """Every saved Bank Protocol ticket, graded from the same plays' results in
+    their own categories. Pushed legs drop out; pending tickets do not count."""
+    hist = _t3_history()
+    res = hist["results"]
+    snaps = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_BP_SNAP_CAT}",
+                      "side": "eq.ALL", "select": "date,detail", "order": "date.desc"}, page=50)
+    days = []
+    for s in snaps:
+        d = s.get("date")
+        tickets = []
+        for t in ((s.get("detail") or {}).get("tickets") or []):
+            if not isinstance(t, dict) or not t.get("legs"):
+                continue
+            legs, dec, lost, pend = [], 1.0, False, False
+            for l in t["legs"]:
+                got = ((res.get(t.get("key")) or {}).get(d) or {}).get(l.get("gk"))
+                r = got[0] if got else None
+                leg = {k: l.get(k) for k in ("name", "team", "opp", "market", "side", "line", "odds", "book")}
+                leg.update(result=r or "PENDING", actual=got[1] if got else None)
+                legs.append(leg)
+                if r == "LOSS":
+                    lost = True
+                elif r == "WIN":
+                    o = _t3_odds(l.get("odds"))
+                    dec *= _t3_dec(o) if o is not None else 1.0
+                elif r != "PUSH":
+                    pend = True
+            if lost:
+                outc = "LOSS"
+            elif pend:
+                outc = "PENDING"
+            elif dec == 1.0:
+                outc = "PUSH"
+            else:
+                outc = "WIN"
+            tickets.append({"group": t.get("group"), "section": t.get("section"), "board": t.get("board"),
+                            "side": t.get("side"), "system": t.get("system"), "legs_n": t.get("legs_n") or len(legs),
+                            "parlay_odds": t.get("parlay_odds"), "result": outc,
+                            "dec": round(dec, 4) if outc == "WIN" else None, "legs": legs})
+        if tickets:
+            tickets.sort(key=lambda x: x["legs_n"])
+            days.append({"date": d, "tickets": tickets})
+    return {"sport": _BP_SPORT, "days": days, "ranked_at": hist["ts"]}
+
+
+_BP_CAP = {"last": 0.0, "running": False}
+_BP_CAP_LOCK = _t3_th.Lock()
+
+
+def _bp_capture_bg():
+    """After a run saves its boards: save tonight's Bank Protocol tickets once
+    the saves have been quiet for a minute."""
+    with _BP_CAP_LOCK:
+        _BP_CAP["last"] = _t3_time.time()
+        if _BP_CAP["running"]:
+            return
+        _BP_CAP["running"] = True
+
+    def _go():
+        try:
+            while _t3_time.time() - _BP_CAP["last"] < 60:
+                _t3_time.sleep(10)
+            with _BP_LOCK:
+                _BP_CACHE.clear()
+            _bp_build(capture=True)
+        except Exception as exc:
+            print(f"[bank-protocol] capture after run failed: {exc!r}")
+        finally:
+            _BP_CAP["running"] = False
+    _t3_th.Thread(target=_go, daemon=True).start()
+
+
+_bp_t3_capture_orig = _t3_capture_bg
+
+
+def _t3_capture_bg():
+    _bp_t3_capture_orig()
+    try:
+        _bp_capture_bg()
+    except Exception as exc:
+        print(f"[bank-protocol] capture not scheduled: {exc}")
 
 
 @app.get("/api/bank-protocol")
 async def bank_protocol_today():
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_bp_build))
+        return _JR(await asyncio.to_thread(_bp_build, True))
     except Exception as exc:
         print(f"[bank-protocol] build failed: {exc!r}")
         return _JR({"detail": "Building Bank Protocol is unavailable right now. Please retry."}, status_code=503)
+
+
+@app.get("/api/bank-protocol/record")
+async def bank_protocol_record():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        try:
+            await asyncio.to_thread(_bp_build, True)
+        except Exception as exc:
+            print(f"[bank-protocol] capture before record failed: {exc!r}")
+        return _JR(await asyncio.to_thread(_bp_record))
+    except Exception as exc:
+        print(f"[bank-protocol] record failed: {exc!r}")
+        return _JR({"detail": "Bank Protocol Record is unavailable right now. Please retry."}, status_code=503)
 
 
 _BP_UI = r"""
@@ -23018,13 +23188,33 @@ _BP_UI = r"""
 .bp-tbl{width:calc(100% - 28px);margin:0 14px 12px;border-collapse:collapse;font-size:.76rem}
 .bp-tbl th,.bp-tbl td{padding:5px 7px;border-bottom:1px solid #1f2a44;text-align:left}
 .bp-tbl th{color:#818cf8;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
+.bp-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
+.bp-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.bp-tab.on{background:#f59e0b;color:#1a1204;border-color:#f59e0b}
+.bp-tag.sv{background:#064e3b;color:#6ee7b7}.bp-tag.lk{background:#1e3a8a;color:#bfdbfe}
+.bp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
+.bp-WIN{background:#064e3b;color:#6ee7b7}.bp-LOSS{background:#7f1d1d;color:#fecaca}.bp-PUSH,.bp-PENDING{background:#334155;color:#e2e8f0}
+.bp-pos{color:#34d399}.bp-neg{color:#f87171}
+.bp-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
+.bp-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px}
+.bp-h{font-size:.92rem;font-weight:800;color:#fbbf24;margin:14px 0 8px}
+.bp-rt{width:100%;border-collapse:collapse;font-size:.78rem;margin-bottom:10px}
+.bp-rt th,.bp-rt td{padding:6px 7px;border-bottom:1px solid #1f2a44;text-align:left}
+.bp-rt th{color:#818cf8;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
+.bp-rt td.r,.bp-rt th.r{text-align:right;white-space:nowrap}
+@media (max-width:600px){.bp-rt .hm{display:none}}
 @media (max-width:600px){#bpOv{padding:8px 4px}.bp-body{padding:10px}.bp-legs .bk{display:none}}
 </style>
 <div id="bpOv" role="dialog" aria-modal="true" aria-labelledby="bpTitle" onclick="if(event.target===this)closeBankProtocol()">
   <div id="bpPanel">
-    <div class="bp-bar"><span class="bp-title" id="bpTitle">&#127974; Building Bank Protocol</span><span><button type="button" class="bp-btn" onclick="bpLoad()">Refresh</button> <button type="button" class="bp-btn" onclick="closeBankProtocol()" aria-label="Close">&#10005; Close</button></span></div>
+    <div class="bp-bar"><span class="bp-title" id="bpTitle">&#127974; Building Bank Protocol</span><span><button type="button" class="bp-btn" onclick="bpRefresh()">Refresh</button> <button type="button" class="bp-btn" onclick="closeBankProtocol()" aria-label="Close">&#10005; Close</button></span></div>
+    <div class="bp-tabs" role="tablist" aria-label="View">
+      <button type="button" class="bp-tab on" id="bpTabToday" role="tab" onclick="bpTab('today')">Tonight's Bets</button>
+      <button type="button" class="bp-tab" id="bpTabRec" role="tab" onclick="bpTab('record')">Bank Protocol Record</button>
+    </div>
     <div class="bp-body">
-      <p class="bp-note">Tonight's bets from the Consistent-Category Bank Plan: only the core categories and ticket sizes in the report, built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below. Display only, not tracked.</p>
+      <div id="bpToday">
+      <p class="bp-note">Tonight's bets from the Consistent-Category Bank Plan: only the core categories and ticket sizes in the report, built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below. Every ticket you can bet is saved before its games start (locked once one starts) and graded in the Bank Protocol Record.</p>
       <div class="bp-ctl">
         <label>Monday's bank ($)<input type="number" id="bpMon" min="0" step="1" oninput="bpSave()"></label>
         <label>Current bank ($)<input type="number" id="bpCur" min="0" step="1" oninput="bpSave()"></label>
@@ -23043,6 +23233,12 @@ _BP_UI = r"""
         </ul>
         <div id="bpMiles"></div>
       </details>
+      </div>
+      <div id="bpRec" style="display:none">
+        <p class="bp-note">Every saved Bank Protocol ticket (core list only), graded from the same plays' results in their own categories. A ticket wins only if every leg wins; a pushed or void leg drops out; pending tickets do not count. Tracks from the first run after this update; the bank cap and your own stakes are not applied here.</p>
+        <div class="bp-ctl"><label>Stake per ticket ($)<input type="number" id="bpRecStake" min="1" step="1" oninput="bpRecSave()"></label></div>
+        <div id="bpRecOut"><div class="bp-empty">Loading...</div></div>
+      </div>
     </div>
   </div>
 </div>
@@ -23125,6 +23321,7 @@ function render(){
       var win=t.dec?x.stake*(t.dec-1):0;
       h+='<div class="bp-tk'+(on?'':' off')+'"><div class="bp-cat"><span class="bp-cat-n">'+esc(t.board)+' <small>'+where+'</small></span>'+(on?'<span class="bp-stake">Bet '+money(x.stake)+'</span>':'')+'</div>'+
         '<div class="bp-hist">Report: '+esc(hs.bets)+' '+(L===1?'bets':'tickets')+' &middot; '+esc(Math.round((hs.win||0)*100))+'% won &middot; ROI '+((hs.roi||0)>=0?'+':'')+esc(((hs.roi||0)*100).toFixed(1))+'%</div>';
+      if(t.locked)h+='<span class="bp-tag lk">SAVED &middot; LOCKED</span> ';else if(t.saved)h+='<span class="bp-tag sv">SAVED TO RECORD</span> ';
       if(t.legs.length)h+=legsTable(t.legs);
       if(on)h+='<div class="bp-tot">'+(L>1?'<span>Parlay odds <b>'+esc(odds(t.parlay_odds))+'</b></span>':'')+'<span>Stake <b>'+money(x.stake)+'</b></span><span>To win <b>'+money(win)+'</b></span><span>Returns <b>'+money(x.stake+win)+'</b></span></div>';
       else h+='<span class="bp-tag '+(x.state==='cap'?'cap':x.state==='started'?'st':'skip')+'">'+(x.state==='cap'?'DROPPED':x.state==='started'?'STARTED':'SKIP')+'</span> <span class="bp-hist">'+x.why+'</span>';
@@ -23134,6 +23331,73 @@ function render(){
   });
   out.innerHTML=h;
 }
+
+var REC=null,RBUSY=false,TAB='today';
+function rstake(){var v=parseFloat((document.getElementById('bpRecStake')||{}).value);return isFinite(v)&&v>0?v:100;}
+function tnet(t,s){return t.result==='WIN'?s*((t.dec||1)-1):t.result==='LOSS'?-s:0;}
+function pctc(v){return v==null?'-':((v>0?'+':'')+v.toFixed(1)+'%');}
+function ccls(v){return Number(v)>=0?'bp-pos':'bp-neg';}
+function agg(list,s){var a={w:0,l:0,p:0,pe:0,net:0};list.forEach(function(t){if(t.result==='WIN')a.w++;else if(t.result==='LOSS')a.l++;else if(t.result==='PUSH')a.p++;else a.pe++;a.net+=tnet(t,s);});a.n=a.w+a.l;a.roi=a.n?a.net/(s*a.n)*100:null;a.wp=a.n?a.w/a.n*100:null;return a;}
+function rlegs(legs){
+  return '<table class="bp-legs">'+legs.map(function(l){
+    return '<tr><td><div class="nm">'+esc(l.name)+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+'</div></td>'+
+      '<td>'+esc(l.market)+' <b>'+esc(String(l.side||'').charAt(0))+' '+esc(l.line)+'</b></td>'+
+      '<td class="r">'+esc(odds(l.odds))+'<div class="sub bk">'+esc(l.book||'')+'</div></td>'+
+      '<td class="r"><span class="bp-res bp-'+esc(l.result)+'">'+esc(l.result)+'</span>'+(l.actual!=null?'<div class="sub">actual '+esc(l.actual)+'</div>':'')+'</td></tr>';
+  }).join('')+'</table>';
+}
+function catLabel(t){return esc(t.board)+' <small>'+esc(t.section)+(SPORT==='NFL'?' &middot; '+esc(t.group):'')+(t.system?' &middot; System '+esc(t.system):'')+' &middot; '+esc(t.side)+'</small>';}
+function renderRec(){
+  var out=document.getElementById('bpRecOut');if(!out||!REC)return;
+  var s=rstake(),all=[];(REC.days||[]).forEach(function(d){d.tickets.forEach(function(t){all.push(t);});});
+  var h='';
+  if(!all.length){out.innerHTML='<div class="bp-empty">No Bank Protocol tickets saved yet. Tickets are saved before their games start, from the first run after this update.</div>';return;}
+  var A=agg(all,s);
+  h+='<div class="bp-sum">'+
+    '<div class="bp-kpi"><span>Record</span><b>'+A.w+'-'+A.l+'</b></div>'+
+    '<div class="bp-kpi"><span>Win %</span><b>'+(A.wp==null?'-':A.wp.toFixed(1)+'%')+'</b></div>'+
+    '<div class="bp-kpi"><span>Pushes</span><b>'+A.p+'</b></div>'+
+    '<div class="bp-kpi"><span>Pending</span><b>'+A.pe+'</b></div>'+
+    '<div class="bp-kpi"><span>Staked</span><b>'+money(s*A.n)+'</b></div>'+
+    '<div class="bp-kpi"><span>Net</span><b class="'+ccls(A.net)+'">'+money(A.net)+'</b></div>'+
+    '<div class="bp-kpi"><span>ROI</span><b class="'+(A.roi==null?'':ccls(A.roi))+'">'+pctc(A.roi)+'</b></div></div>';
+  h+='<div class="bp-h">By ticket size</div><table class="bp-rt"><thead><tr><th>Size</th><th class="r">W-L</th><th class="r">Win %</th><th class="r hm">Push</th><th class="r hm">Pending</th><th class="r">Net</th><th class="r">ROI</th></tr></thead><tbody>';
+  [1,2,3,4,5].forEach(function(L){var r=all.filter(function(t){return t.legs_n===L;});if(!r.length)return;var a=agg(r,s);
+    h+='<tr><td>'+LEGN[L]+'</td><td class="r">'+a.w+'-'+a.l+'</td><td class="r">'+(a.wp==null?'-':a.wp.toFixed(1)+'%')+'</td><td class="r hm">'+a.p+'</td><td class="r hm">'+a.pe+'</td><td class="r '+ccls(a.net)+'">'+money(a.net)+'</td><td class="r '+(a.roi==null?'':ccls(a.roi))+'">'+pctc(a.roi)+'</td></tr>';});
+  h+='</tbody></table>';
+  var cats={},order=[];
+  all.forEach(function(t){var k=[t.group,t.section,t.board,t.side,t.system,t.legs_n].join('|');if(!cats[k]){cats[k]={t:t,list:[]};order.push(k);}cats[k].list.push(t);});
+  var rows=order.map(function(k){var c=cats[k];return {t:c.t,a:agg(c.list,s)};});
+  rows.sort(function(x,y){var xn=x.a.n?1:0,yn=y.a.n?1:0;if(xn!==yn)return yn-xn;return (y.a.wp||0)-(x.a.wp||0)||y.a.net-x.a.net;});
+  h+='<div class="bp-h">By category (highest win % first)</div><table class="bp-rt"><thead><tr><th>Category</th><th>Size</th><th class="r">W-L</th><th class="r">Win %</th><th class="r hm">Pending</th><th class="r">Net</th><th class="r">ROI</th></tr></thead><tbody>';
+  rows.forEach(function(r){var a=r.a;h+='<tr><td>'+catLabel(r.t)+'</td><td>'+(r.t.legs_n===1?'Single':r.t.legs_n+'-leg')+'</td><td class="r">'+a.w+'-'+a.l+'</td><td class="r">'+(a.wp==null?'-':a.wp.toFixed(1)+'%')+'</td><td class="r hm">'+a.pe+'</td><td class="r '+ccls(a.net)+'">'+money(a.net)+'</td><td class="r '+(a.roi==null?'':ccls(a.roi))+'">'+pctc(a.roi)+'</td></tr>';});
+  h+='</tbody></table><div class="bp-h">Day by day</div>';
+  (REC.days||[]).forEach(function(d){
+    var a=agg(d.tickets,s);
+    h+='<details class="bp-day"><summary><span>'+esc(d.date)+'</span><span>'+a.w+'-'+a.l+(a.pe?' &middot; '+a.pe+' pending':'')+' &middot; <span class="'+ccls(a.net)+'">'+money(a.net)+'</span></span></summary>';
+    d.tickets.forEach(function(t){var n=tnet(t,s);
+      h+='<div class="bp-tk"><div class="bp-cat"><span class="bp-cat-n">'+(t.legs_n===1?'Single':t.legs_n+'-Leg')+' &middot; '+catLabel(t)+'</span><span><span class="bp-res bp-'+esc(t.result)+'">'+esc(t.result)+'</span> '+(t.result==='WIN'||t.result==='LOSS'?'<span class="'+ccls(n)+'">'+money(n)+'</span>':'')+'</span></div>'+
+        rlegs(t.legs||[])+(t.legs_n>1?'<div class="bp-tot"><span>Parlay odds <b>'+esc(odds(t.parlay_odds))+'</b></span></div>':'')+'</div>';});
+    h+='</details>';
+  });
+  out.innerHTML=h;
+}
+window.bpRecSave=function(){localStorage.setItem(KEY+'recstake',String(rstake()));renderRec();};
+window.bpRecLoad=function(){
+  var out=document.getElementById('bpRecOut');if(!out||RBUSY)return;RBUSY=true;
+  out.innerHTML='<div class="bp-empty">Grading saved tickets... (first load reads every saved record, so it can take a minute)</div>';
+  fetch('/api/bank-protocol/record',{credentials:'include',cache:'no-store'})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(j){REC=j;try{renderRec();}catch(e){console.error(e);out.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}})
+    .catch(function(e){out.innerHTML='<div class="bp-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="bp-btn" onclick="bpRecLoad()">Retry</button></div>';})
+    .then(function(){RBUSY=false;});
+};
+window.bpTab=function(tab){TAB=tab;
+  document.getElementById('bpTabToday').classList.toggle('on',tab==='today');document.getElementById('bpTabRec').classList.toggle('on',tab==='record');
+  document.getElementById('bpToday').style.display=tab==='today'?'':'none';document.getElementById('bpRec').style.display=tab==='record'?'':'none';
+  if(tab==='record'){var st=document.getElementById('bpRecStake');if(st&&!st.value)st.value=localStorage.getItem(KEY+'recstake')||'100';bpRecLoad();}else bpLoad();
+};
+window.bpRefresh=function(){if(TAB==='record')bpRecLoad();else bpLoad();};
 window.bpLoad=function(){
   var out=document.getElementById('bpOut');if(!out||BUSY)return;BUSY=true;
   out.innerHTML='<div class="bp-empty">Loading tonight\'s core plays...</div>';
@@ -23143,7 +23407,7 @@ window.bpLoad=function(){
     .catch(function(e){out.innerHTML='<div class="bp-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="bp-btn" onclick="bpLoad()">Retry</button></div>';})
     .then(function(){BUSY=false;});
 };
-window.openBankProtocol=function(){var ov=document.getElementById('bpOv');if(!ov)return;restore();ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';render();bpLoad();};
+window.openBankProtocol=function(){var ov=document.getElementById('bpOv');if(!ov)return;restore();ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';render();bpTab(TAB);};
 window.closeBankProtocol=function(){var ov=document.getElementById('bpOv');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeBankProtocol();});
 })();
