@@ -22454,6 +22454,12 @@ def _t3_history(force: bool = False, month: str = "") -> dict:
         ent = {"ts": _t3_time.time(), "as_of": today, "month": month,
                "months": months, "ranked": ranked, "ranked_full": ranked_full,
                "results": results}
+        if not month:
+            try:
+                ent["bank_core"] = _bp_core_from(boards)
+            except Exception as exc:
+                print(f"[bank-protocol] category list failed: {exc!r}")
+                ent["bank_core_error"] = "The Bank Protocol category list could not be built. Please retry."
         # Bound the month cache on the low-memory sport hosts; keep All Time.
         monthly = [k for k in _T3_CACHE if k.startswith("hist:")]
         if len(monthly) >= 4 and key not in _T3_CACHE:
@@ -23207,34 +23213,116 @@ HTML = HTML.replace("</body>", _T3_UI + "</body>", 1)
 # is saved pregame and graded in its own Bank Protocol Record (separate from
 # every other record; it never changes picks, boards or rankings).
 _BP_SPORT = "NHL"
-_BP_CORE = [
-    # Positive ROI in both halves of the season, singles to 5-leg
-    ('NHL', 'Main Top 10', 'Goalie Saves Under', 'Unders', 'A', 1, 48, 0.688, 0.275),
-    ('NHL', 'Edge Coach', 'Hot Shots OVER · Top 10', 'Overs', 'A', 1, 55, 0.655, 0.095),
-    ('NHL', 'Main Top 10', 'Shots on Goal Under', 'Unders', 'C', 1, 47, 0.66, 0.071),
-    ('NHL', 'Main Top 10', 'Points Over', 'Overs', 'A', 1, 63, 0.635, 0.067),
-    ('NHL', 'Edge Coach', 'Cold Saves UNDER · Top 10', 'Unders', 'A', 1, 26, 0.615, 0.128),
-    ('NHL', 'Hot / Cold', 'Double Cold Shots', 'Unders', 'C', 1, 54, 0.722, 0.186),
-    ('NHL', 'Edge Coach', 'Points OVER · Top 10', 'Overs', 'A', 1, 55, 0.655, 0.104),
-    ('NHL', 'Hot / Cold', 'Hot Saves', 'Overs', 'B', 1, 26, 0.615, 0.151),
-    ('NHL', 'Edge Coach', 'Shots Funnel UNDER · Top 10', 'Unders', 'A', 2, 21, 0.429, 0.288),
-    ('NHL', 'Hot / Cold', 'Double Cold Shots', 'Unders', 'A', 2, 43, 0.535, 0.5),
-    ('NHL', 'Edge Coach', 'Points OVER · Top 10', 'Overs', 'A', 2, 50, 0.44, 0.184),
-    ('NHL', 'Special boards', 'Shots Funnel Over', 'Overs', 'A', 2, 18, 0.389, 0.119),
-    ('NHL', 'Hot / Cold', 'Hot PP Points', 'Overs', 'A', 2, 23, 0.261, 1.11),
-    ('NHL', 'Edge Coach', 'Safest Bets Top 10', 'Overs', 'A', 2, 25, 0.52, 0.154),
-    ('NHL', 'Edge Coach', 'Best Alt-Line Edge Top 10', 'Unders', 'A', 3, 51, 0.471, 0.104),
-    ('NHL', 'Edge Coach', 'Safest Bets Top 10', 'Overs', 'A', 3, 17, 0.412, 0.45),
-    ('NHL', 'Edge Coach', 'Assists OVER · Top 10', 'Overs', 'A', 3, 43, 0.163, 0.585),
-    ('NHL', 'Edge Coach', 'Shots on Goal OVER · Top 10', 'Overs', 'A', 3, 28, 0.286, 0.464),
-    ('NHL', 'Main Top 10', 'Points Over', 'Overs', 'D', 3, 63, 0.27, 0.217),
-    ('NHL', 'Hot / Cold', 'Hot Points', 'Overs', 'B', 4, 48, 0.167, 0.383),
-    ('NHL', 'Hot / Cold', 'Cold PP Points', 'Unders', 'C', 4, 40, 0.575, 0.21),
-    ('NHL', 'Hot / Cold', 'Double Cold PP Points', 'Unders', 'D', 4, 39, 0.538, 0.188),
-    ('NHL', 'Hot / Cold', 'Cold PP Points', 'Unders', 'B', 5, 40, 0.55, 0.395),
-    ('NHL', 'Hot / Cold', 'Hot Points', 'Overs', 'B', 5, 47, 0.149, 1.042),
-    ('NHL', 'Special boards', 'Top 30 PPG vs Team (Points (1+) Over)', 'Overs', '', 5, 26, 0.346, 0.449),
-]
+# The core list is rebuilt every day from every settled app record up to today,
+# using the Consistent-Category Bank Plan rule: positive ROI, profit in both
+# halves of the season, minimum sample, ranked by share of winning weeks then
+# ROI, one per identical result stream / board, near-copies skipped.
+_BP_MIN = {1: 20, 2: 15, 3: 15, 4: 15, 5: 15}
+_BP_CAP = {1: 10, 2: 6, 3: 5, 4: 5, 5: 3}
+_BP_MINROI = {1: 0.05, 2: 0.10, 3: 0.10, 4: 0.10, 5: 0.10}
+_BP_ONLY_GROUP = None
+_BP_NEARCOPY = True
+
+
+def _bp_core_from(boards: dict) -> dict:
+    """[(group, section, board, side, system, legs, bets, win, roi)] in plan order.
+    Single = the category's first priced play; N-leg = its #1..#N plays, all
+    priced (-1000 or longer) and graded. Pushes drop out."""
+    from datetime import date as _bpd
+    found, through = [], ""
+    for k, days in boards.items():
+        per = {n: [] for n in range(1, 6)}
+        for d in sorted(days):
+            top = _t3_top(days[d])
+            if any(p.get("result") for p in top) and d > through:
+                through = d
+            pr = [p for p in top if _t3_odds(p.get("odds")) is not None][:1]
+            if pr and pr[0].get("result") in _T3_RESULTS:
+                o = _t3_odds(pr[0]["odds"])
+                per[1].append((d, pr[0]["result"], round(_t3_dec(o), 4),
+                               ((_t3_name(pr[0].get("name")), pr[0]["result"], o),)))
+            for n in range(2, 6):
+                grp = top[:n]
+                if len(grp) < n:
+                    continue
+                os_ = [_t3_odds(p.get("odds")) for p in grp]
+                if any(o is None for o in os_):
+                    continue
+                rs = [p.get("result") for p in grp]
+                if any(r not in _T3_RESULTS for r in rs):
+                    continue
+                live = [(o, r) for o, r in zip(os_, rs) if r != "PUSH"]
+                if not live:
+                    continue
+                dd = 1.0
+                for o, _r in live:
+                    dd *= _t3_dec(o)
+                rr = "WIN" if all(r == "WIN" for _o, r in live) else "LOSS"
+                per[n].append((d, rr, round(dd, 4),
+                               tuple((_t3_name(p.get("name")), r, o) for p, r, o in zip(grp, rs, os_))))
+        for n, tk in per.items():
+            if tk:
+                found.append((k, n, tuple(tk)))
+    merged = {}
+    for k, n, tk in found:
+        kp = _t3_key_parts(k)
+        merged.setdefault((kp["group"], kp["section"], kp["board"], kp["side"], n, tk), []).append(k)
+    rows = []
+    for (g, sec, board, side, n, tk), keys in merged.items():
+        if _BP_ONLY_GROUP and g != _BP_ONLY_GROUP:
+            continue
+        if _t3_re.search(r"TD Scor|Anytime TD", board):
+            continue
+        dl = [x for x in tk if x[1] != "PUSH"]
+        if not dl:
+            continue
+        nets = [(x[0], round((x[2] - 1) if x[1] == "WIN" else -1.0, 4)) for x in dl]
+        N = len(nets)
+        mid = N // 2
+        h1 = sum(v for _, v in nets[:mid]) / max(mid, 1)
+        h2 = sum(v for _, v in nets[mid:]) / max(N - mid, 1)
+        wk = {}
+        for d, v in nets:
+            w = _bpd.fromisoformat(d).isocalendar()[:2]
+            wk[w] = wk.get(w, 0.0) + v
+        systems = sorted({_t3_key_parts(x)["system"] for x in keys} - {""})
+        sys1 = "A" if "A" in systems else (systems[0] if systems else "")
+        rows.append({"g": g, "sec": sec, "board": board, "side": side, "legs": n, "system": sys1,
+                     "n": N, "win": sum(x[1] == "WIN" for x in dl) / N,
+                     "roi": sum(v for _, v in nets) / N, "h1": h1, "h2": h2,
+                     "weeks": len(wk), "wk_pos": sum(v > 0 for v in wk.values()), "nets": nets})
+    core = []
+    for L in range(1, 6):
+        rr = [r for r in rows if r["legs"] == L and r["roi"] >= _BP_MINROI[L]
+              and r["n"] >= _BP_MIN[L] and r["h1"] > 0 and r["h2"] > 0]
+        rr.sort(key=lambda r: (-r["wk_pos"] / r["weeks"], -r["roi"], r["system"] != "A"))
+        seen, picked, k = set(), [], 0
+        for r in rr:
+            ks = [("s", tuple(r["nets"])), ("b", r["g"], r["sec"], r["board"], r["side"])]
+            if r["sec"] == "Edge Coach sub-categories":
+                ks.append(("m", r["board"].split(": ", 1)[-1], r["side"]))
+            if any(x in seen for x in ks):
+                continue
+            pr = set(r["nets"])
+            if _BP_NEARCOPY and any(len(pr & q) >= 0.8 * min(len(pr), len(q)) for q in picked):
+                continue  # near-copy of a category already chosen (same plays on another board)
+            picked.append(pr)
+            seen.update(ks)
+            core.append((r["g"], r["sec"], r["board"], r["side"], r["system"], L, r["n"],
+                         round(r["win"], 3), round(r["roi"], 3)))
+            k += 1
+            if k >= _BP_CAP[L]:
+                break
+    return {"core": core, "through": through}
+
+
+def _bp_core() -> dict:
+    """Today's core list (rebuilt with the Top 3 ROI history; same cache)."""
+    hist = _t3_history()
+    bc = hist.get("bank_core")
+    if not isinstance(bc, dict):
+        raise RuntimeError(hist.get("bank_core_error") or "The Bank Protocol category list could not be built.")
+    return bc
 _BP_CACHE: dict = {}
 _BP_LOCK = _t3_th.Lock()
 _BP_SNAP_CAT = "__bank_protocol__"
@@ -23271,8 +23359,9 @@ def _bp_build(capture: bool = True) -> dict:
         except Exception as exc:
             print(f"[bank-protocol] saved tickets could not be read: {exc!r}")
     saved_t = {t.get("id"): t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)}
+    bc = _bp_core()
     out, used = [], {}
-    for g, sec, board, side, system, n, bets, win, roi in _BP_CORE:
+    for g, sec, board, side, system, n, bets, win, roi in bc["core"]:
         tid = _bp_tid(g, sec, board, side, system, n)
         key = "\u241f".join((g, sec, board, side, system))
         hist = {"bets": bets, "win": win, "roi": roi}
@@ -23328,6 +23417,18 @@ def _bp_build(capture: bool = True) -> dict:
                     "dup_of": dup, "locked": False, "saved": False,
                     "dec": round(dd, 4) if legs else None,
                     "parlay_odds": _t3_amer(dd) if legs else None})
+    listed = {t["id"] for t in out}
+    for tid, prev in saved_t.items():
+        # A ticket already locked today stays, even if today's list update dropped its category.
+        if tid in listed or not prev.get("legs") or not any(_t3_started(l, now_utc) for l in prev["legs"]):
+            continue
+        t = dict(prev, hist={}, locked=True, saved=True,
+                 note="Saved and locked before today's category list changed.")
+        t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
+        if t.get("legs_n") == 1:
+            used.setdefault(_t3_name(t["legs"][0].get("name")), t.get("board"))
+        out.append(t)
+    out.sort(key=lambda t: t.get("legs_n") or 0)
     if capture and saved is not None:
         keep = []
         for t in out:
@@ -23351,7 +23452,7 @@ def _bp_build(capture: bool = True) -> dict:
             for t in out:
                 if any(k["id"] == t["id"] for k in keep):
                     t["saved"] = True
-    return {"date": today, "sport": _BP_SPORT, "tickets": out}
+    return {"date": today, "sport": _BP_SPORT, "tickets": out, "core_through": bc.get("through") or ""}
 
 
 def _bp_record() -> dict:
@@ -23537,7 +23638,7 @@ _BP_UI = r"""
     </div>
     <div class="bp-body">
       <div id="bpToday">
-      <p class="bp-note">Tonight's bets from every category and ticket size (singles to 5-leg) that was in profit in both halves of the season (app records through Dec 4, 2026), built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below, which now updates itself from settled results. Every ticket you can bet is saved before its games start (locked once one starts) and graded in the Bank Protocol Record.</p>
+      <p class="bp-note">Tonight's bets from every category and ticket size (singles to 5-leg) that is in profit in both halves of the season, re-checked every day against all settled app records up to today, built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below, which now updates itself from settled results. Every ticket you can bet is saved before its games start (locked once one starts) and graded in the Bank Protocol Record.</p>
       <div class="bp-ctl">
         <label>Starting bank ($)<input type="number" id="bpStart" min="1" step="1" oninput="bpSave()"></label>
         <label>Tracking start date<input type="date" id="bpFrom" onchange="bpSave()"></label>
@@ -23714,6 +23815,7 @@ function render(){
   if(tot>cap+1e-9)h+='<div class="bp-warn amb">Tonight is still over the 15% cap after dropping the 4 and 5-leg tickets. Trim the smallest-edge tickets yourself.</div>';
   h+='<div class="bp-sum">'+
     '<div class="bp-kpi"><span>Date</span><b>'+esc(DATA.date)+'</b></div>'+
+    '<div class="bp-kpi"><span>Categories use results through</span><b>'+esc(DATA.core_through||'-')+'</b></div>'+
     '<div class="bp-kpi"><span>Tickets to bet</span><b>'+nBet+'</b></div>'+
     '<div class="bp-kpi"><span>Total stake</span><b>'+money(tot)+'</b></div>'+
     '<div class="bp-kpi"><span>Share of bank</span><b>'+(cur?(tot/cur*100).toFixed(1):'0')+'%</b></div>'+
@@ -23729,7 +23831,7 @@ function render(){
       var where=esc(t.section)+(SPORT==='NFL'?' &middot; '+esc(t.group):'')+(t.system?' &middot; System '+esc(t.system):'')+' &middot; '+esc(t.side);
       var win=t.dec?x.stake*(t.dec-1):0;
       h+='<div class="bp-tk'+(on?'':' off')+'"><div class="bp-cat"><span class="bp-cat-n">'+esc(t.board)+' <small>'+where+'</small></span>'+(on?'<span class="bp-stake">Bet '+money(x.stake)+'</span>':'')+'</div>'+
-        '<div class="bp-hist">Report: '+esc(hs.bets)+' '+(L===1?'bets':'tickets')+' &middot; '+esc(Math.round((hs.win||0)*100))+'% won &middot; ROI '+((hs.roi||0)>=0?'+':'')+esc(((hs.roi||0)*100).toFixed(1))+'%</div>';
+        (hs.bets!=null?'<div class="bp-hist">Record so far: '+esc(hs.bets)+' '+(L===1?'bets':'tickets')+' &middot; '+esc(Math.round((hs.win||0)*100))+'% won &middot; ROI '+((hs.roi||0)>=0?'+':'')+esc(((hs.roi||0)*100).toFixed(1))+'%</div>':'<div class="bp-hist">'+esc(t.note||'')+'</div>');
       if(t.locked)h+='<span class="bp-tag lk">SAVED &middot; LOCKED</span> ';else if(t.saved)h+='<span class="bp-tag sv">SAVED TO RECORD</span> ';
       if(t.legs.length)h+=legsTable(t.legs);
       if(on)h+='<div class="bp-tot">'+(L>1?'<span>Parlay odds <b>'+esc(odds(t.parlay_odds))+'</b></span>':'')+'<span>Stake <b>'+money(x.stake)+'</b></span><span>To win <b>'+money(win)+'</b></span><span>Returns <b>'+money(x.stake+win)+'</b></span></div>';
