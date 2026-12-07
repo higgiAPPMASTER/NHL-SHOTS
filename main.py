@@ -22457,14 +22457,14 @@ def _t3_history(force: bool = False, month: str = "") -> dict:
         if not month:
             try:
                 ent["bank_core"] = _bp_core_from(boards)
-                try:
-                    ent["cp_days"] = _cp_days(boards)
-                except Exception as exc:
-                    print(f"[consensus] record failed: {exc!r}")
-                    ent["cp_error"] = "The Consensus Record could not be built. Please retry."
             except Exception as exc:
                 print(f"[bank-protocol] category list failed: {exc!r}")
                 ent["bank_core_error"] = "The Bank Protocol category list could not be built. Please retry."
+            try:
+                ent["cp_days"] = _cp_days(boards)
+            except Exception as exc:
+                print(f"[consensus] record failed: {exc!r}")
+                ent["cp_error"] = "The Consensus Record could not be built. Please retry."
         # Bound the month cache on the low-memory sport hosts; keep All Time.
         monthly = [k for k in _T3_CACHE if k.startswith("hist:")]
         if len(monthly) >= 4 and key not in _T3_CACHE:
@@ -23223,7 +23223,7 @@ _BP_SPORT = "NHL"
 # halves of the season, minimum sample, ranked by share of winning weeks then
 # ROI, one per identical result stream / board, near-copies skipped.
 _BP_MIN = {1: 20, 2: 15, 3: 15, 4: 15, 5: 15}
-_BP_CAP = {1: 10, 2: 6, 3: 5, 4: 5, 5: 3}
+_BP_LEGCAP = {1: 10, 2: 6, 3: 5, 4: 5, 5: 3}
 _BP_MINROI = {1: 0.05, 2: 0.10, 3: 0.10, 4: 0.10, 5: 0.10}
 _BP_ONLY_GROUP = None
 _BP_NEARCOPY = True
@@ -23316,7 +23316,7 @@ def _bp_core_from(boards: dict) -> dict:
             core.append((r["g"], r["sec"], r["board"], r["side"], r["system"], L, r["n"],
                          round(r["win"], 3), round(r["roi"], 3)))
             k += 1
-            if k >= _BP_CAP[L]:
+            if k >= _BP_LEGCAP[L]:
                 break
     return {"core": core, "through": through}
 
