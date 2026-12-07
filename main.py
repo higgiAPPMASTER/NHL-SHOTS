@@ -1098,8 +1098,10 @@ def _nhl_injury_player(player, team, report):
               "DOUBTFUL": "Doubtful", "REPORTED": "Injury reported"}
     row.update({
         "injuryStatus": status or ("NOT_REPORTED" if report.get("status") == "READY" else "UNKNOWN"),
-        "injuryBlocked": status in ("OUT", "IR"),
-        "injuryWarning": (labels[status] + " — verify lineup" if status in labels else ""),
+        # User rule: any listed injury status (Out, IR, Doubtful, Questionable,
+        # Day-to-day, suspended/other) removes the player from today's picks.
+        "injuryBlocked": bool(status),
+        "injuryWarning": (labels[status] + " — removed from today's picks" if status in labels else ""),
         "injurySource": report.get("source", "ESPN"),
         "injuryCheckedAt": report.get("checkedAt"),
     })
@@ -1107,7 +1109,7 @@ def _nhl_injury_player(player, team, report):
 
 
 def _nhl_injury_rosters(games, rosters):
-    """Filter only upcoming game candidates; official participants still win."""
+    """Filter only upcoming game candidates (any listed injury status); official participants still win."""
     cached = _NHL_INJURY_CACHE.get(_nhl_record_today()) or {}
     report = cached.get("report") or {}
     if not report or report.get("status") == "NOT_APPLIED":
@@ -11102,7 +11104,7 @@ function _nhlInjuryInfo(p){
 }
 function _nhlInjuryBlocked(p){
   var s=_nhlInjuryInfo(p);
-  return s.injuryBlocked===true||s.injuryStatus==='OUT'||s.injuryStatus==='IR';
+  return s.injuryBlocked===true||['OUT','IR','DOUBTFUL','QUESTIONABLE','DAY_TO_DAY','REPORTED'].indexOf(s.injuryStatus)>=0;
 }
 function _nhlInjuryBadge(p){
   var s=_nhlInjuryInfo(p);
@@ -22846,7 +22848,53 @@ def _t3_history_boards() -> dict:
     return boards
 
 
+
+
+def _nhl_inj_run_sync(factory, timeout=30):
+    """Run an async injury read from sync code (own thread + event loop)."""
+    import asyncio as _aio
+    import concurrent.futures as _cf
+    ex = _cf.ThreadPoolExecutor(max_workers=1)
+    try:
+        return ex.submit(lambda: _aio.run(factory())).result(timeout=timeout)
+    finally:
+        ex.shutdown(wait=False)
+
+
+def _nhl_inj_started(start):
+    """True only when a known start time has passed (unknown = not started)."""
+    from datetime import timezone as _tz
+    if not start:
+        return False
+    try:
+        t = datetime.fromisoformat(str(start).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=_tz.utc)
+        return datetime.now(_tz.utc) >= t
+    except (TypeError, ValueError):
+        return False
+
 def _t3_today_boards(today: str) -> dict:
+    """Saved boards for today, minus players now on the injury report (unstarted games only)."""
+    boards = _t3_today_boards_raw(today)
+    if str(today) != _nhl_record_today():
+        return boards
+    try:
+        report = _nhl_inj_run_sync(lambda: _nhl_injury_report(today))
+    except Exception as exc:
+        print(f"[t3] injury check unavailable for {today}: {exc}")
+        return boards
+    players = (report or {}).get("players") or {}
+    if not players:
+        return boards
+
+    def keep(r):
+        hit = players.get(str(r.get("team") or "").upper() + "|" + _nhl_injury_name(r.get("name")))
+        return not hit or _nhl_inj_started(r.get("start"))
+    return {k: [r for r in (v or []) if keep(r)] for k, v in boards.items()}
+
+
+def _t3_today_boards_raw(today: str) -> dict:
     boards: dict = {}
 
     def _get(cat):
