@@ -22336,24 +22336,128 @@ def _t3_rank(boards: dict, n: int, full: bool = False) -> dict:
     return out
 
 
-def _t3_history(force: bool = False) -> dict:
-    """Ranked categories per size, cached for 20 minutes."""
+def _roi_month(value=""):
+    """A year-qualified calendar month; blank means All Time."""
+    value = str(value or "").strip()
+    if value and not _t3_re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", value):
+        raise ValueError("Choose All Time or a month in YYYY-MM format.")
+    return value
+
+
+def _roi_require_month(value=""):
+    from fastapi import HTTPException as _MonthHTTP
+    try:
+        return _roi_month(value)
+    except ValueError as exc:
+        raise _MonthHTTP(status_code=400, detail=str(exc)) from exc
+
+
+def _roi_month_options(dates=()):
+    # Include saved older seasons and the current sport season, including its
+    # upcoming months. Empty/future months honestly show no qualifying results.
+    today = _t3_today()
+    year, current = int(today[:4]), int(today[5:7])
+    season_year = year if current >= 7 else year - 1
+    first_month = 9 if _T3_APP.startswith("nfl_") else 10
+    start = f"{season_year:04d}-{first_month:02d}"
+    end = f"{season_year+1:04d}-06"
+    valid = {str(d)[:7] for d in dates
+             if _t3_re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", str(d)[:7])}
+    if valid:
+        start, end = min(start, min(valid)), max(end, max(valid))
+    y, m = map(int, start.split("-"))
+    months = []
+    while f"{y:04d}-{m:02d}" <= end:
+        months.append(f"{y:04d}-{m:02d}")
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return months
+
+
+def _roi_filter_boards(boards, month):
+    if not month:
+        return boards
+    return {key: {d: rows for d, rows in days.items() if d.startswith(month + "-")}
+            for key, days in boards.items()
+            if any(d.startswith(month + "-") for d in days)}
+
+
+def _roi_filter_record(data, month=""):
+    month = _roi_month(month)
+    months = _roi_month_options(day["date"] for g in data.get("groups", [])
+                                for day in g.get("days", []))
+    data["month"], data["months"] = month, months
+    if not month:
+        return data
+    for group in data.get("groups", []):
+        group["days"] = [d for d in group.get("days", [])
+                         if d["date"].startswith(month + "-")]
+        sizes = {n: {"legs": n, "parlays": 0, "wins": 0, "losses": 0,
+                     "pushes": 0, "pending": 0, "net": 0.0}
+                 for n in _T3_SIZES}
+        for day in group["days"]:
+            for ticket in day.get("parlays", []):
+                n = ticket.get("legs_n")
+                if n not in sizes:
+                    continue
+                s = sizes[n]
+                result = ticket.get("result")
+                if result == "PENDING":
+                    s["pending"] += 1
+                elif result == "PUSH":
+                    s["pushes"] += 1
+                elif result in ("WIN", "LOSS"):
+                    s["parlays"] += 1
+                    s["wins" if result == "WIN" else "losses"] += 1
+                    s["net"] += ticket.get("net") or 0.0
+        for s in sizes.values():
+            s["net"] = round(s["net"], 2)
+            s["roi"] = (round(s["net"] / (_T3_STAKE * s["parlays"]) * 100, 1)
+                        if s["parlays"] else None)
+        group["sizes"] = list(sizes.values())
+    return data
+
+
+def _roi_results_for_month(full=False, month=""):
+    # Settlement still acts on the original frozen tickets. A month only
+    # filters the returned report, never capture, grading or saved membership.
+    return _roi_filter_record(_t3_get_results(full), month)
+
+
+def _t3_history(force: bool = False, month: str = "") -> dict:
+    month = _roi_month(month)
+    key = "hist" if not month else "hist:" + month
+    today = _t3_today()
     with _T3_LOCK:
-        ent = _T3_CACHE.get("hist")
-        if ent and not force and _t3_time.time() - ent["ts"] < _T3_CACHE_TTL:
+        if force:
+            _T3_CACHE.clear()
+            globals().get("_R30_CACHE", {}).clear()
+        ent = _T3_CACHE.get(key)
+        if (ent and ent.get("as_of") == today
+                and _t3_time.time() - ent["ts"] < _T3_CACHE_TTL):
             return ent
         boards = _t3_history_boards()
+        months = _roi_month_options(d for days in boards.values() for d in days)
+        boards = _roi_filter_boards(boards, month)
         ranked = {n: _t3_rank(boards, n) for n in _T3_SIZES}
         ranked_full = {n: _t3_rank(boards, n, True) for n in _T3_SIZES}
-        # Leg results by (category key, date, play) for grading this record.
         results = {}
         for k, days in boards.items():
             for d, rows in days.items():
                 for p in rows:
                     if p.get("result"):
-                        results.setdefault(k, {}).setdefault(d, {})[_t3_gkey(p)] = (p["result"], p.get("actual"))
-        ent = {"ts": _t3_time.time(), "ranked": ranked, "ranked_full": ranked_full, "results": results}
-        _T3_CACHE["hist"] = ent
+                        results.setdefault(k, {}).setdefault(d, {})[_t3_gkey(p)] = (
+                            p["result"], p.get("actual"))
+        ent = {"ts": _t3_time.time(), "as_of": today, "month": month,
+               "months": months, "ranked": ranked, "ranked_full": ranked_full,
+               "results": results}
+        # Bound the month cache on the low-memory sport hosts; keep All Time.
+        monthly = [k for k in _T3_CACHE if k.startswith("hist:")]
+        if len(monthly) >= 4 and key not in _T3_CACHE:
+            oldest = min(monthly, key=lambda k: _T3_CACHE[k]["ts"])
+            _T3_CACHE.pop(oldest, None)
+        _T3_CACHE[key] = ent
         return ent
 
 
@@ -22440,14 +22544,17 @@ def _t3_snap_read(date_str: str, cat: str = _T3_SNAP_CAT):
     return d if isinstance(d, dict) else {}
 
 
-def _t3_build(capture: bool = True, full: bool = False) -> dict:
+def _t3_build(capture: bool = True, full: bool = False, month: str = "") -> dict:
     """Today's Top 3 ROI parlays per size (Top Picks, or Full Category Tickets
     when full=True; each saved in its own record). Each size's saved parlays
     lock once any of their games starts; until then the latest run replaces them."""
+    month = _roi_month(month)
+    if month:
+        capture = False  # Monthly rankings are an unsaved preview only.
     from datetime import timezone as _tz
     now_utc = datetime.now(_tz.utc)
     today = _t3_today()
-    hist = _t3_history()
+    hist = _t3_history(month=month)
     tb = _t3_today_boards(today)
     cat = _T3F_SNAP_CAT if full else _T3_SNAP_CAT
     saved = _t3_snap_read(today, cat) if capture else {}
@@ -22468,7 +22575,8 @@ def _t3_build(capture: bool = True, full: bool = False) -> dict:
             else:
                 picks = (_t3_select_full if full else _t3_select)(ranked, tb, n, now_utc)
             sizes_out[sk] = picks
-            sz.append({"legs": n, "qualified": len(ranked), "locked": locked, "picks": picks})
+            sz.append({"legs": n, "qualified": len(ranked), "locked": locked,
+                       "picks": picks, "rankings": ranked[:_T3_PER_SIZE]})
         groups.append({"label": g, "sizes": sz})
     if capture and any(sizes_out.values()) and sizes_out != saved_sizes:
         ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": cat, "side": "ALL",
@@ -22477,7 +22585,8 @@ def _t3_build(capture: bool = True, full: bool = False) -> dict:
         label = "Full Category Tickets" if full else "Top 3 ROI parlays"
         print(f"[t3] {'saved' if ok else 'FAILED to save'} {label} for {today}")
     return {"date": today, "stake": _T3_STAKE, "min_parlays": _T3_MIN_PARLAYS,
-            "mode": "full" if full else "top", "groups": groups, "ranked_at": hist["ts"]}
+            "mode": "full" if full else "top", "groups": groups, "ranked_at": hist["ts"],
+            "month": month, "months": hist["months"], "preview": bool(month)}
 
 
 _T3_CAPTURE = {"last": 0.0, "running": False}
@@ -22509,7 +22618,7 @@ def _t3_capture_bg():
     _t3_th.Thread(target=_go, daemon=True).start()
 
 
-def _t3_record(full: bool = False) -> dict:
+def _t3_record(full: bool = False, month: str = "") -> dict:
     """Saved Top 3 ROI parlays (or Full Category Tickets) graded from the same
     plays' own category results."""
     hist = _t3_history()
@@ -22582,7 +22691,8 @@ def _t3_record(full: bool = False) -> dict:
             st["roi"] = round(st["net"] / (_T3_STAKE * st["parlays"]) * 100, 1) if st["parlays"] else None
             sz.append(st)
         out.append({"label": g, "sizes": sz, "days": groups[g]["days"]})
-    return {"stake": _T3_STAKE, "mode": "full" if full else "top", "groups": out}
+    return _roi_filter_record({"stake": _T3_STAKE,
+                               "mode": "full" if full else "top", "groups": out}, month)
 
 
 _T3_RESULTS_LOCK = _t3_th.Lock()
@@ -22621,48 +22731,39 @@ def _t3_get_results(full: bool = False) -> dict:
 def _t3_api_routes(app_obj, prefix: str = "/api/top3-roi"):
     from fastapi.responses import JSONResponse as _JR
 
-    @app_obj.post(prefix + "/results")
-    async def t3_get_results(full: bool = False):
+    async def reply(work, *args):
         try:
-            return _JR(await asyncio.to_thread(_t3_get_results, full),
+            return _JR(await asyncio.to_thread(work, *args),
                        headers={"Cache-Control": "no-store"})
         except Exception as exc:
-            print(f"[t3] Get Results failed: {exc!r}")
-            return _JR({"detail": "Results could not be refreshed. Saved tickets are unchanged. Retry Get Results."},
+            print(f"[t3] ROI request failed: {exc!r}")
+            return _JR({"detail": "ROI results are unavailable right now. Saved tickets are unchanged. Please retry."},
                        status_code=503)
+
+    @app_obj.post(prefix + "/results")
+    async def t3_get_results(full: bool = False, month: str = ""):
+        month = _roi_require_month(month)
+        return await reply(_roi_results_for_month, full, month)
 
     @app_obj.get(prefix)
-    async def t3_today_plays():
-        try:
-            return _JR(await asyncio.to_thread(_t3_build, True))
-        except Exception as exc:
-            print(f"[t3] build failed: {exc!r}")
-            return _JR({"detail": "Top 3 ROI plays are unavailable right now. Please retry."}, status_code=503)
+    async def t3_today_plays(month: str = ""):
+        month = _roi_require_month(month)
+        return await reply(_t3_build, True, False, month)
 
     @app_obj.get(prefix + "/record")
-    async def t3_record():
-        try:
-            return _JR(await asyncio.to_thread(_t3_record))
-        except Exception as exc:
-            print(f"[t3] record failed: {exc!r}")
-            return _JR({"detail": "Top 3 ROI record is unavailable right now. Please retry."}, status_code=503)
+    async def t3_record(month: str = ""):
+        month = _roi_require_month(month)
+        return await reply(_t3_record, False, month)
 
     @app_obj.get(prefix + "/full")
-    async def t3_full_today():
-        try:
-            return _JR(await asyncio.to_thread(_t3_build, True, True))
-        except Exception as exc:
-            print(f"[t3] Full Category Tickets build failed: {exc!r}")
-            return _JR({"detail": "Full Category Tickets are unavailable right now. Please retry."}, status_code=503)
+    async def t3_full_today(month: str = ""):
+        month = _roi_require_month(month)
+        return await reply(_t3_build, True, True, month)
 
     @app_obj.get(prefix + "/full/record")
-    async def t3_full_record():
-        try:
-            return _JR(await asyncio.to_thread(_t3_record, True))
-        except Exception as exc:
-            print(f"[t3] Full Category Tickets record failed: {exc!r}")
-            return _JR({"detail": "Full Category Tickets record is unavailable right now. Please retry."},
-                       status_code=503)
+    async def t3_full_record(month: str = ""):
+        month = _roi_require_month(month)
+        return await reply(_t3_record, True, month)
 
 
 _T3_APP = "nhl_top3_roi"
@@ -22829,18 +22930,38 @@ _T3_UI = r"""
       <button type="button" class="t3-tab on" id="t3TabToday" role="tab" onclick="t3Show('today')">Today's Parlays</button>
       <button type="button" class="t3-tab" id="t3TabRec" role="tab" onclick="t3Show('record')">Top Picks Record</button>
     </div>
+    <div class="t3-tabs" id="t3Months" aria-label="ROI month"></div>
     <div class="t3-tabs"><label>Amount per ticket ($) <input id="t3Stake" data-sport="nhl" type="number" min="0.01" step="0.01" value="500" inputmode="decimal" oninput="t3StakeChange()" style="width:110px;background:#111827;color:#fff;border:1px solid #475569;border-radius:6px;padding:7px"></label></div>
     <div class="t3-body" id="t3Body"></div>
   </div>
 </div>
 <script>
 (function(){
-var T3={tab:'today',mode:'top',busy:false};
+var T3={tab:'today',mode:'top',month:'',busy:false};
+function monthName(value){
+  if(!value)return 'All Time';
+  var parts=value.split('-'),names=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return names[Number(parts[1])-1]+' '+parts[0];
+}
+function monthButtons(id,months,selected,select){
+  var node=document.getElementById(id);if(!node)return;
+  node.innerHTML='';
+  [''].concat(months||[]).forEach(function(value){
+    var b=document.createElement('button');b.type='button';
+    b.className=id==='t3Months'?'t3-tab':'';
+    b.classList.toggle('on',value===selected);
+    b.textContent=monthName(value);b.setAttribute('aria-pressed',String(value===selected));
+    b.onclick=function(){select(value);};node.appendChild(b);
+  });
+}
+
+function t3SyncMonths(d){monthButtons('t3Months',d.months,T3.month,t3Month);}
+window.t3Month=function(month){if(RESULTS_BUSY)return;T3.month=month;T3_LAST=null;document.getElementById('t3TabToday').textContent=month?'Monthly Rankings':"Today's Parlays";t3Show(T3.tab);};
 var T3_LAST=null,T3_STAKE_KEY='mpa_t3_stake_'+document.getElementById('t3Stake').getAttribute('data-sport');
 try{var storedStake=Number(localStorage.getItem(T3_STAKE_KEY));if(isFinite(storedStake)&&storedStake>=0.01)document.getElementById('t3Stake').value=storedStake;}catch(e){}
 function t3Stake(){var v=Number(document.getElementById('t3Stake').value);return isFinite(v)&&v>=0.01?v:500;}
 function t3ScaledView(d,tab){
-  T3_LAST={data:d,tab:tab,mode:T3.mode};
+  T3_LAST={data:d,tab:tab,mode:T3.mode,month:T3.month};
   var ratio=t3Stake()/Number(d.stake||500);
   function scale(v,k){
     if(v==null)return v;
@@ -22867,7 +22988,7 @@ window.t3StakeChange=function(){
   var input=document.getElementById('t3Stake');
   if(!input.value||!input.checkValidity())return;
   try{localStorage.setItem(T3_STAKE_KEY,String(t3Stake()));}catch(e){}
-  if(!T3_LAST||T3_LAST.tab!==T3.tab||T3_LAST.mode!==T3.mode||RESULTS_BUSY)return;
+  if(!T3_LAST||T3_LAST.tab!==T3.tab||T3_LAST.mode!==T3.mode||T3_LAST.month!==T3.month||RESULTS_BUSY)return;
   var raw=T3_LAST.data;
   var notes=((raw.grading||{}).warnings||[]).map(function(n){return '<p class="t3-note">'+esc(n)+'</p>';}).join('');
   document.getElementById('t3Body').innerHTML=notes+(T3.tab==='today'?renderToday(raw):renderRecord(raw));
@@ -22910,8 +23031,32 @@ function renderFullToday(d){
   });
   return h;
 }
+function renderMonthlyToday(d){
+  var h='<p class="t3-note"><b>'+esc(monthName(d.month))+' category rankings.</b> ROI, W–L and qualification use only games dated in this month, with the unchanged '+esc(d.min_parlays)+'-ticket minimum. Today’s eligible tickets below are a <b>preview only</b>: selecting a month never replaces the official All Time tickets or rewrites saved records.</p>';
+  (d.groups||[]).forEach(function(g){
+    if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
+    (g.sizes||[]).forEach(function(sz){
+      h+='<div class="t3-size"><div class="t3-size-h"><b>'+sz.legs+'-Leg · '+esc(monthName(d.month))+'</b><span>'+sz.qualified+' qualified categories</span></div>';
+      if(!(sz.rankings||[]).length)h+='<div class="t3-empty">No category has '+esc(d.min_parlays)+'+ decided '+sz.legs+'-leg tickets in this month.</div>';
+      (sz.rankings||[]).forEach(function(c,i){
+        h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">#'+(i+1)+' '+catName(c)+'</span><span class="t3-roi '+cls(c.roi)+'">ROI '+pct(c.roi)+'</span></div><div class="t3-hist">'+c.wins+'–'+c.losses+' · '+c.parlays+' decided tickets · net '+money(c.net)+' · '+esc(c.first)+' to '+esc(c.last)+'</div></div>';
+      });
+      if((sz.picks||[]).length){
+        h+='<details class="t3-par"><summary style="cursor:pointer">Today’s eligible '+(d.mode==='full'?'Full Category tickets':'Top Picks')+' — unsaved preview</summary>';
+        sz.picks.forEach(function(p){
+          h+='<div class="t3-tk"><div class="t3-cat-n">'+catName(p)+(p.pos?' · '+esc(p.pos):'')+'</div>'+legsTable(p.legs||[],false)+'<div class="t3-tot"><span>Odds <b>'+esc(odds(p.parlay_odds))+'</b></span><span>Potential profit <b>'+money(p.payout)+'</b> on '+money(d.stake)+'</span></div></div>';
+        });h+='</details>';
+      }
+      h+='</div>';
+    });
+  });
+  return h;
+}
+
 function renderToday(d){
+  t3SyncMonths(d);
   d=t3ScaledView(d,'today');
+  if(d.month)return renderMonthlyToday(d);
   if(d.mode==='full')return renderFullToday(d);
   var h='<p class="t3-note">For each parlay size, the 3 categories with the best ROI from this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player, $'+esc(d.stake)+' per parlay; Overs and Unders never mixed; only categories with '+esc(d.min_parlays)+'+ parlays qualify). Today\'s parlay = each category\'s top priced plays that have not started. No play repeats inside the same size. Saved pregame and frozen once a game starts.</p>';
   (d.groups||[]).forEach(function(g){
@@ -22931,10 +23076,12 @@ function renderToday(d){
   return h;
 }
 function renderRecord(d){
+  t3SyncMonths(d);
   d=t3ScaledView(d,'record');
   var full=d.mode==='full';
   var h=full?'<p class="t3-note">Every saved Full Category Ticket, graded from the same plays\' results in their own categories. $'+esc(d.stake)+' per ticket. Pushed legs drop out of the ticket; pending tickets do not count. Separate from the Top Picks record.</p>'
     :'<p class="t3-note">Every saved Top 3 ROI parlay, graded from the same plays\' results in their own categories. $'+esc(d.stake)+' per parlay. Pushed legs drop out of the parlay; pending parlays do not count.</p>';
+  h='<p class="t3-note"><b>Record period: '+esc(monthName(d.month))+'</b></p>'+h;
   var allSizes=[];(d.groups||[]).forEach(function(g){allSizes=allSizes.concat(g.sizes||[]);});
   h+='<p class="t3-note">Total Bet includes all saved tickets, including pending bets. Total Return includes settled payouts and push refunds. Pending bets are not losses. Net Profit/Loss and ROI use decided results only. Amount changes are display-only and saved in this browser.</p>';
   h+=t3TotalBar(t3Totals(allSizes,d.stake),(d.groups||[]).length>1?'All displayed models combined':'Record totals');
@@ -22965,12 +23112,12 @@ window.t3GetResults=function(){
   T3.tab='record';
   document.getElementById('t3TabToday').classList.remove('on');
   document.getElementById('t3TabRec').classList.add('on');
-  var mode=T3.mode,requestId=++LOAD_ID,body=document.getElementById('t3Body');
+  var mode=T3.mode,month=T3.month,requestId=++LOAD_ID,body=document.getElementById('t3Body');
   body.innerHTML='<div class="t3-empty">Getting final results for saved tickets... This can take a few minutes. Picks are not being rebuilt.</div>';
-  fetch('/api/top3-roi/results?full='+(mode==='full'?'true':'false'),{method:'POST',credentials:'include',cache:'no-store'})
+  fetch('/api/top3-roi/results?full='+(mode==='full'?'true':'false')+'&month='+encodeURIComponent(month),{method:'POST',credentials:'include',cache:'no-store'})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});})
     .then(function(j){
-      if(requestId!==LOAD_ID)return;
+      if(requestId!==LOAD_ID||T3.month!==month||T3.mode!==mode)return;
       var pending=0;
       (j.groups||[]).forEach(function(g){(g.sizes||[]).forEach(function(s){pending+=s.pending||0;});});
       var notes=(j.grading||{}).warnings||[];
@@ -22983,15 +23130,15 @@ window.t3GetResults=function(){
 function load(){
   var body=document.getElementById('t3Body');if(!body)return;
   var requestId=++LOAD_ID;
-  var tab=T3.tab,mode=T3.mode,full=mode==='full';
+  var tab=T3.tab,mode=T3.mode,month=T3.month,full=mode==='full';
   body.innerHTML='<div class="t3-empty">Loading '+(tab==='today'?(full?"today's Full Category Tickets":"today's Top 3 ROI parlays"):(full?'the Full Category Tickets record':'the Top 3 ROI record'))+'... (first load reads every saved record, so it can take a minute)</div>';
-  fetch('/api/top3-roi'+(full?'/full':'')+(tab==='today'?'':'/record'),{credentials:'include',cache:'no-store'})
+  fetch('/api/top3-roi'+(full?'/full':'')+(tab==='today'?'':'/record')+'?month='+encodeURIComponent(month),{credentials:'include',cache:'no-store'})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
-    .then(function(j){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode)return;try{body.innerHTML=tab==='today'?renderToday(j):renderRecord(j);}catch(e){console.error(e);body.innerHTML='<div class="t3-empty">Could not display this view: '+esc(e.message)+'</div>';}})
-    .catch(function(e){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode)return;body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="t3Show(\''+tab+'\')">Retry</button></div>';});
+    .then(function(j){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode||T3.month!==month)return;try{body.innerHTML=tab==='today'?renderToday(j):renderRecord(j);}catch(e){console.error(e);body.innerHTML='<div class="t3-empty">Could not display this view: '+esc(e.message)+'</div>';}})
+    .catch(function(e){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode||T3.month!==month)return;body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="t3Show(\''+tab+'\')">Retry</button></div>';});
 }
 window.t3Show=function(tab){T3.tab=tab;document.getElementById('t3TabToday').classList.toggle('on',tab==='today');var rec=document.getElementById('t3TabRec');rec.classList.toggle('on',tab==='record');rec.textContent=T3.mode==='full'?'Full Category Record':'Top Picks Record';load();};
-window.t3Mode=function(mode){T3.mode=mode;document.getElementById('t3ModeTop').classList.toggle('on',mode==='top');document.getElementById('t3ModeFull').classList.toggle('on',mode==='full');t3Show(T3.tab);};
+window.t3Mode=function(mode){if(RESULTS_BUSY)return;T3.mode=mode;document.getElementById('t3ModeTop').classList.toggle('on',mode==='top');document.getElementById('t3ModeFull').classList.toggle('on',mode==='full');t3Show(T3.tab);};
 window.openT3Roi=function(){var ov=document.getElementById('t3Ov');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';t3Show(T3.tab);};
 window.closeT3Roi=function(){var ov=document.getElementById('t3Ov');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeT3Roi();});
@@ -23281,6 +23428,7 @@ _BP_UI = r"""
 .bp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#94a3b8;font-weight:700}
 .bp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
 .bp-ctl .chk{flex-direction:row;align-items:center;gap:6px;color:#e2e8f0}
+.bp-ctl input[type=date]{background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:5px 8px;font-size:.86rem;font-weight:700;color-scheme:dark}
 .bp-sum{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .bp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:120px}
 .bp-kpi span{display:block;font-size:.64rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
@@ -23341,16 +23489,16 @@ _BP_UI = r"""
     </div>
     <div class="bp-body">
       <div id="bpToday">
-      <p class="bp-note">Tonight's bets from every category and ticket size (singles to 5-leg) that was in profit in both halves of the season (app records through Dec 4, 2026), built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below. Every ticket you can bet is saved before its games start (locked once one starts) and graded in the Bank Protocol Record.</p>
+      <p class="bp-note">Tonight's bets from every category and ticket size (singles to 5-leg) that was in profit in both halves of the season (app records through Dec 4, 2026), built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below, which now updates itself from settled results. Every ticket you can bet is saved before its games start (locked once one starts) and graded in the Bank Protocol Record.</p>
       <div class="bp-ctl">
-        <label>Monday's bank ($)<input type="number" id="bpMon" min="0" step="1" oninput="bpSave()"></label>
-        <label>Current bank ($)<input type="number" id="bpCur" min="0" step="1" oninput="bpSave()"></label>
+        <label>Starting bank ($)<input type="number" id="bpStart" min="1" step="1" oninput="bpSave()"></label>
+        <label>Tracking start date<input type="date" id="bpFrom" onchange="bpSave()"></label>
         <label class="chk"><input type="checkbox" id="bpHalf" onchange="bpSave()"> Half stakes (first 2 weeks)</label>
       </div>
       <div id="bpOut"><div class="bp-empty">Loading...</div></div>
       <details class="bp-rules"><summary>Plan rules</summary>
         <ul>
-          <li><b>Stakes</b> are a share of Monday's bank: singles 1%, 2-leg 0.5%, 3, 4 and 5-leg 0.25% (minimum $1). Reset them every Monday.</li>
+          <li><b>Stakes</b> are a share of Monday's bank: singles 1%, 2-leg 0.5%, 3, 4 and 5-leg 0.25% (minimum $1). Monday's bank is set automatically each Monday from your tracked bank.</li>
           <li><b>Half stakes for the first 2 weeks.</b> Go to full stakes only if the core list is in profit on fresh bets after those 2 weeks.</li>
           <li><b>Daily cap: 15% of the bank</b> across every sport you bet that night. If a night goes over, drop the 5-leg, then the 4-leg tickets.</li>
           <li><b>Brakes:</b> down 20% from Monday's bank = half stakes for the rest of the week. Bank under $350 = stop and review before betting again.</li>
@@ -23362,7 +23510,7 @@ _BP_UI = r"""
       </details>
       </div>
       <div id="bpRec" style="display:none">
-        <p class="bp-note">Every saved Bank Protocol ticket (core list only), graded from the same plays' results in their own categories. A ticket wins only if every leg wins; a pushed or void leg drops out; pending tickets do not count. Tracks from the first run after this update; the bank cap and your own stakes are not applied here.</p>
+        <p class="bp-note">Every saved Bank Protocol ticket (core list only), graded from the same plays' results in their own categories. A ticket wins only if every leg wins; a pushed or void leg drops out; pending tickets do not count. Tracks from the first run after this update; the bank cap and your own stakes are not applied here. Your running bank total is on Tonight's Bets.</p>
         <div class="bp-ctl"><label>Stake per ticket ($)<input type="number" id="bpRecStake" min="1" step="1" oninput="bpRecSave()"></label></div>
         <div id="bpRecOut"><div class="bp-empty">Loading...</div></div>
       </div>
@@ -23380,13 +23528,113 @@ function num(id,def){var v=parseFloat((document.getElementById(id)||{}).value);r
 function when(s){if(!s)return '';var d=new Date(String(s));if(isNaN(d))d=new Date(String(s)+'Z');if(isNaN(d))return '';return d.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});}
 function nk(s){return String(s||'').toLowerCase().replace(/[^a-z ]/g,'').trim();}
 function restore(){
-  var m=localStorage.getItem(KEY+'mon'),c=localStorage.getItem(KEY+'cur'),h=localStorage.getItem(KEY+'half');
-  document.getElementById('bpMon').value=m||'500';document.getElementById('bpCur').value=c||m||'500';
+  var s=localStorage.getItem(KEY+'start')||localStorage.getItem(KEY+'mon'),f=localStorage.getItem(KEY+'from'),h=localStorage.getItem(KEY+'half');
+  document.getElementById('bpStart').value=s||'500';document.getElementById('bpFrom').value=f||'';
   document.getElementById('bpHalf').checked=h==null?true:h==='1';
 }
 window.bpSave=function(){
-  localStorage.setItem(KEY+'mon',String(num('bpMon',500)));localStorage.setItem(KEY+'cur',String(num('bpCur',num('bpMon',500))));
+  localStorage.setItem(KEY+'start',String(startBank()));localStorage.setItem(KEY+'from',startDate());
   localStorage.setItem(KEY+'half',document.getElementById('bpHalf').checked?'1':'0');render();
+};
+var BBUSY=false,BERR='';
+function startBank(){return num('bpStart',500);}
+function startDate(){var v=(document.getElementById('bpFrom')||{}).value||'';return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';}
+function halfDays(){try{return JSON.parse(localStorage.getItem(KEY+'halfdays')||'{}')||{};}catch(e){return {};}}
+function saveHalfDay(ds,half){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(ds||'')))return;
+  var hd=halfDays(),v=half?1:0;if(hd[ds]===v)return;hd[ds]=v;
+  try{localStorage.setItem(KEY+'halfdays',JSON.stringify(hd));}catch(e){}
+}
+function mondayOf(ds){
+  var p=String(ds||'').split('-').map(Number);if(p.length!==3||!p[0])return String(ds||'');
+  var d=new Date(Date.UTC(p[0],p[1]-1,p[2]));d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));
+  return d.toISOString().slice(0,10);
+}
+function stakeFor(mon,n,half){var s=Math.max(1,Math.round(mon*(PCT[n]||0.25))/100);if(half)s=Math.max(1,Math.round(s*50)/100);return s;}
+// One set of plan rules for tonight's view and for replaying saved days:
+// stake from Monday's bank, half stakes/brake, one single per player, 15% cap.
+function plan(tickets,mon,cur,half,live){
+  var brake=cur<=mon*0.8,cap=Math.round(cur*0.15*100)/100;
+  var tks=(tickets||[]).map(function(t){return {t:t,stake:stakeFor(mon,t.legs_n,half||brake),state:'',why:''};});
+  var used={};
+  tks.forEach(function(x){
+    var t=x.t,legs=t.legs||[];
+    if(!legs.length){x.state='skip';x.why=t.note||'Skip today.';return;}
+    if(live&&legs.some(function(l){return l.started;})){x.state='started';x.why='A game in this ticket has started, so it is closed for tonight.';return;}
+    if(t.legs_n===1){var k=nk(legs[0].name);if(used[k]){x.state='skip';x.why='Player already bet as a single tonight ('+esc(used[k])+'). Bet a player only once per night as a single.';return;}used[k]=t.board;}
+    x.state='bet';
+  });
+  function total(){return tks.reduce(function(a,x){return a+(x.state==='bet'?x.stake:0);},0);}
+  [5,4].forEach(function(L){
+    for(var i=tks.length-1;i>=0&&total()>cap+1e-9;i--){var x=tks[i];if(x.state==='bet'&&x.t.legs_n===L){x.state='cap';x.why='Dropped to keep tonight under the 15% daily cap.';}}
+  });
+  return {tks:tks,brake:brake,cap:cap,total:total};
+}
+function computeBank(){
+  var start=startBank(),from=startDate(),hd=halfDays(),curHalf=document.getElementById('bpHalf').checked;
+  var days=((REC&&REC.days)||[]).filter(function(d){return d&&d.date&&(!from||d.date>=from);})
+    .slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+  var bank=start,wk='',mon=start,hist=[],pend=0,pendN=0,settled=0;
+  days.forEach(function(d){
+    var m=mondayOf(d.date);if(m!==wk){wk=m;mon=bank;}
+    var half=hd[d.date]!=null?!!hd[d.date]:curHalf;
+    var P=plan(d.tickets,mon,bank,half,false),st=0,pl=0,pe=0,w=0,l=0;
+    P.tks.forEach(function(x){
+      if(x.state!=='bet')return;var t=x.t;st+=x.stake;
+      if(t.result==='WIN'){pl+=x.stake*((t.dec||1)-1);w++;}
+      else if(t.result==='LOSS'){pl-=x.stake;l++;}
+      else if(t.result!=='PUSH'){pe+=x.stake;pendN++;}
+    });
+    pl=Math.round(pl*100)/100;
+    var before=bank;bank=Math.round((bank+pl)*100)/100;pend+=pe;settled+=pl;
+    hist.push({date:d.date,mon:mon,before:before,staked:st,pl:pl,pend:pe,w:w,l:l,after:bank,half:half||P.brake});
+  });
+  var today=(DATA&&DATA.date)||'',row=null;
+  hist.forEach(function(r){if(r.date===today)row=r;});
+  var monNow=row?row.mon:(today&&mondayOf(today)===wk?mon:bank);
+  return {start:start,from:from,cur:bank,mon:monNow,startCur:row?row.before:bank,
+          settled:Math.round(settled*100)/100,pend:Math.round(pend*100)/100,pendN:pendN,hist:hist,live:true};
+}
+function bankNow(){
+  var s=startBank(),f=startDate();
+  if(REC){
+    var B=computeBank();
+    try{localStorage.setItem(KEY+'auto',JSON.stringify({start:s,from:f,cur:B.cur,mon:B.mon,startCur:B.startCur,settled:B.settled,pend:B.pend,pendN:B.pendN}));}catch(e){}
+    return B;
+  }
+  var c=null;try{c=JSON.parse(localStorage.getItem(KEY+'auto')||'null');}catch(e){}
+  if(c&&c.start===s&&c.from===f&&isFinite(c.cur))
+    return {start:s,from:f,cur:c.cur,mon:c.mon,startCur:c.startCur,settled:c.settled,pend:c.pend,pendN:c.pendN||0,hist:[],live:false};
+  return {start:s,from:f,cur:s,mon:s,startCur:s,settled:null,pend:null,pendN:0,hist:[],live:false};
+}
+function kpi(l,v){return '<div class="bp-kpi"><span>'+l+'</span><b>'+v+'</b></div>';}
+function bankBlock(B){
+  var h='';
+  if(BERR)h+='<div class="bp-warn amb">Your bank could not be updated ('+esc(BERR)+'). Showing the last saved figures. <button type="button" class="bp-btn" onclick="bpBankLoad()">Retry</button></div>';
+  else if(!B.live)h+='<p class="bp-note"><b>Updating your bank from saved results...</b></p>';
+  h+='<div class="bp-sum">'+
+    kpi('Starting bank',money(B.start))+
+    kpi('Settled profit',B.settled==null?'-':'<span class="'+ccls(B.settled)+'">'+money(B.settled)+'</span>')+
+    kpi('Current bank','<span class="'+ccls(B.cur-B.start)+'">'+money(B.cur)+'</span>')+
+    kpi('Pending stake',B.pend==null?'-':money(B.pend)+(B.pendN?' <small>('+B.pendN+')</small>':''))+
+    kpi('Monday\'s bank',money(B.mon))+'</div>';
+  h+='<p class="bp-note">Current bank = starting bank + settled wins - settled losses from the tickets this plan told you to bet'+(B.from?' since '+esc(B.from):'')+'. Skipped and dropped tickets do not count. Pending stakes are shown separately and are not losses. Monday\'s bank is the bank at the start of each week. Tonight\'s stakes and the 15% cap use the bank at the start of tonight ('+money(B.startCur)+'). These settings are saved in this browser only.</p>';
+  if(B.hist&&B.hist.length){
+    h+='<details class="bp-rules"><summary>Bank history (day by day)</summary><div style="padding:0 12px 10px"><table class="bp-rt"><thead><tr><th>Date</th><th class="r hm">Monday bank</th><th class="r">Bet</th><th class="r">W-L</th><th class="r">Profit</th><th class="r hm">Pending</th><th class="r">Bank after</th></tr></thead><tbody>';
+    B.hist.slice().reverse().forEach(function(r){
+      h+='<tr><td>'+esc(r.date)+'</td><td class="r hm">'+money(r.mon)+'</td><td class="r">'+money(r.staked)+(r.half?' <small>(half)</small>':'')+'</td><td class="r">'+r.w+'-'+r.l+'</td><td class="r '+ccls(r.pl)+'">'+money(r.pl)+'</td><td class="r hm">'+(r.pend?money(r.pend):'-')+'</td><td class="r">'+money(r.after)+'</td></tr>';
+    });
+    h+='</tbody></table></div></details>';
+  }
+  return h;
+}
+window.bpBankLoad=function(){
+  if(BBUSY)return;BBUSY=true;
+  fetch('/api/bank-protocol/record',{credentials:'include',cache:'no-store'})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(j){REC=j;BERR='';})
+    .catch(function(e){BERR=e.message||'Unavailable right now. Please retry.';})
+    .then(function(){BBUSY=false;try{render();}catch(e){console.error(e);var o=document.getElementById('bpOut');if(o)o.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}});
 };
 function legsTable(legs){
   return '<table class="bp-legs">'+legs.map(function(l,i){
@@ -23406,27 +23654,13 @@ function render(){
   var out=document.getElementById('bpOut');if(!out)return;
   document.getElementById('bpMiles').innerHTML=miles();
   if(!DATA)return;
-  var mon=num('bpMon',500),cur=num('bpCur',mon),half=document.getElementById('bpHalf').checked;
-  var brake=cur<=mon*0.8,stop=cur<350,cap=Math.round(cur*0.15*100)/100;
-  var tks=(DATA.tickets||[]).map(function(t){
-    var s=Math.max(1,Math.round(mon*PCT[t.legs_n])/100);
-    if(half||brake)s=Math.max(1,Math.round(s*50)/100);
-    return {t:t,stake:s,state:'',why:''};
-  });
-  var used={};
-  tks.forEach(function(x){
-    var t=x.t;
-    if(!t.legs.length){x.state='skip';x.why=t.note||'Skip today.';return;}
-    if(t.legs.some(function(l){return l.started;})){x.state='started';x.why='A game in this ticket has started, so it is closed for tonight.';return;}
-    if(t.legs_n===1){var k=nk(t.legs[0].name);if(used[k]){x.state='skip';x.why='Player already bet as a single tonight ('+esc(used[k])+'). Bet a player only once per night as a single.';return;}used[k]=t.board;}
-    x.state='bet';
-  });
-  function total(){return tks.reduce(function(a,x){return a+(x.state==='bet'?x.stake:0);},0);}
-  [5,4].forEach(function(L){
-    for(var i=tks.length-1;i>=0&&total()>cap+1e-9;i--){var x=tks[i];if(x.state==='bet'&&x.t.legs_n===L){x.state='cap';x.why='Dropped to keep tonight under the 15% daily cap.';}}
-  });
+  var half=document.getElementById('bpHalf').checked;
+  saveHalfDay(DATA.date,half);
+  var B=bankNow(),mon=B.mon,cur=B.startCur;
+  var P=plan(DATA.tickets||[],mon,cur,half,true),tks=P.tks,brake=P.brake,cap=P.cap,stop=cur<350,total=P.total;
   var tot=total(),nBet=tks.filter(function(x){return x.state==='bet';}).length;
   var h='';
+  h+=bankBlock(B);
   if(stop)h+='<div class="bp-warn red">Bank is under $350. The plan says stop and review before betting again.</div>';
   else if(brake)h+='<div class="bp-warn amb">Down 20% or more from Monday\'s bank: half stakes for the rest of the week (applied below).</div>';
   if(tot>cap+1e-9)h+='<div class="bp-warn amb">Tonight is still over the 15% cap after dropping the 4 and 5-leg tickets. Trim the smallest-edge tickets yourself.</div>';
@@ -23515,7 +23749,7 @@ window.bpRecLoad=function(){
   out.innerHTML='<div class="bp-empty">Grading saved tickets... (first load reads every saved record, so it can take a minute)</div>';
   fetch('/api/bank-protocol/record',{credentials:'include',cache:'no-store'})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
-    .then(function(j){REC=j;try{renderRec();}catch(e){console.error(e);out.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}})
+    .then(function(j){REC=j;BERR='';try{if(DATA)render();}catch(e){console.error(e);}try{renderRec();}catch(e){console.error(e);out.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}})
     .catch(function(e){out.innerHTML='<div class="bp-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="bp-btn" onclick="bpRecLoad()">Retry</button></div>';})
     .then(function(){RBUSY=false;});
 };
@@ -23526,7 +23760,7 @@ window.bpTab=function(tab){TAB=tab;
 };
 window.bpRefresh=function(){if(TAB==='record')bpRecLoad();else bpLoad();};
 window.bpLoad=function(){
-  var out=document.getElementById('bpOut');if(!out||BUSY)return;BUSY=true;
+  var out=document.getElementById('bpOut');if(!out||BUSY)return;BUSY=true;bpBankLoad();
   out.innerHTML='<div class="bp-empty">Loading tonight\'s core plays...</div>';
   fetch('/api/bank-protocol',{credentials:'include',cache:'no-store'})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
@@ -23664,11 +23898,15 @@ def _r30_report(boards, n, full):
     return out
 
 
-def _r30_build(force=False):
+def _r30_build(force=False, month=""):
+    month = _roi_month(month)
     with _R30_LOCK:
         now = _t3_time.time()
         date_str = _t3_today()
-        cached = _R30_CACHE.get("report")
+        key = "report:" + (month or "all")
+        if force:
+            _R30_CACHE.clear()
+        cached = _R30_CACHE.get(key)
         if cached and not force and cached["as_of"] == date_str and now-cached["ts"] < _T3_CACHE_TTL:
             return cached
         boards = _r30_source_boards()
@@ -23692,11 +23930,17 @@ def _r30_build(force=False):
             combined.extend(p for p in existing
                             if (_t3_gkey(p), _t3_mkt(p)) not in seen)
             days[date_str] = combined
+        months = _roi_month_options(d for days in boards.values() for d in days)
+        boards = _roi_filter_boards(boards, month)
         reports = {mode: {str(n): _r30_report(boards, n, mode == "full")
                           for n in _R30_SIZES} for mode in ("top", "full")}
         payload = {"ts": now, "as_of": date_str, "stake": _T3_STAKE,
-                   "min_tickets": _T3_MIN_PARLAYS, "reports": reports}
-        _R30_CACHE["report"] = payload
+                   "min_tickets": _T3_MIN_PARLAYS, "reports": reports,
+                   "month": month, "months": months}
+        if len(_R30_CACHE) >= 5 and key not in _R30_CACHE:
+            oldest = min(_R30_CACHE, key=lambda k: _R30_CACHE[k]["ts"])
+            _R30_CACHE.pop(oldest, None)
+        _R30_CACHE[key] = payload
         return payload
 
 
@@ -23712,7 +23956,7 @@ def _r30_public(payload, mode, size, category=None):
         raise ValueError("This category is no longer in the current Top 30. Refresh the ranking.")
     return {"as_of": payload["as_of"], "updated": payload["ts"],
             "stake": payload["stake"], "min_tickets": payload["min_tickets"],
-            "mode": mode, "size": size,
+            "mode": mode, "size": size, "month": payload["month"], "months": payload["months"],
             "groups": [dict(label=g["label"], qualified=g["qualified"],
                             below_minimum=g["below_minimum"],
                             categories=[{k: v for k, v in c.items()
@@ -23722,13 +23966,14 @@ def _r30_public(payload, mode, size, category=None):
 
 @app.get("/api/top30-roi")
 async def roi30_categories(mode: str = "top", size: int = 1, refresh: bool = False,
-                           category: str = ""):
+                           category: str = "", month: str = ""):
+    month = _roi_require_month(month)
     from fastapi.responses import JSONResponse as _JR
     if mode not in ("top", "full") or size not in _R30_SIZES:
         return _JR({"detail": "Choose Top Picks or Full Category and a size from 1 to 5."},
                    status_code=400)
     try:
-        payload = await asyncio.to_thread(_r30_build, refresh)
+        payload = await asyncio.to_thread(_r30_build, refresh, month)
         return _JR(_r30_public(payload, mode, size, category),
                    headers={"Cache-Control": "no-store"})
     except ValueError as exc:
@@ -23740,13 +23985,14 @@ async def roi30_categories(mode: str = "top", size: int = 1, refresh: bool = Fal
 
 
 @app.post("/api/top30-roi/results")
-async def roi30_results(mode: str = "top", size: int = 1):
+async def roi30_results(mode: str = "top", size: int = 1, month: str = ""):
+    month = _roi_require_month(month)
     from fastapi.responses import JSONResponse as _JR
     if mode not in ("top", "full") or size not in _R30_SIZES:
         return _JR({"detail": "Choose a valid method and ticket size."}, status_code=400)
     try:
         settled = await asyncio.to_thread(_t3_get_results, False)
-        payload = await asyncio.to_thread(_r30_build, True)
+        payload = await asyncio.to_thread(_r30_build, True, month)
         result = _r30_public(payload, mode, size)
         result["grading"] = settled.get("grading") or {}
         return _JR(result, headers={"Cache-Control": "no-store"})
@@ -23777,6 +24023,7 @@ _R30_UI = r"""
 <div id="r30Ov" role="dialog" aria-modal="true" aria-labelledby="r30Title" onclick="if(event.target===this)closeRoi30()">
 <div id="r30Panel">
 <div class="r30-head"><strong id="r30Title">Top 30 ROI Categories</strong><div><button type="button" id="r30Refresh" onclick="r30Load(true)">Refresh Rankings</button> <button type="button" id="r30Results" onclick="r30Load(false,true)">Get Results</button> <button type="button" onclick="closeRoi30()">Close</button></div></div>
+<div class="r30-controls" id="r30Months" aria-label="ROI month"></div>
 <div class="r30-controls" aria-label="Betting method"><button type="button" id="r30Top" class="on" onclick="r30Method('top')">Top Picks</button><button type="button" id="r30Full" onclick="r30Method('full')">Full Category</button></div>
 <div class="r30-controls" aria-label="Ticket size"><button type="button" data-r30-size="1" class="on" onclick="r30Size(1)">Singles</button><button type="button" data-r30-size="2" onclick="r30Size(2)">2 Legs</button><button type="button" data-r30-size="3" onclick="r30Size(3)">3 Legs</button><button type="button" data-r30-size="4" onclick="r30Size(4)">4 Legs</button><button type="button" data-r30-size="5" onclick="r30Size(5)">5 Legs</button><label>Amount per ticket $ <input id="r30Stake" type="number" min="0.01" step="0.01" value="500" inputmode="decimal" style="width:105px" oninput="r30Amount()"></label></div>
 <div id="r30Body" aria-live="polite"></div>
@@ -23784,7 +24031,25 @@ _R30_UI = r"""
 <script>
 (function(){
 'use strict';
-var MODE='top',SIZE=1,LAST=null,SEQ=0,SETTLING=false,FOCUS=null;
+var MODE='top',SIZE=1,MONTH='',LAST=null,SEQ=0,SETTLING=false,FOCUS=null;
+function monthName(value){
+  if(!value)return 'All Time';
+  var parts=value.split('-'),names=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return names[Number(parts[1])-1]+' '+parts[0];
+}
+function monthButtons(id,months,selected,select){
+  var node=document.getElementById(id);if(!node)return;
+  node.innerHTML='';
+  [''].concat(months||[]).forEach(function(value){
+    var b=document.createElement('button');b.type='button';
+    b.className=id==='t3Months'?'t3-tab':'';
+    b.classList.toggle('on',value===selected);
+    b.textContent=monthName(value);b.setAttribute('aria-pressed',String(value===selected));
+    b.onclick=function(){select(value);};node.appendChild(b);
+  });
+}
+
+window.r30Month=function(month){if(SETTLING)return;MONTH=month;r30Load();};
 var STAKE_KEY='mpa_r30_stake_nhl';
 function el(id){return document.getElementById(id);}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -23793,13 +24058,14 @@ try{var saved=Number(localStorage.getItem(STAKE_KEY));if(isFinite(saved)&&saved>
 function money(n){n=Number(n||0)*amount()/500;return (n<0?'-$':'$')+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
 function pct(n){return n==null?'—':(n>0?'+':'')+Number(n).toFixed(1)+'%';}
 function cls(n){return n==null?'':Number(n)>=0?'r30-pos':'r30-neg';}
-function endpoint(){return '/api/top30-roi?mode='+MODE+'&size='+SIZE;}
+function endpoint(){return '/api/top30-roi?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH);}
 function req(url,method){return fetch(url,{method:method||'GET',credentials:'include',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});});}
 function summaryCells(c){return '<td>'+c.wins+'–'+c.losses+'</td><td>'+c.pushes+'</td><td>'+c.pending+'</td><td>'+money(c.bet)+'</td><td>'+money(c.returned)+'</td><td>'+money(c.pending_bet)+'</td><td class="'+cls(c.net)+'">'+money(c.net)+'</td><td class="'+cls(c.roi)+'"><b>'+pct(c.roi)+'</b></td>';}
 function headers(first){return '<tr><th>'+first+'</th><th>Category / Side / System</th><th>W–L</th><th>Push</th><th>Pending</th><th>Total Bet</th><th>Total Return</th><th>Pending Bet</th><th>Net</th><th>ROI</th></tr>';}
 function render(d){
+  monthButtons('r30Months',d.months,MONTH,r30Month);
   var counts={1:'10 singles',2:'five 2-leg tickets: 1–2, 3–4, 5–6, 7–8, 9–10',3:'three 3-leg tickets: 1–3, 4–6, 7–9',4:'two 4-leg tickets: 1–4, 5–8',5:'two 5-leg tickets: 1–5, 6–10'};
-  var h='<p class="r30-note"><b>Running cumulative results across all saved dates, recalculated as daily results settle.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. At least '+d.min_tickets+' decided tickets required; fewer than 30 categories may qualify. Identical system tickets are merged, never double counted.</p>';
+  var h='<p class="r30-note"><b>Running results: '+esc(monthName(d.month))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify. Identical system tickets are merged, never double counted.</p>';
   h+='<p class="r30-note">Ranking is ROI, not total profit. $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click a category for daily totals.</p>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   h+='<div id="r30Detail"></div>';
@@ -23818,12 +24084,12 @@ window.r30CloseDetail=function(){FOCUS=null;el('r30Detail').innerHTML='';};
 el('r30Body').addEventListener('click',function(e){var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)],id=++SEQ;el('r30Detail').innerHTML='<p class="r30-note">Loading daily totals…</p>';req(endpoint()+'&category='+encodeURIComponent(c.keys[0])).then(function(j){if(id!==SEQ)return;FOCUS=j;showDetail(j);el('r30Detail').scrollIntoView({block:'start',behavior:'smooth'});}).catch(function(err){if(id===SEQ)el('r30Detail').textContent=err.message;});});
 window.r30Load=function(refresh,settle){
   if(SETTLING)return;
-  var id=++SEQ,mode=MODE,size=SIZE;
+  var id=++SEQ,mode=MODE,size=SIZE,month=MONTH;
   LAST=null;FOCUS=null;
   if(settle){SETTLING=true;el('r30Results').disabled=true;el('r30Refresh').disabled=true;}
   el('r30Body').innerHTML='<p class="r30-note">'+(settle?'Getting final results, then recalculating cumulative rankings. This may take a few minutes.':'Calculating cumulative category ROI from saved records. First load can take a minute.')+'</p>';
-  var url=settle?'/api/top30-roi/results?mode='+MODE+'&size='+SIZE:endpoint()+(refresh?'&refresh=true':'');
-  req(url,settle?'POST':'GET').then(function(d){if(id!==SEQ||MODE!==mode||SIZE!==size)return;LAST=d;render(d);}).catch(function(e){if(id===SEQ)el('r30Body').innerHTML='<p class="r30-note">'+esc(e.message)+' <button type="button" onclick="r30Load(true)">Retry Rankings</button></p>';}).then(function(){if(settle){SETTLING=false;el('r30Results').disabled=false;el('r30Refresh').disabled=false;}});
+  var url=settle?'/api/top30-roi/results?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH):endpoint()+(refresh?'&refresh=true':'');
+  req(url,settle?'POST':'GET').then(function(d){if(id!==SEQ||MODE!==mode||SIZE!==size||MONTH!==month)return;LAST=d;render(d);}).catch(function(e){if(id===SEQ)el('r30Body').innerHTML='<p class="r30-note">'+esc(e.message)+' <button type="button" onclick="r30Load(true)">Retry Rankings</button></p>';}).then(function(){if(settle){SETTLING=false;el('r30Results').disabled=false;el('r30Refresh').disabled=false;}});
 };
 window.r30Method=function(mode){if(SETTLING)return;MODE=mode;el('r30Top').classList.toggle('on',mode==='top');el('r30Full').classList.toggle('on',mode==='full');r30Load();};
 window.r30Size=function(size){if(SETTLING)return;SIZE=size;document.querySelectorAll('[data-r30-size]').forEach(function(b){b.classList.toggle('on',Number(b.dataset.r30Size)===size);});r30Load();};
