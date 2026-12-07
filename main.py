@@ -22457,6 +22457,11 @@ def _t3_history(force: bool = False, month: str = "") -> dict:
         if not month:
             try:
                 ent["bank_core"] = _bp_core_from(boards)
+                try:
+                    ent["cp_days"] = _cp_days(boards)
+                except Exception as exc:
+                    print(f"[consensus] record failed: {exc!r}")
+                    ent["cp_error"] = "The Consensus Record could not be built. Please retry."
             except Exception as exc:
                 print(f"[bank-protocol] category list failed: {exc!r}")
                 ent["bank_core_error"] = "The Bank Protocol category list could not be built. Please retry."
@@ -24252,3 +24257,231 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('r30Ov')
 
 HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
 HTML = HTML.replace("</body>", _R30_UI + "</body>", 1)
+
+
+# ─── Consensus Plays (own record) ───────────────────────────────────────────
+# A play qualifies when the same player + market + side + line sits in the Top
+# 10 of at least _CP_MIN_BOARDS different categories on the same day and its
+# best price is inside the band. Rule chosen from the season's saved records
+# (profitable in the early, middle and late parts of the season); it is being
+# paper-tracked from _CP_START before real stakes.
+_CP_SPORT = "NHL"
+_CP_MIN_BOARDS = 5
+_CP_LO, _CP_HI = -130, 130
+_CP_ONLY_GROUP = None
+_CP_START = "2026-12-08"
+
+
+def _cp_line(p) -> str:
+    try:
+        return f"{float(p.get('line')):g}"
+    except (TypeError, ValueError):
+        return str(p.get("line"))
+
+
+def _cp_plays(day_boards: dict, now_utc=None) -> list:
+    """day_boards = {category key: rows} for one date -> qualifying plays."""
+    found = {}
+    for k, rows in day_boards.items():
+        kp = _t3_key_parts(k)
+        if _CP_ONLY_GROUP and kp["group"] != _CP_ONLY_GROUP:
+            continue
+        if _t3_re.search(r"TD Scor|Anytime TD", kp["board"]):
+            continue
+        for i, p in enumerate(_t3_top(rows or [])):
+            o = _t3_odds(p.get("odds"))
+            if o is None:
+                continue
+            ident = (_t3_name(p.get("name")), _t3_mkt(p), str(p.get("_side") or "").upper(), _cp_line(p))
+            e = found.get(ident)
+            if e is None:
+                e = found[ident] = {"p": p, "odds": o, "cats": {}, "best": i + 1}
+            elif o > e["odds"]:
+                e["p"], e["odds"] = p, o
+            e["best"] = min(e["best"], i + 1)
+            e["cats"][(kp["section"], kp["board"], kp["side"])] = i + 1
+            if p.get("result") and not e["p"].get("result"):
+                e["p"] = dict(e["p"], result=p.get("result"), actual=p.get("actual"))
+    out = []
+    for e in found.values():
+        if len(e["cats"]) < _CP_MIN_BOARDS or not (_CP_LO <= e["odds"] <= _CP_HI):
+            continue
+        p = e["p"]
+        out.append({"name": p.get("name"), "team": p.get("team"), "opp": p.get("opp"),
+                    "market": p.get("market"), "side": p.get("_side"), "line": p.get("line"),
+                    "odds": int(e["odds"]), "book": p.get("book") or "", "start": p.get("start") or "",
+                    "started": _t3_started(p, now_utc) if now_utc else None,
+                    "boards_n": len(e["cats"]), "best_rank": e["best"],
+                    "boards": [f"{sec}: {board} ({side}) #{rk}" for (sec, board, side), rk in
+                               sorted(e["cats"].items(), key=lambda kv: kv[1])],
+                    "result": p.get("result") or "PENDING", "actual": p.get("actual")})
+    out.sort(key=lambda x: (-x["boards_n"], x["best_rank"], x["odds"]))
+    return out
+
+
+def _cp_days(boards: dict) -> list:
+    by_day = {}
+    for k, days in boards.items():
+        for d, rows in days.items():
+            by_day.setdefault(d, {})[k] = rows
+    out = []
+    for d in sorted(by_day, reverse=True):
+        plays = _cp_plays(by_day[d])
+        if plays:
+            for x in plays:
+                x.pop("started", None)
+            out.append({"date": d, "plays": plays})
+    return out
+
+
+def _cp_today() -> dict:
+    from datetime import timezone as _tz
+    today = _t3_today()
+    plays = _cp_plays(_t3_today_boards(today), datetime.now(_tz.utc))
+    return {"date": today, "sport": _CP_SPORT, "plays": plays,
+            "rule": {"boards": _CP_MIN_BOARDS, "lo": _CP_LO, "hi": _CP_HI}, "start": _CP_START}
+
+
+def _cp_record() -> dict:
+    hist = _t3_history()
+    if "cp_days" not in hist:
+        raise RuntimeError(hist.get("cp_error") or "The Consensus Record could not be built.")
+    return {"sport": _CP_SPORT, "days": hist["cp_days"], "start": _CP_START,
+            "rule": {"boards": _CP_MIN_BOARDS, "lo": _CP_LO, "hi": _CP_HI}, "ranked_at": hist["ts"]}
+
+
+@app.get("/api/consensus-plays")
+async def consensus_plays_today():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await asyncio.to_thread(_cp_today))
+    except Exception as exc:
+        print(f"[consensus] today failed: {exc!r}")
+        return _JR({"detail": "Consensus Plays are unavailable right now. Please retry."}, status_code=503)
+
+
+@app.get("/api/consensus-plays/record")
+async def consensus_plays_record():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await asyncio.to_thread(_cp_record))
+    except Exception as exc:
+        print(f"[consensus] record failed: {exc!r}")
+        return _JR({"detail": "Consensus Record is unavailable right now. Please retry."}, status_code=503)
+
+
+_CP_UI = r"""
+<style>
+#cpOv{position:fixed;inset:0;z-index:10055;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
+#cpOv.open{display:block}
+#cpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.cp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
+.cp-title{font-weight:800;font-size:1.1rem;color:#fff}
+.cp-btn{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.cp-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
+.cp-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.cp-tab.on{background:#a78bfa;color:#140b2e;border-color:#a78bfa}
+.cp-body{padding:14px 18px 22px}
+.cp-note{font-size:.76rem;color:#94a3b8;margin:0 0 10px;line-height:1.45}
+.cp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#0f172a;border:1px solid #1f2a44;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.cp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#94a3b8;font-weight:700}
+.cp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
+.cp-ctl select{background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.86rem;font-weight:700}
+.cp-sum{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.cp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:110px}
+.cp-kpi span{display:block;font-size:.64rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.cp-kpi b{font-size:1.05rem;color:#fff}
+.cp-t{width:100%;border-collapse:collapse;font-size:.8rem}
+.cp-t th,.cp-t td{padding:7px 7px;border-bottom:1px solid #1f2a44;text-align:left;vertical-align:top}
+.cp-t th{color:#a78bfa;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
+.cp-t td.r,.cp-t th.r{text-align:right;white-space:nowrap}
+.cp-nm{font-weight:800;color:#fff}
+.cp-sub{color:#94a3b8;font-size:.7rem}
+.cp-bd summary{cursor:pointer;color:#c4b5fd;font-weight:700;font-size:.74rem}
+.cp-bd ul{margin:4px 0 0;padding-left:16px;font-size:.7rem;color:#cbd5e1}
+.cp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
+.cp-WIN{background:#064e3b;color:#6ee7b7}.cp-LOSS{background:#7f1d1d;color:#fecaca}.cp-PUSH,.cp-PENDING{background:#334155;color:#e2e8f0}
+.cp-st{background:#713f12;color:#fde68a;font-weight:800;font-size:.66rem;border-radius:999px;padding:1px 7px}
+.cp-pos{color:#34d399}.cp-neg{color:#f87171}
+.cp-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
+.cp-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cp-day .cp-t{margin:0 0 6px}
+.cp-empty{font-size:.8rem;color:#64748b;padding:12px 4px}
+@media (max-width:600px){#cpOv{padding:8px 4px}.cp-body{padding:10px}.cp-t .hm{display:none}}
+</style>
+<div id="cpOv" role="dialog" aria-modal="true" aria-labelledby="cpTitle" onclick="if(event.target===this)closeConsensus()">
+  <div id="cpPanel">
+    <div class="cp-bar"><span class="cp-title" id="cpTitle">&#129309; Consensus Plays</span><span><button type="button" class="cp-btn" onclick="cpLoad(true)">Refresh</button> <button type="button" class="cp-btn" onclick="closeConsensus()" aria-label="Close">&#10005; Close</button></span></div>
+    <div class="cp-tabs" role="tablist" aria-label="View">
+      <button type="button" class="cp-tab on" id="cpTabToday" role="tab" onclick="cpTab('today')">Today's Plays</button>
+      <button type="button" class="cp-tab" id="cpTabRec" role="tab" onclick="cpTab('record')">Consensus Record</button>
+    </div>
+    <div class="cp-body">
+      <div id="cpToday"><p class="cp-note">Loading...</p></div>
+      <div id="cpRec" style="display:none"><p class="cp-note">Loading...</p></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+var KEY='cp_'+'nhl'+'_',TAB='today',TODAY=null,REC=null;
+function el(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function num(id,def){var v=parseFloat((el(id)||{}).value);return isFinite(v)&&v>0?v:def;}
+function get(k,def){try{var v=localStorage.getItem(KEY+k);return v==null?def:v;}catch(e){return def;}}
+function put(k,v){try{localStorage.setItem(KEY+k,String(v));}catch(e){}}
+function am(o){o=Number(o);return isFinite(o)?(o>0?'+'+o:String(o)):'-';}
+function dec(o){o=Number(o);return o>0?1+o/100:1+100/-o;}
+function money(x){var s='$'+Math.abs(x).toFixed(2);return x>0.004?'+'+s:(x<-0.004?'-'+s:s);}
+function cls(x){return x>0.004?'cp-pos':(x<-0.004?'cp-neg':'');}
+function ruleTxt(r){return 'same play on '+r.boards+'+ category Top 10s, priced '+am(r.lo)+' to '+am(r.hi);}
+function fetchJ(u){return fetch(u,{credentials:'include',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});});}
+function boardsHtml(p){return '<details class="cp-bd"><summary>'+esc(p.boards_n)+' boards</summary><ul>'+(p.boards||[]).map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul></details>';}
+function playRow(p,stake,graded){
+  var pl='';
+  if(graded){var v=p.result==='WIN'?stake*(dec(p.odds)-1):(p.result==='LOSS'?-stake:0);pl='<td class="r '+cls(v)+'">'+(p.result==='PENDING'?'-':money(v))+'</td>';}
+  return '<tr><td><span class="cp-nm">'+esc(p.name)+'</span><div class="cp-sub">'+esc(p.team||'')+(p.opp?' vs '+esc(p.opp):'')+'</div></td>'+
+    '<td>'+esc(p.side)+' '+esc(p.line)+' '+esc(p.market)+(p.started?' <span class="cp-st">Started</span>':'')+'</td>'+
+    '<td class="r">'+am(p.odds)+'<div class="cp-sub hm">'+esc(p.book||'')+'</div></td>'+
+    '<td>'+boardsHtml(p)+'</td>'+
+    (graded?'<td class="r"><span class="cp-res cp-'+esc(p.result)+'">'+esc(p.result)+'</span>'+(p.actual!=null?'<div class="cp-sub">'+esc(p.actual)+'</div>':'')+'</td>'+pl:'<td class="r">$'+stake.toFixed(2)+'</td>')+'</tr>';
+}
+function renderToday(){
+  var box=el('cpToday'),d=TODAY;if(!d)return;
+  var bank=num('cpBank',500),stake=Math.max(1,Math.round(bank*2)/100),open=d.plays.filter(function(p){return !p.started;});
+  box.innerHTML='<p class="cp-note">Rule for '+esc(d.sport)+': '+esc(ruleTxt(d.rule))+'. Each play is a single at 2% of your bank. This rule made money in the early, middle and late parts of the season in the saved records, but it was found by searching many rules, so it is being tracked without real money from '+esc(d.start)+' before you raise stakes. Never bet a play twice.</p>'+
+    '<div class="cp-ctl"><label>Your bank ($)<input type="number" id="cpBank" min="1" step="1" value="'+esc(bank)+'" oninput="cpBankChange()"></label></div>'+
+    '<div class="cp-sum"><div class="cp-kpi"><span>Date</span><b>'+esc(d.date)+'</b></div><div class="cp-kpi"><span>Plays today</span><b>'+d.plays.length+'</b></div><div class="cp-kpi"><span>Not started</span><b>'+open.length+'</b></div><div class="cp-kpi"><span>Bet per play (2%)</span><b>$'+stake.toFixed(2)+'</b></div><div class="cp-kpi"><span>Total if all bet</span><b>$'+(stake*open.length).toFixed(2)+'</b></div></div>'+
+    (d.plays.length?'<table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Bet</th></tr></thead><tbody>'+d.plays.map(function(p){return playRow(p,stake,false);}).join('')+'</tbody></table>':'<p class="cp-empty">No play meets the consensus rule today. That is normal on small slates; skip the day.</p>');
+}
+function renderRec(){
+  var box=el('cpRec'),d=REC;if(!d)return;
+  var stake=num('cpStake',20),scope=get('scope','track'),days=d.days.filter(function(x){return scope==='all'||x.date>=d.start;});
+  var w=0,l=0,p=0,pe=0,st=0,pl=0,bank=500,low=500,hi=500;
+  days.slice().reverse().forEach(function(x){var s=Math.max(1,Math.round(bank*2)/100),dp=0;x.plays.forEach(function(q){if(q.result==='WIN'){w++;st+=stake;pl+=stake*(dec(q.odds)-1);dp+=s*(dec(q.odds)-1);}else if(q.result==='LOSS'){l++;st+=stake;pl-=stake;dp-=s;}else if(q.result==='PUSH'){p++;}else{pe++;}});bank+=dp;low=Math.min(low,bank);hi=Math.max(hi,bank);});
+  var roi=st?pl/st*100:null;
+  box.innerHTML='<p class="cp-note">Every play that met the rule ('+esc(ruleTxt(d.rule))+'), graded from the same plays in their own categories. Paper tracking starts '+esc(d.start)+'. Choose "All saved days" to also see the earlier test period these rules were chosen from (that part is hindsight). Pending plays never count as losses.</p>'+
+    '<div class="cp-ctl"><label>Show<select id="cpScope" onchange="cpScope(this.value)"><option value="track"'+(scope==='track'?' selected':'')+'>Tracking only (from '+esc(d.start)+')</option><option value="all"'+(scope==='all'?' selected':'')+'>All saved days (includes test period)</option></select></label><label>Flat bet per play ($)<input type="number" id="cpStake" min="1" step="1" value="'+esc(stake)+'" oninput="cpStakeChange()"></label></div>'+
+    '<div class="cp-sum"><div class="cp-kpi"><span>Plays graded</span><b>'+(w+l)+'</b></div><div class="cp-kpi"><span>Won-Lost-Push</span><b>'+w+'-'+l+'-'+p+'</b></div><div class="cp-kpi"><span>Win %</span><b>'+(w+l?Math.round(w/(w+l)*1000)/10+'%':'-')+'</b></div><div class="cp-kpi"><span>Total bet</span><b>$'+st.toFixed(2)+'</b></div><div class="cp-kpi"><span>Profit</span><b class="'+cls(pl)+'">'+money(pl)+'</b></div><div class="cp-kpi"><span>ROI</span><b class="'+cls(pl)+'">'+(roi==null?'-':(roi>=0?'+':'')+roi.toFixed(1)+'%')+'</b></div><div class="cp-kpi"><span>Pending</span><b>'+pe+'</b></div><div class="cp-kpi"><span>$500 bank at 2%</span><b class="'+cls(bank-500)+'">$'+bank.toFixed(2)+'</b></div><div class="cp-kpi"><span>Bank low / high</span><b>$'+low.toFixed(0)+' / $'+hi.toFixed(0)+'</b></div></div>'+
+    (days.length?days.map(function(x){var dw=0,dl=0,dp=0;x.plays.forEach(function(q){if(q.result==='WIN'){dw++;dp+=stake*(dec(q.odds)-1);}else if(q.result==='LOSS'){dl++;dp-=stake;}});
+      return '<details class="cp-day"><summary><span>'+esc(x.date)+' &middot; '+x.plays.length+' plays &middot; '+dw+'-'+dl+'</span><span class="'+cls(dp)+'">'+money(dp)+'</span></summary><table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Result</th><th class="r">P/L</th></tr></thead><tbody>'+x.plays.map(function(q){return playRow(q,stake,true);}).join('')+'</tbody></table></details>';}).join(''):'<p class="cp-empty">No graded consensus plays in this range yet. Tracking starts '+esc(d.start)+'; switch to "All saved days" to see the test period.</p>');
+}
+window.cpBankChange=function(){put('bank',num('cpBank',500));var v=el('cpBank').value;renderToday();var i=el('cpBank');if(i){i.focus();i.value=v;}};
+window.cpStakeChange=function(){put('stake',num('cpStake',20));var v=el('cpStake').value;renderRec();var i=el('cpStake');if(i){i.focus();i.value=v;}};
+window.cpScope=function(v){put('scope',v);renderRec();};
+window.cpLoad=function(force){
+  if(TAB==='today'){el('cpToday').innerHTML='<p class="cp-note">Loading today\u2019s consensus plays...</p>';
+    fetchJ('/api/consensus-plays').then(function(d){TODAY=d;var b=get('bank',null);renderToday();if(b){el('cpBank').value=b;renderToday();}}).catch(function(e){el('cpToday').innerHTML='<p class="cp-note">'+esc(e.message)+' <button type="button" class="cp-btn" onclick="cpLoad(true)">Retry</button></p>';});}
+  else{el('cpRec').innerHTML='<p class="cp-note">Loading the Consensus Record from saved results. First load can take a minute.</p>';
+    fetchJ('/api/consensus-plays/record').then(function(d){REC=d;var s=get('stake',null);renderRec();if(s){el('cpStake').value=s;renderRec();}}).catch(function(e){el('cpRec').innerHTML='<p class="cp-note">'+esc(e.message)+' <button type="button" class="cp-btn" onclick="cpLoad(true)">Retry</button></p>';});}
+};
+window.cpTab=function(t){TAB=t;el('cpTabToday').classList.toggle('on',t==='today');el('cpTabRec').classList.toggle('on',t==='record');el('cpToday').style.display=t==='today'?'':'none';el('cpRec').style.display=t==='record'?'':'none';if(t==='today'?!TODAY:!REC)cpLoad(false);};
+window.openConsensus=function(){var ov=el('cpOv');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';cpTab(TAB);};
+window.closeConsensus=function(){var ov=el('cpOv');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('cpOv')&&el('cpOv').classList.contains('open'))window.closeConsensus();});
+})();
+</script>
+"""
+
+HTML = HTML.replace('onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 'onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#a78bfa" onclick="_nhlNavGo(openConsensus)">&#129309; Consensus Plays</button>', 1)
+HTML = HTML.replace("</body>", _CP_UI + "</body>", 1)
