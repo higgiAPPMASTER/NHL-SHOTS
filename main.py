@@ -22244,6 +22244,11 @@ def _t3_add(boards: dict, key: tuple, date_str: str, p: dict, rank, i: int, side
            "line": p.get("line"), "odds": p.get("odds"), "book": p.get("book") or "",
            "start": p.get("tipoff") or p.get("game_start") or p.get("startTime") or p.get("commence_time") or "",
            "result": _t3_result(p.get("result")), "actual": p.get("actual"), "_rank": rank, "_i": i, "_side": side}
+    for _sk, _dk in (("true_pct", "_tp"), ("season_pct", "_sp"), ("opp_pct", "_op"),
+                     ("hist_pct", "_hp"), ("pct", "_pct"), ("edge", "_edge"), ("score", "_sc")):
+        _sv = p.get(_sk)
+        if _sv is not None and _sv != "":
+            row[_dk] = _sv
     boards.setdefault(k, {}).setdefault(date_str, []).append(row)
 
 
@@ -24299,7 +24304,15 @@ def _cp_plays(day_boards: dict, now_utc=None) -> list:
             elif o > e["odds"]:
                 e["p"], e["odds"] = p, o
             e["best"] = min(e["best"], i + 1)
-            e["cats"][(kp["section"], kp["board"], kp["side"])] = i + 1
+            ck = (kp["section"], kp["board"], kp["side"])
+            prev = e["cats"].get(ck)
+            if prev is None or (i + 1) < prev["rank"]:
+                sig = {}
+                for _dk in ("_tp", "_sp", "_op", "_hp", "_pct", "_edge", "_sc"):
+                    if p.get(_dk) is not None:
+                        sig[_dk[1:]] = p[_dk]
+                e["cats"][ck] = {"sec": kp["section"], "board": kp["board"], "side": kp["side"],
+                                 "rank": i + 1, "odds": int(o), "book": p.get("book") or "", "sig": sig}
             if p.get("result") and not e["p"].get("result"):
                 e["p"] = dict(e["p"], result=p.get("result"), actual=p.get("actual"))
     out = []
@@ -24307,13 +24320,14 @@ def _cp_plays(day_boards: dict, now_utc=None) -> list:
         if len(e["cats"]) < _CP_MIN_BOARDS or not (_CP_LO <= e["odds"] <= _CP_HI):
             continue
         p = e["p"]
+        bdet = sorted(e["cats"].values(), key=lambda x: (x["rank"], x["sec"], x["board"]))
         out.append({"name": p.get("name"), "team": p.get("team"), "opp": p.get("opp"),
                     "market": p.get("market"), "side": p.get("_side"), "line": p.get("line"),
                     "odds": int(e["odds"]), "book": p.get("book") or "", "start": p.get("start") or "",
                     "started": _t3_started(p, now_utc) if now_utc else None,
-                    "boards_n": len(e["cats"]), "best_rank": e["best"],
-                    "boards": [f"{sec}: {board} ({side}) #{rk}" for (sec, board, side), rk in
-                               sorted(e["cats"].items(), key=lambda kv: kv[1])],
+                    "boards_n": len(bdet), "best_rank": e["best"],
+                    "boards": [f"{b['sec']}: {b['board']} ({b['side']}) #{b['rank']}" for b in bdet],
+                    "board_details": bdet,
                     "result": p.get("result") or "PENDING", "actual": p.get("actual")})
     out.sort(key=lambda x: (-x["boards_n"], x["best_rank"], x["odds"]))
     return out
@@ -24342,32 +24356,49 @@ def _cp_today() -> dict:
             "rule": {"boards": _CP_MIN_BOARDS, "lo": _CP_LO, "hi": _CP_HI}, "start": _CP_START}
 
 
-def _cp_record() -> dict:
-    hist = _t3_history()
+def _cp_record(force: bool = False) -> dict:
+    hist = _t3_history(force=force)
     if "cp_days" not in hist:
         raise RuntimeError(hist.get("cp_error") or "The Consensus Record could not be built.")
     return {"sport": _CP_SPORT, "days": hist["cp_days"], "start": _CP_START,
             "rule": {"boards": _CP_MIN_BOARDS, "lo": _CP_LO, "hi": _CP_HI}, "ranked_at": hist["ts"]}
 
 
+def _cp_get_results() -> dict:
+    settled = _t3_get_results(False)
+    rec = _cp_record(force=False)
+    rec["grading"] = settled.get("grading") or {"warnings": []}
+    return rec
+
+
 @app.get("/api/consensus-plays")
 async def consensus_plays_today():
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_cp_today))
+        return _JR(await asyncio.to_thread(_cp_today), headers={"Cache-Control": "no-store"})
     except Exception as exc:
         print(f"[consensus] today failed: {exc!r}")
         return _JR({"detail": "Consensus Plays are unavailable right now. Please retry."}, status_code=503)
 
 
 @app.get("/api/consensus-plays/record")
-async def consensus_plays_record():
+async def consensus_plays_record(force: bool = False):
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_cp_record))
+        return _JR(await asyncio.to_thread(_cp_record, force), headers={"Cache-Control": "no-store"})
     except Exception as exc:
         print(f"[consensus] record failed: {exc!r}")
         return _JR({"detail": "Consensus Record is unavailable right now. Please retry."}, status_code=503)
+
+
+@app.post("/api/consensus-plays/results")
+async def consensus_plays_results():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await asyncio.to_thread(_cp_get_results), headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        print(f"[consensus] get results failed: {exc!r}")
+        return _JR({"detail": str(exc) or "Could not get Consensus results right now. Please retry."}, status_code=503)
 
 
 _CP_UI = r"""
@@ -24378,11 +24409,14 @@ _CP_UI = r"""
 .cp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
 .cp-title{font-weight:800;font-size:1.1rem;color:#fff}
 .cp-btn{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.cp-btn.pri{background:#a78bfa;color:#140b2e;border-color:#a78bfa}
+.cp-btn:disabled{opacity:.55;cursor:default}
 .cp-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
 .cp-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
 .cp-tab.on{background:#a78bfa;color:#140b2e;border-color:#a78bfa}
 .cp-body{padding:14px 18px 22px}
 .cp-note{font-size:.76rem;color:#94a3b8;margin:0 0 10px;line-height:1.45}
+.cp-warn{background:#2d1f0b;border:1px solid #854d0e;color:#fde68a;border-radius:10px;padding:9px 12px;font-size:.78rem;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .cp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#0f172a;border:1px solid #1f2a44;border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .cp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#94a3b8;font-weight:700}
 .cp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
@@ -24396,6 +24430,8 @@ _CP_UI = r"""
 .cp-t th{color:#a78bfa;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
 .cp-t td.r,.cp-t th.r{text-align:right;white-space:nowrap}
 .cp-nm{font-weight:800;color:#fff}
+.cp-nm-btn{background:none;border:0;padding:0;margin:0;color:#c4b5fd;font-weight:800;font-size:inherit;font-family:inherit;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:rgba(196,181,253,.45);text-underline-offset:2px}
+.cp-nm-btn:hover{color:#fff;text-decoration-color:#fff}
 .cp-sub{color:#94a3b8;font-size:.7rem}
 .cp-bd summary{cursor:pointer;color:#c4b5fd;font-weight:700;font-size:.74rem}
 .cp-bd ul{margin:4px 0 0;padding-left:16px;font-size:.7rem;color:#cbd5e1}
@@ -24407,7 +24443,16 @@ _CP_UI = r"""
 .cp-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .cp-day .cp-t{margin:0 0 6px}
 .cp-empty{font-size:.8rem;color:#64748b;padding:12px 4px}
-@media (max-width:600px){#cpOv{padding:8px 4px}.cp-body{padding:10px}.cp-t .hm{display:none}}
+#cpWhyOv{position:fixed;inset:0;z-index:10065;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:28px 12px}
+#cpWhyOv.open{display:block}
+#cpWhyBox{max-width:680px;margin:0 auto;background:#0b1220;border:1px solid #334155;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 24px 70px rgba(0,0,0,.75);overflow:hidden}
+.cp-why-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 16px;border-bottom:1px solid #1f2a44;background:#0f172a}
+.cp-why-bd{padding:14px 16px 18px}
+.cp-why-pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.cp-why-pill{background:#111827;border:1px solid #273449;border-radius:8px;padding:6px 10px;font-size:.75rem;color:#cbd5e1}
+.cp-why-pill b{color:#fff}
+.cp-sig{display:inline-block;background:#1e293b;color:#cbd5e1;border-radius:6px;padding:1px 6px;font-size:.66rem;margin:2px 3px 0 0;white-space:nowrap}
+@media (max-width:600px){#cpOv{padding:8px 4px}.cp-body{padding:10px}.cp-t .hm{display:none}#cpWhyOv{padding:12px 6px}}
 </style>
 <div id="cpOv" role="dialog" aria-modal="true" aria-labelledby="cpTitle" onclick="if(event.target===this)closeConsensus()">
   <div id="cpPanel">
@@ -24422,9 +24467,15 @@ _CP_UI = r"""
     </div>
   </div>
 </div>
+<div id="cpWhyOv" role="dialog" aria-modal="true" aria-labelledby="cpWhyTitle" onclick="if(event.target===this)closeCpWhy()">
+  <div id="cpWhyBox">
+    <div class="cp-why-hd"><div><div class="cp-title" id="cpWhyTitle"></div><div class="cp-sub" id="cpWhySub"></div></div><button type="button" class="cp-btn" onclick="closeCpWhy()" aria-label="Close">&#10005; Close</button></div>
+    <div class="cp-why-bd" id="cpWhyBody"></div>
+  </div>
+</div>
 <script>
 (function(){
-var KEY='cp_'+'nhl'+'_',TAB='today',TODAY=null,REC=null;
+var KEY='cp_nhl_',TAB='today',TODAY=null,REC=null,WHY_LIST=[],GETTING=false;
 function el(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function num(id,def){var v=parseFloat((el(id)||{}).value);return isFinite(v)&&v>0?v:def;}
@@ -24435,50 +24486,97 @@ function dec(o){o=Number(o);return o>0?1+o/100:1+100/-o;}
 function money(x){var s='$'+Math.abs(x).toFixed(2);return x>0.004?'+'+s:(x<-0.004?'-'+s:s);}
 function cls(x){return x>0.004?'cp-pos':(x<-0.004?'cp-neg':'');}
 function ruleTxt(r){return 'same play on '+r.boards+'+ category Top 10s, priced '+am(r.lo)+' to '+am(r.hi);}
-function fetchJ(u){return fetch(u,{credentials:'include',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});});}
+function fetchJ(u,opt){return fetch(u,Object.assign({credentials:'include',cache:'no-store'},opt||{})).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});});}
+function fmtPct(v){var n=Number(v);if(!isFinite(n))return '';return (Math.abs(n)<=1?n*100:n).toFixed(1).replace(/\.0$/,'')+'%';}
+function sigHtml(sig){
+  if(!sig)return '';
+  var out=[];
+  if(sig.tp!=null)out.push('True Prob '+fmtPct(sig.tp));
+  if(sig.sp!=null)out.push('Season '+fmtPct(sig.sp));
+  if(sig.op!=null)out.push('vs Opp '+fmtPct(sig.op));
+  if(sig.hp!=null&&sig.op==null)out.push('History '+fmtPct(sig.hp));
+  if(sig.pct!=null&&sig.tp==null)out.push('Model '+fmtPct(sig.pct));
+  if(sig.edge!=null){var e=Number(sig.edge);if(isFinite(e)){var ep=Math.abs(e)<=1?e*100:e;out.push('Edge '+(ep>=0?'+':'')+ep.toFixed(1)+'%');}}
+  return out.map(function(t){return '<span class="cp-sig">'+esc(t)+'</span>';}).join('');
+}
+function regWhy(p,meta){var idx=WHY_LIST.length;WHY_LIST.push({p:p,meta:meta});return idx;}
 function boardsHtml(p){return '<details class="cp-bd"><summary>'+esc(p.boards_n)+' boards</summary><ul>'+(p.boards||[]).map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul></details>';}
-function playRow(p,stake,graded){
-  var pl='';
+function playRow(p,stake,graded,meta){
+  var wi=regWhy(p,meta),pl='';
   if(graded){var v=p.result==='WIN'?stake*(dec(p.odds)-1):(p.result==='LOSS'?-stake:0);pl='<td class="r '+cls(v)+'">'+(p.result==='PENDING'?'-':money(v))+'</td>';}
-  return '<tr><td><span class="cp-nm">'+esc(p.name)+'</span><div class="cp-sub">'+esc(p.team||'')+(p.opp?' vs '+esc(p.opp):'')+'</div></td>'+
+  return '<tr><td><button type="button" class="cp-nm-btn" onclick="openCpWhy('+wi+')">'+esc(p.name)+'</button><div class="cp-sub">'+esc(p.team||'')+(p.opp?' vs '+esc(p.opp):'')+'</div></td>'+
     '<td>'+esc(p.side)+' '+esc(p.line)+' '+esc(p.market)+(p.started?' <span class="cp-st">Started</span>':'')+'</td>'+
     '<td class="r">'+am(p.odds)+'<div class="cp-sub hm">'+esc(p.book||'')+'</div></td>'+
     '<td>'+boardsHtml(p)+'</td>'+
     (graded?'<td class="r"><span class="cp-res cp-'+esc(p.result)+'">'+esc(p.result)+'</span>'+(p.actual!=null?'<div class="cp-sub">'+esc(p.actual)+'</div>':'')+'</td>'+pl:'<td class="r">$'+stake.toFixed(2)+'</td>')+'</tr>';
 }
+window.openCpWhy=function(idx){
+  var item=WHY_LIST[idx];if(!item)return;
+  var p=item.p,m=item.meta||{},r=m.rule||{};
+  el('cpWhyTitle').textContent=(p.name||'')+' \u2014 '+[p.side,p.line,p.market].filter(function(x){return x!=null&&x!=='';}).join(' ');
+  el('cpWhySub').textContent=[p.team||'',p.opp?('vs '+p.opp):'',m.date||'',am(p.odds)+(p.book?' ('+p.book+')':'')].filter(Boolean).join(' \u00b7 ');
+  var bdet=(p.board_details&&p.board_details.length)?p.board_details:(p.boards||[]).map(function(s){return {sec:'',board:s,side:'',rank:'',odds:p.odds,book:p.book||'',sig:{}};});
+  var resHtml=m.graded?('<div class="cp-why-pill"><span>Result</span> <b><span class="cp-res cp-'+esc(p.result)+'">'+esc(p.result)+'</span>'+(p.actual!=null?' ('+esc(p.actual)+')':'')+'</b></div>'):'';
+  el('cpWhyBody').innerHTML=
+    '<div class="cp-why-pills">'+
+      '<div class="cp-why-pill"><b>'+esc(p.boards_n)+' agreeing boards</b> (needs '+esc(r.boards)+'+) &middot; Best rank <b>#'+esc(p.best_rank)+'</b></div>'+
+      '<div class="cp-why-pill">Best price <b>'+am(p.odds)+'</b>'+(p.book?' ('+esc(p.book)+')':'')+' &middot; Band <b>'+am(r.lo)+' to '+am(r.hi)+'</b></div>'+
+      resHtml+
+    '</div>'+
+    '<p class="cp-note">This play qualified for Consensus Plays because this exact player, market, side, and line landed in the Top 10 of '+esc(p.boards_n)+' separate categories on the same day, with its best sportsbook price inside the band.</p>'+
+    '<table class="cp-t"><thead><tr><th>Section</th><th>Category</th><th class="r">Rank</th><th class="r">Odds</th><th>Board stats</th></tr></thead><tbody>'+
+    bdet.map(function(b){
+      var shtml=sigHtml(b.sig);
+      return '<tr><td>'+esc(b.sec||'-')+'</td><td><b>'+esc(b.board)+'</b>'+(b.side?' <span class="cp-sub">('+esc(b.side)+')</span>':'')+'</td><td class="r">'+(b.rank?'#'+esc(b.rank):'-')+'</td><td class="r">'+am(b.odds)+(b.book?'<div class="cp-sub">'+esc(b.book)+'</div>':'')+'</td><td>'+(shtml||'<span class="cp-sub">Top 10 qualifier</span>')+'</td></tr>';
+    }).join('')+
+    '</tbody></table>';
+  var ov=el('cpWhyOv');if(ov){ov.classList.add('open');ov.scrollTop=0;}
+};
+window.closeCpWhy=function(){var ov=el('cpWhyOv');if(ov)ov.classList.remove('open');};
 function renderToday(){
   var box=el('cpToday'),d=TODAY;if(!d)return;
+  WHY_LIST=[];
   var bank=num('cpBank',500),stake=Math.max(1,Math.round(bank*2)/100),open=d.plays.filter(function(p){return !p.started;});
-  box.innerHTML='<p class="cp-note">Rule for '+esc(d.sport)+': '+esc(ruleTxt(d.rule))+'. Each play is a single at 2% of your bank. This rule made money in the early, middle and late parts of the season in the saved records, but it was found by searching many rules, so it is being tracked without real money from '+esc(d.start)+' before you raise stakes. Never bet a play twice.</p>'+
+  box.innerHTML='<p class="cp-note">Rule for '+esc(d.sport)+': '+esc(ruleTxt(d.rule))+'. Each play is a single at 2% of your bank. Click any player name to see why they made this board. Never bet a play twice.</p>'+
     '<div class="cp-ctl"><label>Your bank ($)<input type="number" id="cpBank" min="1" step="1" value="'+esc(bank)+'" oninput="cpBankChange()"></label></div>'+
     '<div class="cp-sum"><div class="cp-kpi"><span>Date</span><b>'+esc(d.date)+'</b></div><div class="cp-kpi"><span>Plays today</span><b>'+d.plays.length+'</b></div><div class="cp-kpi"><span>Not started</span><b>'+open.length+'</b></div><div class="cp-kpi"><span>Bet per play (2%)</span><b>$'+stake.toFixed(2)+'</b></div><div class="cp-kpi"><span>Total if all bet</span><b>$'+(stake*open.length).toFixed(2)+'</b></div></div>'+
-    (d.plays.length?'<table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Bet</th></tr></thead><tbody>'+d.plays.map(function(p){return playRow(p,stake,false);}).join('')+'</tbody></table>':'<p class="cp-empty">No play meets the consensus rule today. That is normal on small slates; skip the day.</p>');
+    (d.plays.length?'<table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Bet</th></tr></thead><tbody>'+d.plays.map(function(p){return playRow(p,stake,false,{date:d.date,rule:d.rule,graded:false});}).join('')+'</tbody></table>':'<p class="cp-empty">No play meets the consensus rule today. That is normal on small slates; skip the day.</p>');
 }
 function renderRec(){
   var box=el('cpRec'),d=REC;if(!d)return;
+  WHY_LIST=[];
   var stake=num('cpStake',20),scope=get('scope','track'),days=d.days.filter(function(x){return scope==='all'||x.date>=d.start;});
+  var earlier=d.days.filter(function(x){return x.date<d.start;});
   var w=0,l=0,p=0,pe=0,st=0,pl=0,bank=500,low=500,hi=500;
   days.slice().reverse().forEach(function(x){var s=Math.max(1,Math.round(bank*2)/100),dp=0;x.plays.forEach(function(q){if(q.result==='WIN'){w++;st+=stake;pl+=stake*(dec(q.odds)-1);dp+=s*(dec(q.odds)-1);}else if(q.result==='LOSS'){l++;st+=stake;pl-=stake;dp-=s;}else if(q.result==='PUSH'){p++;}else{pe++;}});bank+=dp;low=Math.min(low,bank);hi=Math.max(hi,bank);});
   var roi=st?pl/st*100:null;
-  box.innerHTML='<p class="cp-note">Every play that met the rule ('+esc(ruleTxt(d.rule))+'), graded from the same plays in their own categories. Paper tracking starts '+esc(d.start)+'. Choose "All saved days" to also see the earlier test period these rules were chosen from (that part is hindsight). Pending plays never count as losses.</p>'+
-    '<div class="cp-ctl"><label>Show<select id="cpScope" onchange="cpScope(this.value)"><option value="track"'+(scope==='track'?' selected':'')+'>Tracking only (from '+esc(d.start)+')</option><option value="all"'+(scope==='all'?' selected':'')+'>All saved days (includes test period)</option></select></label><label>Flat bet per play ($)<input type="number" id="cpStake" min="1" step="1" value="'+esc(stake)+'" oninput="cpStakeChange()"></label></div>'+
+  var warns=(d.grading&&d.grading.warnings&&d.grading.warnings.length)?('<div class="cp-warn"><span>'+esc(d.grading.warnings.join(' '))+'</span></div>'):'';
+  var scopeHint=(scope==='track'&&earlier.length)?('<div class="cp-warn"><span>'+earlier.length+' earlier saved days (latest: '+esc(earlier[0].date)+') are hidden by Tracking only (from '+esc(d.start)+').</span><button type="button" class="cp-btn pri" onclick="cpScope(\'all\')">Show all saved days</button></div>'):'';
+  box.innerHTML='<p class="cp-note">Every play that met the rule ('+esc(ruleTxt(d.rule))+'), graded from the same plays in their own categories. Click any player name to see why they made this board. Paper tracking starts '+esc(d.start)+'.</p>'+
+    warns+scopeHint+
+    '<div class="cp-ctl"><label>Show<select id="cpScope" onchange="cpScope(this.value)"><option value="track"'+(scope==='track'?' selected':'')+'>Tracking only (from '+esc(d.start)+')</option><option value="all"'+(scope==='all'?' selected':'')+'>All saved days (includes test period)</option></select></label><label>Flat bet per play ($)<input type="number" id="cpStake" min="1" step="1" value="'+esc(stake)+'" oninput="cpStakeChange()"></label><button type="button" class="cp-btn pri" id="cpGetResBtn" onclick="cpGetResults()"'+(GETTING?' disabled':'')+'>'+(GETTING?'Getting results...':'Get Results')+'</button></div>'+
     '<div class="cp-sum"><div class="cp-kpi"><span>Plays graded</span><b>'+(w+l)+'</b></div><div class="cp-kpi"><span>Won-Lost-Push</span><b>'+w+'-'+l+'-'+p+'</b></div><div class="cp-kpi"><span>Win %</span><b>'+(w+l?Math.round(w/(w+l)*1000)/10+'%':'-')+'</b></div><div class="cp-kpi"><span>Total bet</span><b>$'+st.toFixed(2)+'</b></div><div class="cp-kpi"><span>Profit</span><b class="'+cls(pl)+'">'+money(pl)+'</b></div><div class="cp-kpi"><span>ROI</span><b class="'+cls(pl)+'">'+(roi==null?'-':(roi>=0?'+':'')+roi.toFixed(1)+'%')+'</b></div><div class="cp-kpi"><span>Pending</span><b>'+pe+'</b></div><div class="cp-kpi"><span>$500 bank at 2%</span><b class="'+cls(bank-500)+'">$'+bank.toFixed(2)+'</b></div><div class="cp-kpi"><span>Bank low / high</span><b>$'+low.toFixed(0)+' / $'+hi.toFixed(0)+'</b></div></div>'+
     (days.length?days.map(function(x){var dw=0,dl=0,dp=0;x.plays.forEach(function(q){if(q.result==='WIN'){dw++;dp+=stake*(dec(q.odds)-1);}else if(q.result==='LOSS'){dl++;dp-=stake;}});
-      return '<details class="cp-day"><summary><span>'+esc(x.date)+' &middot; '+x.plays.length+' plays &middot; '+dw+'-'+dl+'</span><span class="'+cls(dp)+'">'+money(dp)+'</span></summary><table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Result</th><th class="r">P/L</th></tr></thead><tbody>'+x.plays.map(function(q){return playRow(q,stake,true);}).join('')+'</tbody></table></details>';}).join(''):'<p class="cp-empty">No graded consensus plays in this range yet. Tracking starts '+esc(d.start)+'; switch to "All saved days" to see the test period.</p>');
+      return '<details class="cp-day"><summary><span>'+esc(x.date)+' &middot; '+x.plays.length+' plays &middot; '+dw+'-'+dl+'</span><span class="'+cls(dp)+'">'+money(dp)+'</span></summary><table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Result</th><th class="r">P/L</th></tr></thead><tbody>'+x.plays.map(function(q){return playRow(q,stake,true,{date:x.date,rule:d.rule,graded:true});}).join('')+'</tbody></table></details>';}).join(''):'<p class="cp-empty">No graded consensus plays in this range yet. Tracking starts '+esc(d.start)+'; switch to "All saved days" to see earlier days.</p>');
 }
 window.cpBankChange=function(){put('bank',num('cpBank',500));var v=el('cpBank').value;renderToday();var i=el('cpBank');if(i){i.focus();i.value=v;}};
 window.cpStakeChange=function(){put('stake',num('cpStake',20));var v=el('cpStake').value;renderRec();var i=el('cpStake');if(i){i.focus();i.value=v;}};
 window.cpScope=function(v){put('scope',v);renderRec();};
+window.cpGetResults=function(){
+  if(GETTING)return;
+  GETTING=true;renderRec();
+  fetchJ('/api/consensus-plays/results',{method:'POST'}).then(function(d){GETTING=false;REC=d;renderRec();}).catch(function(e){GETTING=false;el('cpRec').innerHTML='<div class="cp-warn"><span>'+esc(e.message||'Could not get results.')+'</span><button type="button" class="cp-btn pri" onclick="cpGetResults()">Retry Get Results</button></div>'+(REC?'':'');if(REC){renderRec();el('cpRec').insertAdjacentHTML('afterbegin','<div class="cp-warn"><span>'+esc(e.message||'Could not get results.')+'</span></div>');}});
+};
 window.cpLoad=function(force){
   if(TAB==='today'){el('cpToday').innerHTML='<p class="cp-note">Loading today\u2019s consensus plays...</p>';
     fetchJ('/api/consensus-plays').then(function(d){TODAY=d;var b=get('bank',null);renderToday();if(b){el('cpBank').value=b;renderToday();}}).catch(function(e){el('cpToday').innerHTML='<p class="cp-note">'+esc(e.message)+' <button type="button" class="cp-btn" onclick="cpLoad(true)">Retry</button></p>';});}
-  else{el('cpRec').innerHTML='<p class="cp-note">Loading the Consensus Record from saved results. First load can take a minute.</p>';
-    fetchJ('/api/consensus-plays/record').then(function(d){REC=d;var s=get('stake',null);renderRec();if(s){el('cpStake').value=s;renderRec();}}).catch(function(e){el('cpRec').innerHTML='<p class="cp-note">'+esc(e.message)+' <button type="button" class="cp-btn" onclick="cpLoad(true)">Retry</button></p>';});}
+  else{el('cpRec').innerHTML='<p class="cp-note">'+(force?'Refreshing the Consensus Record from saved results...':'Loading the Consensus Record from saved results. First load can take a minute.')+'</p>';
+    fetchJ('/api/consensus-plays/record'+(force?'?force=true':'')).then(function(d){REC=d;var s=get('stake',null);renderRec();if(s){el('cpStake').value=s;renderRec();}}).catch(function(e){el('cpRec').innerHTML='<p class="cp-note">'+esc(e.message)+' <button type="button" class="cp-btn" onclick="cpLoad(true)">Retry</button></p>';});}
 };
 window.cpTab=function(t){TAB=t;el('cpTabToday').classList.toggle('on',t==='today');el('cpTabRec').classList.toggle('on',t==='record');el('cpToday').style.display=t==='today'?'':'none';el('cpRec').style.display=t==='record'?'':'none';if(t==='today'?!TODAY:!REC)cpLoad(false);};
 window.openConsensus=function(){var ov=el('cpOv');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';cpTab(TAB);};
 window.closeConsensus=function(){var ov=el('cpOv');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('cpOv')&&el('cpOv').classList.contains('open'))window.closeConsensus();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(el('cpWhyOv')&&el('cpWhyOv').classList.contains('open')){window.closeCpWhy();return;}if(el('cpOv')&&el('cpOv').classList.contains('open'))window.closeConsensus();}});
 })();
 </script>
 """
