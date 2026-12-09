@@ -24275,6 +24275,7 @@ _CP_MIN_BOARDS = 5
 _CP_LO, _CP_HI = -130, 130
 _CP_ONLY_GROUP = None
 _CP_START = "2026-12-08"
+_CP_SNAP_CAT = "__consensus_plays__"
 
 
 def _cp_line(p) -> str:
@@ -24300,9 +24301,10 @@ def _cp_plays(day_boards: dict, now_utc=None) -> list:
             ident = (_t3_name(p.get("name")), _t3_mkt(p), str(p.get("_side") or "").upper(), _cp_line(p))
             e = found.get(ident)
             if e is None:
-                e = found[ident] = {"p": p, "odds": o, "cats": {}, "best": i + 1}
+                e = found[ident] = {"p": p, "odds": o, "cats": {}, "keys": set(), "best": i + 1}
             elif o > e["odds"]:
                 e["p"], e["odds"] = p, o
+            e["keys"].add(k)
             e["best"] = min(e["best"], i + 1)
             ck = (kp["section"], kp["board"], kp["side"])
             prev = e["cats"].get(ck)
@@ -24321,7 +24323,9 @@ def _cp_plays(day_boards: dict, now_utc=None) -> list:
             continue
         p = e["p"]
         bdet = sorted(e["cats"].values(), key=lambda x: (x["rank"], x["sec"], x["board"]))
-        out.append({"name": p.get("name"), "team": p.get("team"), "opp": p.get("opp"),
+        out.append({"pid": "|".join((_t3_name(p.get("name")), _t3_mkt(p), str(p.get("_side") or "").upper(), _cp_line(p))),
+                    "gk": _t3_gkey(p), "keys": sorted(e["keys"]),
+                    "name": p.get("name"), "team": p.get("team"), "opp": p.get("opp"),
                     "market": p.get("market"), "side": p.get("_side"), "line": p.get("line"),
                     "odds": int(e["odds"]), "book": p.get("book") or "", "start": p.get("start") or "",
                     "started": _t3_started(p, now_utc) if now_utc else None,
@@ -24348,19 +24352,155 @@ def _cp_days(boards: dict) -> list:
     return out
 
 
-def _cp_today() -> dict:
+def _cp_pid(p: dict) -> str:
+    if p.get("pid"):
+        return str(p["pid"])
+    return "|".join((_t3_name(p.get("name")), _t3_mkt(p), str(p.get("side") or p.get("_side") or "").upper(), _cp_line(p)))
+
+
+def _cp_saved_day(today: str):
+    """Saved pregame Consensus Plays doc for today, {} if none, None if read failed."""
+    try:
+        rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_CP_SNAP_CAT}",
+                         "side": "eq.ALL", "date": f"eq.{today}", "select": "detail"})
+        return (rows[0].get("detail") or {}) if rows else {}
+    except Exception as exc:
+        print(f"[consensus] read saved {today} failed: {exc!r}")
+        return None
+
+
+def _cp_sig(plays: list) -> str:
+    return json.dumps(
+        [(p.get("pid"), p.get("odds"), p.get("boards_n"), p.get("best_rank"), p.get("keys") or [])
+         for p in sorted(plays, key=lambda x: str(x.get("pid") or ""))],
+        sort_keys=True,
+    )
+
+
+def _cp_merge_day(saved_plays: list, live_plays: list, now_utc) -> tuple:
+    """Merge saved pregame plays with live plays so no qualifying play is ever lost.
+    Returns (display_plays, keep_for_save)."""
+    saved_map = {_cp_pid(p): p for p in (saved_plays or []) if isinstance(p, dict)}
+    live_map = {_cp_pid(p): p for p in (live_plays or []) if isinstance(p, dict)}
+    out, keep = [], []
+    for pid in sorted(set(saved_map) | set(live_map)):
+        prev = saved_map.get(pid)
+        cur = live_map.get(pid)
+        if prev and _t3_started(prev, now_utc):
+            p = dict(prev, started=True, saved=True, locked=True)
+            out.append(p)
+            keep.append({k: v for k, v in p.items() if k not in ("started", "saved", "locked", "result", "actual")})
+        elif cur:
+            st = _t3_started(cur, now_utc)
+            if prev:
+                p = dict(cur, started=st, saved=True, locked=st)
+                out.append(p)
+                keep.append({k: v for k, v in p.items() if k not in ("started", "saved", "locked", "result", "actual")})
+            else:
+                p = dict(cur, started=st, saved=False, locked=False)
+                out.append(p)
+                if not st:
+                    keep.append({k: v for k, v in p.items() if k not in ("started", "saved", "locked", "result", "actual")})
+        elif prev:
+            # Previously qualified pregame on an earlier run: keep it saved so it is never lost.
+            st = _t3_started(prev, now_utc)
+            p = dict(prev, started=st, saved=True, locked=st)
+            out.append(p)
+            keep.append({k: v for k, v in p.items() if k not in ("started", "saved", "locked", "result", "actual")})
+    out.sort(key=lambda x: (-int(x.get("boards_n") or 0), int(x.get("best_rank") or 99), int(x.get("odds") or 0)))
+    keep.sort(key=lambda x: (-int(x.get("boards_n") or 0), int(x.get("best_rank") or 99), int(x.get("odds") or 0)))
+    return out, keep
+
+
+def _cp_today(capture: bool = True) -> dict:
     from datetime import timezone as _tz
     today = _t3_today()
-    plays = _cp_plays(_t3_today_boards(today), datetime.now(_tz.utc))
-    return {"date": today, "sport": _CP_SPORT, "plays": plays,
+    now_utc = datetime.now(_tz.utc)
+    live = _cp_plays(_t3_today_boards(today), now_utc)
+    saved = _cp_saved_day(today) if capture else {}
+    saved_plays = [p for p in ((saved or {}).get("plays") or []) if isinstance(p, dict)]
+    out, keep = _cp_merge_day(saved_plays, live, now_utc)
+    if capture and saved is not None:
+        if keep and _cp_sig(keep) != _cp_sig(saved_plays):
+            ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": _CP_SNAP_CAT, "side": "ALL",
+                              "wins": 0, "losses": 0, "locked": False,
+                              "detail": {"sport": _CP_SPORT, "plays": keep,
+                                         "updated_at": now_utc.isoformat()}}])
+            print(f"[consensus] {'saved' if ok else 'FAILED to save'} {len(keep)} plays for {today}")
+            if ok:
+                keep_ids = {p.get("pid") for p in keep}
+                for p in out:
+                    if p.get("pid") in keep_ids:
+                        p["saved"] = True
+        elif keep:
+            keep_ids = {p.get("pid") for p in keep}
+            for p in out:
+                if p.get("pid") in keep_ids:
+                    p["saved"] = True
+    return {"date": today, "sport": _CP_SPORT, "plays": out,
             "rule": {"boards": _CP_MIN_BOARDS, "lo": _CP_LO, "hi": _CP_HI}, "start": _CP_START}
+
+
+def _cp_grade_saved(snaps: list, hist: dict) -> list:
+    """Merge saved pregame snapshots (__consensus_plays__) with historical
+    reconstructed days so every saved play appears (PENDING until graded) and
+    earlier test-period days stay intact."""
+    res = hist.get("results") or {}
+    hist_by_day = {x["date"]: x["plays"] for x in (hist.get("cp_days") or [])}
+    snap_by_day = {}
+    for s in (snaps or []):
+        d = s.get("date")
+        pl = [p for p in ((s.get("detail") or {}).get("plays") or []) if isinstance(p, dict)]
+        if d and pl:
+            snap_by_day[d] = pl
+    all_dates = sorted(set(hist_by_day) | set(snap_by_day), reverse=True)
+    out = []
+    for d in all_dates:
+        h_plays = hist_by_day.get(d) or []
+        s_plays = snap_by_day.get(d) or []
+        if not s_plays:
+            if h_plays:
+                out.append({"date": d, "plays": h_plays})
+            continue
+        h_map = {_cp_pid(p): p for p in h_plays}
+        merged, seen = [], set()
+        for sp in s_plays:
+            pid = _cp_pid(sp)
+            seen.add(pid)
+            gk = sp.get("gk") or _t3_gkey(sp)
+            got = None
+            for ck in (sp.get("keys") or []):
+                got = ((res.get(ck) or {}).get(d) or {}).get(gk)
+                if got:
+                    break
+            hp = h_map.get(pid)
+            r = got[0] if got else (hp.get("result") if hp and hp.get("result") not in (None, "PENDING") else "PENDING")
+            act = got[1] if got else (hp.get("actual") if hp else None)
+            row = dict(sp, result=r or "PENDING", actual=act)
+            row.pop("started", None)
+            merged.append(row)
+        for hp in h_plays:
+            pid = _cp_pid(hp)
+            if pid not in seen:
+                merged.append(hp)
+        merged.sort(key=lambda x: (-int(x.get("boards_n") or 0), int(x.get("best_rank") or 99), int(x.get("odds") or 0)))
+        if merged:
+            out.append({"date": d, "plays": merged})
+    return out
 
 
 def _cp_record(force: bool = False) -> dict:
     hist = _t3_history(force=force)
     if "cp_days" not in hist:
         raise RuntimeError(hist.get("cp_error") or "The Consensus Record could not be built.")
-    return {"sport": _CP_SPORT, "days": hist["cp_days"], "start": _CP_START,
+    try:
+        snaps = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_CP_SNAP_CAT}",
+                          "side": "eq.ALL", "select": "date,detail", "order": "date.desc"}, page=50)
+    except Exception as exc:
+        print(f"[consensus] read snapshots failed: {exc!r}")
+        snaps = []
+    days = _cp_grade_saved(snaps, hist)
+    return {"sport": _CP_SPORT, "days": days, "start": _CP_START,
             "rule": {"boards": _CP_MIN_BOARDS, "lo": _CP_LO, "hi": _CP_HI}, "ranked_at": hist["ts"]}
 
 
@@ -24371,11 +24511,47 @@ def _cp_get_results() -> dict:
     return rec
 
 
+_CP_CAP_STATE = {"last": 0.0, "running": False}
+_CP_CAP_LOCK = _t3_th.Lock()
+
+
+def _cp_capture_bg():
+    """After a run saves its boards: save tonight's Consensus Plays once
+    board saves have been quiet for a minute."""
+    with _CP_CAP_LOCK:
+        _CP_CAP_STATE["last"] = _t3_time.time()
+        if _CP_CAP_STATE["running"]:
+            return
+        _CP_CAP_STATE["running"] = True
+
+    def _go():
+        try:
+            while _t3_time.time() - _CP_CAP_STATE["last"] < 60:
+                _t3_time.sleep(10)
+            _cp_today(capture=True)
+        except Exception as exc:
+            print(f"[consensus] capture after run failed: {exc!r}")
+        finally:
+            _CP_CAP_STATE["running"] = False
+    _t3_th.Thread(target=_go, daemon=True).start()
+
+
+_cp_t3_capture_orig = _t3_capture_bg
+
+
+def _t3_capture_bg():
+    _cp_t3_capture_orig()
+    try:
+        _cp_capture_bg()
+    except Exception as exc:
+        print(f"[consensus] capture not scheduled: {exc}")
+
+
 @app.get("/api/consensus-plays")
 async def consensus_plays_today():
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_cp_today), headers={"Cache-Control": "no-store"})
+        return _JR(await asyncio.to_thread(_cp_today, True), headers={"Cache-Control": "no-store"})
     except Exception as exc:
         print(f"[consensus] today failed: {exc!r}")
         return _JR({"detail": "Consensus Plays are unavailable right now. Please retry."}, status_code=503)
@@ -24385,6 +24561,10 @@ async def consensus_plays_today():
 async def consensus_plays_record(force: bool = False):
     from fastapi.responses import JSONResponse as _JR
     try:
+        try:
+            await asyncio.to_thread(_cp_today, True)
+        except Exception as exc:
+            print(f"[consensus] capture before record failed: {exc!r}")
         return _JR(await asyncio.to_thread(_cp_record, force), headers={"Cache-Control": "no-store"})
     except Exception as exc:
         print(f"[consensus] record failed: {exc!r}")
@@ -24438,6 +24618,7 @@ _CP_UI = r"""
 .cp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
 .cp-WIN{background:#064e3b;color:#6ee7b7}.cp-LOSS{background:#7f1d1d;color:#fecaca}.cp-PUSH,.cp-PENDING{background:#334155;color:#e2e8f0}
 .cp-st{background:#713f12;color:#fde68a;font-weight:800;font-size:.66rem;border-radius:999px;padding:1px 7px}
+.cp-sv{background:#064e3b;color:#6ee7b7;font-weight:800;font-size:.64rem;border-radius:999px;padding:1px 7px;margin-left:4px}
 .cp-pos{color:#34d399}.cp-neg{color:#f87171}
 .cp-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
 .cp-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -24505,7 +24686,7 @@ function playRow(p,stake,graded,meta){
   var wi=regWhy(p,meta),pl='';
   if(graded){var v=p.result==='WIN'?stake*(dec(p.odds)-1):(p.result==='LOSS'?-stake:0);pl='<td class="r '+cls(v)+'">'+(p.result==='PENDING'?'-':money(v))+'</td>';}
   return '<tr><td><button type="button" class="cp-nm-btn" onclick="openCpWhy('+wi+')">'+esc(p.name)+'</button><div class="cp-sub">'+esc(p.team||'')+(p.opp?' vs '+esc(p.opp):'')+'</div></td>'+
-    '<td>'+esc(p.side)+' '+esc(p.line)+' '+esc(p.market)+(p.started?' <span class="cp-st">Started</span>':'')+'</td>'+
+    '<td>'+esc(p.side)+' '+esc(p.line)+' '+esc(p.market)+(p.started?' <span class="cp-st">Started</span>':'')+((!graded&&p.saved)?' <span class="cp-sv">Saved</span>':'')+'</td>'+
     '<td class="r">'+am(p.odds)+'<div class="cp-sub hm">'+esc(p.book||'')+'</div></td>'+
     '<td>'+boardsHtml(p)+'</td>'+
     (graded?'<td class="r"><span class="cp-res cp-'+esc(p.result)+'">'+esc(p.result)+'</span>'+(p.actual!=null?'<div class="cp-sub">'+esc(p.actual)+'</div>':'')+'</td>'+pl:'<td class="r">$'+stake.toFixed(2)+'</td>')+'</tr>';
