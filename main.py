@@ -12782,52 +12782,63 @@ function _nhlPaint(q){
   }
 
   var _panGp=h;h='';
-  // ── 🔒 80–100% Locks — cross-market picks hitting 80%+ ────────────────
+  // ── 🔒 80–100% Locks — Over Top 10 and Under Top 10 (80%+) ──────────
   var _lockAll=[];
-  ['picks','ptsPicks','ppPicks','pmPicks','astPicks','goalPicks','savesPicks',
-   'shotUnders','ptsUnders','ppUnders','pmUnders','astUnders','goalUnders','savesUnders'].forEach(function(k){
+  ['picks','rest','ptsPicks','ptsRest','ppPicks','ppRest','pmPicks','pmRest','astPicks','astRest','goalPicks','goalRest','savesPicks','savesRest'].forEach(function(k){
     (d[k]||[]).forEach(function(p){
       var sc=Number(p.dispScore||p.ptsScore||p.score||0);
-      if(sc>=80) _lockAll.push(Object.assign({},p,{_lockScore:sc}));
+      if(sc>=80) _lockAll.push(Object.assign({},p,{_lockScore:sc,_lockSide:'OVER'}));
     });
   });
-  // De-dup by name+market in case a player appears in two lists
+  ['shotUnders','shotUndersRest','ptsUnders','ptsUndersRest','ppUnders','ppUndersRest','pmUnders','pmUndersRest','astUnders','astUndersRest','goalUnders','goalUndersRest','savesUnders','savesUndersRest'].forEach(function(k){
+    (d[k]||[]).forEach(function(p){
+      var sc=Number(p.underConfidence||p.underRate||p.underRateAny||p.underRateVo||0);
+      if(sc>=80) _lockAll.push(Object.assign({},p,{_lockScore:sc,_lockSide:'UNDER'}));
+    });
+  });
   var formLocks=_nhlFormGroups(raw);
   _NHL_FORM_TYPES.forEach(function(form){
     _f(formLocks[form.key]).forEach(function(p){
       var score=Number(p.appProbability||0);
-      if(score>=80)_lockAll.push(Object.assign({},p,{_lockScore:score}));
+      if(score>=80)_lockAll.push(Object.assign({},p,{_lockScore:score,_lockSide:String(p.side||p.pick||'OVER').toUpperCase()==='UNDER'?'UNDER':'OVER'}));
     });
   });
+  _lockAll.sort(function(a,b){return b._lockScore-a._lockScore;});
   var _lockSeen={}; _lockAll=_lockAll.filter(function(p){
-    var k=(p.name||'')+'|'+(p.mkt||'')+'|'+(p.pick||'OVER');
+    var k=(p.name||'')+'|'+(p.mkt||'')+'|'+p._lockSide;
     if(_lockSeen[k]) return false; _lockSeen[k]=true; return true;
   });
-  _lockAll.sort(function(a,b){return b._lockScore-a._lockScore;});
   if(q) _lockAll=_lockAll.filter(function(p){return (p.name||'').toLowerCase().indexOf(q)>=0;});
-  var _lockMain=_lockAll.slice(0,10);
-  var _lockOvf=_lockAll.slice(10,20);
-  if(_lockMain.length){
+  function _lockGrid(arr,start){
+    return '<div class="picks-grid">'+arr.map(function(p,i){return p._lockSide==='UNDER'?nhlUnderCard(p,start+i+1):nhlCard(p,start+i+1);}).join('')+'</div>';
+  }
+  var _lockAny=false;
+  [['OVER','Over','#4ade80'],['UNDER','Under','#f87171']].forEach(function(sd){
+    var all=_lockAll.filter(function(p){return p._lockSide===sd[0];});
+    var top=all.slice(0,10),ovf=all.slice(10,20);
     h+='<div style="background:linear-gradient(135deg,rgba(245,158,11,.1),rgba(74,222,128,.05));border:1px solid rgba(245,158,11,.4);border-radius:14px;margin-bottom:14px;overflow:hidden">'
       +'<div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(245,158,11,.2)">'
       +'<span style="font-size:1.4rem;flex-shrink:0">&#128274;</span>'
       +'<div style="flex:1;min-width:0">'
-      +'<div style="font-weight:900;font-size:1rem;color:#f59e0b;letter-spacing:.03em">80–100% Locks</div>'
-      +'<div style="font-size:.72rem;color:#9ca3af;margin-top:2px">Picks hitting 80%+ across all tracked samples — top-line performers sorted highest % first</div>'
+      +'<div style="font-weight:900;font-size:1rem;color:#f59e0b;letter-spacing:.03em">80–100% Locks · <span style="color:'+sd[2]+'">Top 10 '+sd[1]+'</span></div>'
+      +'<div style="font-size:.72rem;color:#9ca3af;margin-top:2px">'+sd[1]+' plays hitting 80%+ across all markets, highest % first. Tracked in the 80-100% Locks record.</div>'
       +'</div>'
-      +'<div style="background:rgba(245,158,11,.2);border:1px solid rgba(245,158,11,.5);border-radius:20px;padding:3px 12px;font-size:.73rem;font-weight:900;color:#f59e0b;flex-shrink:0">'+_lockMain.length+(_lockOvf.length?' + '+_lockOvf.length+' more':'')+' lock'+(_lockMain.length!==1?'s':'')+'</div>'
-      +'</div>'
-      +nhlCardGrid(_lockMain);
-    if(_lockOvf.length){
-      h+='<details style="border-top:1px solid rgba(245,158,11,.2)">'
-        +'<summary style="padding:10px 16px;cursor:pointer;color:#f59e0b;font-size:.8rem;font-weight:700;user-select:none">&#9660; '+_lockOvf.length+' more lock'+(+_lockOvf.length!==1?'s':'')+' (Overflow)</summary>'
-        +nhlCardGrid(_lockOvf)
-        +'</details>';
+      +'<div style="background:rgba(245,158,11,.2);border:1px solid rgba(245,158,11,.5);border-radius:20px;padding:3px 12px;font-size:.73rem;font-weight:900;color:#f59e0b;flex-shrink:0">'+top.length+(ovf.length?' + '+ovf.length+' more':'')+'</div>'
+      +'</div>';
+    if(top.length){
+      _lockAny=true;
+      h+=_lockGrid(top,0);
+      if(ovf.length){
+        h+='<details style="border-top:1px solid rgba(245,158,11,.2)">'
+          +'<summary style="padding:10px 16px;cursor:pointer;color:#f59e0b;font-size:.8rem;font-weight:700;user-select:none">&#9660; '+ovf.length+' more '+sd[1]+' lock'+(ovf.length!==1?'s':'')+' (Overflow)</summary>'
+          +_lockGrid(ovf,10)
+          +'</details>';
+      }
+    }else{
+      h+='<div class="no-picks">No 80%+ '+sd[1]+' locks on this board.</div>';
     }
     h+='</div>';
-  }else{
-    h+='<div class="no-picks">No 80%+ locks on this board.</div>';
-  }
+  });
   var _panLocks=h;h='';
 
   // SHOTS cards (OVER)
@@ -15128,7 +15139,33 @@ def _nhl_cap_record_rows(rows: list) -> list:
     # Locks duplicate the source market but retain its pool. Never move a
     # main-market pick into Overflow just to fill the Locks overflow list.
     lock_groups = defaultdict(list)
+    scored = defaultdict(list)
     for (side, overflow), entries in locks.items():
+        if any(row.get("lock_score") is not None for _, row in entries):
+            scored[side].extend(entries)
+    for side, entries in scored.items():
+        # Own category: Over Top 10 / Under Top 10 by lock probability,
+        # then ranks 11-20 as Locks Overflow, regardless of source pool.
+        def lock_key(item):
+            try:
+                score = float(item[1].get("lock_score"))
+            except (TypeError, ValueError):
+                score = -1.0
+            return (-score,) + rank_key(item)
+        seen = set()
+        for _, row in sorted(entries, key=lock_key):
+            key = identity(row)
+            if key in seen or (groups and key not in ownership):
+                continue
+            seen.add(key)
+            if len(seen) > _NHL_TRK_TOP * 2:
+                break
+            overflow = len(seen) > _NHL_TRK_TOP
+            row.update(rank=len(seen), is_overflow=overflow)
+            out.append(row)
+    for (side, overflow), entries in locks.items():
+        if side in scored:
+            continue
         for index, row in entries:
             key = identity(row)
             if groups and key not in ownership:
@@ -15242,6 +15279,14 @@ def _nhl_save_latest_picks_snapshot(date_str: str, result: dict, snapshot_catego
                 # that score in the frozen snapshot so grading can create the
                 # duplicate 80-100% Locks record alongside the base category.
                 "score": p.get("score") or p.get("dispScore") or p.get("ptsScore") or 0,
+                # 80-100% Locks probability for this exact side (Unders use
+                # their under hit rate, not the Over score).
+                "lock_score": (
+                    p.get("underConfidence") or p.get("underRate")
+                    or p.get("underRateAny") or p.get("underRateVo") or 0
+                    if side == "UNDER" else
+                    p.get("dispScore") or p.get("ptsScore") or p.get("score") or 0
+                ),
                 "rank": rank, "is_overflow": ovf,
                 "captured_at": captured_at, "game_start": starts.get(team),
                 **({key: p.get(key) for key in (
@@ -17126,7 +17171,8 @@ def _nhl_grade_date(date_str: str, snap: list) -> dict:
             else:
                 ovf_rows.append(row)
             # Cross-market 80-100% Locks category
-            lock_score = float(p.get("dispScore") or p.get("ptsScore") or p.get("score") or 0)
+            lock_score = float(p.get("lock_score") if p.get("lock_score") is not None
+                               else (p.get("dispScore") or p.get("ptsScore") or p.get("score") or 0))
             # Hot/Cold plays have their own record; they never feed Locks.
             if lock_score >= 80 and cat not in _NHL_FORM_LABELS:
                 duplicate_form_lock = (
@@ -17134,8 +17180,11 @@ def _nhl_grade_date(date_str: str, snap: list) -> dict:
                     and any((old.get("name"), old.get("stat_key"), old.get("side"), old.get("line"))
                             == (row.get("name"), sk, side, line_raw) for old in lock_rows))
                 if not duplicate_form_lock:
-                    lock_rows.append({**row, "category": "80-100% Locks",
-                                      "is_overflow": bool(is_ovf)})
+                    lock_row = {**row, "category": "80-100% Locks",
+                                "is_overflow": bool(is_ovf)}
+                    if p.get("lock_score") is not None:
+                        lock_row["lock_score"] = lock_score
+                    lock_rows.append(lock_row)
     # A final schedule can precede publication of some player game logs. Never
     # lock if an entire snapshotted team still has no stat line on this date.
     snap_teams = {p.get("team") for p in snap if p.get("team")}
@@ -19283,11 +19332,14 @@ def _nhl_track_record_payload(system: str = "A", analytics: bool = False,
                     det.append(pending_row)
                     existing.add(_key(pending_row))
                 try:
-                    lock_score = float(p.get("score") or 0)
+                    lock_score = float(p.get("lock_score") if p.get("lock_score") is not None
+                                       else (p.get("score") or 0))
                 except (TypeError, ValueError):
                     lock_score = 0.0
                 if lock_score >= 80 and p.get("category") not in _NHL_FORM_LABELS:
                     lock_row = {**pending_row, "category": "80-100% Locks"}
+                    if p.get("lock_score") is not None:
+                        lock_row["lock_score"] = lock_score
                     if _key(lock_row) not in existing:
                         det.append(lock_row)
                         existing.add(_key(lock_row))
@@ -22863,8 +22915,35 @@ def _t3_nhl_rows(boards, kind, system, date_str, rows, label=""):
 def _t3_nhl_today_locks(rows):
     """Today's 80-100% Locks, built like the grader: non-form plays scoring 80+."""
     out, seen = [], set()
-    for p in rows or []:
-        if not isinstance(p, dict) or p.get("is_overflow"):
+    rows = [p for p in rows or [] if isinstance(p, dict)]
+    if any(p.get("lock_score") is not None for p in rows):
+        # Same as the grader: per side, Top 10 by lock probability.
+        by_side = {}
+        for p in rows:
+            cat = p.get("category") or ""
+            if _t3_nhl_is_hc(cat) or "Overflow" in cat or cat == "80-100% Locks":
+                continue
+            try:
+                score = float(p.get("lock_score") or 0)
+            except (TypeError, ValueError):
+                score = 0.0
+            if score >= 80:
+                by_side.setdefault(str(p.get("side") or "OVER").upper(), []).append((score, p))
+        for side, items in by_side.items():
+            items.sort(key=lambda it: -it[0])
+            count = 0
+            for score, p in items:
+                key = (_t3_name(p.get("name")), p.get("stat_key"), side, str(p.get("line")))
+                if key in seen:
+                    continue
+                seen.add(key)
+                out.append(dict(p, category="80-100% Locks", is_overflow=False, rank=count + 1))
+                count += 1
+                if count >= 10:
+                    break
+        return out
+    for p in rows:
+        if p.get("is_overflow"):
             continue
         cat = p.get("category") or ""
         if _t3_nhl_is_hc(cat) or "Overflow" in cat:
@@ -23104,7 +23183,7 @@ function catName(p,n){var t=esc(p.board)+' <small>'+esc(p.section)+' &middot; '+
 function legsTable(legs,graded){
   return '<table class="t3-legs">'+legs.map(function(l){
     var res=graded?'<td class="r"><span class="t3-res t3-'+esc(l.result)+'">'+esc(l.result)+'</span>'+(l.actual!=null?'<div class="sub">actual '+esc(l.actual)+'</div>':'')+'</td>':'';
-    return '<tr><td><div class="nm">'+esc(l.name)+(l.started&&!graded?'<span class="t3-started">STARTED</span>':'')+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+(l.start&&!graded?' &middot; '+esc(when(l.start)):'')+'</div></td>'+
+    return '<tr><td><div class="nm">'+mpaPlBtn(l)+(l.started&&!graded?'<span class="t3-started">STARTED</span>':'')+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+(l.start&&!graded?' &middot; '+esc(when(l.start)):'')+'</div></td>'+
       '<td>'+esc(l.market)+' <b>'+esc(String(l.side||'').charAt(0))+' '+esc(l.line)+'</b></td>'+
       '<td class="r">'+esc(odds(l.odds))+'<div class="sub bk">'+esc(l.book||'')+'</div></td>'+res+'</tr>';
   }).join('')+'</table>';
@@ -24387,7 +24466,7 @@ function posText(t,s){
 function dayStats(tks){var a={w:0,l:0,p:0,pe:0,net:0};tks.forEach(function(t){if(t.result==='WIN')a.w++;else if(t.result==='LOSS')a.l++;else if(t.result==='PUSH')a.p++;else a.pe++;var v=net(t);if(v!=null)a.net+=v;});return a;}
 function legsTable(legs){
   return '<table class="rc-legs">'+(legs||[]).map(function(l){
-    return '<tr><td><div class="nm">'+(l.rank!=null?'#'+esc(l.rank)+' ':'')+esc(l.name)+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+'</div></td>'+
+    return '<tr><td><div class="nm">'+(l.rank!=null?'#'+esc(l.rank)+' ':'')+mpaPlBtn(l)+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+'</div></td>'+
       '<td>'+esc(l.market)+' <b>'+esc(String(l.side||'').charAt(0))+' '+esc(l.line)+'</b></td>'+
       '<td class="r">'+esc(odds(l.odds))+'<div class="sub bk">'+esc(l.book||'')+'</div></td>'+
       '<td class="r"><span class="rc-res rc-'+esc(l.result||'PENDING')+'">'+esc(l.result||'PENDING')+'</span>'+(l.actual!=null&&l.actual!==''?'<div class="sub">actual '+esc(l.actual)+'</div>':'')+'</td></tr>';
@@ -24565,6 +24644,72 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('r30Ov')
 HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
 HTML = HTML.replace("</body>", _R30_UI + "</body>", 1)
 HTML = HTML.replace("</body>", _RC_UI + "</body>", 1)
+_PLC_UI = r"""
+<style>
+.mpa-pl-btn{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;font-weight:inherit;cursor:pointer;text-align:left;text-decoration:underline dotted rgba(148,163,184,.7);text-underline-offset:3px}
+.mpa-pl-btn:hover{color:#38bdf8}
+#ladderOverlay,#nhlLadOv,#nflLadOv{z-index:10200!important}
+#mpaPlOv{position:fixed;inset:0;z-index:10210;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px}
+#mpaPlOv .box{background:#0b1220;border:1px solid #334155;border-radius:14px;max-width:400px;width:100%;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#mpaPlOv .hd{display:flex;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid #1f2a44}
+#mpaPlOv .hd b{font-size:1.02rem;color:#fff}#mpaPlOv .hd small{display:block;color:#94a3b8;font-size:.76rem;margin-top:3px}
+#mpaPlOv .x{background:none;border:0;color:#94a3b8;font-size:1.4rem;cursor:pointer;line-height:1}
+#mpaPlOv .bd{padding:12px 16px 16px;font-size:.84rem}
+#mpaPlOv .rw{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1f2a44}
+#mpaPlOv .rw span{color:#94a3b8}#mpaPlOv .nt{color:#94a3b8;font-size:.74rem;margin-top:10px;line-height:1.45}
+</style>
+<script>
+(function(){
+function e(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function norm(s){
+  s=String(s||'');try{s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');}catch(x){}
+  return s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\b(jr|sr|ii|iii|iv|v)\b/g,' ').replace(/\s+/g,' ').trim();
+}
+window.mpaPlNorm=norm;
+window.mpaPlBtn=function(l){
+  var info={n:l.name,t:l.team||'',o:l.opp||'',m:l.market||'',s:l.side||'',l:l.line,od:l.odds,b:l.book||'',r:l.result||'',a:l.actual};
+  return '<button type="button" class="mpa-pl-btn" title="Open player card" data-mpapl="'+e(JSON.stringify(info))+'">'+e(l.name)+'</button>';
+};
+function closeFb(){var o=document.getElementById('mpaPlOv');if(o)o.remove();}
+window.mpaPlClose=closeFb;
+function fallback(i){
+  closeFb();
+  var od=i.od==null||i.od===''?'':(Number(i.od)>0?'+'+Number(i.od):String(i.od));
+  var rows=[['Market',i.m],['Play',(i.s?String(i.s).toUpperCase()+' ':'')+(i.l==null?'':i.l)],['Odds',od?(od+(i.b?' · '+i.b:'')):'No saved price']];
+  if(i.r&&i.r!=='PENDING')rows.push(['Result',i.r+(i.a!=null?' (actual '+i.a+')':'')]);
+  var ov=document.createElement('div');ov.id='mpaPlOv';
+  ov.onclick=function(ev){if(ev.target===ov)closeFb();};
+  ov.innerHTML='<div class="box"><div class="hd"><div><b>'+e(i.n)+'</b><small>'+e(i.t)+(i.o?' vs '+e(i.o):'')+'</small></div><button type="button" class="x" onclick="mpaPlClose()">&times;</button></div>'
+    +'<div class="bd">'+rows.map(function(r){return '<div class="rw"><span>'+e(r[0])+'</span><b>'+e(r[1])+'</b></div>';}).join('')
+    +'<div class="nt">This player is not on the slate currently loaded in the app. Load or run that date to open the full player card.</div></div></div>';
+  document.body.appendChild(ov);
+}
+document.addEventListener('click',function(ev){
+  var b=ev.target&&ev.target.closest?ev.target.closest('.mpa-pl-btn'):null;if(!b)return;
+  ev.preventDefault();ev.stopPropagation();
+  var i;try{i=JSON.parse(b.getAttribute('data-mpapl')||'{}');}catch(x){return;}
+  var ok=false;try{ok=window.mpaPlOpen(i);}catch(x){console.error('player card failed',x);ok=false;}
+  if(!ok)fallback(i);
+},true);
+})();
+</script>
+<script>
+window.mpaPlOpen=function(i){
+  var raw=window.__NHL_RAW__||{},want=mpaPlNorm(i.n),team=String(i.t||'').toUpperCase(),best=null,any=null;
+  Object.keys(raw).forEach(function(k){
+    var arr=raw[k];if(!Array.isArray(arr))return;
+    arr.forEach(function(p){
+      if(!p||typeof p!=='object'||!p.name||mpaPlNorm(p.name)!==want)return;
+      if(!any)any=p;
+      if(!best&&team&&String(p.team||'').toUpperCase()===team)best=p;
+    });
+  });
+  var p=best||any;if(!p||typeof openNhlPlayerSummary!=='function')return false;
+  openNhlPlayerSummary(p);return true;
+};
+</script>
+"""
+HTML = HTML.replace("</body>", _PLC_UI + "</body>", 1)
 
 
 # ─── Consensus Plays (own record) ───────────────────────────────────────────
