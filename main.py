@@ -22436,6 +22436,8 @@ def _t3_rank(boards: dict, n: int, full: bool = False, win: bool = False) -> dic
             continue
         w = sum(t[2] for t in tickets)
         net = round(sum(t[1] for t in tickets), 2)
+        if win and round(net / (_T3_STAKE * n_p) * 100, 1) <= 0:
+            continue  # Win % sections: positive ROI only.
         lw = sum(t[4] for t in tickets)
         lt = sum(t[5] for t in tickets)
         systems = sorted({_t3_key_parts(x)["system"] for x in keys})
@@ -23164,8 +23166,8 @@ _T3_UI = r"""
     <div class="t3-tabs" role="tablist" aria-label="Betting method">
       <button type="button" class="t3-tab t3-mode on" id="t3ModeTop" role="tab" onclick="t3Mode('top')">Top Picks</button>
       <button type="button" class="t3-tab t3-mode" id="t3ModeFull" role="tab" onclick="t3Mode('full')">Full Category Tickets</button>
-      <button type="button" class="t3-tab t3-mode" id="t3ModeWin" role="tab" onclick="t3Mode('win')">Win % &middot; Top Picks</button>
-      <button type="button" class="t3-tab t3-mode" id="t3ModeWinFull" role="tab" onclick="t3Mode('winfull')">Win % &middot; Full Category</button>
+      <button type="button" class="t3-tab t3-mode" id="t3ModeWin" role="tab" style="display:none" onclick="t3Mode('win')">Top Picks</button>
+      <button type="button" class="t3-tab t3-mode" id="t3ModeWinFull" role="tab" style="display:none" onclick="t3Mode('winfull')">Full Category Tickets</button>
     </div>
     <div class="t3-tabs" role="tablist" aria-label="View">
       <button type="button" class="t3-tab on" id="t3TabToday" role="tab" onclick="t3Show('today')">Today's Parlays</button>
@@ -23197,7 +23199,7 @@ function monthButtons(id,months,selected,select){
 }
 
 function t3SyncMonths(d){monthButtons('t3Months',d.months,T3.month,t3Month);}
-window.t3Month=function(month){if(RESULTS_BUSY)return;T3.month=month;T3_LAST=null;document.getElementById('t3TabToday').textContent=month?'Monthly Rankings':"Today's Parlays";t3Show(T3.tab);};
+window.t3Month=function(month){if(RESULTS_BUSY)return;T3.month=month;T3_LAST=null;document.getElementById('t3TabToday').textContent=month?'Monthly Rankings':((T3.mode==='win'||T3.mode==='winfull')?"Today's Plays":"Today's Parlays");t3Show(T3.tab);};
 var T3_LAST=null,T3_STAKE_KEY='mpa_t3_stake_'+document.getElementById('t3Stake').getAttribute('data-sport');
 try{var storedStake=Number(localStorage.getItem(T3_STAKE_KEY));if(isFinite(storedStake)&&storedStake>=0.01)document.getElementById('t3Stake').value=storedStake;}catch(e){}
 function t3Stake(){var v=Number(document.getElementById('t3Stake').value);return isFinite(v)&&v>=0.01?v:500;}
@@ -23251,7 +23253,7 @@ function legsTable(legs,graded){
   }).join('')+'</table>';
 }
 function renderFullToday(d){
-  var h=d.mode==='winfull'?'<p class="t3-note">Top 3 Categories by Win % &middot; Full Category: for singles and each parlay size (2-5 legs), the 3 categories whose WHOLE Top 10, bet in fixed groups (singles: every pick; 2 legs: picks 1-2, 3-4, 5-6, 7-8, 9-10; 3 legs: 1-3, 4-6, 7-9; 4 legs: 1-4, 5-8; 5 legs: 1-5, 6-10), has won most often in this app\'s own graded records (ties broken by ROI). One play per player; Overs and Unders never mixed; only categories with '+esc(d.min_parlays)+'+ graded tickets qualify. Groups with too few plays are never shortened; a group with an unpriced or started play is skipped. No play repeats inside the same size. $'+esc(d.stake)+' per ticket. Saved pregame and frozen once a game starts. Own record.</p>':'<p class="t3-note">Full Category Tickets: for each parlay size, the 3 categories with the best ROI from betting their WHOLE Top 10 in fixed groups (2 legs: picks 1-2, 3-4, 5-6, 7-8, 9-10; 3 legs: 1-3, 4-6, 7-9; 4 legs: 1-4, 5-8; 5 legs: 1-5, 6-10), from this app\'s own graded records. One play per player, $'+esc(d.stake)+' per ticket; Overs and Unders never mixed; only categories with '+esc(d.min_parlays)+'+ graded tickets qualify. Groups with too few plays are never shortened; a group with an unpriced or started play is skipped. No play repeats inside the same size. Saved pregame and frozen once a game starts.</p>';
+  var h=d.mode==='winfull'?'<p class="t3-note">Top 3 Categories by Win % &middot; Full Category: for singles and each parlay size (2-5 legs), the 3 categories whose WHOLE Top 10, bet in fixed groups (singles: every pick; 2 legs: picks 1-2, 3-4, 5-6, 7-8, 9-10; 3 legs: 1-3, 4-6, 7-9; 4 legs: 1-4, 5-8; 5 legs: 1-5, 6-10), has won most often in this app\'s own graded records, positive ROI only (ties broken by ROI). One play per player; Overs and Unders never mixed; only categories with '+esc(d.min_parlays)+'+ graded tickets qualify. Groups with too few plays are never shortened; a group with an unpriced or started play is skipped. No play repeats inside the same size. $'+esc(d.stake)+' per ticket. Saved pregame and frozen once a game starts. Own record.</p>':'<p class="t3-note">Full Category Tickets: for each parlay size, the 3 categories with the best ROI from betting their WHOLE Top 10 in fixed groups (2 legs: picks 1-2, 3-4, 5-6, 7-8, 9-10; 3 legs: 1-3, 4-6, 7-9; 4 legs: 1-4, 5-8; 5 legs: 1-5, 6-10), from this app\'s own graded records. One play per player, $'+esc(d.stake)+' per ticket; Overs and Unders never mixed; only categories with '+esc(d.min_parlays)+'+ graded tickets qualify. Groups with too few plays are never shortened; a group with an unpriced or started play is skipped. No play repeats inside the same size. Saved pregame and frozen once a game starts.</p>';
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
     g.sizes.forEach(function(sz){
@@ -23279,7 +23281,7 @@ function rankBadge(d,h){
   return '<span class="t3-roi '+cls(h.roi)+'">ROI '+pct(h.roi)+'</span>';
 }
 function renderWinToday(d){
-  var h='<p class="t3-note">Top 3 Categories by Win %: for singles and each parlay size (2-5 legs), the 3 categories whose tickets have won most often in this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player; ties broken by ROI). Only categories with '+esc(d.min_parlays)+'+ graded tickets qualify; Overs and Unders never mixed. Today\'s ticket = each category\'s top priced plays that have not started. No play repeats inside the same size. $'+esc(d.stake)+' per ticket. Saved pregame and frozen once a game starts. Own record.</p>';
+  var h='<p class="t3-note">Top 3 Categories by Win %: for singles and each parlay size (2-5 legs), the 3 categories with a positive ROI whose tickets have won most often in this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player; ties broken by ROI). Only categories with '+esc(d.min_parlays)+'+ graded tickets qualify; Overs and Unders never mixed. Today\'s ticket = each category\'s top priced plays that have not started. No play repeats inside the same size. $'+esc(d.stake)+' per ticket. Saved pregame and frozen once a game starts. Own record.</p>';
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
     g.sizes.forEach(function(sz){
@@ -23406,12 +23408,13 @@ function load(){
     .then(function(j){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode||T3.month!==month)return;try{body.innerHTML=tab==='today'?renderToday(j):renderRecord(j);}catch(e){console.error(e);body.innerHTML='<div class="t3-empty">Could not display this view: '+esc(e.message)+'</div>';}})
     .catch(function(e){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode||T3.month!==month)return;body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="t3Show(\''+tab+'\')">Retry</button></div>';});
 }
-window.t3Show=function(tab){T3.tab=tab;document.getElementById('t3TabToday').classList.toggle('on',tab==='today');var rec=document.getElementById('t3TabRec');rec.classList.toggle('on',tab==='record');rec.textContent=T3.mode==='winfull'?'Win % Full Category Record':T3.mode==='win'?'Win % Top Picks Record':T3.mode==='full'?'Full Category Record':'Top Picks Record';load();};
+window.t3Show=function(tab){T3.tab=tab;document.getElementById('t3TabToday').classList.toggle('on',tab==='today');var rec=document.getElementById('t3TabRec');rec.classList.toggle('on',tab==='record');rec.textContent=T3.mode==='winfull'?'Full Category Record':T3.mode==='win'?'Top Picks Record':T3.mode==='full'?'Full Category Record':'Top Picks Record';load();};
 window.t3Mode=function(mode){if(RESULTS_BUSY)return;T3.mode=mode;document.getElementById('t3ModeTop').classList.toggle('on',mode==='top');document.getElementById('t3ModeFull').classList.toggle('on',mode==='full');document.getElementById('t3ModeWin').classList.toggle('on',mode==='win');document.getElementById('t3ModeWinFull').classList.toggle('on',mode==='winfull');var tt=document.getElementById('t3Title');if(tt)tt.innerHTML=(mode==='win'||mode==='winfull')?'&#127919; Top 3 Categories by Win %':'&#127942; Top 3 ROI Plays';t3Show(T3.tab);};
 document.getElementById('t3Body').addEventListener('click',function(e){var b=e.target.closest('[data-rc]');if(!b)return;e.preventDefault();var c=JSON.parse(b.getAttribute('data-rc'));openRoiCat({keys:c.keys,size:c.size,method:(T3.mode==='full'||T3.mode==='winfull')?'full':'top',month:T3.month,stake:t3Stake(),title:c.board,sub:c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 window.openT3Roi=function(){var ov=document.getElementById('t3Ov');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';t3Show(T3.tab);};
-window.openT3Win=function(){if(RESULTS_BUSY)return;var ov=document.getElementById('t3Ov');if(!ov)return;t3Mode('win');ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';};
-window.openT3RoiTop=window.openT3Roi;window.openT3Roi=function(){if((T3.mode==='win'||T3.mode==='winfull')&&!RESULTS_BUSY){T3.mode='top';document.getElementById('t3ModeTop').classList.add('on');document.getElementById('t3ModeWin').classList.remove('on');document.getElementById('t3ModeWinFull').classList.remove('on');var tt=document.getElementById('t3Title');if(tt)tt.innerHTML='&#127942; Top 3 ROI Plays';}window.openT3RoiTop();};
+function t3Section(win){['t3ModeTop','t3ModeFull'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display=win?'none':'';});['t3ModeWin','t3ModeWinFull'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display=win?'':'none';});var tt=document.getElementById('t3Title');if(tt)tt.innerHTML=win?'&#127919; Top 3 Categories by Win %':'&#127942; Top 3 ROI Plays';var td=document.getElementById('t3TabToday');if(td&&!T3.month)td.textContent=win?"Today's Plays":"Today's Parlays";}
+window.openT3Win=function(){if(RESULTS_BUSY)return;var ov=document.getElementById('t3Ov');if(!ov)return;t3Section(true);t3Mode('win');ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';};
+window.openT3RoiTop=window.openT3Roi;window.openT3Roi=function(){if(!RESULTS_BUSY)t3Section(false);if((T3.mode==='win'||T3.mode==='winfull')&&!RESULTS_BUSY){T3.mode='top';document.getElementById('t3ModeTop').classList.add('on');document.getElementById('t3ModeWin').classList.remove('on');document.getElementById('t3ModeWinFull').classList.remove('on');var tt=document.getElementById('t3Title');if(tt)tt.innerHTML='&#127942; Top 3 ROI Plays';}window.openT3RoiTop();};
 window.closeT3Roi=function(){var ov=document.getElementById('t3Ov');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeT3Roi();});
 })();
