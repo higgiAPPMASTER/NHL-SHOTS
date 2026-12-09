@@ -22440,6 +22440,7 @@ def _t3_history(force: bool = False, month: str = "") -> dict:
         if force:
             _T3_CACHE.clear()
             globals().get("_R30_CACHE", {}).clear()
+            globals().get("_RC_STATE", {}).clear()
         ent = _T3_CACHE.get(key)
         if (ent and ent.get("as_of") == today
                 and _t3_time.time() - ent["ts"] < _T3_CACHE_TTL):
@@ -22695,6 +22696,7 @@ def _t3_record(full: bool = False, month: str = "") -> dict:
                 day.setdefault(g, []).append({"legs_n": n, "section": par.get("section"), "board": par.get("board"),
                                               "side": par.get("side"), "system": par.get("system"),
                                               "pos": par.get("pos"),
+                                              "keys": [x for x in [par.get("key")] + list(par.get("keys") or []) if x],
                                               "parlay_odds": par.get("parlay_odds"), "result": out, "net": net,
                                               "legs": legs})
         for g, pars in day.items():
@@ -22948,6 +22950,7 @@ _T3_UI = r"""
 .t3-tab.on{background:#10b981;color:#04130d;border-color:#10b981}
 .t3-mode.on{background:#6366f1;color:#fff;border-color:#6366f1}
 .t3-tk{border-top:1px dashed #23314d;margin-top:8px;padding-top:6px}
+.t3-catbtn{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#475569;text-underline-offset:3px}.t3-catbtn:hover{color:#6ee7b7}
 .t3-tk-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.76rem;color:#cbd5e1;font-weight:700}
 .t3-tk-h b{color:#a5b4fc}
 .t3-body{padding:14px 18px 22px}
@@ -23063,7 +23066,7 @@ function odds(v){if(v==null||v==='')return '-';var n=Number(v);return n>0?'+'+n:
 function pct(v){if(v==null)return '-';var n=Number(v);return (n>0?'+':'')+n.toFixed(1)+'%';}
 function cls(v){return Number(v)>=0?'t3-pos':'t3-neg';}
 function when(s){if(!s)return '';var d=new Date(String(s));if(isNaN(d))d=new Date(String(s)+'Z');if(isNaN(d))return '';return d.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});}
-function catName(p){return esc(p.board)+' <small>'+esc(p.section)+' &middot; '+esc(p.side)+(p.system?' &middot; System '+esc(p.system):'')+'</small>';}
+function catName(p,n){var t=esc(p.board)+' <small>'+esc(p.section)+' &middot; '+esc(p.side)+(p.system?' &middot; System '+esc(p.system):'')+'</small>';var k=(p.keys&&p.keys.length)?p.keys:(p.key?[p.key]:null);n=n||p.legs_n;if(!k||!n)return t;return '<button type="button" class="t3-catbtn" title="See every day for this category" data-rc="'+esc(JSON.stringify({keys:k,size:n,board:p.board,section:p.section,side:p.side,system:p.system||''}))+'">'+t+'</button>';}
 function legsTable(legs,graded){
   return '<table class="t3-legs">'+legs.map(function(l){
     var res=graded?'<td class="r"><span class="t3-res t3-'+esc(l.result)+'">'+esc(l.result)+'</span>'+(l.actual!=null?'<div class="sub">actual '+esc(l.actual)+'</div>':'')+'</td>':'';
@@ -23103,7 +23106,7 @@ function renderMonthlyToday(d){
       h+='<div class="t3-size"><div class="t3-size-h"><b>'+sz.legs+'-Leg · '+esc(monthName(d.month))+'</b><span>'+sz.qualified+' qualified categories</span></div>';
       if(!(sz.rankings||[]).length)h+='<div class="t3-empty">No category has '+esc(d.min_parlays)+'+ decided '+sz.legs+'-leg tickets in this month.</div>';
       (sz.rankings||[]).forEach(function(c,i){
-        h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">#'+(i+1)+' '+catName(c)+'</span><span class="t3-roi '+cls(c.roi)+'">ROI '+pct(c.roi)+'</span></div><div class="t3-hist">'+c.wins+'–'+c.losses+' · '+c.parlays+' decided tickets · net '+money(c.net)+' · '+esc(c.first)+' to '+esc(c.last)+'</div></div>';
+        h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">#'+(i+1)+' '+catName(c,sz.legs)+'</span><span class="t3-roi '+cls(c.roi)+'">ROI '+pct(c.roi)+'</span></div><div class="t3-hist">'+c.wins+'–'+c.losses+' · '+c.parlays+' decided tickets · net '+money(c.net)+' · '+esc(c.first)+' to '+esc(c.last)+'</div></div>';
       });
       if((sz.picks||[]).length){
         h+='<details class="t3-par"><summary style="cursor:pointer">Today’s eligible '+(d.mode==='full'?'Full Category tickets':'Top Picks')+' — unsaved preview</summary>';
@@ -23203,6 +23206,7 @@ function load(){
 }
 window.t3Show=function(tab){T3.tab=tab;document.getElementById('t3TabToday').classList.toggle('on',tab==='today');var rec=document.getElementById('t3TabRec');rec.classList.toggle('on',tab==='record');rec.textContent=T3.mode==='full'?'Full Category Record':'Top Picks Record';load();};
 window.t3Mode=function(mode){if(RESULTS_BUSY)return;T3.mode=mode;document.getElementById('t3ModeTop').classList.toggle('on',mode==='top');document.getElementById('t3ModeFull').classList.toggle('on',mode==='full');t3Show(T3.tab);};
+document.getElementById('t3Body').addEventListener('click',function(e){var b=e.target.closest('[data-rc]');if(!b)return;e.preventDefault();var c=JSON.parse(b.getAttribute('data-rc'));openRoiCat({keys:c.keys,size:c.size,method:T3.mode==='full'?'full':'top',month:T3.month,stake:t3Stake(),title:c.board,sub:c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 window.openT3Roi=function(){var ov=document.getElementById('t3Ov');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';t3Show(T3.tab);};
 window.closeT3Roi=function(){var ov=document.getElementById('t3Ov');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeT3Roi();});
@@ -23503,7 +23507,7 @@ def _bp_record() -> dict:
                 outc = "WIN"
             tickets.append({"group": t.get("group"), "section": t.get("section"), "board": t.get("board"),
                             "side": t.get("side"), "system": t.get("system"), "legs_n": t.get("legs_n") or len(legs),
-                            "parlay_odds": t.get("parlay_odds"), "result": outc,
+                            "parlay_odds": t.get("parlay_odds"), "result": outc, "key": t.get("key"),
                             "dec": round(dec, 4) if outc == "WIN" else None, "legs": legs})
         if tickets:
             tickets.sort(key=lambda x: x["legs_n"])
@@ -23629,6 +23633,7 @@ _BP_UI = r"""
 .bp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
 .bp-WIN{background:#064e3b;color:#6ee7b7}.bp-LOSS{background:#7f1d1d;color:#fecaca}.bp-PUSH,.bp-PENDING{background:#334155;color:#e2e8f0}
 .bp-pos{color:#34d399}.bp-neg{color:#f87171}
+.bp-catbtn{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#475569;text-underline-offset:3px}.bp-catbtn:hover{color:#fcd34d}
 .bp-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
 .bp-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px}
 .bp-h{font-size:.92rem;font-weight:800;color:#fbbf24;margin:14px 0 8px}
@@ -23685,6 +23690,9 @@ function money(v){var n=Number(v)||0;return (n<0?'-$':'$')+Math.abs(n).toLocaleS
 function odds(v){if(v==null||v==='')return '-';var n=Number(v);return n>0?'+'+n:String(n);}
 function num(id,def){var v=parseFloat((document.getElementById(id)||{}).value);return isFinite(v)&&v>0?v:def;}
 function when(s){if(!s)return '';var d=new Date(String(s));if(isNaN(d))d=new Date(String(s)+'Z');if(isNaN(d))return '';return d.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});}
+function bpSub(t){return (t.section||'')+(SPORT==='NFL'&&t.group?' \u00b7 '+t.group:'')+(t.system?' \u00b7 System '+t.system:'')+' \u00b7 '+(t.side||'');}
+function bpCatBtn(t,inner){if(!t.key)return inner;return '<button type="button" class="bp-catbtn" title="See every day for this category" data-rc="'+esc(JSON.stringify({keys:[t.key],size:t.legs_n,board:t.board,sub:bpSub(t)}))+'">'+inner+'</button>';}
+function catKey(t){return [t.group,t.section,t.board,t.side,t.system,t.legs_n].join('|');}
 function nk(s){return String(s||'').toLowerCase().replace(/[^a-z ]/g,'').trim();}
 function restore(){
   var s=localStorage.getItem(KEY+'start')||localStorage.getItem(KEY+'mon'),f=localStorage.getItem(KEY+'from'),h=localStorage.getItem(KEY+'half');
@@ -23840,7 +23848,7 @@ function render(){
       var t=x.t,hs=t.hist||{},on=x.state==='bet';
       var where=esc(t.section)+(SPORT==='NFL'?' &middot; '+esc(t.group):'')+(t.system?' &middot; System '+esc(t.system):'')+' &middot; '+esc(t.side);
       var win=t.dec?x.stake*(t.dec-1):0;
-      h+='<div class="bp-tk'+(on?'':' off')+'"><div class="bp-cat"><span class="bp-cat-n">'+esc(t.board)+' <small>'+where+'</small></span>'+(on?'<span class="bp-stake">Bet '+money(x.stake)+'</span>':'')+'</div>'+
+      h+='<div class="bp-tk'+(on?'':' off')+'"><div class="bp-cat"><span class="bp-cat-n">'+bpCatBtn(t,esc(t.board)+' <small>'+where+'</small>')+'</span>'+(on?'<span class="bp-stake">Bet '+money(x.stake)+'</span>':'')+'</div>'+
         (hs.bets!=null?'<div class="bp-hist">Record so far: '+esc(hs.bets)+' '+(L===1?'bets':'tickets')+' &middot; '+esc(Math.round((hs.win||0)*100))+'% won &middot; ROI '+((hs.roi||0)>=0?'+':'')+esc(((hs.roi||0)*100).toFixed(1))+'%</div>':'<div class="bp-hist">'+esc(t.note||'')+'</div>');
       if(t.locked)h+='<span class="bp-tag lk">SAVED &middot; LOCKED</span> ';else if(t.saved)h+='<span class="bp-tag sv">SAVED TO RECORD</span> ';
       if(t.legs.length)h+=legsTable(t.legs);
@@ -23867,7 +23875,7 @@ function rlegs(legs){
       '<td class="r"><span class="bp-res bp-'+esc(l.result)+'">'+esc(l.result)+'</span>'+(l.actual!=null?'<div class="sub">actual '+esc(l.actual)+'</div>':'')+'</td></tr>';
   }).join('')+'</table>';
 }
-function catLabel(t){return esc(t.board)+' <small>'+esc(t.section)+(SPORT==='NFL'?' &middot; '+esc(t.group):'')+(t.system?' &middot; System '+esc(t.system):'')+' &middot; '+esc(t.side)+'</small>';}
+function catLabel(t){return '<button type="button" class="bp-catbtn" title="See every saved day for this category" data-bprc="'+esc(catKey(t))+'">'+esc(t.board)+' <small>'+esc(t.section)+(SPORT==='NFL'?' &middot; '+esc(t.group):'')+(t.system?' &middot; System '+esc(t.system):'')+' &middot; '+esc(t.side)+'</small></button>';}
 function renderRec(){
   var out=document.getElementById('bpRecOut');if(!out||!REC)return;
   var s=rstake(),all=[];(REC.days||[]).forEach(function(d){d.tickets.forEach(function(t){all.push(t);});});
@@ -23928,6 +23936,20 @@ window.bpLoad=function(){
     .catch(function(e){out.innerHTML='<div class="bp-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="bp-btn" onclick="bpLoad()">Retry</button></div>';})
     .then(function(){BUSY=false;});
 };
+document.getElementById('bpOv').addEventListener('click',function(e){
+  var b=e.target.closest('[data-rc]');
+  if(b){e.preventDefault();var c=JSON.parse(b.getAttribute('data-rc'));openRoiCat({keys:c.keys,size:c.size,method:'bank',month:'',stake:rstake(),title:c.board,sub:c.sub});return;}
+  b=e.target.closest('[data-bprc]');if(!b||!REC)return;e.preventDefault();
+  var k=b.getAttribute('data-bprc'),s=rstake(),days=[],first=null;
+  (REC.days||[]).forEach(function(d){
+    var ts=(d.tickets||[]).filter(function(t){return catKey(t)===k;});if(!ts.length)return;if(!first)first=ts[0];
+    days.push({date:d.date,tickets:ts.map(function(t){return {position:1,result:t.result,net:t.result==='PENDING'?null:tnet(t,s),parlay_odds:t.parlay_odds,legs:t.legs||[]};})});
+  });
+  if(!first)return;
+  var spec={title:first.board,sub:bpSub(first),method:'bank',size:first.legs_n,stake:s,label:'Saved Bank Protocol Record tickets ('+(first.legs_n===1?'singles':first.legs_n+'-leg')+')',days:days};
+  if(first.key)spec.more={keys:[first.key],size:first.legs_n,method:'bank',month:'',stake:s,title:first.board,sub:bpSub(first)};
+  openRoiCatData(spec);
+});
 window.openBankProtocol=function(){var ov=document.getElementById('bpOv');if(!ov)return;restore();ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';render();bpTab(TAB);};
 window.closeBankProtocol=function(){var ov=document.getElementById('bpOv');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeBankProtocol();});
@@ -24069,27 +24091,8 @@ def _r30_build(force=False, month=""):
         cached = _R30_CACHE.get(key)
         if cached and not force and cached["as_of"] == date_str and now-cached["ts"] < _T3_CACHE_TTL:
             return cached
-        boards = _r30_source_boards()
-        # Include today's original saved ranks and unresolved players without
-        # replacing a final result or rebuilding any of today's picks.
-        today = _t3_today_boards(date_str)
-        for key, rows in today.items():
-            days = boards.setdefault(key, {})
-            existing = days.get(date_str, [])
-            indexed = {(_t3_gkey(p), _t3_mkt(p)): p for p in existing}
-            combined, seen = [], set()
-            for p in rows:
-                ident = (_t3_gkey(p), _t3_mkt(p))
-                if ident in seen:
-                    continue
-                seen.add(ident)
-                graded = indexed.get(ident)
-                combined.append(dict(p, result=graded.get("result"),
-                                     actual=graded.get("actual"))
-                                if graded and graded.get("result") else dict(p))
-            combined.extend(p for p in existing
-                            if (_t3_gkey(p), _t3_mkt(p)) not in seen)
-            days[date_str] = combined
+        boards = _r30_boards_today(date_str)
+        _rc_keep(boards, date_str)
         months = _roi_month_options(d for days in boards.values() for d in days)
         boards = _roi_filter_boards(boards, month)
         reports = {mode: {str(n): _r30_report(boards, n, mode == "full")
@@ -24162,6 +24165,265 @@ async def roi30_results(mode: str = "top", size: int = 1, month: str = ""):
                    status_code=503)
 
 
+# ─── Category drill-down (Top 3 ROI, Top 30 ROI, Building Bank) ─────────────
+# Read-only: shows every day's tickets for one category from the same saved
+# boards the rankings use. Never changes picks, rankings or saved records.
+_RC_STATE = {}
+_RC_LOCK = _t3_th.Lock()
+_RC_TTL = 300
+
+
+def _r30_boards_today(date_str):
+    boards = _r30_source_boards()
+    # Include today's original saved ranks and unresolved players without
+    # replacing a final result or rebuilding any of today's picks.
+    today = _t3_today_boards(date_str)
+    for key, rows in today.items():
+        days = boards.setdefault(key, {})
+        existing = days.get(date_str, [])
+        indexed = {(_t3_gkey(p), _t3_mkt(p)): p for p in existing}
+        combined, seen = [], set()
+        for p in rows:
+            ident = (_t3_gkey(p), _t3_mkt(p))
+            if ident in seen:
+                continue
+            seen.add(ident)
+            graded = indexed.get(ident)
+            combined.append(dict(p, result=graded.get("result"),
+                                 actual=graded.get("actual"))
+                            if graded and graded.get("result") else dict(p))
+        combined.extend(p for p in existing
+                        if (_t3_gkey(p), _t3_mkt(p)) not in seen)
+        days[date_str] = combined
+    return boards
+
+
+def _rc_expire():
+    if _RC_STATE and _t3_time.time() - _RC_STATE.get("ts", 0) >= _RC_TTL:
+        _RC_STATE.clear()
+
+
+def _rc_keep(boards, date_str):
+    """Keep the all-time boards briefly so several category clicks in a row
+    are instant; released after a few minutes on the low-memory hosts."""
+    _RC_STATE.clear()
+    _RC_STATE.update(ts=_t3_time.time(), as_of=date_str, boards=boards)
+    timer = _t3_th.Timer(_RC_TTL + 5, _rc_expire)
+    timer.daemon = True
+    timer.start()
+
+
+def _rc_boards():
+    with _RC_LOCK:
+        date_str = _t3_today()
+        st = _RC_STATE
+        if (st.get("boards") is not None and st.get("as_of") == date_str
+                and _t3_time.time() - st.get("ts", 0) < _RC_TTL):
+            return st["boards"]
+        boards = _r30_boards_today(date_str)
+        _rc_keep(boards, date_str)
+        return boards
+
+
+def _rc_groups(rows, n, method):
+    if method == "bank" and n > 1:
+        # Building Bank: the category's #1..#N plays together (never shortened).
+        top = _t3_top(rows)
+        return [(0, top[:n])] if len(top) >= n else []
+    return _r30_tickets(rows, n, method == "full")
+
+
+def _rc_category(key, size, method, month=""):
+    boards = _rc_boards()
+    rk, days = key, boards.get(key)
+    if days is None:
+        try:
+            want = _t3_key_parts(key)
+        except ValueError:
+            raise LookupError("This category could not be found.")
+        for k in sorted(boards):
+            try:
+                kp = _t3_key_parts(k)
+            except ValueError:
+                continue
+            if all(kp[f] == want[f] for f in ("group", "section", "board", "side")):
+                rk, days = k, boards[k]
+                break
+    if not days:
+        raise LookupError("No saved results were found for this category yet.")
+    out, skipped = [], 0
+    for d in sorted(days, reverse=True):
+        if month and not str(d).startswith(month + "-"):
+            continue
+        tickets = []
+        for pos, plays in _rc_groups(days[d], size, method):
+            t = _r30_ticket(plays, d, pos)
+            if t is None:
+                skipped += 1
+                continue
+            t.pop("_signature", None)
+            odds = [_t3_odds(p.get("odds")) for p in plays]
+            dec = 1.0
+            for o in odds:
+                dec *= _t3_dec(o)
+            t["parlay_odds"] = int(odds[0]) if len(plays) == 1 else _t3_amer(dec)
+            t["legs"] = [{"name": p.get("name"), "team": p.get("team"), "opp": p.get("opp"),
+                          "market": p.get("market"), "side": p.get("_side"), "line": p.get("line"),
+                          "odds": int(o), "book": p.get("book") or "",
+                          "rank": int(p["_rank"]) if p.get("_rank") is not None else None,
+                          "result": _t3_result(p.get("result")) or "PENDING",
+                          "actual": p.get("actual")} for p, o in zip(plays, odds)]
+            tickets.append(t)
+        if tickets:
+            out.append({"date": d, "tickets": tickets})
+    return {"category": _t3_key_parts(rk), "key": rk, "method": method, "size": size,
+            "stake": _T3_STAKE, "month": month, "skipped": skipped, "days": out}
+
+
+@app.get("/api/roi-category")
+async def roi_category_history(key: str = "", size: int = 1, method: str = "top", month: str = ""):
+    month = _roi_require_month(month)
+    from fastapi.responses import JSONResponse as _JR
+    if not key or size not in (1, 2, 3, 4, 5) or method not in ("top", "full", "bank"):
+        return _JR({"detail": "Choose a category, a method and a ticket size from 1 to 5."}, status_code=400)
+    try:
+        return _JR(await asyncio.to_thread(_rc_category, key, size, method, month),
+                   headers={"Cache-Control": "no-store"})
+    except LookupError as exc:
+        return _JR({"detail": str(exc)}, status_code=404)
+    except Exception as exc:
+        print(f"[roi-category] read failed: {exc!r}")
+        return _JR({"detail": "Saved category results could not be read. Please retry; nothing was changed."},
+                   status_code=503)
+
+
+_RC_UI = r"""
+<style>
+#rcOv{position:fixed;inset:0;z-index:10090;background:rgba(0,0,0,.82);display:none;overflow-y:auto;padding:20px 10px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif}
+#rcOv.open{display:block}
+#rcPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #334155;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.rc-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
+.rc-title{font-weight:800;font-size:1.05rem;color:#fff}.rc-title small{display:block;color:#94a3b8;font-weight:600;font-size:.74rem;margin-top:3px}
+#rcOv button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+#rcOv button.on{background:#10b981;border-color:#10b981;color:#04130d}
+.rc-body{padding:14px 18px 22px}.rc-note{font-size:.76rem;color:#94a3b8;margin:0 0 10px;line-height:1.45}
+.rc-sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.rc-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:7px 11px;min-width:96px}
+.rc-kpi span{display:block;font-size:.62rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:700}.rc-kpi b{font-size:1rem;color:#fff}
+.rc-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.rc-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
+.rc-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rc-tk{padding:8px 12px;border-top:1px solid #162036}
+.rc-tk-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.78rem;font-weight:700;color:#cbd5e1;margin-bottom:4px}
+.rc-legs{width:100%;border-collapse:collapse;font-size:.78rem}
+.rc-legs td{padding:5px 6px;border-top:1px solid #162036;vertical-align:top}.rc-legs td.r{text-align:right;white-space:nowrap}
+.rc-legs .nm{font-weight:700;color:#e2e8f0}.rc-legs .sub{color:#94a3b8;font-size:.7rem}
+.rc-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
+.rc-WIN{background:#064e3b;color:#6ee7b7}.rc-LOSS{background:#7f1d1d;color:#fecaca}.rc-PUSH,.rc-PENDING{background:#334155;color:#e2e8f0}
+.rc-pos{color:#34d399}.rc-neg{color:#f87171}.rc-empty{font-size:.8rem;color:#64748b;padding:10px 0}
+@media (max-width:600px){#rcOv{padding:6px 3px}.rc-body{padding:10px}.rc-legs .bk{display:none}}
+</style>
+<div id="rcOv" role="dialog" aria-modal="true" aria-labelledby="rcTitle" onclick="if(event.target===this)closeRoiCat()">
+<div id="rcPanel"><div class="rc-bar"><span class="rc-title" id="rcTitle">Category history</span><button type="button" onclick="closeRoiCat()" aria-label="Close">&#10005; Close</button></div>
+<div class="rc-body" id="rcBody"></div></div></div>
+<script>
+(function(){
+var RC={data:null,spec:null,filter:'all',seq:0,expand:false};
+function el(id){return document.getElementById(id);}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function money(v){if(v==null)return '-';var n=Number(v);return (n<0?'-$':'$')+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function odds(v){if(v==null||v==='')return '-';var n=Number(v);return n>0?'+'+n:String(n);}
+function cls(v){return Number(v)>=0?'rc-pos':'rc-neg';}
+function monthName(v){if(!v)return 'All Time';var p=v.split('-'),m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return m[Number(p[1])-1]+' '+p[0];}
+function dayName(d){var x=new Date(String(d)+'T12:00:00');return isNaN(x)?esc(d):x.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric',year:'numeric'});}
+function ratio(){var d=RC.data||{};return (Number(RC.spec&&RC.spec.stake)||500)/(Number(d.stake)||500);}
+function net(t){return t.net==null?null:Number(t.net)*ratio();}
+function methodText(s){
+  var n=Number(s.size)||1;
+  if(s.method==='full')return 'Full Category tickets, '+(n===1?'singles':n+'-leg groups in Top 10 order');
+  if(s.method==='bank')return 'Building Bank, '+(n===1?'#1 priced play':'#1 to #'+n+' plays together');
+  return 'Top Picks, '+(n===1?'#1 priced play':'first '+n+' priced plays');
+}
+function posText(t,s){
+  var n=Number(t.legs||s.size)||1;if(typeof t.legs==='object')n=t.legs.length;
+  if(s.method==='full')return n===1?'Pick '+t.position:'Picks '+t.position+'-'+(t.position+n-1);
+  if(s.method==='bank')return n===1?'#1 priced play':'#1-#'+n;
+  return n===1?'#1 priced pick':'Top '+n+' priced picks';
+}
+function dayStats(tks){var a={w:0,l:0,p:0,pe:0,net:0};tks.forEach(function(t){if(t.result==='WIN')a.w++;else if(t.result==='LOSS')a.l++;else if(t.result==='PUSH')a.p++;else a.pe++;var v=net(t);if(v!=null)a.net+=v;});return a;}
+function legsTable(legs){
+  return '<table class="rc-legs">'+(legs||[]).map(function(l){
+    return '<tr><td><div class="nm">'+(l.rank!=null?'#'+esc(l.rank)+' ':'')+esc(l.name)+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+'</div></td>'+
+      '<td>'+esc(l.market)+' <b>'+esc(String(l.side||'').charAt(0))+' '+esc(l.line)+'</b></td>'+
+      '<td class="r">'+esc(odds(l.odds))+'<div class="sub bk">'+esc(l.book||'')+'</div></td>'+
+      '<td class="r"><span class="rc-res rc-'+esc(l.result||'PENDING')+'">'+esc(l.result||'PENDING')+'</span>'+(l.actual!=null&&l.actual!==''?'<div class="sub">actual '+esc(l.actual)+'</div>':'')+'</td></tr>';
+  }).join('')+'</table>';
+}
+function render(){
+  var d=RC.data,s=RC.spec,b=el('rcBody');if(!d||!b)return;
+  var all=[];(d.days||[]).forEach(function(day){day.tickets.forEach(function(t){all.push(t);});});
+  var A=dayStats(all),stake=Number(s.stake)||500,dec=A.w+A.l;
+  var h='<p class="rc-note"><b>'+esc(s.label||methodText(s))+'</b> &middot; '+esc(monthName(d.month||s.month||''))+' &middot; '+money(stake)+' per ticket. Newest days first. Pending tickets are not losses; a pushed leg drops out of its ticket.'+(d.skipped?' '+d.skipped+' day'+(d.skipped===1?'':'s')+' skipped because a play had no sportsbook price.':'')+'</p>';
+  h+='<div class="rc-sum">'+
+    '<div class="rc-kpi"><span>Record</span><b>'+A.w+'-'+A.l+'</b></div>'+
+    '<div class="rc-kpi"><span>Win %</span><b>'+(dec?(A.w/dec*100).toFixed(1)+'%':'-')+'</b></div>'+
+    '<div class="rc-kpi"><span>Pushes</span><b>'+A.p+'</b></div>'+
+    '<div class="rc-kpi"><span>Pending</span><b>'+A.pe+'</b></div>'+
+    '<div class="rc-kpi"><span>Days</span><b>'+(d.days||[]).length+'</b></div>'+
+    '<div class="rc-kpi"><span>Net</span><b class="'+cls(A.net)+'">'+money(A.net)+'</b></div>'+
+    '<div class="rc-kpi"><span>ROI</span><b class="'+(dec?cls(A.net):'')+'">'+(dec?((A.net>0?'+':'')+(A.net/(stake*dec)*100).toFixed(1)+'%'):'-')+'</b></div></div>';
+  h+='<div class="rc-ctl">';
+  [['all','All days'],['won','Winning days'],['lost','Losing days'],['pending','Pending']].forEach(function(f){h+='<button type="button" data-rcf="'+f[0]+'" class="'+(RC.filter===f[0]?'on':'')+'">'+f[1]+'</button>';});
+  h+='<button type="button" data-rcx="1">'+(RC.expand?'Collapse all':'Expand all')+'</button>';
+  if(s.more)h+='<button type="button" data-rcmore="1">Full category history</button>';
+  h+='</div>';
+  var shown=0;
+  (d.days||[]).forEach(function(day){
+    var a=dayStats(day.tickets),decided=a.w+a.l;
+    if(RC.filter==='won'&&!(decided&&a.net>0))return;
+    if(RC.filter==='lost'&&!(decided&&a.net<0))return;
+    if(RC.filter==='pending'&&!a.pe)return;
+    shown++;
+    h+='<details class="rc-day"'+(RC.expand?' open':'')+'><summary><span>'+dayName(day.date)+'</span><span>'+a.w+'-'+a.l+(a.p?' &middot; '+a.p+' push':'')+(a.pe?' &middot; '+a.pe+' pending':'')+' &middot; <span class="'+cls(a.net)+'">'+money(a.net)+'</span></span></summary>';
+    day.tickets.forEach(function(t){
+      var v=net(t),n=(t.legs||[]).length;
+      h+='<div class="rc-tk"><div class="rc-tk-h"><span>'+esc(posText(t,s))+(n>1?' &middot; odds '+esc(odds(t.parlay_odds)):'')+'</span><span><span class="rc-res rc-'+esc(t.result)+'">'+esc(t.result)+'</span> '+(v!=null&&t.result!=='PENDING'?'<span class="'+cls(v)+'">'+money(v)+'</span>':'')+'</span></div>'+legsTable(t.legs)+'</div>';
+    });
+    h+='</details>';
+  });
+  if(!shown)h+='<div class="rc-empty">'+((d.days||[]).length?'No days match this filter.':'No saved tickets for this category'+(d.month?' in '+esc(monthName(d.month)):'')+' yet.')+'</div>';
+  b.innerHTML=h;
+}
+function show(spec){
+  RC.spec=spec;RC.filter='all';RC.expand=false;
+  el('rcTitle').innerHTML=esc(spec.title||'Category history')+'<small>'+esc(spec.sub||'')+'</small>';
+  var ov=el('rcOv');ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';
+}
+window.openRoiCat=function(spec){
+  if(!spec||!spec.keys||!spec.keys.length)return;
+  show(spec);RC.data=null;var id=++RC.seq;
+  el('rcBody').innerHTML='<div class="rc-empty">Loading every saved day for this category... (the first click can take up to a minute)</div>';
+  fetch('/api/roi-category?key='+encodeURIComponent(spec.keys[0])+'&size='+encodeURIComponent(spec.size||1)+'&method='+encodeURIComponent(spec.method||'top')+'&month='+encodeURIComponent(spec.month||''),{credentials:'include',cache:'no-store'})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(j){if(id!==RC.seq)return;RC.data=j;try{render();}catch(e){console.error(e);el('rcBody').innerHTML='<div class="rc-empty">Could not display this category: '+esc(e.message)+'</div>';}})
+    .catch(function(e){if(id!==RC.seq)return;el('rcBody').innerHTML='<div class="rc-empty">'+esc(e.message||'Unavailable right now.')+' <button type="button" data-rcretry="1">Retry</button></div>';});
+};
+window.openRoiCatData=function(spec){
+  if(!spec)return;show(spec);++RC.seq;
+  RC.data={stake:spec.stake||500,month:'',skipped:0,days:spec.days||[]};render();
+};
+window.closeRoiCat=function(){++RC.seq;el('rcOv').classList.remove('open');var open=['t3Ov','r30Ov','bpOv'].some(function(i){var o=el(i);return o&&o.classList.contains('open');});document.body.style.overflow=open?'hidden':'';};
+el('rcOv').addEventListener('click',function(e){
+  var b=e.target.closest('[data-rcf]');if(b){RC.filter=b.getAttribute('data-rcf');render();return;}
+  if(e.target.closest('[data-rcx]')){RC.expand=!RC.expand;render();return;}
+  if(e.target.closest('[data-rcmore]')&&RC.spec&&RC.spec.more){window.openRoiCat(RC.spec.more);return;}
+  if(e.target.closest('[data-rcretry]')&&RC.spec){window.openRoiCat(RC.spec);}
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('rcOv').classList.contains('open')){e.stopImmediatePropagation();window.closeRoiCat();}},true);
+})();
+</script>
+"""
+
 _R30_UI = r"""
 <style>
 #r30Ov{display:none;position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.84);overflow-y:auto;padding:20px 10px;color:#e2e8f0;font-family:system-ui,sans-serif}
@@ -24226,7 +24488,7 @@ function render(d){
   monthButtons('r30Months',d.months,MONTH,r30Month);
   var counts={1:'10 singles',2:'five 2-leg tickets: 1–2, 3–4, 5–6, 7–8, 9–10',3:'three 3-leg tickets: 1–3, 4–6, 7–9',4:'two 4-leg tickets: 1–4, 5–8',5:'two 5-leg tickets: 1–5, 6–10'};
   var h='<p class="r30-note"><b>Running results: '+esc(monthName(d.month))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify. Identical system tickets are merged, never double counted.</p>';
-  h+='<p class="r30-note">Ranking is ROI, not total profit. $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click a category for daily totals.</p>';
+  h+='<p class="r30-note">Ranking is ROI, not total profit. $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click any category to see every day it was bet: date, players, odds, result and profit.</p>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   h+='<div id="r30Detail"></div>';
   (d.groups||[]).forEach(function(g,gi){
@@ -24241,7 +24503,7 @@ function render(d){
 window.r30Amount=function(){if(!el('r30Stake').checkValidity())return;try{localStorage.setItem(STAKE_KEY,String(amount()));}catch(e){}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}};
 function showDetail(d){var h='<div class="r30-detail"><button type="button" onclick="r30CloseDetail()">Close daily breakdown</button><h3>'+esc(d.category.board)+' · '+esc(d.category.side)+'</h3><div class="r30-scroll"><table class="r30-table"><thead>'+headers('Date')+'</thead><tbody>';d.days.forEach(function(day){h+='<tr><td>'+esc(day.date)+'</td><td>'+day.tickets+' ticket'+(day.tickets===1?'':'s')+'</td>'+summaryCells(day)+'</tr>';});el('r30Detail').innerHTML=h+'</tbody></table></div></div>';}
 window.r30CloseDetail=function(){FOCUS=null;el('r30Detail').innerHTML='';};
-el('r30Body').addEventListener('click',function(e){var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)],id=++SEQ;el('r30Detail').innerHTML='<p class="r30-note">Loading daily totals…</p>';req(endpoint()+'&category='+encodeURIComponent(c.keys[0])).then(function(j){if(id!==SEQ)return;FOCUS=j;showDetail(j);el('r30Detail').scrollIntoView({block:'start',behavior:'smooth'});}).catch(function(err){if(id===SEQ)el('r30Detail').textContent=err.message;});});
+el('r30Body').addEventListener('click',function(e){var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:MODE,month:MONTH,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 window.r30Load=function(refresh,settle){
   if(SETTLING)return;
   var id=++SEQ,mode=MODE,size=SIZE,month=MONTH;
@@ -24262,6 +24524,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('r30Ov')
 
 HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
 HTML = HTML.replace("</body>", _R30_UI + "</body>", 1)
+HTML = HTML.replace("</body>", _RC_UI + "</body>", 1)
 
 
 # ─── Consensus Plays (own record) ───────────────────────────────────────────
