@@ -12,6 +12,21 @@ import os, hmac, asyncio, re, unicodedata, time, json, logging, html, math
 from datetime import date, datetime, timedelta
 from typing import List, Dict, Optional, Tuple
 
+
+# Sportsbooks never used anywhere in the NHL app (not available in Canada).
+_NHL_BLOCKED_BOOKS = ("courtside", "courtsiide")
+
+
+def _nhl_book_blocked(name) -> bool:
+    k = re.sub(r"[^a-z]", "", str(name or "").lower())
+    return any(b in k for b in _NHL_BLOCKED_BOOKS)
+
+
+def _nhl_ok_books(books):
+    """Drop blocked sportsbooks from an Odds API bookmakers list."""
+    return [b for b in (books or []) if isinstance(b, dict)
+            and not _nhl_book_blocked(b.get("key")) and not _nhl_book_blocked(b.get("title"))]
+
 _NHL_BOOT_STARTED = time.monotonic()
 logging.getLogger("uvicorn.error").info("NHL startup: loading application module")
 
@@ -2329,7 +2344,7 @@ async def _nhl_gp_fetch_all(target_date: str, season: str, games: list = None) -
                                     return price != 0 and price >= -1000
                                 except (TypeError, ValueError):
                                     return False
-                            for book in r.json().get("bookmakers", []):
+                            for book in _nhl_ok_books(r.json().get("bookmakers", [])):
                                 for mkt in book.get("markets", []):
                                     mk = mkt.get("key")
                                     if mk == "totals" and "total" not in entry:
@@ -3518,7 +3533,7 @@ async def _get_historical_player_lines(c: httpx.AsyncClient, api_key: str,
                     continue
                 odds_payload = response.json()
                 game = odds_payload.get("data", odds_payload)
-                for book in game.get("bookmakers", []):
+                for book in _nhl_ok_books(game.get("bookmakers", [])):
                     for market in book.get("markets", []):
                         raw_market_key = market.get("key")
                         market_key = alternate_to_standard.get(
@@ -3837,7 +3852,7 @@ async def get_shot_lines(
                         # player's line from all books (not whichever book
                         # answered first). Prices stay tied to that exact line.
                         cand = {}
-                        for book in r2.json().get("bookmakers", []):
+                        for book in _nhl_ok_books(r2.json().get("bookmakers", [])):
                             for mkt in book.get("markets", []):
                                 mkey = mkt.get("key")
                                 if mkey not in targets:
@@ -3958,7 +3973,7 @@ async def get_shot_lines(
                                     for b, q in sorted(sl["books"].items())]}
                                     for ln, sl in sorted(by_line.items()) if sl["books"]]}
                     if isinstance(ra, httpx.Response) and ra.status_code == 200:
-                        for book in ra.json().get("bookmakers", []):
+                        for book in _nhl_ok_books(ra.json().get("bookmakers", [])):
                             for mkt in book.get("markets", []):
                                 alternate_target = alternate_lines.get(mkt.get("key"))
                                 if alternate_target is None:
@@ -4018,7 +4033,7 @@ async def get_shot_lines(
                     # Anytime goal scorer remains isolated from both standard
                     # and alternate O/U player props.
                     if isinstance(rg, httpx.Response) and rg.status_code == 200:
-                        for book in rg.json().get("bookmakers", []):
+                        for book in _nhl_ok_books(rg.json().get("bookmakers", [])):
                             for mkt in book.get("markets", []):
                                 if mkt.get("key") != "player_goal_scorer_anytime":
                                     continue
@@ -5805,7 +5820,7 @@ def _nhl_alt_qualified_quotes(rec):
 
 def _nhl_merge_alt_book_quotes(ladders, payload, event_id):
     """Retain every book's own line/side/price; Score is the documented US feed."""
-    for book in payload.get("bookmakers") or []:
+    for book in _nhl_ok_books(payload.get("bookmakers")):
         if not isinstance(book, dict):
             continue
         book_key = str(book.get("key") or "").strip()
@@ -17704,7 +17719,7 @@ async def _nhl_gsim_odds(ds: str, games: list) -> dict:
         h_abbr = _nhl_match_team_name(ev.get("home_team", ""))
         a_abbr = _nhl_match_team_name(ev.get("away_team", ""))
         ml, spreads, totals = {}, {}, {}
-        for bk in ev.get("bookmakers", []) or []:
+        for bk in _nhl_ok_books(ev.get("bookmakers", [])):
             title = bk.get("title") or bk.get("key", "")
             for mkt in bk.get("markets", []) or []:
                 mk = mkt.get("key")
@@ -22127,7 +22142,7 @@ async def api_odds_debug(dt: str = None, admin: str = ""):
                                 "body_head": (r2.text[:300] if r2.status_code != 200 else None),
                                 "books": [], "market_counts": {}, "sample_players": []}
                         if r2.status_code == 200:
-                            for book in r2.json().get("bookmakers", []):
+                            for book in _nhl_ok_books(r2.json().get("bookmakers", [])):
                                 info["books"].append(book.get("key"))
                                 for mkt in book.get("markets", []):
                                     mk = mkt.get("key")
@@ -25273,7 +25288,13 @@ async def nhl_player_lines(date_str: str, name: str):
                     found = entry
                     break
         if found and found.get("lines"):
-            out.append({"market": label, "chosen": found.get("chosen"), "lines": found["lines"]})
+            kept = []
+            for ln in found["lines"]:
+                books = [b for b in (ln.get("books") or []) if not _nhl_book_blocked(b.get("book"))]
+                if books:
+                    kept.append({**ln, "books": books})
+            if kept:
+                out.append({"market": label, "chosen": found.get("chosen"), "lines": kept})
     return JSONResponse({"available": True, "markets": out}, headers={"Cache-Control": "no-store"})
 
 
