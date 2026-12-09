@@ -3720,7 +3720,7 @@ async def get_shot_lines(
         # rest of the cache window; re-pull until genuine Saves lines arrive.
         cached_live_saves = live_odds_date and not _oc.get("sv")
         cached_live_books = live_odds_date and (
-            _oc.get("quote_provenance_version") != 2
+            _oc.get("quote_provenance_version") != 4
             or not _nhl_odds_cache_has_books(_oc)
         )
         if (not cached_live_alternates and not cached_live_goals_ou
@@ -3757,6 +3757,9 @@ async def get_shot_lines(
         # Best genuine Points Over 0.5 price per player across books. Stored
         # separately (Top 30 / Outside Top 30 ROI only); boards never read it.
         pts_half: Dict[str, Dict] = {}
+        # Every book's standard-market price per line, for the player popup's
+        # All Lines display only. Standard markets only; no alternates.
+        std_ladder: Dict[str, Dict[str, Dict]] = {}
         # Alternate ladders are deliberately retained in a separate cache
         # payload.  No current board reads them, which prevents an alternate
         # point from changing a standard board's displayed line or analysis.
@@ -3830,6 +3833,10 @@ async def get_shot_lines(
                             "player_goals":         goal_ou_lines,
                             "player_power_play_points": pp_lines,
                         }
+                        # Collect every book's quote first, then choose each
+                        # player's line from all books (not whichever book
+                        # answered first). Prices stay tied to that exact line.
+                        cand = {}
                         for book in r2.json().get("bookmakers", []):
                             for mkt in book.get("markets", []):
                                 mkey = mkt.get("key")
@@ -3890,43 +3897,66 @@ async def get_shot_lines(
                                                     "line": 0.5, "odds": str(int(half_price)),
                                                     "odds_book": half_book, "odds_line": 0.5,
                                                     "eventId": ev["id"], "source": "OddsAPI"}
-                                    rec = target.setdefault(player, {
-                                        "line": line, "odds": "",
-                                        "under_odds": "", "source": "OddsAPI",
-                                        "eventId": ev["id"], "market": mkey})
-                                    # A different book's primary line is NOT this
-                                    # line's price. Never join player-only quotes.
-                                    if (not math.isfinite(line) or line <= 0
-                                            or rec.get("eventId") != ev["id"]
-                                            or abs(float(rec["line"]) - line) > 1e-9):
+                                    if not math.isfinite(line) or line <= 0:
                                         continue
+                                    book_name = book.get("title") or book.get("key") or ""
+                                    slot = cand.setdefault((mkey, player), {}).setdefault(
+                                        line, {"seen": set(), "priced": set(),
+                                               "Over": None, "Under": None, "books": {}})
+                                    slot["seen"].add(book_name or book.get("key") or "")
                                     try:
                                         quote_price = float(oc.get("price"))
                                     except (TypeError, ValueError):
                                         continue
-                                    book_name = book.get("title") or book.get("key") or ""
                                     if (not book_name or not math.isfinite(quote_price)
                                             or not quote_price.is_integer()
                                             or not (quote_price >= 100 or -1000 <= quote_price <= -100)):
                                         continue
-                                    if nm == "Over" and not rec["odds"]:
-                                        rec["odds"] = str(int(quote_price))
-                                        rec["odds_book"] = book_name
-                                        rec["odds_line"] = line
-                                        rec["odds_quote"] = {"eventId": ev["id"], "player": player,
-                                            "market": mkey, "side": "OVER", "line": line,
-                                            "odds": quote_price, "book": book_name,
-                                            "bookKey": book.get("key")}
-                                    elif nm == "Under" and not rec["under_odds"]:
-                                        rec["under_odds"] = str(int(quote_price))
-                                        rec["under_book"] = book_name
-                                        rec["under_odds_line"] = line
-                                        rec["under_odds_quote"] = {"eventId": ev["id"], "player": player,
-                                            "market": mkey, "side": "UNDER", "line": line,
-                                            "odds": quote_price, "book": book_name,
-                                            "bookKey": book.get("key")}
-                                        if mkey == "player_goals":
-                                            rec["under_market"] = "player_goals"
+                                    slot["priced"].add(book_name)
+                                    slot["books"].setdefault(book_name, {})[nm] = int(quote_price)
+                                    # Best price for this side at this exact line.
+                                    if slot[nm] is None or quote_price > slot[nm][0]:
+                                        slot[nm] = (quote_price, book_name, book.get("key"))
+                        for (mkey, player), by_line in cand.items():
+                            target = targets[mkey]
+                            if player in target:
+                                continue  # another game already owns this player
+                            # Prefer the line priced on both sides, then the line
+                            # the most books price, then the most books post.
+                            line, slot = max(by_line.items(), key=lambda kv: (
+                                kv[1]["Over"] is not None and kv[1]["Under"] is not None,
+                                len(kv[1]["priced"]),
+                                kv[1]["Over"] is not None or kv[1]["Under"] is not None,
+                                len(kv[1]["seen"]), -kv[0]))
+                            rec = {"line": line, "odds": "", "under_odds": "",
+                                   "source": "OddsAPI", "eventId": ev["id"], "market": mkey}
+                            if slot["Over"] is not None:
+                                quote_price, book_name, book_key = slot["Over"]
+                                rec["odds"] = str(int(quote_price))
+                                rec["odds_book"] = book_name
+                                rec["odds_line"] = line
+                                rec["odds_quote"] = {"eventId": ev["id"], "player": player,
+                                    "market": mkey, "side": "OVER", "line": line,
+                                    "odds": quote_price, "book": book_name,
+                                    "bookKey": book_key}
+                            if slot["Under"] is not None:
+                                quote_price, book_name, book_key = slot["Under"]
+                                rec["under_odds"] = str(int(quote_price))
+                                rec["under_book"] = book_name
+                                rec["under_odds_line"] = line
+                                rec["under_odds_quote"] = {"eventId": ev["id"], "player": player,
+                                    "market": mkey, "side": "UNDER", "line": line,
+                                    "odds": quote_price, "book": book_name,
+                                    "bookKey": book_key}
+                                if mkey == "player_goals":
+                                    rec["under_market"] = "player_goals"
+                            target[player] = rec
+                            std_ladder.setdefault(mkey, {})[player] = {
+                                "chosen": line,
+                                "lines": [{"line": ln, "books": [
+                                    {"book": b, "over": q.get("Over"), "under": q.get("Under")}
+                                    for b, q in sorted(sl["books"].items())]}
+                                    for ln, sl in sorted(by_line.items()) if sl["books"]]}
                     if isinstance(ra, httpx.Response) and ra.status_code == 200:
                         for book in ra.json().get("bookmakers", []):
                             for mkt in book.get("markets", []):
@@ -4035,7 +4065,8 @@ async def get_shot_lines(
                 "lines": lines, "pts": pts_lines,
                 "ast": ast_lines, "sv": sv_lines, "goals": goal_lines,
                 "pp": pp_lines, "pts_half": pts_half,
-                "quote_provenance_version": 2,
+                "std_ladder": std_ladder,
+                "quote_provenance_version": 4,
                 "goals_ou_requested": bool(goal_ou_reads_ok) and all(goal_ou_reads_ok),
                 "alternates": alternate_lines})
         return lines, pts_lines, ast_lines, sv_lines, goal_lines
@@ -12118,6 +12149,7 @@ function openNhlPlayerSummary(p, freshRecords, errorText){
     +'<div style="font-size:.68rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-bottom:8px">'+(isGoalie?'Goalie saves history':'Category history')+' vs '+_nhlSafe(opponent)+'</div>'
     +'<div style="color:#94a3b8;font-size:.65rem;margin-bottom:8px">'+(freshRecords?'Full pregame game-log history':errorText?_nhlSafe(errorText):'Loading full game-log history…')+'</div>'
     +hlNote
+    +'<div id="nhl-player-all-lines"></div>'
     +'<div id="nhl-player-season-context"></div>'
     +'<div id="nhl-player-opp-ranks"></div>'
     +_nhlLast5Box(Object.assign({},p,{last5VenueStats:last5,positionGroup:isGoalie?'G':p.positionGroup}))
@@ -12130,6 +12162,7 @@ function openNhlPlayerSummary(p, freshRecords, errorText){
   document.body.appendChild(ov);
   if(typeof nhlPlayerContextMount==='function')nhlPlayerContextMount(p,ov);
   if(typeof nhlOppRanksMount==='function')nhlOppRanksMount(p,ov);
+  if(typeof nhlAllLinesMount==='function')nhlAllLinesMount(p,ov);
   _nhlVsOppMount(ov);
   if(freshRecords||errorText)return;
   var raw=window.__NHL_RAW__||{}, dt=raw.targetDate||raw.date||window.__NHL_DATE__||'';
@@ -25034,3 +25067,126 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(el('cpWh
 
 HTML = HTML.replace('onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 'onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#a78bfa" onclick="_nhlNavGo(openConsensus)">&#129309; Consensus Plays</button>', 1)
 HTML = HTML.replace("</body>", _CP_UI + "</body>", 1)
+
+# ─── Player popup: All Lines (standard sportsbook lines only, display-only) ──
+_NHL_STD_LADDER = {}
+_NHL_LINE_LABELS = {
+    "player_shots_on_goal": "Shots on Goal", "player_points": "Points",
+    "player_assists": "Assists", "player_goals": "Goals",
+    "player_power_play_points": "Power Play Points", "player_total_saves": "Goalie Saves",
+}
+
+
+def _nhl_line_name(n):
+    n = unicodedata.normalize("NFD", str(n or "")).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z ]", "", n.lower().replace("-", " "))).strip()
+
+
+def _nhl_std_ladder(date_str):
+    path = _CACHE_DIR / f"nhl_lineup_v5_us_ca_odds_{date_str}.json"
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return None
+    hit = _NHL_STD_LADDER.get(date_str)
+    if hit and hit[0] == mtime:
+        return hit[1]
+    try:
+        ladder = json.loads(path.read_text(encoding="utf-8")).get("std_ladder")
+    except Exception as exc:
+        print(f"[nhl_lines] odds cache unreadable {date_str}: {exc}")
+        return None
+    if not isinstance(ladder, dict):
+        return None
+    _NHL_STD_LADDER.clear()
+    _NHL_STD_LADDER[date_str] = (mtime, ladder)
+    return ladder
+
+
+@app.get("/api/nhl/player-lines")
+async def nhl_player_lines(date_str: str, name: str):
+    """Every book's standard line and price for one player (display only)."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_str or ""):
+        raise HTTPException(status_code=400, detail="Invalid date")
+    ladder = await asyncio.to_thread(_nhl_std_ladder, date_str)
+    if ladder is None:
+        return JSONResponse({"available": False, "markets": []}, headers={"Cache-Control": "no-store"})
+    want = _nhl_line_name(name)
+    parts = want.split()
+    out = []
+    for mkey, label in _NHL_LINE_LABELS.items():
+        players = ladder.get(mkey) or {}
+        found = None
+        for odds_name, entry in players.items():
+            if _nhl_line_name(odds_name) == want:
+                found = entry
+                break
+        if found is None and len(parts) >= 2:
+            for odds_name, entry in players.items():
+                op = _nhl_line_name(odds_name).split()
+                if len(op) >= 2 and op[0][0] == parts[0][0] and op[-1] == parts[-1]:
+                    found = entry
+                    break
+        if found and found.get("lines"):
+            out.append({"market": label, "chosen": found.get("chosen"), "lines": found["lines"]})
+    return JSONResponse({"available": True, "markets": out}, headers={"Cache-Control": "no-store"})
+
+
+_NHL_LINES_UI = r"""
+<style>
+.nal-box{margin:0 0 10px;padding:10px 12px;border:1px solid #1f2a44;border-radius:10px;background:#0f172a}
+.nal-box>b{font-size:.78rem;color:#e2e8f0}.nal-sub{font-size:.66rem;color:#94a3b8;margin-left:4px}
+.nal-mkt{margin-top:8px;border-top:1px solid #1e293b;padding-top:6px}
+.nal-mkt summary{cursor:pointer;font-size:.74rem;font-weight:800;color:#cbd5e1}
+.nal-tbl{width:100%;border-collapse:collapse;font-size:.72rem;margin-top:5px}
+.nal-tbl th{text-align:left;color:#94a3b8;font-weight:700;padding:3px 5px;border-bottom:1px solid #1e293b}
+.nal-tbl td{padding:3px 5px;border-bottom:1px solid #111a2e;color:#e2e8f0}
+.nal-tbl tr.nal-on td{background:rgba(16,185,129,.12)}
+.nal-tbl .nal-ln{font-weight:800}.nal-chip{font-size:.6rem;font-weight:800;color:#6ee7b7;margin-left:4px}
+.nal-note{font-size:.68rem;color:#94a3b8;margin-top:5px}
+</style>
+<script>
+(function(){
+var MAP={'Shots on Goal':'Shots on Goal','Points (1+)':'Points','Assists (1+)':'Assists','Goals (1+)':'Goals','Power Play Points (1+)':'Power Play Points','Goalie Saves':'Goalie Saves'};
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function odds(v){if(v==null||v==='')return '<span style="color:#64748b">-</span>';var n=Number(v);return esc(n>0?'+'+n:String(n));}
+function best(rows,k){var b=null;rows.forEach(function(r){if(r[k]!=null&&(b==null||r[k]>b))b=r[k];});return b;}
+window.nhlAllLinesMount=function(p,overlay){
+  if(!p||!overlay)return;
+  var el=overlay.querySelector('#nhl-player-all-lines');if(!el)return;
+  var raw=window.__NHL_RAW__||{},date=raw.targetDate||raw.date||window.__NHL_DATE__||'';
+  function box(inner){el.innerHTML='<div class="nal-box"><b>All Lines</b><span class="nal-sub">Standard sportsbook lines only, every book</span>'+inner+'</div>';}
+  if(!date||!p.name){box('<div class="nal-note">Lines unavailable for this board.</div>');return;}
+  var token=date+'|'+p.name;el.__nalKey=token;
+  box('<div class="nal-note">Loading lines...</div>');
+  fetch('/api/nhl/player-lines?date_str='+encodeURIComponent(date)+'&name='+encodeURIComponent(p.name),{cache:'no-store'})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(d){
+      if(!overlay.isConnected||el.__nalKey!==token)return;
+      if(!d.available){box('<div class="nal-note">No saved sportsbook lines for this date yet. Do a new run to load them.</div>');return;}
+      var mk=d.markets||[];
+      if(!mk.length){box('<div class="nal-note">No book has posted a standard line for this player.</div>');return;}
+      var focus=MAP[p.mkt]||'';
+      mk.sort(function(a,b){return (a.market===focus?0:1)-(b.market===focus?0:1);});
+      var h=mk.map(function(m,i){
+        var rows='';
+        m.lines.forEach(function(l){
+          var on=Number(l.line)===Number(m.chosen),bo=best(l.books,'over'),bu=best(l.books,'under');
+          l.books.forEach(function(b,j){
+            rows+='<tr'+(on?' class="nal-on"':'')+'><td class="nal-ln">'+(j===0?esc(l.line)+(on?'<span class="nal-chip">APP LINE</span>':''):'')+'</td><td>'+esc(b.book)+'</td>'
+              +'<td'+(b.over!=null&&b.over===bo?' style="font-weight:800;color:#6ee7b7"':'')+'>'+odds(b.over)+'</td>'
+              +'<td'+(b.under!=null&&b.under===bu?' style="font-weight:800;color:#6ee7b7"':'')+'>'+odds(b.under)+'</td></tr>';
+          });
+        });
+        return '<details class="nal-mkt"'+((m.market===focus||(!focus&&i===0))?' open':'')+'><summary>'+esc(m.market)+' &middot; app line '+esc(m.chosen)+' &middot; '+m.lines.length+' line'+(m.lines.length===1?'':'s')+'</summary>'
+          +'<table class="nal-tbl"><thead><tr><th>Line</th><th>Book</th><th>Over</th><th>Under</th></tr></thead><tbody>'+rows+'</tbody></table></details>';
+      }).join('');
+      box(h+'<div class="nal-note">Green = best price for that side at that line. APP LINE = the line the app uses. Display only; never used in picks, Top 30 ROI, Top 3 ROI or records.</div>');
+    })
+    .catch(function(){if(overlay.isConnected&&el.__nalKey===token)box('<div class="nal-note">Lines unavailable right now. Close and reopen to retry.</div>');});
+};
+})();
+</script>
+"""
+HTML = HTML.replace("</body>", _NHL_LINES_UI + "</body>", 1)
+
