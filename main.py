@@ -15566,7 +15566,8 @@ def _nhl_coach_board_groups(board: dict) -> dict:
 
 def _nhl_store_coach_groups(date_str: str, system: str, groups: dict,
                             games: list) -> bool:
-    """Freeze each ranked preset once; empty categories can qualify later pregame."""
+    """Latest pregame run is the day's lock for every preset: unstarted games
+    take the latest run's rows; rows for games already started stay frozen."""
     if not any(g.get("gameType") in (2, 3) and _nhl_gp_is_pre_game(
             {"startTime": g.get("startTime")}) for g in games):
         return True
@@ -15587,24 +15588,23 @@ def _nhl_store_coach_groups(date_str: str, system: str, groups: dict,
             if label not in updated:
                 updated[label] = []
                 changed = True
-        union_labels = {"All Coach Edge Plays · uncapped"}
+        def _sig(rows):
+            return [(str(p.get("pid")), p.get("stat_key"), p.get("side"),
+                     p.get("line"), p.get("odds")) for p in rows]
         for label, rows in groups.items():
             eligible = [p for p in rows if _nhl_gp_is_pre_game(
                 {"startTime": p.get("game_start")})]
-            if label in union_labels:
-                seen = {(str(p.get("pid")), p.get("stat_key"), p.get("side"))
-                        for p in updated.get(label, [])}
-                fresh = []
-                for row in eligible:
-                    identity = (str(row.get("pid")), row.get("stat_key"), row.get("side"))
-                    if identity not in seen:
-                        seen.add(identity)
-                        fresh.append(row)
-                if fresh:
-                    updated.setdefault(label, []).extend(fresh)
-                    changed = True
-            elif not updated.get(label) and eligible:
-                updated[label] = eligible
+            frozen = [p for p in updated.get(label, []) if not _nhl_gp_is_pre_game(
+                {"startTime": p.get("game_start")})]
+            seen = {(str(p.get("pid")), p.get("stat_key"), p.get("side")) for p in frozen}
+            merged = list(frozen)
+            for row in eligible:
+                identity = (str(row.get("pid")), row.get("stat_key"), row.get("side"))
+                if identity not in seen:
+                    seen.add(identity)
+                    merged.append(row)
+            if _sig(merged) != _sig(updated.get(label, [])):
+                updated[label] = merged
                 changed = True
         if not changed:
             return True
@@ -23535,8 +23535,9 @@ def _bp_build(capture: bool = True) -> dict:
                             + " has no price (or is shorter than -1000). Skip this ticket today.")
                 else:
                     legs = grp
-        if not legs and prev and prev.get("legs"):
-            # Keep the ticket already saved from an earlier pregame run.
+        if not legs and prev and prev.get("legs") and not any((tb or {}).values()):
+            # Today's boards could not be read: keep the saved ticket. Otherwise
+            # the latest run is the day's lock (only started games stay frozen).
             t = dict(prev, hist=hist, locked=False, saved=True)
             t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
             if n == 1:
@@ -23580,7 +23581,7 @@ def _bp_build(capture: bool = True) -> dict:
                 continue
             keep.append({k: v for k, v in t.items() if k not in ("hist", "note", "locked", "saved")})
         old = [t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)]
-        if keep and _bp_sig(keep) != _bp_sig(old):
+        if (keep or (old and any((tb or {}).values()))) and _bp_sig(keep) != _bp_sig(old):
             ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": _BP_SNAP_CAT, "side": "ALL",
                               "wins": 0, "losses": 0, "locked": False,
                               "detail": {"sport": _BP_SPORT, "tickets": keep,
@@ -24709,18 +24710,37 @@ document.addEventListener('click',function(ev){
 })();
 </script>
 <script>
+function mpaPlNhlLabel(s){
+  s=String(s||'').toLowerCase();
+  if(/power ?play|\bppp?\b|pp points/.test(s))return 'Power Play Points (1+)';
+  if(/save/.test(s))return 'Goalie Saves';
+  if(/shot|\bsog\b/.test(s))return 'Shots on Goal';
+  if(/plus|\+\/-|minus/.test(s))return 'Plus/Minus';
+  if(/assist/.test(s))return 'Assists (1+)';
+  if(/goal/.test(s))return 'Goals (1+)';
+  if(/point/.test(s))return 'Points (1+)';
+  return '';
+}
 window.mpaPlOpen=function(i){
-  var raw=window.__NHL_RAW__||{},want=mpaPlNorm(i.n),team=String(i.t||'').toUpperCase(),best=null,any=null;
+  var raw=window.__NHL_RAW__||{},want=mpaPlNorm(i.n),team=String(i.t||'').toUpperCase();
+  var label=mpaPlNhlLabel(i.m),side=String(i.s||'').toUpperCase(),exact=null,mkt=null,any=null;
   Object.keys(raw).forEach(function(k){
     var arr=raw[k];if(!Array.isArray(arr))return;
+    var under=/under/i.test(k);
     arr.forEach(function(p){
       if(!p||typeof p!=='object'||!p.name||mpaPlNorm(p.name)!==want)return;
+      if(team&&p.team&&String(p.team).toUpperCase()!==team)return;
       if(!any)any=p;
-      if(!best&&team&&String(p.team||'').toUpperCase()===team)best=p;
+      if(label&&p.mkt===label){
+        if(!mkt)mkt=p;
+        if(!exact&&side&&(side==='UNDER')===under)exact=p;
+      }
     });
   });
-  var p=best||any;if(!p||typeof openNhlPlayerSummary!=='function')return false;
-  openNhlPlayerSummary(p);return true;
+  var p=exact||mkt||any;if(!p||typeof openNhlPlayerSummary!=='function')return false;
+  var extra={_coachFocus:{label:label||p.mkt||'',market:i.m||'',side:side,line:i.l}};
+  if(label)extra.mkt=label;
+  openNhlPlayerSummary(Object.assign({},p,extra));return true;
 };
 </script>
 """
@@ -24840,7 +24860,7 @@ def _cp_sig(plays: list) -> str:
     )
 
 
-def _cp_merge_day(saved_plays: list, live_plays: list, now_utc) -> tuple:
+def _cp_merge_day(saved_plays: list, live_plays: list, now_utc, live_ok: bool = False) -> tuple:
     """Merge saved pregame plays with live plays so no qualifying play is ever lost.
     Returns (display_plays, keep_for_save)."""
     saved_map = {_cp_pid(p): p for p in (saved_plays or []) if isinstance(p, dict)}
@@ -24864,8 +24884,9 @@ def _cp_merge_day(saved_plays: list, live_plays: list, now_utc) -> tuple:
                 out.append(p)
                 if not st:
                     keep.append({k: v for k, v in p.items() if k not in ("started", "saved", "locked", "result", "actual")})
-        elif prev:
-            # Previously qualified pregame on an earlier run: keep it saved so it is never lost.
+        elif prev and not live_ok:
+            # Today's boards could not be read: keep the saved play. Otherwise the
+            # latest run is the day's lock (only started games stay frozen).
             st = _t3_started(prev, now_utc)
             p = dict(prev, started=st, saved=True, locked=st)
             out.append(p)
@@ -24879,12 +24900,14 @@ def _cp_today(capture: bool = True) -> dict:
     from datetime import timezone as _tz
     today = _t3_today()
     now_utc = datetime.now(_tz.utc)
-    live = _cp_plays(_t3_today_boards(today), now_utc)
+    _cp_boards = _t3_today_boards(today)
+    live_ok = any((_cp_boards or {}).values())
+    live = _cp_plays(_cp_boards, now_utc)
     saved = _cp_saved_day(today) if capture else {}
     saved_plays = [p for p in ((saved or {}).get("plays") or []) if isinstance(p, dict)]
-    out, keep = _cp_merge_day(saved_plays, live, now_utc)
+    out, keep = _cp_merge_day(saved_plays, live, now_utc, live_ok)
     if capture and saved is not None:
-        if keep and _cp_sig(keep) != _cp_sig(saved_plays):
+        if (keep or (live_ok and saved_plays)) and _cp_sig(keep) != _cp_sig(saved_plays):
             ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": _CP_SNAP_CAT, "side": "ALL",
                               "wins": 0, "losses": 0, "locked": False,
                               "detail": {"sport": _CP_SPORT, "plays": keep,
