@@ -23298,15 +23298,15 @@ _ROI_NFL_SLATES = {"thu": 3, "sun": 6, "mon": 0}
 
 def _roi_slate_options():
     if _T3_APP.startswith("nfl_"):
-        return [["", "All Games"], ["thu", "Thursday"], ["sun", "Sunday"], ["mon", "Monday"]]
-    return [["", "All Games"], ["big", f"Big Slate ({_ROI_BIG_SLATE}+ games)"],
-            ["small", f"Small Slate (1-{_ROI_BIG_SLATE - 1} games)"]]
+        return [["", "All Game Days"], ["thu", "Thursday"], ["sun", "Sunday"], ["mon", "Monday"]]
+    return [["", "All Nights"], ["big", f"Big Nights ({_ROI_BIG_SLATE}+ games)"],
+            ["small", f"Small Nights (1-{_ROI_BIG_SLATE - 1} games)"]]
 
 
 def _roi_slate(value=""):
     value = str(value or "").strip().lower()
     if value and value not in [o[0] for o in _roi_slate_options()]:
-        raise ValueError("Choose All Games or a slate.")
+        raise ValueError("Choose All, a night size or a game day.")
     return value
 
 
@@ -24138,15 +24138,15 @@ function monthButtons(id,months,selected,select,dowSel,dowSelect,slates,slateSel
     wrap('Day of Week',w);
   }
   if(typeof slateSelect==='function'&&slates&&slates.length){
-    var g=document.createElement('select');g.setAttribute('aria-label','Slate');g.style.cssText=css;
+    var g=document.createElement('select');g.setAttribute('aria-label','Night Size');g.style.cssText=css;
     slates.forEach(function(x){var o=document.createElement('option');o.value=x[0];o.textContent=x[1];if(x[0]===String(slateSel||''))o.selected=true;g.appendChild(o);});
     g.onchange=function(){slateSelect(g.value);};
-    wrap('Slate',g);
+    wrap('Night Size',g);
   }
 }
 
 function t3SyncMonths(d){monthButtons('t3Months',d.months,T3.month,t3Month,T3.dow,t3Dow,d.slates,T3.slate,t3Slate);}
-function t3TodayLabel(){var n=(T3.month?1:0)+(T3.dow!==''?1:0)+(T3.slate?1:0);document.getElementById('t3TabToday').textContent=n>1?'Filtered Rankings':T3.month?'Monthly Rankings':T3.dow!==''?'Day of Week Rankings':T3.slate?'Slate Rankings':((T3.mode==='win'||T3.mode==='winfull')?"Today's Plays":"Today's Parlays");}
+function t3TodayLabel(){var n=(T3.month?1:0)+(T3.dow!==''?1:0)+(T3.slate?1:0);document.getElementById('t3TabToday').textContent=n>1?'Filtered Rankings':T3.month?'Monthly Rankings':T3.dow!==''?'Day of Week Rankings':T3.slate?'Night Size Rankings':((T3.mode==='win'||T3.mode==='winfull')?"Today's Plays":"Today's Parlays");}
 window.t3Month=function(month){if(RESULTS_BUSY)return;T3.month=month;T3_LAST=null;t3TodayLabel();t3Show(T3.tab);};
 window.t3Dow=function(dow){if(RESULTS_BUSY)return;T3.dow=dow;T3_LAST=null;t3TodayLabel();t3Show(T3.tab);};
 window.t3Slate=function(slate){if(RESULTS_BUSY)return;T3.slate=slate;T3_LAST=null;t3TodayLabel();t3Show(T3.tab);};
@@ -24250,7 +24250,7 @@ function renderWinToday(d){
   return h;
 }
 function renderMonthlyToday(d){
-  var h='<p class="t3-note"><b>'+esc(periodName(d))+' category rankings.</b> ROI, W–L and qualification use only games dated in this period (month, day of week and slate), '+(d.month?'with no minimum: every category with at least one decided ticket is ranked.':'with the unchanged '+esc(d.min_parlays)+'-ticket minimum.')+'  Today’s eligible tickets below are a <b>preview only</b>: selecting a month, day or slate never replaces the official All Time tickets or rewrites saved records.</p>';
+  var h='<p class="t3-note"><b>'+esc(periodName(d))+' category rankings.</b> ROI, W–L and qualification use only games dated in this period (month, day of week and slate), '+(d.month?'with no minimum: every category with at least one decided ticket is ranked.':'with the unchanged '+esc(d.min_parlays)+'-ticket minimum.')+'  Today’s eligible tickets below are a <b>preview only</b>: selecting a month, day or night size never replaces the official All Time tickets or rewrites saved records.</p>';
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
     (g.sizes||[]).forEach(function(sz){
@@ -24825,7 +24825,7 @@ _BP_UI = r"""
       <button type="button" class="bp-tab" id="bpTabRec" role="tab" onclick="bpTab('record')">Bank Protocol Record</button>
     </div>
     <div class="bp-body">
-      <div class="bp-ctl"><label>Day of Week<select id="bpDow" onchange="bpDow(this.value)" style="background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer"><option value="">All Days</option><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label><label>Slate<select id="bpSlate" onchange="bpSlate(this.value)" style="background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer"><option value="">All Games</option></select></label></div>
+      <div class="bp-ctl"><label>Day of Week<select id="bpDow" onchange="bpDow(this.value)" style="background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer"><option value="">All Days</option><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label><label>Night Size<select id="bpSlate" onchange="bpSlate(this.value)" style="background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer"><option value="">All Nights</option></select></label></div>
       <div id="bpToday">
       <p class="bp-note">Tonight's bets from every category and ticket size (singles to 5-leg) that is in profit in both halves of the season, re-checked every day against all settled app records up to today, built from this app's saved pregame boards. Single = the category's first priced play. 2 to 5-leg = the category's #1 to #N plays together, all priced (-1000 or longer), or the ticket is skipped. Dollar amounts come from your bank below, which now updates itself from settled results. Every ticket you can bet is saved before its games start (locked once one starts) and graded in the Bank Protocol Record.</p>
       <div class="bp-ctl">
@@ -25008,7 +25008,7 @@ function render(){
   var P=plan(DATA.tickets||[],mon,cur,half,true),tks=P.tks,brake=P.brake,cap=P.cap,stop=cur<350,total=P.total;
   var tot=total(),nBet=tks.filter(function(x){return x.state==='bet';}).length;
   var h='';
-  if(DATA.preview){var pv=[];if(DATA.dow!=null&&DATA.dow!=='')pv.push(DOWN[Number(DATA.dow)]+'s');if(DATA.slate_label)pv.push(DATA.slate_label);h+='<div class="bp-warn amb">Preview ('+esc(pv.join(' · '))+'): the core list and Record so far use only saved results from these days. These tickets are not saved; the official tickets come from All Days and All Games.</div>';}
+  if(DATA.preview){var pv=[];if(DATA.dow!=null&&DATA.dow!=='')pv.push(DOWN[Number(DATA.dow)]+'s');if(DATA.slate_label)pv.push(DATA.slate_label);h+='<div class="bp-warn amb">Preview ('+esc(pv.join(' · '))+'): the core list and Record so far use only saved results from these days. These tickets are not saved; the official tickets come from All Days and All Nights.</div>';}
   h+=bankBlock(B);
   if(stop)h+='<div class="bp-warn red">Bank is under $350. The plan says stop and review before betting again.</div>';
   else if(brake)h+='<div class="bp-warn amb">Down 20% or more from Monday\'s bank: half stakes for the rest of the week (applied below).</div>';
@@ -25081,8 +25081,8 @@ function renderRec(){
   h+='</tbody></table>';
   var SLS=(REC.slates||[]).filter(function(x){return x[0];});
   if(SLS.length){
-    h+='<div class="bp-h">By slate</div><table class="bp-rt"><thead><tr><th>Slate</th><th class="r">Days</th><th class="r">W-L</th><th class="r">Win %</th><th class="r">Leg Hit %</th><th class="r hm">Pending</th><th class="r">Net</th><th class="r">ROI</th></tr></thead><tbody>';
-    [['','All Games']].concat(SLS).forEach(function(x){var ds=RD.filter(function(d){return !x[0]||(REC.slate_of&&(REC.slate_of[d.date]||[]).indexOf(x[0])>=0);}),r=[];ds.forEach(function(d){r=r.concat(d.tickets);});if(!r.length)return;
+    h+='<div class="bp-h">By night size</div><table class="bp-rt"><thead><tr><th>Night Size</th><th class="r">Days</th><th class="r">W-L</th><th class="r">Win %</th><th class="r">Leg Hit %</th><th class="r hm">Pending</th><th class="r">Net</th><th class="r">ROI</th></tr></thead><tbody>';
+    [['','All Nights']].concat(SLS).forEach(function(x){var ds=RD.filter(function(d){return !x[0]||(REC.slate_of&&(REC.slate_of[d.date]||[]).indexOf(x[0])>=0);}),r=[];ds.forEach(function(d){r=r.concat(d.tickets);});if(!r.length)return;
       var a=agg(r,s),lw=0,ll=0;r.forEach(function(t){(t.legs||[]).forEach(function(l){if(l.result==='WIN')lw++;else if(l.result==='LOSS')ll++;});});
       h+='<tr><td>'+(x[0]?'':'<b>')+esc(x[1])+(x[0]?'':'</b>')+'</td><td class="r">'+ds.length+'</td><td class="r">'+a.w+'-'+a.l+'</td><td class="r">'+(a.wp==null?'-':a.wp.toFixed(1)+'%')+'</td><td class="r">'+((lw+ll)?(lw/(lw+ll)*100).toFixed(1)+'%':'-')+'</td><td class="r hm">'+a.pe+'</td><td class="r '+ccls(a.net)+'">'+money(a.net)+'</td><td class="r '+(a.roi==null?'':ccls(a.roi))+'">'+pctc(a.roi)+'</td></tr>';});
     h+='</tbody></table>';
@@ -25151,7 +25151,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')window.close
 </script>
 """
 
-HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 1)
+HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#22c55e" onclick="_nhlNavGo(openT3Win)">&#127919; Top 3 Categories by Win %</button>', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#22c55e" onclick="_nhlNavGo(openT3Win)">&#127919; Top 3 Categories by Win %</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 1)
 HTML = HTML.replace("</body>", _BP_UI + "</body>", 1)
 
 
@@ -25792,7 +25792,7 @@ _R30_UI = r"""
 <div id="r30Ov" role="dialog" aria-modal="true" aria-labelledby="r30Title" onclick="if(event.target===this)closeRoi30()">
 <div id="r30Panel">
 <div class="r30-head"><strong id="r30Title">Top 30 ROI Categories</strong><div><button type="button" id="r30Refresh" onclick="r30Load(true)">Refresh Rankings</button> <button type="button" id="r30Results" onclick="r30Load(false,true)">Get Results</button> <button type="button" onclick="closeRoi30()">Close</button></div></div>
-<div class="r30-controls" aria-label="View"><button type="button" id="r30ViewRank" class="on" onclick="r30View('rank')">Top 30 Rankings</button><button type="button" id="r30ViewSplit" onclick="r30View('splits')">Slate Splits</button></div>
+<div class="r30-controls" aria-label="View"><button type="button" id="r30ViewRank" class="on" onclick="r30View('rank')">Top 30 Rankings</button><button type="button" id="r30ViewSplit" onclick="r30View('splits')">Big vs Small Nights ROI</button></div>
 <div class="r30-controls" id="r30Months" aria-label="ROI month"></div>
 <div class="r30-controls" aria-label="Betting method"><button type="button" id="r30Top" class="on" onclick="r30Method('top')">Top Picks</button><button type="button" id="r30Full" onclick="r30Method('full')">Full Category</button></div>
 <div class="r30-controls" aria-label="Ticket size"><button type="button" data-r30-size="1" class="on" onclick="r30Size(1)">Singles</button><button type="button" data-r30-size="2" onclick="r30Size(2)">2 Legs</button><button type="button" data-r30-size="3" onclick="r30Size(3)">3 Legs</button><button type="button" data-r30-size="4" onclick="r30Size(4)">4 Legs</button><button type="button" data-r30-size="5" onclick="r30Size(5)">5 Legs</button><label>Amount per ticket $ <input id="r30Stake" type="number" min="0.01" step="0.01" value="500" inputmode="decimal" style="width:105px" oninput="r30Amount()"></label></div>
@@ -25828,10 +25828,10 @@ function monthButtons(id,months,selected,select,dowSel,dowSelect,slates,slateSel
     wrap('Day of Week',w);
   }
   if(typeof slateSelect==='function'&&slates&&slates.length){
-    var g=document.createElement('select');g.setAttribute('aria-label','Slate');g.style.cssText=css;
+    var g=document.createElement('select');g.setAttribute('aria-label','Night Size');g.style.cssText=css;
     slates.forEach(function(x){var o=document.createElement('option');o.value=x[0];o.textContent=x[1];if(x[0]===String(slateSel||''))o.selected=true;g.appendChild(o);});
     g.onchange=function(){slateSelect(g.value);};
-    wrap('Slate',g);
+    wrap('Night Size',g);
   }
 }
 
@@ -25874,7 +25874,7 @@ function render(d){
 var VIEW='rank',SPSORT='roi|',SPMIN='0',SPSHOW='all';
 function rate(v){return v==null?'—':Number(v).toFixed(1)+'%';}
 function spEndpoint(refresh){return '/api/top30-roi/slates?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+(refresh?'&refresh=true':'');}
-function spSyncView(){el('r30ViewRank').classList.toggle('on',VIEW==='rank');el('r30ViewSplit').classList.toggle('on',VIEW==='splits');el('r30Title').textContent=VIEW==='splits'?'Slate Splits by Category':'Top 30 ROI Categories';}
+function spSyncView(){el('r30ViewRank').classList.toggle('on',VIEW==='rank');el('r30ViewSplit').classList.toggle('on',VIEW==='splits');el('r30Title').textContent=VIEW==='splits'?'Big vs Small Nights ROI':'Top 30 ROI Categories';}
 window.r30View=function(v){if(SETTLING)return;VIEW=v;spSyncView();r30Load();};
 window.openSlateSplits=function(){VIEW='splits';spSyncView();window.openRoi30();};
 window.r30Sp=function(kind,v){if(kind==='sort')SPSORT=v;else if(kind==='min')SPMIN=v;else SPSHOW=v;if(LAST&&VIEW==='splits')renderSplits(LAST);};
@@ -25900,7 +25900,7 @@ function spVal(c,d){
 }
 function spCell(st,cl,gi,ci,k){
   if(!st)return '<td class="sp-c sp-none">—</td>';
-  return '<td class="sp-c'+cl+'"><button type="button" class="sp-btn" data-sp-g="'+gi+'" data-sp-c="'+ci+'" data-sp-k="'+esc(k)+'" title="See every day in this slate"><span class="sp-roi '+cls(st.roi)+'">'+(st.decided?pct(st.roi):'pending')+'</span><span class="sp-line"><b>'+st.wins+'–'+st.losses+'</b>'+(st.pushes?' · '+st.pushes+'P':'')+(st.pending?' · '+st.pending+' pend':'')+' · '+st.days+'d</span><span class="sp-line">Win '+rate(st.win_pct)+' · Hit '+rate(st.hit_pct)+'</span><span class="sp-line">Net '+money(st.net)+'</span><span class="sp-bar"><i style="width:'+Math.max(0,Math.min(100,st.win_pct||0))+'%"></i></span></button></td>';
+  return '<td class="sp-c'+cl+'"><button type="button" class="sp-btn" data-sp-g="'+gi+'" data-sp-c="'+ci+'" data-sp-k="'+esc(k)+'" title="See every day in this night type"><span class="sp-roi '+cls(st.roi)+'">'+(st.decided?pct(st.roi):'pending')+'</span><span class="sp-line"><b>'+st.wins+'–'+st.losses+'</b>'+(st.pushes?' · '+st.pushes+'P':'')+(st.pending?' · '+st.pending+' pend':'')+' · '+st.days+'d</span><span class="sp-line">Win '+rate(st.win_pct)+' · Hit '+rate(st.hit_pct)+'</span><span class="sp-line">Net '+money(st.net)+'</span><span class="sp-bar"><i style="width:'+Math.max(0,Math.min(100,st.win_pct||0))+'%"></i></span></button></td>';
 }
 function spKpis(g,d){
   var sl=spSlates(d),best=null,worst=null,vals=sl.map(function(x){return [x[0],g.totals[x[0]]];}).filter(function(x){return x[1]&&x[1].decided&&x[1].roi!=null;});
@@ -25921,13 +25921,13 @@ function spKpis(g,d){
 function renderSplits(d){
   monthButtons('r30Months',d.months,MONTH,r30Month,DOW,r30Dow);
   var sl=spSlates(d),cols=[['',(d.slate_info['']||{}).label||'All Games']].concat(sl);
-  var rule=d.nfl?'Slates are game nights by Eastern date: Thursday, Sunday and Monday. Other nights (Saturday, holidays) count in All Games only.':'Big Slate = '+d.big_slate+'+ games that night; Small Slate = 1–'+(d.big_slate-1)+' games. Games are counted from the saved results for each date.';
-  var h='<p class="r30-note"><b>'+esc(periodName(d))+' · '+(d.mode==='full'?'Full Category':'Top Picks')+' · '+(d.size===1?'Singles':d.size+' Legs')+'.</b> Every category&#39;s ROI, win rate and hit rate split by slate. '+esc(rule)+' Win rate = tickets won; hit rate = individual legs won (the same for singles). Pushes and pending tickets are not losses. No minimum: every category with a saved ticket is shown; use Min tickets to hide thin samples. Green = that category&#39;s best slate by ROI, red = its worst. Click any cell to see every day in that slate. $500 per ticket basis; your amount scales dollars only. Read-only: nothing here changes picks or saved records.</p>';
-  var sortOpts=[['edge|','Biggest slate edge vs All']];
+  var rule=d.nfl?'Game days use the Eastern date: Thursday, Sunday and Monday. Other days (Saturday, holidays) count in All Game Days only.':'Big Night = '+d.big_slate+'+ games that night; Small Night = 1–'+(d.big_slate-1)+' games. Games are counted from the saved results for each date.';
+  var h='<p class="r30-note"><b>'+esc(periodName(d))+' · '+(d.mode==='full'?'Full Category':'Top Picks')+' · '+(d.size===1?'Singles':d.size+' Legs')+'.</b> Every category&#39;s ROI, win rate and hit rate split by night type. '+esc(rule)+' Win rate = tickets won; hit rate = individual legs won (the same for singles). Pushes and pending tickets are not losses. No minimum: every category with a saved ticket is shown; use Min tickets to hide thin samples. Green = that category&#39;s best night type by ROI, red = its worst. Click any cell to see every day in that night type. $500 per ticket basis; your amount scales dollars only. Read-only: nothing here changes picks or saved records.</p>';
+  var sortOpts=[['edge|','Biggest night type edge vs All']];
   cols.forEach(function(x){sortOpts.push(['roi|'+x[0],'ROI · '+x[1]]);sortOpts.push(['win|'+x[0],'Win rate · '+x[1]]);sortOpts.push(['hit|'+x[0],'Hit rate · '+x[1]]);sortOpts.push(['n|'+x[0],'Most tickets · '+x[1]]);});
   h+='<div class="sp-tools"><label>Sort<select onchange="r30Sp(&quot;sort&quot;,this.value)">'+sortOpts.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===SPSORT?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></label>'+
-    '<label>Min tickets per slate<select onchange="r30Sp(&quot;min&quot;,this.value)">'+['0','3','5','10','15'].map(function(v){return '<option value="'+v+'"'+(v===SPMIN?' selected':'')+'>'+(v==='0'?'Any':v+'+')+'</option>';}).join('')+'</select></label>'+
-    '<label>Show<select onchange="r30Sp(&quot;show&quot;,this.value)">'+[['all','All categories'],['edge','Slate beats All by 10+ ROI pts'],['pos','Profitable in every slate'],['split','Profitable in one slate only']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===SPSHOW?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label></div>';
+    '<label>Min tickets per night type<select onchange="r30Sp(&quot;min&quot;,this.value)">'+['0','3','5','10','15'].map(function(v){return '<option value="'+v+'"'+(v===SPMIN?' selected':'')+'>'+(v==='0'?'Any':v+'+')+'</option>';}).join('')+'</select></label>'+
+    '<label>Show<select onchange="r30Sp(&quot;show&quot;,this.value)">'+[['all','All categories'],['edge','Night type beats All by 10+ ROI pts'],['pos','Profitable in every night type'],['split','Profitable in one night type only']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===SPSHOW?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label></div>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   if(!(d.groups||[]).length){el('r30Body').innerHTML=h+'<p class="r30-note">No saved category tickets in this period yet.</p>';return;}
   (d.groups||[]).forEach(function(g,gi){
@@ -25942,7 +25942,7 @@ function renderSplits(d){
     rows.sort(function(a,b){return (spVal(b[0],d)-spVal(a[0],d))||((b[0].buckets['']||{}).decided||0)-((a[0].buckets['']||{}).decided||0);});
     h+='<p class="r30-note">'+rows.length+' of '+g.categories.length+' categories shown.</p>';
     if(!rows.length){h+='<p class="r30-note">No categories match this filter.</p>';return;}
-    h+='<div class="r30-scroll"><table class="r30-table sp-table"><thead><tr><th>#</th><th>Category / Side / System</th>'+cols.map(function(x){return '<th class="sp-h">'+esc(x[1])+'</th>';}).join('')+'<th class="sp-h">Best slate</th></tr></thead><tbody>';
+    h+='<div class="r30-scroll"><table class="r30-table sp-table"><thead><tr><th>#</th><th>Category / Side / System</th>'+cols.map(function(x){return '<th class="sp-h">'+esc(x[1])+'</th>';}).join('')+'<th class="sp-h">Best night type</th></tr></thead><tbody>';
     rows.forEach(function(x,i){var c=x[0],ci=x[1],r=x[2],lab={};cols.forEach(function(s){lab[s[0]]=s[1];});
       h+='<tr><td>'+(i+1)+'</td><td><b>'+esc(c.board)+'</b><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+'</small></td>';
       cols.forEach(function(s){var k=s[0];h+=spCell(c.buckets[k],k&&k===r.best?' sp-best':k&&k===r.worst?' sp-worst':'',gi,ci,k);});
@@ -25960,7 +25960,7 @@ window.r30Load=function(refresh,settle){
   var id=++SEQ,mode=MODE,size=SIZE,month=MONTH,dow=DOW,slate=SLATE,view=VIEW,spl=VIEW==='splits';
   LAST=null;FOCUS=null;
   if(settle){SETTLING=true;el('r30Results').disabled=true;el('r30Refresh').disabled=true;}
-  el('r30Body').innerHTML='<p class="r30-note">'+(settle?'Getting final results, then recalculating cumulative rankings. This may take a few minutes.':spl?'Splitting every category by slate from saved records. First load can take a minute.':'Calculating cumulative category ROI from saved records. First load can take a minute.')+'</p>';
+  el('r30Body').innerHTML='<p class="r30-note">'+(settle?'Getting final results, then recalculating cumulative rankings. This may take a few minutes.':spl?'Splitting every category by night type from saved records. First load can take a minute.':'Calculating cumulative category ROI from saved records. First load can take a minute.')+'</p>';
   var url=settle?'/api/top30-roi/results?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE):endpoint()+(refresh?'&refresh=true':'');
   var job=spl?(settle?req(url,'POST').then(function(){return req(spEndpoint(true));}):req(spEndpoint(refresh))):req(url,settle?'POST':'GET');
   job.then(function(d){if(id!==SEQ||MODE!==mode||SIZE!==size||MONTH!==month||DOW!==dow||SLATE!==slate||VIEW!==view)return;LAST=d;if(spl)renderSplits(d);else render(d);}).catch(function(e){if(id===SEQ)el('r30Body').innerHTML='<p class="r30-note">'+esc(e.message)+' <button type="button" onclick="r30Load(true)">Retry Rankings</button></p>';}).then(function(){if(settle){SETTLING=false;el('r30Results').disabled=false;el('r30Refresh').disabled=false;}});
@@ -25974,7 +25974,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('r30Ov')
 </script>
 """
 
-HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openSlateSplits)">Slate Splits</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
+HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openSlateSplits)">Big vs Small Nights ROI</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
 HTML = HTML.replace("</body>", _R30_UI + "</body>", 1)
 HTML = HTML.replace("</body>", _RC_UI + "</body>", 1)
 _PLC_UI = r"""
