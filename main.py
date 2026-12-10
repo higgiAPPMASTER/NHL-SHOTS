@@ -23292,6 +23292,16 @@ def _t3_result(v):
     return "PUSH" if v in ("PUSH", "VOID") else (v if v in ("WIN", "LOSS") else None)
 
 
+def _t3_compact(row: dict) -> dict:
+    """Share repeated text (names, teams, markets, books, results) between the
+    many saved plays held in memory. Values are unchanged; memory use drops."""
+    import sys as _cs
+    for _ck, _cv in row.items():
+        if type(_cv) is str:
+            row[_ck] = _cs.intern(_cv)
+    return row
+
+
 def _t3_add(boards: dict, key: tuple, date_str: str, p: dict, rank, i: int, side: str):
     """key = (group, section, board, Overs/Unders, system)."""
     grp = {"OVER": "Overs", "UNDER": "Unders"}.get(side)
@@ -23314,7 +23324,7 @@ def _t3_add(boards: dict, key: tuple, date_str: str, p: dict, rank, i: int, side
         _sv = p.get(_sk)
         if _sv is not None and _sv != "":
             row[_dk] = _sv
-    boards.setdefault(k, {}).setdefault(date_str, []).append(row)
+    boards.setdefault(k, {}).setdefault(date_str, []).append(_t3_compact(row))
 
 
 def _t3_key_parts(k: str) -> dict:
@@ -23616,6 +23626,31 @@ def _roi_results_for_month(full=False, month="", mode="", dow="", slate=""):
     return _roi_filter_record(_t3_get_results(full, mode), month, dow, slate)
 
 
+def _t3_hist_restore(h: dict) -> dict:
+    def _tup(x):
+        return tuple(_tup(i) for i in x) if isinstance(x, list) else x
+    for _k in ("ranked", "ranked_full", "ranked_win", "ranked_winfull"):
+        if isinstance(h.get(_k), dict):
+            h[_k] = {int(n): v for n, v in h[_k].items()}
+    if isinstance(h.get("results"), dict):
+        h["results"] = {k: {d: {g: tuple(v) for g, v in gm.items()} for d, gm in dm.items()}
+                        for k, dm in h["results"].items()}
+    bc = h.get("bank_core")
+    if isinstance(bc, dict):
+        h["bank_core"] = {k: ([_tup(x) for x in v] if isinstance(v, list) else v)
+                          for k, v in bc.items()}
+    return h
+
+
+def _t3_hist_saved_get(today: str):
+    """Today's saved All Time ranking history (used after a restart instead of
+    re-reading every saved record). Any other day's copy is ignored."""
+    saved = _r30_saved_get("t3_history")
+    if not saved or saved.get("as_of") != today:
+        return None
+    return _t3_hist_restore(saved)
+
+
 def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str = "") -> dict:
     month = _roi_month(month)
     dow = _roi_dow(dow)
@@ -23629,8 +23664,14 @@ def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str 
             globals().get("_RC_STATE", {}).clear()
         ent = _T3_CACHE.get(key)
         if (ent and ent.get("as_of") == today
-                and _t3_time.time() - ent["ts"] < _T3_CACHE_TTL):
+                and _t3_time.time() - ent.get("_loaded", ent["ts"]) < _T3_CACHE_TTL):
             return ent
+        if key == "hist" and not force and ent is None:
+            saved = _t3_hist_saved_get(today)
+            if saved is not None:
+                saved["_loaded"] = _t3_time.time()
+                _T3_CACHE[key] = saved
+                return saved
         boards = _t3_history_boards()
         months = _roi_month_options(d for days in boards.values() for d in days)
         slate_counts = _roi_slate_counts(boards)
@@ -23668,6 +23709,8 @@ def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str 
             oldest = min(monthly, key=lambda k: _T3_CACHE[k]["ts"])
             _T3_CACHE.pop(oldest, None)
         _T3_CACHE[key] = ent
+        if key == "hist":
+            _r30_saved_put("t3_history", ent)
         return ent
 
 
@@ -23836,6 +23879,10 @@ def _t3_capture_bg():
         except Exception as exc:
             print(f"[t3] Win % Full Category capture after run failed: {exc!r}")
         finally:
+            try:
+                _mpa_rebuild_first_run()
+            except Exception as exc:
+                print(f"[reports] rebuild after run failed: {exc!r}")
             _T3_CAPTURE["running"] = False
     _t3_th.Thread(target=_go, daemon=True).start()
 
@@ -23952,6 +23999,7 @@ def _t3_get_results(full: bool = False, mode: str = "") -> dict:
                 print(f"[t3] {label} settlement failed: {exc!r}")
                 warnings.append(label + " results could not be fully updated. Retry Get Results.")
         _t3_history(force=True)
+        _mpa_rebuild_bg()
         result = _t3_record(full, "", mode == "win")
         result["grading"] = {"warnings": warnings}
         return result
@@ -25430,6 +25478,78 @@ def _r30_report(boards, n, full, min_n=None):
     return out
 
 
+# Saved finished reports: Top 30 ROI and Slate Splits load the last finished
+# report from storage instead of rebuilding every saved record after each
+# restart. Rebuilt only on Refresh / Get Results; a failed rebuild keeps the
+# last saved report. Never changes picks, records or rankings.
+_R30_SAVED_CAT = "__r30_saved_report__"
+_R30_SAVED_DATE = "2000-01-01"
+
+
+_R30_BASE = {"ts": None}
+
+
+def _r30_base_ts():
+    """When the All Time Top 30 report was last finished. A saved month,
+    weekday or slate view older than that is rebuilt instead of shown."""
+    if _R30_BASE["ts"] is None:
+        cached = _R30_CACHE.get("report:all::")
+        if cached:
+            _R30_BASE["ts"] = cached.get("ts") or 0
+        else:
+            try:
+                rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_R30_SAVED_CAT}",
+                                 "side": "eq.report:all::", "date": f"eq.{_R30_SAVED_DATE}",
+                                 "select": "detail"}, page=1)
+            except Exception:
+                return 0
+            det = (rows[0].get("detail") if rows else None) or {}
+            _R30_BASE["ts"] = det.get("ts") or 0
+    return _R30_BASE["ts"] or 0
+
+
+def _r30_saved_get(key):
+    import gzip as _gz, base64 as _b64, json as _js
+    try:
+        rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_R30_SAVED_CAT}",
+                         "side": f"eq.{key}", "date": f"eq.{_R30_SAVED_DATE}",
+                         "select": "detail"}, page=1)
+    except Exception as exc:
+        print(f"[top30-roi] saved report unavailable ({key}): {exc!r}")
+        return None
+    for row in rows:
+        det = row.get("detail")
+        if isinstance(det, dict) and det.get("gz"):
+            try:
+                payload = _js.loads(_gz.decompress(_b64.b64decode(det["gz"])).decode("utf-8"))
+            except Exception as exc:
+                print(f"[top30-roi] saved report unreadable ({key}): {exc!r}")
+                return None
+            if not isinstance(payload, dict):
+                return None
+            if key not in ("report:all::", "t3_history") and (payload.get("ts") or 0) < _r30_base_ts():
+                return None
+            return payload
+    return None
+
+
+def _r30_saved_put(key, payload):
+    import gzip as _gz, base64 as _b64, json as _js
+    try:
+        body = {k: v for k, v in payload.items() if k != "_saved"}
+        blob = _b64.b64encode(_gz.compress(
+            _js.dumps(body, separators=(",", ":")).encode("utf-8"))).decode("ascii")
+    except Exception as exc:
+        print(f"[top30-roi] report not saved ({key}): {exc!r}")
+        return False
+    ok = _t3_upsert([{"app": _T3_APP, "date": _R30_SAVED_DATE, "category": _R30_SAVED_CAT,
+                      "side": key, "wins": 0, "losses": 0, "locked": False,
+                      "detail": {"gz": blob, "as_of": payload.get("as_of"),
+                                 "ts": payload.get("ts")}}])
+    print(f"[top30-roi] finished report {'saved' if ok else 'NOT saved'}: {key}")
+    return ok
+
+
 def _r30_build(force=False, month="", dow="", slate=""):
     month = _roi_month(month)
     dow = _roi_dow(dow)
@@ -25440,9 +25560,19 @@ def _r30_build(force=False, month="", dow="", slate=""):
         key = "report:" + (month or "all") + ":" + dow + ":" + slate
         if force:
             _R30_CACHE.clear()
+            _R30_BASE["ts"] = None
         cached = _R30_CACHE.get(key)
-        if cached and not force and cached["as_of"] == date_str and now-cached["ts"] < _T3_CACHE_TTL:
+        if cached and not force and (cached.get("_saved") or (
+                cached["as_of"] == date_str and now-cached["ts"] < _T3_CACHE_TTL)):
             return cached
+        if not force:
+            saved = _r30_saved_get(key)
+            if saved is not None:
+                saved["_saved"] = True
+                _R30_CACHE[key] = saved
+                if key == "report:all::":
+                    _R30_BASE["ts"] = saved.get("ts") or 0
+                return saved
         boards = _r30_boards_today(date_str)
         _rc_keep(boards, date_str)
         months = _roi_month_options(d for days in boards.values() for d in days)
@@ -25456,6 +25586,9 @@ def _r30_build(force=False, month="", dow="", slate=""):
             oldest = min(_R30_CACHE, key=lambda k: _R30_CACHE[k]["ts"])
             _R30_CACHE.pop(oldest, None)
         _R30_CACHE[key] = payload
+        if key == "report:all::":
+            _R30_BASE["ts"] = payload["ts"]
+        _r30_saved_put(key, payload)
         return payload
 
 
@@ -25501,7 +25634,7 @@ def _sp_stats(tickets):
             "hit_pct": round(lw / (lw + ll) * 100, 1) if lw + ll else None}
 
 
-def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False):
+def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False, fresh=False):
     month = _roi_month(month)
     dow = _roi_dow(dow)
     size = int(size)
@@ -25513,9 +25646,16 @@ def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False):
         if force:
             _SP_CACHE.clear()
             _RC_STATE.clear()
-        cached = _SP_CACHE.get(key)
-        if cached and now - cached["ts"] < _T3_CACHE_TTL:
+        skey = f"slates:{mode}:{size}:{month}:{dow}"
+        cached = None if fresh else _SP_CACHE.get(key)
+        if cached and (cached.get("_saved") or now - cached["ts"] < _T3_CACHE_TTL):
             return cached
+        if not force and not fresh:
+            saved = _r30_saved_get(skey)
+            if saved is not None:
+                saved["_saved"] = True
+                _SP_CACHE[key] = saved
+                return saved
         boards = _rc_boards()
         counts = _roi_slate_counts(boards)
         months = _roi_month_options(d for days in boards.values() for d in days)
@@ -25585,7 +25725,69 @@ def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False):
         if len(_SP_CACHE) >= 6 and key not in _SP_CACHE:
             _SP_CACHE.pop(min(_SP_CACHE, key=lambda k: _SP_CACHE[k]["ts"]), None)
         _SP_CACHE[key] = payload
+        _r30_saved_put(skey, payload)
         return payload
+
+
+# ─── Daily report rebuild ───────────────────────────────────────────────────
+# After Get Results, and after the first run of each day, rebuild the saved
+# Top 30 ROI report and every Slate Splits view once in the background, save
+# them, then release the all-time boards. Opening a report then just loads it.
+# Same functions and same results; only when the work happens changed.
+_MPA_RB = {"done": 0.0, "want": 0.0, "run_day": ""}
+_MPA_RB_LOCK = _t3_th.Lock()
+
+
+def _mpa_free_memory():
+    import gc as _rgc
+    _RC_STATE.clear()
+    _rgc.collect()
+    try:
+        import ctypes as _rct
+        _rct.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
+def _mpa_rebuild_reports(since: float) -> None:
+    with _MPA_RB_LOCK:
+        if _MPA_RB["done"] >= since:
+            return
+        start = _t3_time.time()
+        try:
+            _r30_build(True)
+            with _SP_LOCK:
+                _SP_CACHE.clear()
+            for _m in ("top", "full"):
+                for _n in _R30_SIZES:
+                    _r30_slate_splits(_m, _n, "", "", False, True)
+            _MPA_RB["done"] = start
+            print("[reports] daily rebuild finished and saved")
+        finally:
+            _mpa_free_memory()
+
+
+def _mpa_rebuild_bg() -> None:
+    _MPA_RB["want"] = _t3_time.time()
+    since = _MPA_RB["want"]
+
+    def _go():
+        try:
+            _mpa_rebuild_reports(since)
+        except Exception as exc:
+            print(f"[reports] daily rebuild failed; last saved reports kept: {exc!r}")
+    _t3_th.Thread(target=_go, daemon=True).start()
+
+
+def _mpa_rebuild_first_run() -> None:
+    today = _t3_today()
+    if _MPA_RB["run_day"] == today:
+        return
+    _MPA_RB["run_day"] = today
+    try:
+        _mpa_rebuild_reports(_t3_time.time())
+    except Exception as exc:
+        print(f"[reports] rebuild after first run failed; last saved reports kept: {exc!r}")
 
 
 @app.get("/api/top30-roi/slates")
@@ -25639,7 +25841,8 @@ async def roi30_results(mode: str = "top", size: int = 1, month: str = "", dow: 
         return _JR({"detail": "Choose a valid method and ticket size."}, status_code=400)
     try:
         settled = await asyncio.to_thread(_t3_get_results, False)
-        payload = await asyncio.to_thread(_r30_build, True, month, dow, slate)
+        await asyncio.to_thread(_mpa_rebuild_reports, _MPA_RB["want"])
+        payload = await asyncio.to_thread(_r30_build, False, month, dow, slate)
         result = _r30_public(payload, mode, size)
         result["grading"] = settled.get("grading") or {}
         return _JR(result, headers={"Cache-Control": "no-store"})
