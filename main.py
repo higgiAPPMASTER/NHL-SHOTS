@@ -126,6 +126,7 @@ _NHL_FORM_META = (
     "marketKey", "recentHits", "recentTotal", "recentAverage", "recentPushes",
     "opponentHits", "opponentTotal", "opponentRate", "appProbability",
     "impliedProbability", "edge", "hotColdRecentGames", "hotColdOpponentGames",
+    "venueHits", "venueTotal",
 )
 # Shots Funnel: its own category (Top 10 + Overflow per side), tracked like Hot/Cold.
 # (result key, category label, marketKey, stat key, side, coach key)
@@ -4455,6 +4456,15 @@ def _nhl_hot_cold_min_games(target_date):
         return 5
 
 
+# Hot Points venue gate (user-approved Dec 10, 2026, after the venue study):
+# besides 80% of the last 5 games at any rink, a Hot Points (OVER) play must also
+# have a point in 3+ of the player's last 5 current-season games at today's
+# venue (home or road). Every other Hot/Cold market keeps last 5 only. A short
+# record vs the opponent can never override this gate.
+_NHL_HC_VENUE_GAMES = 5
+_NHL_HC_VENUE_HITS = 3
+
+
 def _nhl_hot_cold_players(pool, logs_map, target_date, points_lines, profiles,
                           line_maps=None, pick_quotes=None, goalies=None):
     """Form qualifiers for every NHL prop market, independent of ordinary pick gates.
@@ -4512,6 +4522,9 @@ def _nhl_hot_cold_players(pool, logs_map, target_date, points_lines, profiles,
         recent_games = _nhl_current_season_logs(history, target_date)[:5]
         opponent_games = [g for g in history
                           if g.get("opponent") == player.get("opponent")][:5]
+        venue_games = [g for g in _nhl_current_season_logs(history, target_date)
+                       if g.get("homeRoad") and g.get("homeRoad") == player.get("homeRoad")
+                       ][:_NHL_HC_VENUE_GAMES]
         market = _NHL_FORM_MARKET_NAMES[stat]
         quote = quote or {}
         genuine = quote.get("source") not in (
@@ -4527,6 +4540,7 @@ def _nhl_hot_cold_players(pool, logs_map, target_date, points_lines, profiles,
             return
         average = sum(recent) / len(recent)
         versus = values(opponent_games, stat)
+        venue_vals = values(venue_games, stat)
         model = models.get((player["pid"], market), {})
         # Scores are reused only at their original standard line.
         model_line = valid_number(model.get("dispLine"))
@@ -4536,6 +4550,10 @@ def _nhl_hot_cold_players(pool, logs_map, target_date, points_lines, profiles,
             hits = sum(v > line if side == "OVER" else v < line for v in recent)
             if hits * 5 < len(recent) * 4 or not (average > line if side == "OVER" else average < line):
                 continue
+            venue_gate = stat == "points" and side == "OVER"
+            venue_hits = sum(v > line for v in venue_vals) if venue_gate else None
+            if venue_gate and venue_hits < _NHL_HC_VENUE_HITS:
+                continue    # Hot Points: needs 3+ of the last 5 at today's venue
             opponent_hits = sum(v > line if side == "OVER" else v < line for v in versus)
             opponent_rate = opponent_hits / len(versus) * 100 if versus else None
             supports = bool(len(versus) >= 3 and opponent_rate >= 70)
@@ -4566,6 +4584,7 @@ def _nhl_hot_cold_players(pool, logs_map, target_date, points_lines, profiles,
                 "realUnderOdds": odds if side == "UNDER" else None,
                 "recentHits": hits, "recentTotal": len(recent), "recentAverage": round(average, 2),
                 "recentPushes": sum(v == line for v in recent),
+                "venueHits": venue_hits, "venueTotal": len(venue_vals) if venue_gate else None,
                 "opponentHits": opponent_hits, "opponentTotal": len(versus),
                 "opponentRate": round(opponent_rate, 1) if opponent_rate is not None else None,
                 "appProbability": probability, "impliedProbability": round(implied, 2) if implied is not None else None,
@@ -11773,6 +11792,7 @@ function _hcCard(raw,r){
     +'<div><span class="hc-tag '+(r.form==='HOT'?'hc-hot':'hc-cold')+'">'+(r.doubleCold?'DOUBLE COLD':(r.form==='HOT'&&(r.doubleHot||r.matchupSupports))?'DOUBLE HOT':r.form)+'</span>'+(r.matchupSupports?'<span class="hc-tag hc-sup">Matchup supports</span>':'')+'</div>'
     +'<div class="hc-row"><span>Market</span><b>'+_nhlSafe(r.mkt)+' · '+line+'</b></div>'
     +'<div class="hc-row"><span>'+(r.savedSnapshot?'Saved form sample':'Last '+_nhlSafe(r.recentTotal)+' this season (any venue)')+'</span><b>'+_nhlSafe(r.recentHits)+'/'+_nhlSafe(r.recentTotal)+' '+(r.side==='OVER'?'Over':'Under')+' · avg '+_nhlSafe(r.recentAverage)+push+'</b></div>'
+    +(r.venueTotal!=null?'<div class="hc-row"><span>Last '+_nhlSafe(r.venueTotal)+' '+(r.homeRoad==='H'?'home':'road')+' games</span><b>'+_nhlSafe(r.venueHits)+'/'+_nhlSafe(r.venueTotal)+' '+(r.side==='OVER'?'Over':'Under')+'</b></div>':'')
     +'<div class="hc-row"><span>Vs '+_nhlSafe(r.opponent)+'</span><b>'+_nhlSafe(opp)+warn+'</b></div>'
     +'<div class="hc-row"><span>Lineup</span><b>'+(conf?lineup:'<span class="hc-tag hc-warn">'+lineup+'</span>')+_nhlInjuryBadge(r)+'</b></div>'
     +'<div class="hc-row"><span>'+r.side+' odds</span><b>'+odds+'</b></div>'
