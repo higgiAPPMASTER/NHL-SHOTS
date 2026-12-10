@@ -25922,7 +25922,7 @@ function renderSplits(d){
   monthButtons('r30Months',d.months,MONTH,r30Month,DOW,r30Dow);
   var sl=spSlates(d),cols=[['',(d.slate_info['']||{}).label||'All Games']].concat(sl);
   var rule=d.nfl?'Game days use the Eastern date: Thursday, Sunday and Monday. Other days (Saturday, holidays) count in All Game Days only.':'Big Night = '+d.big_slate+'+ games that night; Small Night = 1–'+(d.big_slate-1)+' games. Games are counted from the saved results for each date.';
-  var h='<p class="r30-note"><b>'+esc(periodName(d))+' · '+(d.mode==='full'?'Full Category':'Top Picks')+' · '+(d.size===1?'Singles':d.size+' Legs')+'.</b> Every category&#39;s ROI, win rate and hit rate split by night type. '+esc(rule)+' Win rate = tickets won; hit rate = individual legs won (the same for singles). Pushes and pending tickets are not losses. No minimum: every category with a saved ticket is shown; use Min tickets to hide thin samples. Green = that category&#39;s best night type by ROI, red = its worst. Click any cell to see every day in that night type. $500 per ticket basis; your amount scales dollars only. Read-only: nothing here changes picks or saved records.</p>';
+  var h='<p class="r30-note"><b>'+esc(periodName(d))+' · '+(d.mode==='full'?'Full Category':'Top Picks')+' · '+(d.size===1?'Singles':d.size+' Legs')+'.</b> Every category&#39;s ROI, win rate and hit rate split by night type. '+esc(rule)+' Win rate = tickets won; hit rate = individual legs won (the same for singles). Pushes and pending tickets are not losses. No minimum: the Top 30 categories with a saved ticket are shown; use Min tickets to hide thin samples. Green = that category&#39;s best night type by ROI, red = its worst. Click any cell to see every day in that night type. $500 per ticket basis; your amount scales dollars only. Read-only: nothing here changes picks or saved records.</p>';
   var sortOpts=[['edge|','Biggest night type edge vs All']];
   cols.forEach(function(x){sortOpts.push(['roi|'+x[0],'ROI · '+x[1]]);sortOpts.push(['win|'+x[0],'Win rate · '+x[1]]);sortOpts.push(['hit|'+x[0],'Hit rate · '+x[1]]);sortOpts.push(['n|'+x[0],'Most tickets · '+x[1]]);});
   h+='<div class="sp-tools"><label>Sort<select onchange="r30Sp(&quot;sort&quot;,this.value)">'+sortOpts.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===SPSORT?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></label>'+
@@ -25940,7 +25940,7 @@ function renderSplits(d){
       if(SPSHOW==='split')return ok.length>1&&ok.filter(function(st){return st.roi>0;}).length===1;
       return true;});
     rows.sort(function(a,b){return (spVal(b[0],d)-spVal(a[0],d))||((b[0].buckets['']||{}).decided||0)-((a[0].buckets['']||{}).decided||0);});
-    h+='<p class="r30-note">'+rows.length+' of '+g.categories.length+' categories shown.</p>';
+    var spTot=rows.length;rows=rows.slice(0,30);h+='<p class="r30-note">Top '+rows.length+' of '+spTot+' categories shown'+(spTot<g.categories.length?' ('+g.categories.length+' before filters)':'')+'.</p>';
     if(!rows.length){h+='<p class="r30-note">No categories match this filter.</p>';return;}
     h+='<div class="r30-scroll"><table class="r30-table sp-table"><thead><tr><th>#</th><th>Category / Side / System</th>'+cols.map(function(x){return '<th class="sp-h">'+esc(x[1])+'</th>';}).join('')+'<th class="sp-h">Best night type</th></tr></thead><tbody>';
     rows.forEach(function(x,i){var c=x[0],ci=x[1],r=x[2],lab={};cols.forEach(function(s){lab[s[0]]=s[1];});
