@@ -23362,10 +23362,10 @@ def _roi_slate_ok(date_str, slate="", counts=None):
     return n >= _ROI_BIG_SLATE if slate == "big" else 1 <= n < _ROI_BIG_SLATE
 
 
-def _roi_min_tickets(month=""):
-    """All Time keeps the decided-ticket minimum; a selected month uses
-    whatever decided tickets exist (no minimum)."""
-    return 1 if month else _T3_MIN_PARLAYS
+def _roi_min_tickets(month="", dow=""):
+    """All Time keeps the decided-ticket minimum; a selected month or day of
+    week uses whatever decided tickets exist (no minimum)."""
+    return 1 if (month or dow) else _T3_MIN_PARLAYS
 
 
 def _roi_day_ok(date_str, month="", dow="", slate="", counts=None):
@@ -23480,7 +23480,7 @@ def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str 
         months = _roi_month_options(d for days in boards.values() for d in days)
         slate_counts = _roi_slate_counts(boards)
         boards = _roi_filter_boards(boards, month, dow, slate)
-        mn = _roi_min_tickets(month)  # a selected month has no minimum
+        mn = _roi_min_tickets(month, dow)  # a selected month has no minimum
         ranked = {n: _t3_rank(boards, n, min_n=mn) for n in _T3_SIZES}
         ranked_full = {n: _t3_rank(boards, n, True, min_n=mn) for n in _T3_SIZES}
         ranked_win = {n: _t3_rank(boards, n, False, True, min_n=mn) for n in _T3W_SIZES}
@@ -23642,7 +23642,7 @@ def _t3_build(capture: bool = True, full: bool = False, month: str = "", win: bo
                           "detail": {"sizes": sizes_out, "updated_at": now_utc.isoformat()}}])
         label = ("Win % Full Category tickets" if full else "Top 3 by Win % tickets") if win else ("Full Category Tickets" if full else "Top 3 ROI parlays")
         print(f"[t3] {'saved' if ok else 'FAILED to save'} {label} for {today}")
-    return {"date": today, "stake": _T3_STAKE, "min_parlays": _roi_min_tickets(month),
+    return {"date": today, "stake": _T3_STAKE, "min_parlays": _roi_min_tickets(month, dow),
             "mode": ("winfull" if full else "win") if win else ("full" if full else "top"), "groups": groups, "ranked_at": hist["ts"],
             "month": month, "dow": dow, "slate": slate, "slates": _roi_slate_options(),
             "months": hist["months"], "preview": bool(month or dow or slate)}
@@ -24250,12 +24250,12 @@ function renderWinToday(d){
   return h;
 }
 function renderMonthlyToday(d){
-  var h='<p class="t3-note"><b>'+esc(periodName(d))+' category rankings.</b> ROI, W–L and qualification use only games dated in this period (month, day of week and slate), '+(d.month?'with no minimum: every category with at least one decided ticket is ranked.':'with the unchanged '+esc(d.min_parlays)+'-ticket minimum.')+'  Today’s eligible tickets below are a <b>preview only</b>: selecting a month, day or night size never replaces the official All Time tickets or rewrites saved records.</p>';
+  var h='<p class="t3-note"><b>'+esc(periodName(d))+' category rankings.</b> ROI, W–L and qualification use only games dated in this period (month, day of week and slate), '+((d.month||d.dow)?'with no minimum: every category with at least one decided ticket is ranked.':'with the unchanged '+esc(d.min_parlays)+'-ticket minimum.')+'  Today’s eligible tickets below are a <b>preview only</b>: selecting a month, day or night size never replaces the official All Time tickets or rewrites saved records.</p>';
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
     (g.sizes||[]).forEach(function(sz){
       h+='<div class="t3-size"><div class="t3-size-h"><b>'+sizeName(sz.legs)+' · '+esc(periodName(d))+'</b><span>'+sz.qualified+' qualified categories</span></div>';
-      if(!(sz.rankings||[]).length)h+='<div class="t3-empty">No category has '+(d.month?'any':esc(d.min_parlays)+'+')+' decided '+sz.legs+'-leg tickets in this period.</div>';
+      if(!(sz.rankings||[]).length)h+='<div class="t3-empty">No category has '+((d.month||d.dow)?'any':esc(d.min_parlays)+'+')+' decided '+sz.legs+'-leg tickets in this period.</div>';
       (sz.rankings||[]).forEach(function(c,i){
         h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">#'+(i+1)+' '+catName(c,sz.legs)+'</span><span>'+rankBadge(d,c)+'</span></div><div class="t3-hist">'+c.wins+'–'+c.losses+' ('+wpct(c.wins,c.losses)+' win) · '+c.parlays+' decided tickets · net '+money(c.net)+' · '+esc(c.first)+' to '+esc(c.last)+'</div></div>';
       });
@@ -25292,10 +25292,10 @@ def _r30_build(force=False, month="", dow="", slate=""):
         _rc_keep(boards, date_str)
         months = _roi_month_options(d for days in boards.values() for d in days)
         boards = _roi_filter_boards(boards, month, dow, slate)
-        reports = {mode: {str(n): _r30_report(boards, n, mode == "full", _roi_min_tickets(month))
+        reports = {mode: {str(n): _r30_report(boards, n, mode == "full", _roi_min_tickets(month, dow))
                           for n in _R30_SIZES} for mode in ("top", "full")}
         payload = {"ts": now, "as_of": date_str, "stake": _T3_STAKE,
-                   "min_tickets": _roi_min_tickets(month), "reports": reports,
+                   "min_tickets": _roi_min_tickets(month, dow), "reports": reports,
                    "month": month, "dow": dow, "slate": slate, "months": months}
         if len(_R30_CACHE) >= 5 and key not in _R30_CACHE:
             oldest = min(_R30_CACHE, key=lambda k: _R30_CACHE[k]["ts"])
@@ -25340,6 +25340,8 @@ def _sp_stats(tickets):
             "pushes": s["pushes"], "pending": s["pending"], "decided": d,
             "net": s["net"], "roi": s["roi"], "days": len({t["date"] for t in tickets}),
             "win_pct": round(s["wins"] / d * 100, 1) if d else None,
+            "bet": s["bet"], "returned": s["returned"], "pending_bet": s["pending_bet"],
+            "first": s["first"], "last": s["last"],
             "legs_won": lw, "legs_lost": ll,
             "hit_pct": round(lw / (lw + ll) * 100, 1) if lw + ll else None}
 
@@ -25857,7 +25859,7 @@ function headers(first,sortable){return '<tr><th>'+first+'</th><th>Category / Si
 function render(d){
   monthButtons('r30Months',d.months,MONTH,r30Month,DOW,r30Dow,d.slates,SLATE,r30Slate);
   var counts={1:'10 singles',2:'five 2-leg tickets: 1–2, 3–4, 5–6, 7–8, 9–10',3:'three 3-leg tickets: 1–3, 4–6, 7–9',4:'two 4-leg tickets: 1–4, 5–8',5:'two 5-leg tickets: 1–5, 6–10'};
-  var h='<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+(d.month?'No minimum for a selected month: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
+  var h='<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+((d.month||d.dow)?'No minimum for a selected month or day of week: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
   h+='<p class="r30-note">Ranking is ROI, not total profit. $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click any category to see every day it was bet: date, players, odds, result and profit.</p>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   h+='<div id="r30Detail"></div>';
@@ -25871,13 +25873,13 @@ function render(d){
   });
   el('r30Body').innerHTML=h;
 }
-var VIEW='rank',SPSORT='roi|',SPMIN='0',SPSHOW='all';
+var VIEW='rank',SPSORT='roi|',SPMIN='0',SPSHOW='all',SPNIGHT='';
 function rate(v){return v==null?'—':Number(v).toFixed(1)+'%';}
 function spEndpoint(refresh){return '/api/top30-roi/slates?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+(refresh?'&refresh=true':'');}
 function spSyncView(){el('r30ViewRank').classList.toggle('on',VIEW==='rank');el('r30ViewSplit').classList.toggle('on',VIEW==='splits');el('r30Title').textContent=VIEW==='splits'?'Big vs Small Nights ROI':'Top 30 ROI Categories';}
 window.r30View=function(v){if(SETTLING)return;VIEW=v;spSyncView();r30Load();};
 window.openSlateSplits=function(){VIEW='splits';spSyncView();window.openRoi30();};
-window.r30Sp=function(kind,v){if(kind==='sort')SPSORT=v;else if(kind==='min')SPMIN=v;else SPSHOW=v;if(LAST&&VIEW==='splits')renderSplits(LAST);};
+window.r30Sp=function(kind,v){if(kind==='night')SPNIGHT=v;else if(kind==='sort')SPSORT=v;else if(kind==='min')SPMIN=v;else SPSHOW=v;if(LAST&&VIEW==='splits')renderSplits(LAST);};
 function spMin(){return Math.max(1,Number(SPMIN)||0);}
 function spSlates(d){return (d.slates||[]).filter(function(x){return x[0];});}
 function spRank(c,d){
@@ -25921,32 +25923,26 @@ function spKpis(g,d){
 function renderSplits(d){
   monthButtons('r30Months',d.months,MONTH,r30Month,DOW,r30Dow);
   var sl=spSlates(d),cols=[['',(d.slate_info['']||{}).label||'All Games']].concat(sl);
+  if(!cols.some(function(x){return x[0]===SPNIGHT;}))SPNIGHT='';
+  var nt=d.nfl?'game day':'night type',ntc=d.nfl?'Game Day':'Night Type';
   var rule=d.nfl?'Game days use the Eastern date: Thursday, Sunday and Monday. Other days (Saturday, holidays) count in All Game Days only.':'Big Night = '+d.big_slate+'+ games that night; Small Night = 1–'+(d.big_slate-1)+' games. Games are counted from the saved results for each date.';
-  var h='<p class="r30-note"><b>'+esc(periodName(d))+' · '+(d.mode==='full'?'Full Category':'Top Picks')+' · '+(d.size===1?'Singles':d.size+' Legs')+'.</b> Every category&#39;s ROI, win rate and hit rate split by night type. '+esc(rule)+' Win rate = tickets won; hit rate = individual legs won (the same for singles). Pushes and pending tickets are not losses. No minimum: the Top 30 categories with a saved ticket are shown; use Min tickets to hide thin samples. Green = that category&#39;s best night type by ROI, red = its worst. Click any cell to see every day in that night type. $500 per ticket basis; your amount scales dollars only. Read-only: nothing here changes picks or saved records.</p>';
-  var sortOpts=[['edge|','Biggest night type edge vs All']];
-  cols.forEach(function(x){sortOpts.push(['roi|'+x[0],'ROI · '+x[1]]);sortOpts.push(['win|'+x[0],'Win rate · '+x[1]]);sortOpts.push(['hit|'+x[0],'Hit rate · '+x[1]]);sortOpts.push(['n|'+x[0],'Most tickets · '+x[1]]);});
-  h+='<div class="sp-tools"><label>Sort<select onchange="r30Sp(&quot;sort&quot;,this.value)">'+sortOpts.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===SPSORT?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></label>'+
-    '<label>Min tickets per night type<select onchange="r30Sp(&quot;min&quot;,this.value)">'+['0','3','5','10','15'].map(function(v){return '<option value="'+v+'"'+(v===SPMIN?' selected':'')+'>'+(v==='0'?'Any':v+'+')+'</option>';}).join('')+'</select></label>'+
-    '<label>Show<select onchange="r30Sp(&quot;show&quot;,this.value)">'+[['all','All categories'],['edge','Night type beats All by 10+ ROI pts'],['pos','Profitable in every night type'],['split','Profitable in one night type only']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===SPSHOW?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label></div>';
+  var h='<p class="r30-note"><b>'+esc(periodName(d))+' · '+(d.mode==='full'?'Full Category':'Top Picks')+' · '+(d.size===1?'Singles':d.size+' Legs')+'.</b> Every category ranked by ROI for the selected '+nt+'. '+esc(rule)+' Pushes and pending tickets are not losses. No minimum: the Top 30 categories with a decided ticket are shown; use Min tickets to hide thin samples. $500 per ticket basis; your amount scales dollars only. Click any category to see every day it was bet in that '+nt+'. Read-only: nothing here changes picks or saved records.</p>';
+  h+='<div class="sp-tools"><label>'+ntc+'<select onchange="r30Sp(&quot;night&quot;,this.value)">'+cols.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===SPNIGHT?' selected':'')+'>'+esc(x[1])+'</option>';}).join('')+'</select></label>'+
+    '<label>Min tickets<select onchange="r30Sp(&quot;min&quot;,this.value)">'+['0','3','5','10','15'].map(function(v){return '<option value="'+v+'"'+(v===SPMIN?' selected':'')+'>'+(v==='0'?'Any':v+'+')+'</option>';}).join('')+'</select></label></div>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   if(!(d.groups||[]).length){el('r30Body').innerHTML=h+'<p class="r30-note">No saved category tickets in this period yet.</p>';return;}
+  var ntl=(cols.filter(function(x){return x[0]===SPNIGHT;})[0]||cols[0])[1];
   (d.groups||[]).forEach(function(g,gi){
     h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3>'+spKpis(g,d);
-    var rows=g.categories.map(function(c,ci){return [c,ci,spRank(c,d)];}).filter(function(x){
-      var c=x[0],all=c.buckets['']||{};if((all.decided||0)<Number(SPMIN||0))return false;
-      var ok=sl.map(function(s){return c.buckets[s[0]];}).filter(function(st){return st&&st.decided>=spMin()&&st.roi!=null;});
-      if(SPSHOW==='edge')return x[2].edge!=null&&x[2].edge>=10;
-      if(SPSHOW==='pos')return ok.length===sl.length&&ok.every(function(st){return st.roi>0;});
-      if(SPSHOW==='split')return ok.length>1&&ok.filter(function(st){return st.roi>0;}).length===1;
-      return true;});
-    rows.sort(function(a,b){return (spVal(b[0],d)-spVal(a[0],d))||((b[0].buckets['']||{}).decided||0)-((a[0].buckets['']||{}).decided||0);});
-    var spTot=rows.length;rows=rows.slice(0,30);h+='<p class="r30-note">Top '+rows.length+' of '+spTot+' categories shown'+(spTot<g.categories.length?' ('+g.categories.length+' before filters)':'')+'.</p>';
-    if(!rows.length){h+='<p class="r30-note">No categories match this filter.</p>';return;}
-    h+='<div class="r30-scroll"><table class="r30-table sp-table"><thead><tr><th>#</th><th>Category / Side / System</th>'+cols.map(function(x){return '<th class="sp-h">'+esc(x[1])+'</th>';}).join('')+'<th class="sp-h">Best night type</th></tr></thead><tbody>';
-    rows.forEach(function(x,i){var c=x[0],ci=x[1],r=x[2],lab={};cols.forEach(function(s){lab[s[0]]=s[1];});
-      h+='<tr><td>'+(i+1)+'</td><td><b>'+esc(c.board)+'</b><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+'</small></td>';
-      cols.forEach(function(s){var k=s[0];h+=spCell(c.buckets[k],k&&k===r.best?' sp-best':k&&k===r.worst?' sp-worst':'',gi,ci,k);});
-      h+='<td class="sp-c">'+(r.best?'<span class="sp-chip">'+esc(lab[r.best])+'</span>'+(r.edge!=null?'<span class="sp-line">'+(r.edge>=0?'+':'')+r.edge.toFixed(1)+' pts vs All</span>':''):'<span class="sp-chip sp-flat">Not enough data</span>')+'</td></tr>';});
+    var rows=g.categories.map(function(c,ci){return [c,ci,c.buckets[SPNIGHT]];}).filter(function(x){return x[2]&&x[2].roi!=null&&(x[2].decided||0)>=spMin();});
+    rows.sort(function(a,b){return (b[2].roi-a[2].roi)||(b[2].decided-a[2].decided);});
+    var qual=rows.length;rows=rows.slice(0,30);rows.forEach(function(x,i){x[3]=i+1;});
+    if(R30SORT==='win')rows.sort(function(a,b){return (r30WinRate(b[2])-r30WinRate(a[2]))||(b[2].wins-a[2].wins)||(a[3]-b[3]);});
+    h+='<p class="r30-note">'+esc(ntl)+' · '+qual+' categories with decided tickets · showing '+rows.length+' of up to 30.</p>';
+    if(!rows.length){h+='<p class="r30-note">No categories have decided tickets for this '+nt+' yet.</p>';return;}
+    h+='<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank',true)+'</thead><tbody>';
+    rows.forEach(function(x,oi){var c=x[0],ci=x[1],st=x[2];
+      h+='<tr><td>'+(R30SORT==='win'?(oi+1)+'<small>ROI #'+x[3]+'</small>':x[3])+'</td><td><button type="button" class="r30-category" data-sp-g="'+gi+'" data-sp-c="'+ci+'" data-sp-k="'+esc(SPNIGHT)+'">'+esc(c.board)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(st.first||c.first)+' to '+esc(st.last||c.last)+' · '+st.decided+' decided</small></td>'+summaryCells(st)+'</tr>';});
     h+='</tbody></table></div>';
   });
   el('r30Body').innerHTML=h;
@@ -25954,7 +25950,7 @@ function renderSplits(d){
 window.r30Amount=function(){if(!el('r30Stake').checkValidity())return;try{localStorage.setItem(STAKE_KEY,String(amount()));}catch(e){}if(LAST){if(VIEW==='splits'){renderSplits(LAST);return;}render(LAST);if(FOCUS)showDetail(FOCUS);}};
 function showDetail(d){var h='<div class="r30-detail"><button type="button" onclick="r30CloseDetail()">Close daily breakdown</button><h3>'+esc(d.category.board)+' · '+esc(d.category.side)+'</h3><div class="r30-scroll"><table class="r30-table"><thead>'+headers('Date')+'</thead><tbody>';d.days.forEach(function(day){h+='<tr><td>'+esc(day.date)+'</td><td>'+day.tickets+' ticket'+(day.tickets===1?'':'s')+'</td>'+summaryCells(day)+'</tr>';});el('r30Detail').innerHTML=h+'</tbody></table></div></div>';}
 window.r30CloseDetail=function(){FOCUS=null;el('r30Detail').innerHTML='';};
-el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];openRoiCat({keys:sc.keys,size:SIZE,method:MODE,month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:MODE,month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
+el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];openRoiCat({keys:sc.keys,size:SIZE,method:MODE,month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:MODE,month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 window.r30Load=function(refresh,settle){
   if(SETTLING)return;
   var id=++SEQ,mode=MODE,size=SIZE,month=MONTH,dow=DOW,slate=SLATE,view=VIEW,spl=VIEW==='splits';
