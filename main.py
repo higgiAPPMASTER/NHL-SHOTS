@@ -5142,7 +5142,29 @@ def _nhl_streak_players(pool, logs_map, target_date, games, line_maps=None,
         -(r["venueHits"] / max(r["venueMeetings"], 1)),
         _NHL_STREAK_ORDER.index(r["marketKey"]),
         str(r["name"]).casefold(), int(r["pid"] or 0)))
-    return output
+    # User rule (Dec 10, 2026): Streaks are a Top 10 Over + Top 10 Under per
+    # market, priced only -- an unpriced streak is skipped and the next priced
+    # one moves up.  The full priced list is kept as reserve so started games
+    # or late injuries are replaced in the same order on the live board.
+    return [r for r in output if r.get("odds") is not None]
+
+
+_NHL_STREAK_TOP = 10
+
+
+def _nhl_streak_top10(rows, taken=None):
+    """First 10 priced plays per market+side in board order (minus already-locked counts)."""
+    counts = dict(taken or {})
+    out = []
+    for r in rows or []:
+        if r.get("odds") is None:
+            continue
+        key = (r.get("marketKey"), r.get("side"))
+        if counts.get(key, 0) >= _NHL_STREAK_TOP:
+            continue
+        counts[key] = counts.get(key, 0) + 1
+        out.append(r)
+    return out
 
 
 def _nhl_limit_form_groups(groups: dict) -> dict:
@@ -11783,16 +11805,39 @@ function _nhlShotFunnelSection(d,q){
   });
   return html+'</section>';
 }
+// ── Funnel Plays category buttons (display-only; same boards as before) ──
+var _NHL_FN_MKTS=[['all','All'],['shots','Shots'],['saves','Saves'],['goals','Goals'],['assists','Assists'],['points','Points']],_nhlFnMkt='all';
+function _nhlFunnelPicker(secs){
+  var btns='<div class="hc-grp" role="group" aria-label="Funnel category" style="flex-wrap:wrap;margin:4px 0 10px"><span>Category</span>'
+    +_NHL_FN_MKTS.map(function(m){return '<button type="button" class="hc-btn" data-fnmkt="'+m[0]+'" aria-pressed="'+(_nhlFnMkt===m[0])+'" onclick="_nhlFunnelSet(&quot;'+m[0]+'&quot;)">'+m[1]+'</button>';}).join('')+'</div>';
+  return btns+_NHL_FN_MKTS.slice(1).map(function(m){
+    return '<div class="nhl-fn-sec" data-fn="'+m[0]+'"'+(_nhlFnMkt==='all'||_nhlFnMkt===m[0]?'':' hidden')+'>'+(secs[m[0]]||'')+'</div>';
+  }).join('');
+}
+function _nhlFunnelSet(v){
+  _nhlFnMkt=v;
+  document.querySelectorAll('[data-fnmkt]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-fnmkt')===v));});
+  document.querySelectorAll('.nhl-fn-sec').forEach(function(el){el.hidden=!(v==='all'||el.getAttribute('data-fn')===v);});
+}
 // ── Streaks vs Opponent (home/away, 100% only, 2+ games) ──
 var _NHL_STREAK_MKTS=[['all','All'],['shots','Shots'],['points','Points'],['goals','Goals'],['assists','Assists'],['powerPlayPoints','PP Points'],['plusMinus','Plus/Minus'],['saves','Saves']];
 var _nhlStSide='ALL',_nhlStMkt='all',_nhlStMin=2,_nhlStD=null,_nhlStQ='';
-function _nhlStreakRows(d,q){
+function _nhlStreakBoardRows(d,q){
   return (d.streakPlayers||[]).filter(function(p){return _nhlRowUpcoming(p,d)&&!_nhlInjuryBlocked(p);})
     .filter(_nhlPositionMatches).filter(function(p){return !q||(p.name||'').toLowerCase().indexOf(q)>=0;});
 }
+// Top 10 priced Overs + Top 10 priced Unders per market (unpriced skipped; next priced moves up).
+function _nhlStreakTop(rows){
+  var n={};
+  return (rows||[]).filter(function(p){
+    if(p.odds==null||p.odds==='')return false;
+    var k=(p.marketKey||'')+'|'+(p.side||'');
+    n[k]=(n[k]||0)+1;return n[k]<=10;
+  });
+}
 function _nhlStreakParlayCandidates(){
   var raw=window.__NHL_RAW__;if(!raw||!Array.isArray(raw.streakPlayers))return [];
-  return _nhlStreakRows(raw,'').map(function(p){
+  return _nhlStreakTop(_nhlStreakBoardRows(raw,'')).map(function(p){
     var dir=p.side==='UNDER'?'UNDER':'OVER',odds=p.odds!=null?p.odds:'',dec=_amToDec(odds);
     return {player:p.name,playerKey:(p.pid!=null?String(p.pid):String(p.name||'')),team:p.team||'',opp:p.opponent||'',
       market:'Streak '+p.mkt,dir:dir,line:p.dispLine,rate:100,odds:odds,book:dec?_nhlBookName(p,dir):'',dec:dec,hasOdds:!!dec,
@@ -11819,18 +11864,24 @@ function _nhlStreakCard(p){
 function _nhlStreakBody(){
   var d=_nhlStD;if(!d)return '';
   if(!Array.isArray(d.streakPlayers))return '<div class="hc-note" style="color:#fbbf24">This board was saved before Streaks were added. Run the picks again to build it.</div>';
-  var rows=_nhlStreakRows(d,_nhlStQ).filter(function(p){
-    return (_nhlStSide==='ALL'||p.side===_nhlStSide)&&(_nhlStMkt==='all'||p.marketKey===_nhlStMkt)&&p.streak>=_nhlStMin;
+  var rows=_nhlStreakTop(_nhlStreakBoardRows(d,_nhlStQ).filter(function(p){return p.streak>=_nhlStMin;})).filter(function(p){
+    return (_nhlStSide==='ALL'||p.side===_nhlStSide)&&(_nhlStMkt==='all'||p.marketKey===_nhlStMkt);
   });
-  if(!rows.length)return '<div class="hc-note">No upcoming player has an unbroken '+_nhlStMin+'+ game streak for this filter.</div>';
-  var html='';
-  _NHL_STREAK_MKTS.slice(1).forEach(function(m,i){
+  if(!rows.length)return '<div class="hc-note">No upcoming priced player has an unbroken '+_nhlStMin+'+ game streak for this filter.</div>';
+  var html='',open=0;
+  _NHL_STREAK_MKTS.slice(1).forEach(function(m){
     var list=rows.filter(function(p){return p.marketKey===m[0];});
     if(!list.length)return;
-    var o=list.filter(function(p){return p.side==='OVER';}).length,u=list.length-o;
-    html+='<details'+(i<2||_nhlStMkt!=='all'?' open':'')+' style="border:1px solid #1e293b;border-radius:10px;margin:10px 0;background:#0b1222">'
-      +'<summary style="cursor:pointer;padding:10px 12px;font-weight:900;color:#f8fafc">'+m[1]+' <span style="color:#94a3b8;font-weight:600">('+list.length+' &#183; '+o+' Over / '+u+' Under &#183; longest '+list[0].streak+')</span></summary>'
-      +'<div class="hc-grid" style="padding:0 10px 10px">'+list.map(_nhlStreakCard).join('')+'</div></details>';
+    var ov=list.filter(function(p){return p.side==='OVER';}),un=list.filter(function(p){return p.side==='UNDER';});
+    var sub=function(arr,label,color){
+      if(!arr.length)return '';
+      return '<h3 style="font-size:.85rem;color:'+color+';margin:8px 10px 6px">Top 10 '+label+' <span style="color:#94a3b8;font-weight:600">('+arr.length+')</span></h3>'
+        +'<div class="hc-grid" style="padding:0 10px 10px">'+arr.map(_nhlStreakCard).join('')+'</div>';
+    };
+    html+='<details'+(open<2||_nhlStMkt!=='all'?' open':'')+' style="border:1px solid #1e293b;border-radius:10px;margin:10px 0;background:#0b1222">'
+      +'<summary style="cursor:pointer;padding:10px 12px;font-weight:900;color:#f8fafc">'+m[1]+' <span style="color:#94a3b8;font-weight:600">('+ov.length+' Over / '+un.length+' Under &#183; longest '+list[0].streak+')</span></summary>'
+      +sub(ov,'Overs','#4ade80')+sub(un,'Unders','#f87171')+'</details>';
+    open++;
   });
   return html;
 }
@@ -11842,13 +11893,13 @@ function _nhlStreakSet(kind,v){
 }
 function _nhlStreaksSection(d,q){
   _nhlStD=d;_nhlStQ=q||'';
-  var all=Array.isArray(d.streakPlayers)?_nhlStreakRows(d,_nhlStQ):[];
-  var longest=all.length?all[0].streak:0;
-  var note='<div class="hc-note">Every player prop where the player has hit today&#39;s line in <b>every</b> one of his most recent meetings with today&#39;s opponent <b>at today&#39;s venue</b> (home or away), any season. Minimum 2 games, 100% only &#8212; one miss ends the streak. Markets: Shots, Points, Goals, Assists, PP Points, Plus/Minus and Goalie Saves. Shots and Saves need a real sportsbook line; 0.5 markets show real prices when posted, otherwise they are unpriced (W/L only). Every play is saved before puck drop to its own Streaks Record.</div>';
+  var all=Array.isArray(d.streakPlayers)?_nhlStreakTop(_nhlStreakBoardRows(d,_nhlStQ)):[];
+  var longest=all.reduce(function(m,p){return Math.max(m,Number(p.streak)||0);},0);
+  var note='<div class="hc-note">Top 10 Overs and Top 10 Unders in every market, longest streak first. A streak = the player hit today&#39;s line in <b>every</b> one of his most recent meetings with today&#39;s opponent <b>at today&#39;s venue</b> (home or away), any season. Minimum 2 games, 100% only &#8212; one miss ends the streak. Markets: Shots, Points, Goals, Assists, PP Points, Plus/Minus and Goalie Saves. <b>Priced plays only</b> &#8212; a streak with no sportsbook price is skipped and the next priced one moves up. Every Top 10 play is saved before puck drop to its own Streaks Record.</div>';
   var ctl='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0">'
     +'<div class="hc-grp" role="group" aria-label="Side"><span>Side</span>'+[['ALL','All'],['OVER','Overs'],['UNDER','Unders']].map(function(o){return '<button type="button" class="hc-btn" data-stside="'+o[0]+'" aria-pressed="'+(_nhlStSide===o[0])+'" onclick="_nhlStreakSet(&quot;side&quot;,&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>'
     +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">STREAK <select onchange="_nhlStreakSet(&quot;min&quot;,this.value)" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px;color:#fff;color-scheme:dark">'+[2,3,4,5,6].map(function(n){return '<option value="'+n+'"'+(n===_nhlStMin?' selected':'')+'>'+n+'+ games</option>';}).join('')+'</select></label>'
-    +'<span style="color:#fda4af;font-size:.78rem;font-weight:800">'+all.length+' streaks &#183; longest '+longest+'</span></div>'
+    +'<span style="color:#fda4af;font-size:.78rem;font-weight:800">'+all.length+' Top 10 plays &#183; longest '+longest+'</span></div>'
     +'<div class="hc-grp" role="group" aria-label="Market" style="flex-wrap:wrap"><span>Market</span>'+_NHL_STREAK_MKTS.map(function(m){return '<button type="button" class="hc-btn" data-stmkt="'+m[0]+'" aria-pressed="'+(_nhlStMkt===m[0])+'" onclick="_nhlStreakSet(&quot;mkt&quot;,&quot;'+m[0]+'&quot;)">'+m[1]+'</button>';}).join('')+'</div>';
   return '<section id="nhl-section-streaks" class="hc-section">'+note+ctl+'<div id="nhlStreakBody">'+_nhlStreakBody()+'</div></section>';
 }
@@ -11883,7 +11934,7 @@ function openNhlStreakRecord(){
   m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:960px;width:100%;padding:18px;color:#e2e8f0">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">&#128293; Streaks vs Opponent &#8212; Track Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlStRecLoad(true)">Get Results</button> <button type="button" class="hc-btn" style="background:#7f1d1d;border-color:#f87171;color:#fff" onclick="document.getElementById(&quot;nhlStRecModal&quot;).style.display=&quot;none&quot;">&#10005; Close</button></div></div>'
-    +'<div class="hc-note" style="margin-bottom:10px">Separate record: every 100% home/away streak vs today&#39;s opponent (2+ games, all markets), saved before puck drop on each official run. Profit uses only the saved sportsbook price ($100 per play); unpriced plays count W/L only. Not counted in any other record.</div>'
+    +'<div class="hc-note" style="margin-bottom:10px">Separate record: 100% home/away streaks vs today&#39;s opponent (2+ games, all markets), saved before puck drop on each official run. From Dec 10, 2026 only the Top 10 priced Overs and Top 10 priced Unders per market are tracked (earlier dates saved every streak). Profit uses only the saved sportsbook price ($100 per play); unpriced plays count W/L only. Not counted in any other record.</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">'
     +'<div class="hc-grp" role="group" aria-label="Side"><span>Side</span>'+[['ALL','Both'],['OVER','Over'],['UNDER','Under']].map(function(o){return '<button type="button" class="hc-btn" data-strside="'+o[0]+'" aria-pressed="'+(_nhlStRecSide===o[0])+'" onclick="_nhlStRecSet(&quot;side&quot;,&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>'
     +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">MARKET <select onchange="_nhlStRecSet(&quot;mkt&quot;,this.value)" style="'+sel+'">'+_NHL_STREAK_MKTS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_nhlStRecMkt?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'
@@ -13414,8 +13465,8 @@ function _nhlPaint(q){
   h += _nhlHotColdSection(d,(d.hotColdPlayers||[]).filter(_nhlPositionMatches).filter(function(p){return !q||(p.name||'').toLowerCase().indexOf(q)>=0;}),q);
 
   var _panHc=h;h='';
-  var _panFunnel=_nhlShotFunnelSection(d,q)+_nhlSavesFunnelSection(d,q)
-    +_nhlScoringFunnelSection(d,q,'goals')+_nhlScoringFunnelSection(d,q,'assists')+_nhlScoringFunnelSection(d,q,'points');
+  var _panFunnel=_nhlFunnelPicker({shots:_nhlShotFunnelSection(d,q),saves:_nhlSavesFunnelSection(d,q),
+    goals:_nhlScoringFunnelSection(d,q,'goals'),assists:_nhlScoringFunnelSection(d,q,'assists'),points:_nhlScoringFunnelSection(d,q,'points')});
   var _panStreaks=_nhlStreaksSection(d,q);
 
   // Display-only current-season team stats, independent of model SA factors.
@@ -17723,12 +17774,21 @@ def _nhl_streak_capture(date_str: str, players: list):
             old = [r for r in (row.get("detail") or []) if isinstance(r, dict)]
             keep = [r for r in old if not _nhl_gp_is_pre_game({"startTime": r.get("startTime")})]
             kept = {(r.get("pid"), r.get("stat_key"), r.get("side")) for r in keep}
+            taken = {}
+            for r in keep:
+                k = (r.get("marketKey"), r.get("side"))
+                taken[k] = taken.get(k, 0) + 1
+            eligible = [p for p in players or []
+                        if (p.get("pid"), p.get("stat_key"), p.get("side")) not in kept
+                        and p.get("gameType") in (2, 3)
+                        and _nhl_gp_is_pre_game({"startTime": p.get("game_start")})]
             captured_at = datetime.utcnow().isoformat() + "Z"
             fresh = []
-            for p in players or []:
+            # Tracked from Dec 10, 2026: Top 10 priced Overs + Top 10 priced
+            # Unders per market (started games already saved count toward 10).
+            for p in _nhl_streak_top10(eligible, taken):
                 key = (p.get("pid"), p.get("stat_key"), p.get("side"))
-                if (key in kept or p.get("gameType") not in (2, 3)
-                        or not _nhl_gp_is_pre_game({"startTime": p.get("game_start")})):
+                if key in kept:
                     continue
                 kept.add(key)
                 fresh.append({
