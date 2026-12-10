@@ -26273,7 +26273,16 @@ function tick(){
 }
 function schedule(){if(!timer)timer=setTimeout(tick,250);}
 var BOOKS=['Sports Interaction','Hard Rock Bet','Hard Rock','BET99','BetMGM','DraftKings','FanDuel','Caesars','BetRivers','theScore Bet','theScore','ESPN BET','bet365','Bet365','Bally Bet','Fanatics','PointsBet','Pinnacle','Betway','Fliff','BetOnline','Bovada','PROLINE+','Proline','Betano','LeoVegas','888sport','Unibet','BetVictor','NorthStar Bets','Mise-o-jeu','Casumo','Betsson','TonyBet','Book unavailable'];
-function tx(el){return String(el&&el.textContent||'').replace(/\s+/g,' ').trim();}
+function tx(el){
+  if(!el)return '';
+  if(el.nodeType===3)return String(el.nodeValue||'').replace(/\s+/g,' ').trim();
+  var out=[],w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),t;
+  while((t=w.nextNode())){var pn=t.parentNode;if(pn&&pn.closest&&pn.closest('script,style'))continue;out.push(t.nodeValue);}
+  return out.join(' ').replace(/\s+/g,' ').trim();
+}
+function cleanCat(s){
+  return String(s||'').replace(/\s+/g,' ').replace(/^\s*#?\d{1,3}[.)]?\s+/,'').replace(/^[\s\u00b7|,:\-]+|[\s\u00b7|,:\-]+$/g,'').trim().slice(0,70);
+}
 function headText(h){
   var c=h.cloneNode(true);
   Array.prototype.forEach.call(c.querySelectorAll('small,sup,.sub,.note,.muted,button.bp-btn,select,input'),function(x){x.remove();});
@@ -26295,7 +26304,7 @@ function heading(b){
 }
 function parseRow(txt){
   var out={odds:'',book:'',line:null,side:'',cat:''};
-  var om=/(^|[\s(·|])([+\-\u2212]\d{3,4})(?=$|[\s)·|,])/.exec(txt);
+  var om=/(^|[\s(·|])([+\-\u2212]\d{3,4})(?![\d.,%])/.exec(txt);
   if(om){var v=Number(om[2].replace('\u2212','-'));if(Math.abs(v)>=100){out.odds=v>0?'+'+v:String(v);}}
   var lm=/(?:^|[^A-Za-z])(O|U|Over|Under|OVER|UNDER)\s*(\d+(?:\.\d+)?)/.exec(txt);
   if(lm){out.line=Number(lm[2]);out.side=/^u/i.test(lm[1])?'UNDER':'OVER';}
@@ -26306,15 +26315,20 @@ function parseRow(txt){
     var at=after.indexOf(BOOKS[i]);
     if(at>=0){var bm=/^\s*\([^)]{1,20}\)/.exec(after.slice(at+BOOKS[i].length));out.book=BOOKS[i]+(bm?' '+bm[0].trim():'');break;}
   }
-  var cut=om?om.index:txt.length;
-  out.cat=txt.slice(0,cut).replace(/\s+/g,' ').trim().slice(0,70);
+  var oc=om?om.index:txt.length,si=lm?txt.indexOf(lm[1],lm.index):-1;
+  var cut=(si>=0&&si<oc)?si:oc;
+  out.cat=cleanCat(txt.slice(0,cut));
+  if(!/[A-Za-z]{2}/.test(out.cat)&&lm){
+    var le=lm.index+lm[0].length;
+    out.cat=cleanCat(txt.slice(le,oc>le?oc:txt.length));
+  }
   return out;
 }
 window.mpaPlCtx=function(b,i){
   var row=b.closest('tr,li'),txt='';
   if(row&&row.tagName==='TR'){
     var parts=[];
-    Array.prototype.forEach.call(row.children,function(td){if(!td.contains(b))parts.push(tx(td));});
+    Array.prototype.forEach.call(row.children,function(td){if(td.contains(b))return;var s=tx(td);if(!/^#?\d{1,3}$/.test(s))parts.push(s);});
     txt=parts.filter(Boolean).join(' ');
   }else{
     var el=b.parentElement,full='';
