@@ -3444,6 +3444,35 @@ async def get_opp_goalie_svpct(season: str) -> Dict[str, float]:
         return {}
 
 
+def _nhl_row_priced(pick: Dict, side: str = None) -> bool:
+    """True when this play has a genuine sportsbook price for its side (-1000 or longer).
+
+    User rule (Dec 10, 2026): every Top 10 / Overflow category is priced only --
+    an unpriced player is skipped and the next qualified priced player moves up;
+    if too few are priced the category simply shows fewer plays."""
+    if not isinstance(pick, dict):
+        return False
+    side = str(side or pick.get("side") or pick.get("pick") or "OVER").upper()
+    side = "UNDER" if side == "UNDER" else "OVER"
+    values = []
+    if pick.get("realLine") is not None:
+        values.append(pick.get("realOdds") if side == "OVER" else pick.get("realUnderOdds"))
+    if str(pick.get("side") or pick.get("pick") or "").upper() == side:
+        values.append(pick.get("odds"))
+    for value in values:
+        try:
+            odds = float(str(value).replace("+", "").strip())
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(odds) and -1000 <= odds and (odds <= -100 or odds >= 100):
+            return True
+    return False
+
+
+def _nhl_priced_only(rows, side: str = None) -> list:
+    return [p for p in (rows or []) if _nhl_row_priced(p, side)]
+
+
 def _nhl_side_book(pick: Dict, side: str) -> str:
     """Actual selected quote's book; provider/source labels are not sportsbooks."""
     side = str(side or "OVER").upper()
@@ -5181,6 +5210,11 @@ def _nhl_limit_form_groups(groups: dict) -> dict:
                 unique.append(row)
         if unique and all(row.get("savedSnapshot") for row in unique):
             unique.sort(key=lambda row: float(row.get("savedRank") or 999999))
+        else:
+            # Priced only: unpriced plays are skipped and the next priced one moves up.
+            unique = [row for row in unique if row.get("savedSnapshot") or _nhl_row_priced(row)]
+        if unique and all(row.get("savedSnapshot") for row in unique):
+            pass
         elif key.endswith(("Shots", "Points")) and not key.endswith("PPPoints"):
             unique.sort(key=lambda row: (
                 -float(row.get("recentHits") or 0), -bool(row.get("matchupSupports")),
@@ -5242,6 +5276,8 @@ def _nhl_funnel_pick_groups(board: dict) -> dict:
             except (TypeError, ValueError):
                 probability = None
             implied = row.get("impliedProbability")
+            if not row.get("savedSnapshot") and not _nhl_row_priced(row, side):
+                continue  # Priced only; the next priced funnel play moves up.
             rows.append({
                 **row, "formCategory": label, "formMarketKey": coach_key,
                 "marketKey": market, "funnel": tag, "pick": side,
@@ -7838,6 +7874,8 @@ async def run_picks(
                 reverse=True)
 
         def _split(primary, rest, values):
+            if not simulate:
+                values = _nhl_priced_only(values, "UNDER" if "Unders" in primary else "OVER")
             legacy_system[primary] = values[:TOP_N]
             legacy_system[rest] = values[TOP_N:TOP_N*2]
 
@@ -8032,42 +8070,59 @@ async def run_picks(
     form_current.clear()
     _nhl_collect_run_memory()
 
+    # Priced-only Top 10 + Overflow per category (simulation keeps model lines).
+    _pr_picks = picks if simulate else _nhl_priced_only(picks, "OVER")
+    _pr_pts_all = pts_all if simulate else _nhl_priced_only(pts_all, "OVER")
+    _pr_pp_all = pp_all if simulate else _nhl_priced_only(pp_all, "OVER")
+    _pr_pm_all = pm_all if simulate else _nhl_priced_only(pm_all, "OVER")
+    _pr_pm_unders = pm_unders if simulate else _nhl_priced_only(pm_unders, "UNDER")
+    _pr_ast_all = ast_all if simulate else _nhl_priced_only(ast_all, "OVER")
+    _pr_goal_all = goal_all if simulate else _nhl_priced_only(goal_all, "OVER")
+    _pr_saves_all = saves_all if simulate else _nhl_priced_only(saves_all, "OVER")
+    _pr_shot_unders = shot_unders if simulate else _nhl_priced_only(shot_unders, "UNDER")
+    _pr_pts_unders = pts_unders if simulate else _nhl_priced_only(pts_unders, "UNDER")
+    _pr_pp_unders = pp_unders if simulate else _nhl_priced_only(pp_unders, "UNDER")
+    _pr_ast_unders = ast_unders if simulate else _nhl_priced_only(ast_unders, "UNDER")
+    _pr_goal_unders_all = goal_unders_all if simulate else _nhl_priced_only(goal_unders_all, "UNDER")
+    _pr_saves_unders = saves_unders if simulate else _nhl_priced_only(saves_unders, "UNDER")
     _result = {
         "_nhlCacheVersion": 10 if d_mode and not simulate else 9,
         "_nhlQuoteTupleVersion": 2 if not simulate else None,
         "ppUnitsVersion": 1 if pp_units is not None else None,
         "ppUnitMissingTeams": sorted(
             team for team, assignments in (pp_units or {}).items() if not assignments),
-        "picks":         picks[:TOP_N],
-        "rest":          picks[TOP_N:TOP_N*2],
-        "ptsPicks":      pts_all[:TOP_N],
-        "ptsRest":       pts_all[TOP_N:TOP_N*2],
-        "ppPicks":       pp_all[:TOP_N],
-        "pmPicks":       pm_all[:10],
-        "pmRest":        pm_all[10:20],
-        "pmUnders":      pm_unders[:10],
-        "pmUndersRest":  pm_unders[10:20],
-        "ppRest":        pp_all[TOP_N:TOP_N*2],
-        "astPicks":      ast_all[:TOP_N],
-        "astRest":       ast_all[TOP_N:TOP_N*2],
-        "goalPicks":     goal_all[:TOP_N],
-        "goalRest":      goal_all[TOP_N:TOP_N*2],
-        "savesPicks":    saves_all[:TOP_N],
-        "savesRest":     saves_all[TOP_N:TOP_N*2],
-        "shotUnders":    shot_unders[:TOP_N],
-        "shotUndersRest": shot_unders[TOP_N:TOP_N*2],
-        "ptsUnders":     pts_unders[:TOP_N],
-        "ptsUndersRest": pts_unders[TOP_N:TOP_N*2],
-        "ppUnders":      pp_unders[:TOP_N],
-        "ppUndersRest":  pp_unders[TOP_N:TOP_N*2],
-        "astUnders":     ast_unders[:TOP_N],
-        "astUndersRest": ast_unders[TOP_N:TOP_N*2],
-        "goalUnders":    goal_unders_all[:TOP_N],
-        "goalUndersRest": goal_unders_all[TOP_N:TOP_N*2],
-        "savesUnders":   saves_unders[:TOP_N],
-        "savesUndersRest": saves_unders[TOP_N:TOP_N*2],
-        "streakShotsO15": streak_shots_o15,
-        "streakPtsU15":  pm_bundle.get("streakPtsU15", []),
+        "picks":         _pr_picks[:TOP_N],
+        "rest":          _pr_picks[TOP_N:TOP_N*2],
+        "ptsPicks":      _pr_pts_all[:TOP_N],
+        "ptsRest":       _pr_pts_all[TOP_N:TOP_N*2],
+        "ppPicks":       _pr_pp_all[:TOP_N],
+        "pmPicks":       _pr_pm_all[:10],
+        "pmRest":        _pr_pm_all[10:20],
+        "pmUnders":      _pr_pm_unders[:10],
+        "pmUndersRest":  _pr_pm_unders[10:20],
+        "ppRest":        _pr_pp_all[TOP_N:TOP_N*2],
+        "astPicks":      _pr_ast_all[:TOP_N],
+        "astRest":       _pr_ast_all[TOP_N:TOP_N*2],
+        "goalPicks":     _pr_goal_all[:TOP_N],
+        "goalRest":      _pr_goal_all[TOP_N:TOP_N*2],
+        "savesPicks":    _pr_saves_all[:TOP_N],
+        "savesRest":     _pr_saves_all[TOP_N:TOP_N*2],
+        "shotUnders":    _pr_shot_unders[:TOP_N],
+        "shotUndersRest": _pr_shot_unders[TOP_N:TOP_N*2],
+        "ptsUnders":     _pr_pts_unders[:TOP_N],
+        "ptsUndersRest": _pr_pts_unders[TOP_N:TOP_N*2],
+        "ppUnders":      _pr_pp_unders[:TOP_N],
+        "ppUndersRest":  _pr_pp_unders[TOP_N:TOP_N*2],
+        "astUnders":     _pr_ast_unders[:TOP_N],
+        "astUndersRest": _pr_ast_unders[TOP_N:TOP_N*2],
+        "goalUnders":    _pr_goal_unders_all[:TOP_N],
+        "goalUndersRest": _pr_goal_unders_all[TOP_N:TOP_N*2],
+        "savesUnders":   _pr_saves_unders[:TOP_N],
+        "savesUndersRest": _pr_saves_unders[TOP_N:TOP_N*2],
+        "streakShotsO15": (streak_shots_o15 if simulate
+                           else _nhl_priced_only(streak_shots_o15, "OVER")),
+        "streakPtsU15":  (pm_bundle.get("streakPtsU15", []) if simulate
+                          else _nhl_priced_only(pm_bundle.get("streakPtsU15", []), "UNDER")),
         "streakPtsU15Scope": "top_lines",
         "streakPtsU15Note": streak_top_note,
         "playerProfiles": player_profiles,
@@ -10127,6 +10182,18 @@ var _NHL_FORM_TYPES=[
   {key:'pointsFunnelOver',label:'Points Funnel',stat:'points',side:'OVER',market:'funnel_points',funnel:true,src:'pointsFunnelPlayers'},
   {key:'pointsFunnelUnder',label:'Points Funnel',stat:'points',side:'UNDER',market:'funnel_points',funnel:true,src:'pointsFunnelPlayers'}
 ];
+function _nhlRowPriced(p,side){
+  if(!p)return false;
+  side=String(side||p.side||p.pick||'OVER').toUpperCase()==='UNDER'?'UNDER':'OVER';
+  var vals=[];
+  if(p.realLine!=null)vals.push(side==='OVER'?p.realOdds:p.realUnderOdds);
+  if(String(p.side||p.pick||'').toUpperCase()===side)vals.push(p.odds);
+  return vals.some(function(v){
+    if(v==null||v==='')return false;
+    var n=Number(String(v).replace('+','').trim());
+    return isFinite(n)&&n>=-1000&&(n<=-100||n>=100);
+  });
+}
 function _nhlFormGroups(raw){
   var groups={};
   _NHL_FORM_TYPES.forEach(function(form){
@@ -10173,6 +10240,8 @@ function _nhlFormGroups(raw){
     var rows=(groups[form.key]||[]).filter(function(p){
       var reportDate=raw.targetDate||raw.date||'';
       if(!p.savedSnapshot&&_nhlCurrentSeasonGames(p.hotColdRecentGames,reportDate).length<_nhlHotColdMinGames(reportDate))return false;
+      // Priced only (Dec 10, 2026): unpriced plays are skipped; the next priced one moves up.
+      if(!p.savedSnapshot&&!_nhlRowPriced(p,form.side))return false;
       var id=String(p.pid)+'|'+String(p.team)+'|'+String(p.side)+'|'+String(p.dispLine);
       if(seen[id])return false;seen[id]=true;return true;
     });
@@ -10540,7 +10609,7 @@ function _frankRender(question,rows,totalPriced,mode){
   var summary=window.__NHL_ALT_COACH_ACTIVE__
     ?'I checked '+totalPriced+' genuinely priced NHL alternate-line candidates. Every result recomputes the exact alternate line from pregame NHL game-log evidence and has at least 85% app probability and 70% sportsbook-implied probability. No positive-edge requirement. Each player keeps their highest-hit-probability line; better genuine price breaks ties.'
     :mode==='board'
-    ?'Showing the original app-produced picks from the loaded board, in app order. No positive-edge requirement or price-availability gate. Category, side and game selections still apply; unpriced picks carry no payout claim.'
+    ?'Showing the original app-produced picks from the loaded board, in app order. No positive-edge requirement. Priced plays only: an unpriced player is skipped and the next qualified priced player moves up. Category, side and game selections still apply.'
     :mode==='safe'
     ?'I checked only the exact sides that qualified for the loaded board, removed every zero or negative Coach Edge play, and ranked the remaining plays by sportsbook-implied win probability.'
     :'I checked '+totalPriced+' priced props from the loaded '+(window.IS_ADMIN?_frankSystemLabel(window.NHL_FRANK_SYSTEM||'A')+' ':'')+'board and ranked the matching positive-edge plays. Probability edge is shown in percentage points, not traditional expected ROI.';
@@ -10730,6 +10799,7 @@ function _nhlStreakRows(kind,game){
   return rows.filter(function(p){
     var who=String(p.name||'').trim().toLowerCase();
     if(!who||seen[who]||_nhlInjuryBlocked(p))return false;
+    if(!raw.simulation&&!_nhlRowPriced(p,def.side))return false;
     if(game&&_nhlParlayGameKey(p.team,p.opponent)!==game)return false;
     seen[who]=1;return true;
   });
@@ -11758,7 +11828,7 @@ var _NHL_SCORING_FUNNEL={
 };
 function _nhlScoringFunnelSection(d,q,kind){
   var c=_NHL_SCORING_FUNNEL[kind];
-  var note='<div class="hc-note">'+c.mkt+' at the standard 0.5 line. <b>Over:</b> opponent is one of the 10 teams allowing the most goals per game this season, the player recorded a '+c.word+' in at least '+c.over+' games this season and in at least '+c.vsOver+' of his last 5 games vs that team. <b>Under:</b> the mirror &#8212; one of the 10 teams allowing the fewest goals, no '+c.word+' in 4 of his last 5 and none in at least 3 of his last 5 vs them. Genuine 0.5 sportsbook prices are shown when published; otherwise the play is labelled unpriced (W/L only). Top 10 each side, saved before puck drop to its own '+c.label+' Record.</div>';
+  var note='<div class="hc-note">'+c.mkt+' at the standard 0.5 line. <b>Over:</b> opponent is one of the 10 teams allowing the most goals per game this season, the player recorded a '+c.word+' in at least '+c.over+' games this season and in at least '+c.vsOver+' of his last 5 games vs that team. <b>Under:</b> the mirror &#8212; one of the 10 teams allowing the fewest goals, no '+c.word+' in 4 of his last 5 and none in at least 3 of his last 5 vs them. Genuine 0.5 sportsbook price required &#8212; an unpriced player is skipped and the next priced one moves up. Top 10 each side, saved before puck drop to its own '+c.label+' Record.</div>';
   var html='<section id="nhl-section-'+kind+'-funnel" class="hc-section" style="margin-top:18px"><h3 style="font-size:1rem;color:#f8fafc;margin:0 0 8px">'+c.icon+' '+c.label+'</h3>'+note;
   if(!Array.isArray(d[c.src])&&!Array.isArray(d[c.over_key])&&!Array.isArray(d[c.under_key]))
     return html+'<div class="hc-note" style="color:#fbbf24">This board was saved before the '+c.label+' was added. Run the picks again to build it.</div></section>';
