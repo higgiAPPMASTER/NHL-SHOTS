@@ -23405,8 +23405,8 @@ def _t3_rank(boards: dict, n: int, full: bool = False, win: bool = False,
                 dd = 1.0
                 for p in live:
                     dd *= _t3_dec(_t3_odds(p["odds"]))
-                win = all(p["result"] == "WIN" for p in live)
-                tickets.append((d, round(_T3_STAKE * (dd - 1) if win else -_T3_STAKE, 2), win,
+                tk_win = all(p["result"] == "WIN" for p in live)
+                tickets.append((d, round(_T3_STAKE * (dd - 1) if tk_win else -_T3_STAKE, 2), tk_win,
                                 tuple(_t3_name(p.get("name")) for p in pr),
                                 sum(p["result"] == "WIN" for p in live), len(live), s))
         if tickets:
