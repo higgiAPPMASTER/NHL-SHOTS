@@ -23879,11 +23879,11 @@ def _t3_capture_bg():
         except Exception as exc:
             print(f"[t3] Win % Full Category capture after run failed: {exc!r}")
         finally:
+            _T3_CAPTURE["running"] = False
             try:
                 _mpa_rebuild_first_run()
             except Exception as exc:
-                print(f"[reports] rebuild after run failed: {exc!r}")
-            _T3_CAPTURE["running"] = False
+                print(f"[reports] rebuild after run not scheduled: {exc!r}")
     _t3_th.Thread(target=_go, daemon=True).start()
 
 
@@ -25554,6 +25554,17 @@ def _r30_build(force=False, month="", dow="", slate=""):
     month = _roi_month(month)
     dow = _roi_dow(dow)
     slate = _roi_slate(slate)
+    if not force:
+        # Opening the report never waits for a rebuild: show the saved copy.
+        fkey = "report:" + (month or "all") + ":" + dow + ":" + slate
+        hit = _R30_CACHE.get(fkey)
+        if hit and hit.get("_saved"):
+            return hit
+        if _R30_LOCK.locked() or _MPA_RB_LOCK.locked():
+            saved = _r30_saved_get(fkey)
+            if saved is not None:
+                saved["_saved"] = True
+                return saved
     with _R30_LOCK:
         now = _t3_time.time()
         date_str = _t3_today()
@@ -25641,6 +25652,15 @@ def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False, fresh=F
     full = mode == "full"
     date_str = _t3_today()
     key = (date_str, mode, size, month, dow)
+    if not force and not fresh:
+        hit = _SP_CACHE.get(key)
+        if hit and hit.get("_saved"):
+            return hit
+        if _SP_LOCK.locked() or _MPA_RB_LOCK.locked():
+            saved = _r30_saved_get(f"slates:{mode}:{size}:{month}:{dow}")
+            if saved is not None:
+                saved["_saved"] = True
+                return saved
     with _SP_LOCK:
         now = _t3_time.time()
         if force:
@@ -25767,27 +25787,71 @@ def _mpa_rebuild_reports(since: float) -> None:
             _mpa_free_memory()
 
 
+_MPA_RB_FLAG = _t3_th.Lock()
+_MPA_RB_MARK = "auto_rebuild"
+
+
+def _mpa_busy() -> bool:
+    """Another saved-record job is running (captures or a run still saving)."""
+    if any((globals().get(n) or {}).get("running") for n in ("_T3_CAPTURE", "_BP_CAP", "_CP_CAP_STATE")):
+        return True
+    return _t3_time.time() - (globals().get("_T3_CAPTURE") or {}).get("last", 0) < 120
+
+
+def _mpa_wait_quiet(limit: int = 1800) -> None:
+    end = _t3_time.time() + limit
+    while _t3_time.time() < end and _mpa_busy():
+        _t3_time.sleep(15)
+
+
 def _mpa_rebuild_bg() -> None:
+    """After Get Results: one background rebuild once clicks go quiet."""
     _MPA_RB["want"] = _t3_time.time()
-    since = _MPA_RB["want"]
+    with _MPA_RB_FLAG:
+        if _MPA_RB.get("bg"):
+            return
+        _MPA_RB["bg"] = True
 
     def _go():
         try:
-            _mpa_rebuild_reports(since)
+            for _pass in range(2):
+                while _t3_time.time() - _MPA_RB["want"] < 90:
+                    _t3_time.sleep(10)
+                _mpa_wait_quiet()
+                _mpa_rebuild_reports(_MPA_RB["want"])
+                if _MPA_RB["want"] <= _MPA_RB["done"]:
+                    break
         except Exception as exc:
             print(f"[reports] daily rebuild failed; last saved reports kept: {exc!r}")
+        finally:
+            _MPA_RB["bg"] = False
     _t3_th.Thread(target=_go, daemon=True).start()
 
 
 def _mpa_rebuild_first_run() -> None:
+    """Once per day after the first run's captures. The attempt is stored first,
+    so a restart can never repeat it the same day."""
     today = _t3_today()
-    if _MPA_RB["run_day"] == today:
-        return
-    _MPA_RB["run_day"] = today
-    try:
-        _mpa_rebuild_reports(_t3_time.time())
-    except Exception as exc:
-        print(f"[reports] rebuild after first run failed; last saved reports kept: {exc!r}")
+    with _MPA_RB_FLAG:
+        if _MPA_RB["run_day"] == today:
+            return
+        _MPA_RB["run_day"] = today
+
+    def _go():
+        try:
+            rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_R30_SAVED_CAT}",
+                             "side": f"eq.{_MPA_RB_MARK}", "date": f"eq.{_R30_SAVED_DATE}",
+                             "select": "detail"}, page=1)
+            if rows and ((rows[0].get("detail") or {}).get("as_of") == today):
+                return
+            _mpa_wait_quiet()
+            _t3_upsert([{"app": _T3_APP, "date": _R30_SAVED_DATE, "category": _R30_SAVED_CAT,
+                         "side": _MPA_RB_MARK, "wins": 0, "losses": 0, "locked": False,
+                         "detail": {"as_of": today, "ts": _t3_time.time()}}])
+            _mpa_rebuild_reports(_t3_time.time())
+        except Exception as exc:
+            print(f"[reports] rebuild after first run failed; last saved reports kept: {exc!r}")
+    _t3_th.Thread(target=_go, daemon=True).start()
 
 
 @app.get("/api/top30-roi/slates")
