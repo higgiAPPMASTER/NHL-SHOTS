@@ -25775,12 +25775,17 @@ def _mpa_rebuild_reports(since: float) -> None:
             return
         start = _t3_time.time()
         try:
-            _r30_build(True)
+            _rep = _r30_build(True)
             with _SP_LOCK:
                 _SP_CACHE.clear()
             for _m in ("top", "full"):
                 for _n in _R30_SIZES:
-                    _r30_slate_splits(_m, _n, "", "", False, True)
+                    _sp = _r30_slate_splits(_m, _n, "", "", False, True)
+                    try:
+                        _rc_precompute_view(_m, _n, _rep, _sp)
+                    except Exception as exc:
+                        print(f"[reports] category clicks not saved ({_m} {_n}): {exc!r}")
+            _rep = _sp = None
             _MPA_RB["done"] = start
             print("[reports] daily rebuild finished and saved")
         finally:
@@ -26033,6 +26038,77 @@ def _rc_category(key, size, method, month="", dow="", slate=""):
             "slate_label": _roi_slate_label(slate) if slate else "", "skipped": skipped, "days": out}
 
 
+# Saved category clicks: the daily rebuild also saves the day-by-day bets for
+# every category Top 30 and Slate Splits can show, one small row each, so a
+# click opens at once. Same function, same results; anything not saved (or
+# older than the current report) is built live exactly as before.
+_RC_HIT = {}
+_RC_HIT_LOCK = _t3_th.Lock()
+
+
+def _rc_saved_side(key, size, method, slate):
+    import hashlib as _rh
+    return f"rc:{method}:{int(size)}:{slate or ''}:" + _rh.sha1(key.encode("utf-8")).hexdigest()[:20]
+
+
+def _rc_precompute_view(mode, size, rep, sp):
+    import gzip as _gz, base64 as _b64, json as _js
+    want = set()
+    for g in ((rep or {}).get("reports") or {}).get(mode, {}).get(str(size), []):
+        for c in g.get("categories") or []:
+            if c.get("keys"):
+                want.add((c["keys"][0], ""))
+    for g in (sp or {}).get("groups") or []:
+        cats = [c for c in g.get("categories") or [] if c.get("keys")]
+        for opt in (sp.get("slates") or []):
+            k = opt[0]
+            for floor in (0, 3, 5, 10, 15):   # every Min tickets choice
+                rows = [c for c in cats if (c.get("buckets", {}).get(k) or {}).get("roi") is not None
+                        and (c["buckets"][k].get("decided") or 0) >= floor]
+                rows.sort(key=lambda c: (-c["buckets"][k]["roi"], -(c["buckets"][k].get("decided") or 0)))
+                for c in rows[:30]:
+                    want.add((c["keys"][0], k))
+    ts = _t3_time.time()
+    batch, saved = [], 0
+    for key, sl in sorted(want):
+        with _RC_LOCK:   # keep the loaded boards for the whole save
+            if _RC_STATE.get("boards") is not None:
+                _RC_STATE["ts"] = _t3_time.time()
+        try:
+            payload = _rc_category(key, size, mode, "", "", sl)
+        except LookupError:
+            continue
+        payload["ts"] = ts
+        blob = _b64.b64encode(_gz.compress(_js.dumps(payload, separators=(",", ":")).encode("utf-8"))).decode("ascii")
+        batch.append({"app": _T3_APP, "date": _R30_SAVED_DATE, "category": _R30_SAVED_CAT,
+                      "side": _rc_saved_side(key, size, mode, sl), "wins": 0, "losses": 0,
+                      "locked": False, "detail": {"gz": blob, "ts": ts}})
+        if len(batch) >= 25:
+            saved += len(batch) if _t3_upsert(batch) else 0
+            batch = []
+    if batch:
+        saved += len(batch) if _t3_upsert(batch) else 0
+    with _RC_HIT_LOCK:
+        _RC_HIT.clear()
+    print(f"[reports] saved {saved} of {len(want)} category clicks ({mode} {size})")
+
+
+def _rc_saved_lookup(key, size, method, slate):
+    side = _rc_saved_side(key, size, method, slate)
+    base = _r30_base_ts()
+    with _RC_HIT_LOCK:
+        hit = _RC_HIT.get(side)
+    if hit is not None and (hit.get("ts") or 0) >= base:
+        return hit
+    hit = _r30_saved_get(side)
+    if hit is not None:
+        with _RC_HIT_LOCK:
+            if len(_RC_HIT) >= 60:
+                _RC_HIT.clear()
+            _RC_HIT[side] = hit
+    return hit
+
+
 @app.get("/api/roi-category")
 async def roi_category_history(key: str = "", size: int = 1, method: str = "top", month: str = "",
                                dow: str = "", slate: str = ""):
@@ -26042,6 +26118,14 @@ async def roi_category_history(key: str = "", size: int = 1, method: str = "top"
     from fastapi.responses import JSONResponse as _JR
     if not key or size not in (1, 2, 3, 4, 5) or method not in ("top", "full", "bank"):
         return _JR({"detail": "Choose a category, a method and a ticket size from 1 to 5."}, status_code=400)
+    if method in ("top", "full") and not month and not dow:
+        try:
+            hit = await asyncio.to_thread(_rc_saved_lookup, key, size, method, slate)
+        except Exception as exc:
+            print(f"[roi-category] saved copy unavailable: {exc!r}")
+            hit = None
+        if hit is not None:
+            return _JR(hit, headers={"Cache-Control": "no-store"})
     try:
         return _JR(await asyncio.to_thread(_rc_category, key, size, method, month, dow, slate),
                    headers={"Cache-Control": "no-store"})
