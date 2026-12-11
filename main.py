@@ -9,7 +9,7 @@ Deployed on Render (FastAPI + httpx)
 """
 
 import os, hmac, asyncio, re, unicodedata, time, json, logging, html, math
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Dict, Optional, Tuple
 
 
@@ -141,6 +141,10 @@ _NHL_FUNNEL_SPECS = [
     ("assistsFunnelUnder", "Assists Funnel", "assists", "ASSISTS", "UNDER", "funnel_assists"),
     ("pointsFunnelOver", "Points Funnel", "points", "POINTS", "OVER", "funnel_points"),
     ("pointsFunnelUnder", "Points Funnel", "points", "POINTS", "UNDER", "funnel_points"),
+    # Goalie 2.0 (Dec 11, 2026): Over = old form rule AND projection 2.0+ above a
+    # genuine line; Under = projection 2.0+ below. Own record, separate from Goalie Saves.
+    ("goalie2Over", "Goalie 2.0", "saves", "SAVES", "OVER", "funnel_goalie2"),
+    ("goalie2Under", "Goalie 2.0", "saves", "SAVES", "UNDER", "funnel_goalie2"),
 ]
 _NHL_FUNNEL_LABELS = {spec[1] for spec in _NHL_FUNNEL_SPECS}
 # Per funnel label: (board players key, funnel tag, ordinary market name, record category)
@@ -151,6 +155,7 @@ _NHL_FUNNEL_SOURCES = {
     "Goals Funnel": ("goalsFunnelPlayers", "GOALS", "Goals", "__goals_funnel__"),
     "Assists Funnel": ("assistsFunnelPlayers", "ASSISTS", "Assists", "__assists_funnel__"),
     "Points Funnel": ("pointsFunnelPlayers", "POINTS", "Points", "__points_funnel__"),
+    "Goalie 2.0": ("goalie2Players", "GOALIE2", "Goalie Saves", "__goalie2_funnel__"),
 }
 _NHL_SCORING_FUNNEL_LABELS = ("Goals Funnel", "Assists Funnel", "Points Funnel")
 _NHL_FORM_LABELS = {spec[1] for spec in _NHL_FORM_SPECS}
@@ -167,7 +172,9 @@ def _nhl_is_hotcold_row(row: dict) -> bool:
 _NHL_FUNNEL_META = _NHL_FORM_META + (
     "funnel", "oppSA", "oppSARank", "oppSATeams", "oppSATier",
     "oppSF", "oppSFRank", "oppSFTeams", "oppSFTier",
-    "oppGA", "oppGARank", "oppGATeams", "oppGATier")
+    "oppGA", "oppGARank", "oppGATeams", "oppGATier",
+    "projectedSaves", "projectedShots", "projectedSavePct", "projectionGap",
+    "projectionOppSF", "projectionTeamSA")
 _NHL_STANDARD_PP_LINES: Dict[str, Dict] = {}
 PP_MIN_USAGE_GAMES = 2     # floor; PP time must also appear in >= half the recent sample
 PP_MIN_AVG_TOI_SEC = 30    # excludes one-off/end-of-power-play appearances
@@ -177,6 +184,12 @@ SAVES_LINE    = 24.5  # legacy default only; published picks require a book line
 HIT_THRESH_AST     = 60.0  # % hit rate to qualify (assists)
 HIT_THRESH_GOALS   = 50.0  # % hit rate to qualify (goals scored)
 HIT_THRESH_SAVES   = 55.0  # % hit rate to qualify (goalie saves)
+# Main Goalie Saves boards (user-approved Dec 11, 2026): the goalie must also be
+# Over (Over board) / Under (Under board) today's line in 60%+ of his last 5
+# meetings vs today's opponent (any venue, current + prior season), 2+ meetings.
+SAVES_VS_TEAM_RATE = 60.0
+SAVES_VS_TEAM_MIN  = 2
+SAVES_VS_TEAM_LAST = 5
 UNDER_THRESH       = 60.0  # under-rate % to qualify as a fade candidate (under cards/track)
 UNDER_MIN_VO       = 2     # min H/A games vs THIS opponent for a vs-opp under
 UNDER_MIN_ANY      = 3     # min H/A games vs anyone for an any-opp under
@@ -1167,6 +1180,7 @@ def _nhl_apply_injury_report(board, report):
             | {"hotColdPlayers", "candidates", "streakShotsO15", "streakPtsU15",
                "shotFunnelPlayers", "savesFunnelPlayers", "goalsFunnelPlayers",
                "assistsFunnelPlayers", "pointsFunnelPlayers", "streakPlayers",
+               "goalie2Players",
                "bestAltOverCandidates"})
     # "picks" also covers alternate Coach, whose full candidates are separate.
     for key in keys:
@@ -2028,6 +2042,43 @@ async def get_team_sf_map(season: str = "20252026") -> Dict[str, float]:
         for t in md.get("data", [])
         if t.get("teamFullName") in name_to_abbrev
     }
+
+
+async def get_team_volume_map(season: str = "20252026") -> Dict[str, Dict[str, float]]:
+    """Goalie projection inputs: each team's shots for/against per game and games played."""
+    import urllib.parse
+    sort_p = urllib.parse.quote(
+        '[{"property":"shotsForPerGame","direction":"DESC"}]')
+    summary_url = (
+        f"{NHL_STATS}/team/summary"
+        f"?isAggregate=false&isGame=false&sort={sort_p}"
+        f"&start=0&limit=50&factCayenneExp=gamesPlayed>=1"
+        f"&cayenneExp=gameTypeId=2 and seasonId<={season} and seasonId>={season}"
+    )
+    async with httpx.AsyncClient(follow_redirects=True, timeout=20) as c:
+        sd, md = await asyncio.gather(
+            _fetch(f"{NHL_API}/standings/now", c),
+            _fetch(summary_url, c),
+        )
+    if not sd or not md:
+        return {}
+    name_to_abbrev = {
+        t.get("teamName", {}).get("default", ""):
+        t.get("teamAbbrev", {}).get("default", "")
+        for t in sd.get("standings", [])
+    }
+    out = {}
+    for t in md.get("data", []):
+        abbrev = name_to_abbrev.get(t.get("teamFullName"))
+        try:
+            sf = float(t.get("shotsForPerGame") or 0)
+            sa = float(t.get("shotsAgainstPerGame") or 0)
+            gp = int(t.get("gamesPlayed") or 0)
+        except (TypeError, ValueError):
+            continue
+        if abbrev and sf > 0 and sa > 0 and gp > 0:
+            out[abbrev] = {"sf": sf, "sa": sa, "gp": gp}
+    return out
 
 
 async def get_team_opp_saves_logs(season: str = "20252026") -> Dict[str, List[Dict]]:
@@ -4635,7 +4686,7 @@ _NHL_SHOT_FUNNEL_TOP = 10   # Top 10 Over and Top 10 Under
 _NHL_SHOT_FUNNEL_VS_HITS = 3  # at least 3 hits in the last 5 meetings with the opponent
 _NHL_SAVES_FUNNEL_GOALIE_HITS = 3   # goalie Over/Under his line in 3 of his last 5 starts
 _NHL_SAVES_FUNNEL_TEAM_GAMES = 10   # opponent's last 10 current-season games
-_NHL_SAVES_FUNNEL_TEAM_RATE = 70    # goalies facing them Over/Under today's line in 7 of 10
+_NHL_SAVES_FUNNEL_TEAM_RATE = 60    # goalies facing them Over/Under today's line in 6 of 10 (was 7 of 10 before Dec 11, 2026)
 
 
 def _nhl_shot_funnel_players(pool, logs_map, target_date, sa_map, games):
@@ -4763,9 +4814,9 @@ def _nhl_saves_funnel_players(goalies, target_date, sf_map, games, sv_lines_map,
     10 teams taking the MOST shots per game, the goalie went Over his line in
     3 of his last 5 current-season starts (October: the Hot/Cold minimum at
     60%), and the goalies FACING that opponent made more saves than today's
-    line in 7 of the opponent's last 10 current-season games (70%; October
+    line in 6 of the opponent's last 10 current-season games (60%; October
     uses the same minimum). UNDER is the mirror: one of the 10 teams taking
-    the FEWEST shots, Under 3/5 recent, opponent's games Under 7 of 10.
+    the FEWEST shots, Under 3/5 recent, opponent's games Under 6 of 10.
     Separate board/record."""
     ranked = sorted(((t, float(v)) for t, v in (sf_map or {}).items() if v and float(v) > 0),
                     key=lambda x: (-x[1], x[0]))
@@ -5289,7 +5340,8 @@ def _nhl_funnel_pick_groups(board: dict) -> dict:
             if identity in seen:
                 continue
             seen.add(identity)
-            probability = models.get((base_market, str(row.get("pid")), side, row.get("dispLine")))
+            probability = (row.get("appProbability") if tag == "GOALIE2" else
+                           models.get((base_market, str(row.get("pid")), side, row.get("dispLine"))))
             if probability is None and row.get("savedSnapshot"):
                 probability = row.get("appProbability")
             try:
@@ -5897,6 +5949,207 @@ async def get_pts_picks(
             pp_picks, pp_unders)
 
 
+# Goalie Saves projection (Dec 11, 2026 goalie overhaul). Expected shots =
+# opponent shots-for x own team shots-against / league shots-against, each
+# pulled toward league average with 8 games of league-average weight. Save %
+# = the goalie's last 30 prior games, pulled toward .900 with 300 shots.
+# Used only by the separate Goalie 2.0 board (live runs, genuine line + price):
+# Under = projection at least 2.0 below the line; Over = the old Goalie Saves
+# form rule AND projection at least 2.0 above. Main Goalie Saves boards keep the old rules.
+_NHL_GOALIE_PROJ_GAP = 2.0
+_NHL_GOALIE_PROJ_TEAM_PRIOR_GP = 8
+_NHL_GOALIE_PROJ_SV_LOGS = 30
+_NHL_GOALIE_PROJ_SV_PRIOR_SHOTS = 300
+_NHL_GOALIE_PROJ_LEAGUE_SV = 0.900
+_NHL_GOALIE_PROJ_SD = 6.5        # saves spread used only for the displayed probability
+_NHL_GOALIE_QUOTE_BAD = ("Model", "Simulation", "No book line", "History")
+
+
+def _nhl_goalie_projection(prior_logs: List[Dict], team: str, opp: str,
+                           volume_map: Dict[str, Dict]) -> Optional[Dict]:
+    """Projected saves from team shot volume and the goalie's recent save %."""
+    teams = [v for v in (volume_map or {}).values()
+             if isinstance(v, dict) and v.get("sf") and v.get("sa")]
+    if len(teams) < 16 or team not in volume_map or opp not in volume_map:
+        return None
+    lg_sf = sum(v["sf"] for v in teams) / len(teams)
+    lg_sa = sum(v["sa"] for v in teams) / len(teams)
+    if lg_sa <= 0:
+        return None
+    prior = _NHL_GOALIE_PROJ_TEAM_PRIOR_GP
+    o, t = volume_map[opp], volume_map[team]
+    o_sf = (o["sf"] * o["gp"] + lg_sf * prior) / (o["gp"] + prior)
+    t_sa = (t["sa"] * t["gp"] + lg_sa * prior) / (t["gp"] + prior)
+    exp_shots = o_sf * t_sa / lg_sa
+    shots = saves = 0
+    for g in (prior_logs or [])[:_NHL_GOALIE_PROJ_SV_LOGS]:
+        sa = (g.get("last5DisplayStats") or {}).get("shotsAgainst")
+        if not sa:
+            continue
+        shots += int(sa)
+        saves += int(g.get("saves") or 0)
+    raw_sv = saves / shots if shots else _NHL_GOALIE_PROJ_LEAGUE_SV
+    k = _NHL_GOALIE_PROJ_SV_PRIOR_SHOTS
+    sv_pct = (raw_sv * shots + _NHL_GOALIE_PROJ_LEAGUE_SV * k) / (shots + k)
+    return {
+        "projectedSaves": round(exp_shots * sv_pct, 2),
+        "projectedShots": round(exp_shots, 2),
+        "projectedSavePct": round(sv_pct, 4),
+        "projectionOppSF": round(o_sf, 2),
+        "projectionTeamSA": round(t_sa, 2),
+        "projectionSvShots": shots,
+    }
+
+
+def _nhl_goalie_proj_prob(projected: float, line: float, side: str) -> Optional[float]:
+    """Displayed model probability for one side of a Saves line (normal approximation)."""
+    try:
+        z = (float(line) - float(projected)) / _NHL_GOALIE_PROJ_SD
+    except (TypeError, ValueError):
+        return None
+    under = 0.5 * (1 + math.erf(z / math.sqrt(2)))
+    return round((under if str(side).upper() == "UNDER" else 1 - under) * 100, 1)
+
+
+def _nhl_goalie_side_price(value) -> Optional[int]:
+    try:
+        price = float(str(value).replace("+", "").strip())
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(price) or not price.is_integer():
+        return None
+    if not (price >= 100 or -1000 <= price <= -100):
+        return None
+    return int(price)
+
+
+def _nhl_goalie_form_over_ok(form: Optional[Dict], line: float) -> bool:
+    """Old Goalie Saves Over form rule (incl. System C edge check) at a given line."""
+    if not form:
+        return False
+    recent = [float(v) for v in form.get("recent") or []]
+    vs_opp = [float(v) for v in form.get("vsOpp") or []]
+    min_sample = int(form.get("minSample") or 0)
+    if not recent or len(recent) < min_sample:
+        return False
+    thresh = float(form.get("thresh") or 0)
+    r3 = round(sum(1 for v in recent if v > line) / len(recent) * 100, 1)
+    r2 = round(sum(1 for v in vs_opp if v > line) / len(vs_opp) * 100, 1) if vs_opp else 0
+    ok = (r2 >= thresh) if len(vs_opp) >= min_sample else (r3 >= thresh)
+    if ok and form.get("cMode"):
+        avg3 = round(sum(recent) / len(recent), 2)
+        expected = round(avg3 * float(form.get("volumeFactor") or 1.0), 2)
+        ok = round(expected - line, 2) >= float(form.get("minEdge") or 0)
+    return bool(ok)
+
+
+def _nhl_goalie_context(goalie: Dict, team: str, opp: str, hr: str,
+                        full_logs: List[Dict], target_date: str,
+                        projection: Dict, game: Dict, form: Optional[Dict] = None) -> Dict:
+    """Saved per starter so a later goalie line refresh can rebuild Goalie 2.0."""
+    logs = _nhl_pre_game_logs(full_logs, target_date)
+    recent_games = _nhl_current_season_logs(logs, target_date)[:5]
+    return {
+        "name": goalie.get("name", ""), "pid": goalie.get("id"),
+        "team": team, "opponent": opp, "homeRoad": hr, "positionGroup": "G",
+        "lineupStatus": goalie.get("lineupStatus"),
+        "starterStatus": goalie.get("starterStatus", ""),
+        "starterSource": goalie.get("starterSource", ""),
+        "gameId": game.get("gameId"), "gameType": game.get("gameType"),
+        "game_start": game.get("startTime"),
+        **projection,
+        "hotColdRecentGames": [
+            {"date": g.get("date"), "opponent": g.get("opponent", ""),
+             "homeRoad": g.get("homeRoad", ""), "value": int(g.get("saves") or 0)}
+            for g in recent_games],
+        "last5VenueStats": _nhl_last5_venue_stats(full_logs, target_date, hr),
+        "goalie2Form": form,
+    }
+
+
+def _nhl_goalie2_rows_from_context(ctx: Dict, quote: Dict) -> List[Dict]:
+    """Goalie 2.0: genuine line + priced side. Over = old form rule AND projection
+    2.0+ above the line; Under = projection 2.0+ below the line."""
+    if (not ctx or not quote or ctx.get("projectedSaves") is None
+            or quote.get("source") in _NHL_GOALIE_QUOTE_BAD
+            or ctx.get("lineupStatus") not in ("STARTER_CONFIRMED", "STARTER_EXPECTED")):
+        return []
+    try:
+        line = float(quote.get("line"))
+    except (TypeError, ValueError):
+        return []
+    if not math.isfinite(line) or line <= 0:
+        return []
+    gap = round(float(ctx["projectedSaves"]) - line, 2)
+    recent = [int(g.get("value") or 0) for g in ctx.get("hotColdRecentGames") or []]
+    out = []
+    for side, odds_key in (("OVER", "odds"), ("UNDER", "under_odds")):
+        if side == "OVER" and not (gap >= _NHL_GOALIE_PROJ_GAP
+                                   and _nhl_goalie_form_over_ok(ctx.get("goalie2Form"), line)):
+            continue
+        if side == "UNDER" and gap > -_NHL_GOALIE_PROJ_GAP:
+            continue
+        odds = _nhl_goalie_side_price(quote.get(odds_key))
+        if odds is None:
+            continue
+        book = _nhl_side_book(quote, side)
+        hits = (sum(1 for v in recent if (v > line if side == "OVER" else v < line))
+                if recent else None)
+        out.append({
+            **{k: v for k, v in ctx.items() if k != "goalie2Form"},
+            "mkt": "Goalie Saves", "marketKey": "saves", "side": side, "pick": side,
+            "formCategory": "Goalie 2.0", "funnel": "GOALIE2",
+            "dispLine": line, "realLine": line, "lineSource": "Book",
+            "odds": odds, "book": book,
+            "over_book": book if side == "OVER" else "",
+            "under_book": book if side == "UNDER" else "",
+            "realOdds": odds if side == "OVER" else None,
+            "realUnderOdds": odds if side == "UNDER" else None,
+            "impliedProbability": _nhl_alt_implied(odds),
+            "appProbability": _nhl_goalie_proj_prob(ctx["projectedSaves"], line, side),
+            "projectionGap": gap,
+            "goalie2Rule": ("Old form rule + projection 2.0+ above line" if side == "OVER"
+                            else "Projection 2.0+ below line"),
+            "recentHits": hits,
+            "recentTotal": len(recent) if recent else None,
+            "recentAverage": round(sum(recent) / len(recent), 2) if recent else None,
+        })
+    return out
+
+
+def _nhl_sort_goalie2(rows: List[Dict]) -> List[Dict]:
+    """Per side, largest projection gap first."""
+    return sorted(rows, key=lambda r: (
+        0 if r.get("side") == "OVER" else 1,
+        -abs(float(r.get("projectionGap") or 0)), -float(r.get("appProbability") or 0),
+        str(r.get("name") or "").casefold(), int(r.get("pid") or 0)))
+
+
+def _nhl_saves_vs_team_meetings(logs, opp, target_date=None):
+    """Saves in the goalie's last 5 meetings vs opp (any venue, current + prior season)."""
+    try:
+        cur = get_season_for_date(date.fromisoformat(str(target_date)[:10]))
+    except (TypeError, ValueError):
+        cur = get_season_for_date(date.today())
+    cutoff = f"{int(cur[:4]) - 1}-07-01"
+    return [g["saves"] for g in logs or []
+            if g.get("opponent") == opp and str(g.get("date") or "") >= cutoff
+            and isinstance(g.get("saves"), (int, float))][:SAVES_VS_TEAM_LAST]
+
+
+def _nhl_saves_vs_team_ok(meetings, line, side):
+    """Goalie vs team gate for the main Saves boards: 60%+ of 2+ meetings on today's side."""
+    try:
+        line = float(line)
+    except (TypeError, ValueError):
+        return False
+    vals = [v for v in meetings or [] if isinstance(v, (int, float))]
+    if len(vals) < SAVES_VS_TEAM_MIN:
+        return False
+    hits = sum(1 for v in vals if (v > line if side == "OVER" else v < line))
+    return hits * 100 >= SAVES_VS_TEAM_RATE * len(vals)
+
+
 async def get_saves_picks(
     games: List[Dict],
     sa_map: Dict[str, float],
@@ -5914,9 +6167,13 @@ async def get_saves_picks(
     include_unconfirmed: bool = False,
     selection_audit: Optional[dict] = None,
     form_goalies: Optional[List[Dict]] = None,
+    team_volume_map: Optional[Dict[str, Dict]] = None,
+    volume_out: Optional[List[Dict]] = None,
+    goalie_ctx_out: Optional[List[Dict]] = None,
 ) -> List[Dict]:
     """Goalie saves picks using only game-day eligible goalies."""
     sv_lines_map = sv_lines_map or {}
+    team_volume_map = team_volume_map or {}
     lineup_maps = lineup_maps or [sv_lines_map]
     schedule_context = schedule_context or {}
     opponent_sf_map = opponent_sf_map or {}
@@ -6037,11 +6294,34 @@ async def get_saves_picks(
 
     picks = []
     unders = []
+    game_for_team = {team: g for g in games for team in (g["homeTeam"], g["awayTeam"])}
     for goalie, team, opp, hr in all_goalies:
         full_logs = logs_map.get(goalie["id"], [])
         logs = _nhl_pre_game_logs(full_logs, target_date)
+        # Projection is live-only: season-to-date team volume would leak into replays.
+        projection = (None if simulate or not team_volume_map
+                      else _nhl_goalie_projection(logs, team, opp, team_volume_map))
         c_logs = [g for g in logs if g["homeRoad"] == hr and g["opponent"] == opp][:10]
         r_logs = [g for g in logs if g["homeRoad"] == hr][:10]
+        if (projection is not None and volume_out is not None
+                and goalie.get("lineupStatus") in ("STARTER_CONFIRMED", "STARTER_EXPECTED")):
+            # Goalie 2.0 keeps the old Over form inputs so a line refresh can re-check them.
+            g2_form = {
+                "recent": [g["saves"] for g in r_logs], "vsOpp": [g["saves"] for g in c_logs],
+                "minSample": C_MIN_SAMPLE if c_mode else MIN_GAMES,
+                "thresh": C_SAVES_THRESH if c_mode else HIT_THRESH_SAVES,
+                "cMode": bool(c_mode), "minEdge": C_SAVES_MIN_EDGE,
+                "volumeFactor": (
+                    max(0.85, min(1.15, opponent_sf_map.get(opp, 0) / league_sf))
+                    if opponent_sf_map.get(opp, 0) and league_sf else 1.0),
+            }
+            gctx = _nhl_goalie_context(goalie, team, opp, hr, full_logs, target_date,
+                                       projection, game_for_team.get(team) or {}, g2_form)
+            if goalie_ctx_out is not None:
+                goalie_ctx_out.append(gctx)
+            vquote = next((info for name, info in sv_lines_map.items()
+                           if _match_odds_name(name, [{"name": goalie["name"]}])), None)
+            volume_out.extend(_nhl_goalie2_rows_from_context(gctx, vquote or {}))
         if len(r_logs) < (C_MIN_SAMPLE if c_mode else MIN_GAMES):
             if team in audit_rows:
                 audit_rows[team]["reason"] = (
@@ -6102,6 +6382,15 @@ async def get_saves_picks(
         )
         if not over_ok and not uf["underOk"]:
             continue
+        vs_team = _nhl_saves_vs_team_meetings(logs, opp, target_date)
+        over_ok = over_ok and _nhl_saves_vs_team_ok(vs_team, base_line, "OVER")
+        uf["underOk"] = bool(uf["underOk"]) and _nhl_saves_vs_team_ok(vs_team, base_line, "UNDER")
+        if not over_ok and not uf["underOk"]:
+            if team in audit_rows:
+                audit_rows[team]["reason"] = (
+                    f"Goalie vs team below {SAVES_VS_TEAM_RATE:.0f}% "
+                    f"({len(vs_team)} meetings, need {SAVES_VS_TEAM_MIN}+)")
+            continue
         if team in audit_rows:
             audit_rows[team]["reason"] = (
                 "Qualified: " + "/".join(
@@ -6158,6 +6447,9 @@ async def get_saves_picks(
             "vsLineHits": h3, "vsLineTotal": len(r_logs), "vsLineRate": r3,
             "gap": gap, "tag": tag,
             **uf, "overOk": over_ok,
+            "vsTeamSaves": vs_team, "vsTeamTotal": len(vs_team),
+            "vsTeamOverHits": sum(1 for v in vs_team if v > base_line),
+            "vsTeamUnderHits": sum(1 for v in vs_team if v < base_line),
             "glog": glog,
             "last5VenueStats": _nhl_last5_venue_stats(full_logs, target_date, hr),
             "restDays": rest_days_sv, "hotHits": hot_hits_sv, "hotTotal": hot_total_sv,
@@ -6183,13 +6475,14 @@ async def get_saves_picks(
                 x.get("saveProjectionEdge", -999),
             ),
             reverse=True)
-        unders.sort(
-            key=lambda x: (x.get("underConfidence", 0), x["underRate"]),
-            reverse=True)
+        unders.sort(key=lambda x: (x.get("underConfidence", 0), x["underRate"]), reverse=True)
     else:
         picks.sort(key=lambda x: (x["dispScore"], x["avg"]), reverse=True)
         unders.sort(key=lambda x: (x["underRate"], x["underTotal"]), reverse=True)
-    print(f"[SAVES] {len(picks)} goalies over | {len(unders)} unders")
+    if volume_out is not None:
+        volume_out[:] = _nhl_sort_goalie2(volume_out)
+    print(f"[SAVES] {len(picks)} goalies over | {len(unders)} unders"
+          + (f" | {len(volume_out)} Goalie 2.0" if volume_out is not None else ""))
     return picks, unders
 
 
@@ -7402,7 +7695,8 @@ async def run_picks(
         await _attach_pregame_starting_goalies(games, target_date)
 
     # Games exist — now fetch SA map, lines, and goalie SV% map in parallel.
-    sa_map, _lines_tuple, goalie_map, opponent_sf_map, injury_report = await asyncio.gather(
+    (sa_map, _lines_tuple, goalie_map, opponent_sf_map, injury_report,
+     team_volume_map) = await asyncio.gather(
         get_team_sa_map(season),
         get_shot_lines(
             target_date, games,
@@ -7410,6 +7704,8 @@ async def run_picks(
         get_opp_goalie_svpct(season),
         get_team_sf_map(season) if c_mode else asyncio.sleep(0, result={}),
         _nhl_injury_report(target_date, simulate=simulate),
+        # Goalie projection inputs (live only; replays keep the earlier rules).
+        get_team_volume_map(season) if not simulate else asyncio.sleep(0, result={}),
     )
     lines_map, pts_lines_map, ast_lines_map, sv_lines_map, goal_lines_map = _lines_tuple
     unpriced_mode = not any((lines_map, pts_lines_map, ast_lines_map, sv_lines_map, goal_lines_map))
@@ -7759,6 +8055,8 @@ async def run_picks(
     goalie_lookup_profiles = []
     goalie_starter_audit = {}
     form_goalies = []
+    goalie2_players = []
+    goalie_projection_ctx = []
     saves_all, saves_unders = ([], []) if pp_only_pool else await get_saves_picks(
         games, sa_map, sem_nhl, season, sv_lines_map, target_date,
         simulate=simulate, allow_fallback=not simulate,
@@ -7768,6 +8066,9 @@ async def run_picks(
         include_unconfirmed=True,
         selection_audit=goalie_starter_audit,
         form_goalies=form_goalies,
+        team_volume_map=team_volume_map,
+        volume_out=goalie2_players,
+        goalie_ctx_out=goalie_projection_ctx,
     )
     if d_mode and not simulate:
         def quoted(pick: Dict, side: str) -> bool:
@@ -8161,6 +8462,9 @@ async def run_picks(
         "goalsFunnelPlayers": scoring_funnels.get("goals", []),
         "assistsFunnelPlayers": scoring_funnels.get("assists", []),
         "pointsFunnelPlayers": scoring_funnels.get("points", []),
+        "goalie2Version": 1,
+        "goalie2Players": goalie2_players,
+        "goalieProjections": goalie_projection_ctx,
         "streaksVersion": 1,
         "streakPlayers": streak_players,
         "games":         games,
@@ -8259,7 +8563,7 @@ async def run_picks(
             _bt_th.Thread(target=_nhl_streak_capture,
                           args=(target_date, list(_result["streakPlayers"])),
                           daemon=True).start()
-        for _flabel in _NHL_SCORING_FUNNEL_LABELS:
+        for _flabel in (*_NHL_SCORING_FUNNEL_LABELS, "Goalie 2.0"):
             _fkey = _NHL_FUNNEL_SOURCES[_flabel][0]
             if isinstance(_result.get(_fkey), list):
                 _bt_th.Thread(target=_nhl_funnel_capture,
@@ -8831,6 +9135,7 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#ea580c" onclick="_nhlNavGo(openNhlHotColdRecord)">🔥 Hot / Cold Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(openNhlShotFunnelRecord)">🎯 Shots Funnel Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(openNhlSavesFunnelRecord)">🧤 Saves Funnel Record</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(openNhlGoalie2Record)">🥅 Goalie 2.0 Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){openNhlShotFunnelRecord(&#39;goals&#39;);})">🥅 Goals Funnel Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){openNhlShotFunnelRecord(&#39;assists&#39;);})">🍎 Assists Funnel Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){openNhlShotFunnelRecord(&#39;points&#39;);})">⭐ Points Funnel Record</button>
@@ -9210,6 +9515,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
     </div>
     <button class="btn-run" id="getBtn" onclick="getPicks()">🎯 Get Picks</button>
     <button class="btn-run" id="nhlRunAllBtn" onclick="runAllNhlSystems()" style="display:none;margin-left:8px;background:#4338ca">Run A+B+C+D</button>
+    <button class="btn-run" id="nhlGoalieRefreshBtn" onclick="refreshNhlGoalieLines()" style="display:none;margin-left:8px;background:#0d9488" title="Re-pull goalie Saves lines for games that have not started">Refresh Goalie Lines</button>
     <div id="nhlRunAllStatus" style="display:none;color:#93c5fd;font-size:.74rem;font-weight:700;margin-top:10px"></div>
     <div id="nhlRunAllProgress" style="display:none;max-width:520px;margin:14px auto 0;text-align:left">
       <div style="display:flex;justify-content:space-between;gap:12px;font-size:.76rem;color:#cbd5e1;margin-bottom:7px">
@@ -9314,7 +9620,7 @@ function _nhlTogglePastDates(force){
       <div class="frank-pane" data-pane="dhot" role="tabpanel" hidden><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot shots over props')" data-label="Double Hot Shots · Top 10" style="--c:#ef4444"><b class="ncx-t">Shots · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot points over props')" data-label="Double Hot Points · Top 10" style="--c:#ef4444"><b class="ncx-t">Points · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot goals over props')" data-label="Double Hot Goals · Top 10" style="--c:#ef4444"><b class="ncx-t">Goals · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot assists over props')" data-label="Double Hot Assists · Top 10" style="--c:#ef4444"><b class="ncx-t">Assists · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot pp points over props')" data-label="Double Hot PP Points · Top 10" style="--c:#ef4444"><b class="ncx-t">PP Points · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot plus/minus over props')" data-label="Double Hot Plus/Minus · Top 10" style="--c:#ef4444"><b class="ncx-t">Plus/Minus · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot saves over props')" data-label="Double Hot Saves · Top 10" style="--c:#ef4444"><b class="ncx-t">Saves · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button></div></div>
       <div class="frank-pane" data-pane="cold" role="tabpanel" hidden><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge cold shots under props')" data-label="Cold Shots · Top 10" style="--c:#3b82f6"><b class="ncx-t">Shots · Top 10</b><small>Unders from players in a slump</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge cold points under props')" data-label="Cold Points · Top 10" style="--c:#3b82f6"><b class="ncx-t">Points · Top 10</b><small>Unders from players in a slump</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge cold goals under props')" data-label="Cold Goals · Top 10" style="--c:#3b82f6"><b class="ncx-t">Goals · Top 10</b><small>Unders from players in a slump</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge cold assists under props')" data-label="Cold Assists · Top 10" style="--c:#3b82f6"><b class="ncx-t">Assists · Top 10</b><small>Unders from players in a slump</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge cold pp points under props')" data-label="Cold PP Points · Top 10" style="--c:#3b82f6"><b class="ncx-t">PP Points · Top 10</b><small>Unders from players in a slump</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge cold plus/minus under props')" data-label="Cold Plus/Minus · Top 10" style="--c:#3b82f6"><b class="ncx-t">Plus/Minus · Top 10</b><small>Unders from players in a slump</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge cold saves under props')" data-label="Cold Saves · Top 10" style="--c:#3b82f6"><b class="ncx-t">Saves · Top 10</b><small>Unders from players in a slump</small></button></div></div>
       <div class="frank-pane" data-pane="dcold" role="tabpanel" hidden><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double cold shots under props')" data-label="Double Cold Shots · Top 10" style="--c:#06b6d4"><b class="ncx-t">Shots · Top 10</b><small>Unders from the deepest slumps</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double cold points under props')" data-label="Double Cold Points · Top 10" style="--c:#06b6d4"><b class="ncx-t">Points · Top 10</b><small>Unders from the deepest slumps</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double cold goals under props')" data-label="Double Cold Goals · Top 10" style="--c:#06b6d4"><b class="ncx-t">Goals · Top 10</b><small>Unders from the deepest slumps</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double cold assists under props')" data-label="Double Cold Assists · Top 10" style="--c:#06b6d4"><b class="ncx-t">Assists · Top 10</b><small>Unders from the deepest slumps</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double cold pp points under props')" data-label="Double Cold PP Points · Top 10" style="--c:#06b6d4"><b class="ncx-t">PP Points · Top 10</b><small>Unders from the deepest slumps</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double cold plus/minus under props')" data-label="Double Cold Plus/Minus · Top 10" style="--c:#06b6d4"><b class="ncx-t">Plus/Minus · Top 10</b><small>Unders from the deepest slumps</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double cold saves under props')" data-label="Double Cold Saves · Top 10" style="--c:#06b6d4"><b class="ncx-t">Saves · Top 10</b><small>Unders from the deepest slumps</small></button></div></div>
-      <div class="frank-pane" data-pane="funnel" role="tabpanel" hidden><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge shots funnel over props')" data-label="Shots Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Shots Funnel Over · Top 10</b><small>Bottom-10 shots-against opponent, 4/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge shots funnel under props')" data-label="Shots Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Shots Funnel Under · Top 10</b><small>Top-10 shots-against opponent, 4/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge saves funnel over props')" data-label="Saves Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Saves Funnel Over · Top 10</b><small>Top-10 shots-for opponent, 4/5 last 5 starts, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge saves funnel under props')" data-label="Saves Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Saves Funnel Under · Top 10</b><small>Bottom-10 shots-for opponent, 4/5 last 5 starts, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge goals funnel over props')" data-label="Goals Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Goals Funnel Over · Top 10</b><small>Top-10 goals-against opponent, goal in 2/5 last 5, 2+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge goals funnel under props')" data-label="Goals Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Goals Funnel Under · Top 10</b><small>Bottom-10 goals-against opponent, no goal 4/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge assists funnel over props')" data-label="Assists Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Assists Funnel Over · Top 10</b><small>Top-10 goals-against opponent, assist in 2/5 last 5, 2+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge assists funnel under props')" data-label="Assists Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Assists Funnel Under · Top 10</b><small>Bottom-10 goals-against opponent, no assist 4/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge points funnel over props')" data-label="Points Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Points Funnel Over · Top 10</b><small>Top-10 goals-against opponent, point in 3/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge points funnel under props')" data-label="Points Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Points Funnel Under · Top 10</b><small>Bottom-10 goals-against opponent, no point 4/5 last 5, 3+ of 5 vs team</small></button></div></div>
+      <div class="frank-pane" data-pane="funnel" role="tabpanel" hidden><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge shots funnel over props')" data-label="Shots Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Shots Funnel Over · Top 10</b><small>Bottom-10 shots-against opponent, 4/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge shots funnel under props')" data-label="Shots Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Shots Funnel Under · Top 10</b><small>Top-10 shots-against opponent, 4/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge saves funnel over props')" data-label="Saves Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Saves Funnel Over · Top 10</b><small>Top-10 shots-for opponent, Over 3/5 last starts, opponent 6+ of last 10</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge saves funnel under props')" data-label="Saves Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Saves Funnel Under · Top 10</b><small>Bottom-10 shots-for opponent, Under 3/5 last starts, opponent 6+ of last 10</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset(&#39;Show the top 10 positive edge goalie 2.0 over props&#39;)" data-label="Goalie 2.0 OVER · Top 10" style="--c:#0d9488"><b class="ncx-t">Goalie 2.0 Over · Top 10</b><small>Old form rule + projected saves 2.0+ above a genuine priced line</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset(&#39;Show the top 10 positive edge goalie 2.0 under props&#39;)" data-label="Goalie 2.0 UNDER · Top 10" style="--c:#0d9488"><b class="ncx-t">Goalie 2.0 Under · Top 10</b><small>Starting goalie, projected saves 2.0+ below a genuine priced line</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge goals funnel over props')" data-label="Goals Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Goals Funnel Over · Top 10</b><small>Top-10 goals-against opponent, goal in 2/5 last 5, 2+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge goals funnel under props')" data-label="Goals Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Goals Funnel Under · Top 10</b><small>Bottom-10 goals-against opponent, no goal 4/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge assists funnel over props')" data-label="Assists Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Assists Funnel Over · Top 10</b><small>Top-10 goals-against opponent, assist in 2/5 last 5, 2+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge assists funnel under props')" data-label="Assists Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Assists Funnel Under · Top 10</b><small>Bottom-10 goals-against opponent, no assist 4/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge points funnel over props')" data-label="Points Funnel Over · Top 10" style="--c:#0d9488"><b class="ncx-t">Points Funnel Over · Top 10</b><small>Top-10 goals-against opponent, point in 3/5 last 5, 3+ of 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge points funnel under props')" data-label="Points Funnel Under · Top 10" style="--c:#0d9488"><b class="ncx-t">Points Funnel Under · Top 10</b><small>Bottom-10 goals-against opponent, no point 4/5 last 5, 3+ of 5 vs team</small></button></div></div>
     </div>
     <div class="frank-filter">
       <label class="frank-f"><span>Category</span>
@@ -9357,6 +9663,7 @@ function _nhlTogglePastDates(force){
         <option value="double_cold_saves">Double Cold Saves</option>
         <option value="funnel_shots">Shots Funnel</option>
         <option value="funnel_saves">Saves Funnel</option>
+        <option value="funnel_goalie2">Goalie 2.0</option>
         <option value="funnel_goals">Goals Funnel</option>
         <option value="funnel_assists">Assists Funnel</option>
         <option value="funnel_points">Points Funnel</option>
@@ -9455,6 +9762,8 @@ function _nhlTogglePastDates(force){
               <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Shots Funnel — Under</label>
               <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Saves Funnel — Over</label>
               <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Saves Funnel — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goalie2|OVER" checked onchange="_frankParlayCategoryChanged()"> Goalie 2.0 — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goalie2|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goalie 2.0 — Under</label>
               <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Goals Funnel — Over</label>
               <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goals Funnel — Under</label>
               <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Assists Funnel — Over</label>
@@ -9545,6 +9854,8 @@ function _nhlTogglePastDates(force){
           <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Shots Funnel — UNDER</label>
           <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SAVES_O" checked onchange="_nhlParlayCatChanged()"> Saves Funnel — OVER</label>
           <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SAVES_U" checked onchange="_nhlParlayCatChanged()"> Saves Funnel — UNDER</label>
+          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALIE2_O" checked onchange="_nhlParlayCatChanged()"> Goalie 2.0 — OVER</label>
+          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALIE2_U" checked onchange="_nhlParlayCatChanged()"> Goalie 2.0 — UNDER</label>
           <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALS_O" checked onchange="_nhlParlayCatChanged()"> Goals Funnel — OVER</label>
           <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALS_U" checked onchange="_nhlParlayCatChanged()"> Goals Funnel — UNDER</label>
           <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Assists Funnel — OVER</label>
@@ -9650,7 +9961,7 @@ document.addEventListener('DOMContentLoaded',checkStatus);
   if(t){localStorage.setItem(KEY,t);window.history.replaceState({},'',window.location.pathname);}
   if(!localStorage.getItem(KEY)){window.location.href='https://moneypicksarena.com';}
 })();
-function _applyAdmin(){function show(){document.body&&document.body.classList.add('is-admin');var h=document.getElementById('nhlReplayChoices');if(h)h.style.display='block';var run=document.getElementById('nhlRunAllBtn');if(run)run.style.display='inline-block';_nhlPaintReplayChoice();_nhlLiveSystemVisibility();}if(window.IS_ADMIN){show();}else{var _wt=localStorage.getItem('__mpa_token')||'';if(_wt){fetch('/api/whoami?token='+encodeURIComponent(_wt)).then(function(r){return r.json();}).then(function(d){if(d&&d.is_admin){window.IS_ADMIN=true;show();}}).catch(function(){});}}}
+function _applyAdmin(){function show(){document.body&&document.body.classList.add('is-admin');var h=document.getElementById('nhlReplayChoices');if(h)h.style.display='block';var run=document.getElementById('nhlRunAllBtn');if(run)run.style.display='inline-block';var grf=document.getElementById('nhlGoalieRefreshBtn');if(grf)grf.style.display='inline-block';_nhlPaintReplayChoice();_nhlLiveSystemVisibility();}if(window.IS_ADMIN){show();}else{var _wt=localStorage.getItem('__mpa_token')||'';if(_wt){fetch('/api/whoami?token='+encodeURIComponent(_wt)).then(function(r){return r.json();}).then(function(d){if(d&&d.is_admin){window.IS_ADMIN=true;show();}}).catch(function(){});}}}
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',_applyAdmin);}else{_applyAdmin();}
 
 // ===== Admin Auto Parlay Builder (NHL) =====
@@ -9659,7 +9970,7 @@ function _decToAm(d){if(!d||d<=1)return null;return d>=2?'+'+Math.round((d-1)*10
 function _fmtOdds(o){if(o==null||o==='')return null;var s=String(o).trim();if(!s||s==='0')return null;return (s.charAt(0)==='-'||s.charAt(0)==='+')?s:'+'+s;}
 function _floorOk(odds){if(odds==null||odds==='')return true;var a=parseFloat(odds);if(isNaN(a)||a===0)return true;return a>=-1000;}
 function _legScore(c){return (c.hasOdds?1:0)*1e9+(c.rate||0)*1e4+(c.dec?Math.min(c.dec,11)*100:0);}
-window.NHL_PARLAY_CATS = {SHOTS_O:true,SHOTS_U:true,POINTS_O:true,POINTS_U:true,PP_O:true,PP_U:true,PM_O:true,PM_U:true,ASSISTS_O:true,ASSISTS_U:true,GOALS_O:true,GOALS_U:true,SAVES_O:true,SAVES_U:true,HOT_SHOTS_O:true,HOT_POINTS_O:true,HOT_GOALS_O:true,HOT_ASSISTS_O:true,HOT_PP_POINTS_O:true,HOT_PLUS_MINUS_O:true,HOT_SAVES_O:true,DOUBLE_HOT_SHOTS_O:true,DOUBLE_HOT_POINTS_O:true,DOUBLE_HOT_GOALS_O:true,DOUBLE_HOT_ASSISTS_O:true,DOUBLE_HOT_PP_POINTS_O:true,DOUBLE_HOT_PLUS_MINUS_O:true,DOUBLE_HOT_SAVES_O:true,COLD_SHOTS_U:true,COLD_POINTS_U:true,COLD_GOALS_U:true,COLD_ASSISTS_U:true,COLD_PP_POINTS_U:true,COLD_PLUS_MINUS_U:true,COLD_SAVES_U:true,DOUBLE_COLD_SHOTS_U:true,DOUBLE_COLD_POINTS_U:true,DOUBLE_COLD_GOALS_U:true,DOUBLE_COLD_ASSISTS_U:true,DOUBLE_COLD_PP_POINTS_U:true,DOUBLE_COLD_PLUS_MINUS_U:true,DOUBLE_COLD_SAVES_U:true,FUNNEL_SHOTS_O:true,FUNNEL_SHOTS_U:true,FUNNEL_SAVES_O:true,FUNNEL_SAVES_U:true,FUNNEL_GOALS_O:true,FUNNEL_GOALS_U:true,FUNNEL_ASSISTS_O:true,FUNNEL_ASSISTS_U:true,FUNNEL_POINTS_O:true,FUNNEL_POINTS_U:true,STREAK_O:true,STREAK_U:true};
+window.NHL_PARLAY_CATS = {SHOTS_O:true,SHOTS_U:true,POINTS_O:true,POINTS_U:true,PP_O:true,PP_U:true,PM_O:true,PM_U:true,ASSISTS_O:true,ASSISTS_U:true,GOALS_O:true,GOALS_U:true,SAVES_O:true,SAVES_U:true,HOT_SHOTS_O:true,HOT_POINTS_O:true,HOT_GOALS_O:true,HOT_ASSISTS_O:true,HOT_PP_POINTS_O:true,HOT_PLUS_MINUS_O:true,HOT_SAVES_O:true,DOUBLE_HOT_SHOTS_O:true,DOUBLE_HOT_POINTS_O:true,DOUBLE_HOT_GOALS_O:true,DOUBLE_HOT_ASSISTS_O:true,DOUBLE_HOT_PP_POINTS_O:true,DOUBLE_HOT_PLUS_MINUS_O:true,DOUBLE_HOT_SAVES_O:true,COLD_SHOTS_U:true,COLD_POINTS_U:true,COLD_GOALS_U:true,COLD_ASSISTS_U:true,COLD_PP_POINTS_U:true,COLD_PLUS_MINUS_U:true,COLD_SAVES_U:true,DOUBLE_COLD_SHOTS_U:true,DOUBLE_COLD_POINTS_U:true,DOUBLE_COLD_GOALS_U:true,DOUBLE_COLD_ASSISTS_U:true,DOUBLE_COLD_PP_POINTS_U:true,DOUBLE_COLD_PLUS_MINUS_U:true,DOUBLE_COLD_SAVES_U:true,FUNNEL_SHOTS_O:true,FUNNEL_SHOTS_U:true,FUNNEL_SAVES_O:true,FUNNEL_SAVES_U:true,FUNNEL_GOALIE2_O:true,FUNNEL_GOALIE2_U:true,FUNNEL_GOALS_O:true,FUNNEL_GOALS_U:true,FUNNEL_ASSISTS_O:true,FUNNEL_ASSISTS_U:true,FUNNEL_POINTS_O:true,FUNNEL_POINTS_U:true,STREAK_O:true,STREAK_U:true};
 window.NHL_PARLAY_GAMES=window.NHL_PARLAY_GAMES||{};
 var _NHL_PARLAY_COACH_CATS=[
   {key:'coach_edge',label:'Coach Edge — Top 10'},{key:'safest_bets',label:'Safest Bets — Top 10'},
@@ -9705,6 +10016,8 @@ var _NHL_PARLAY_COACH_CATS=[
   {key:'funnel_shots_under',label:'Shots Funnel Under — Top 10'},
   {key:'funnel_saves_over',label:'Saves Funnel Over — Top 10'},
   {key:'funnel_saves_under',label:'Saves Funnel Under — Top 10'},
+  {key:'funnel_goalie2_over',label:'Goalie 2.0 Over — Top 10'},
+  {key:'funnel_goalie2_under',label:'Goalie 2.0 Under — Top 10'},
   {key:'funnel_goals_over',label:'Goals Funnel Over — Top 10'},
   {key:'funnel_goals_under',label:'Goals Funnel Under — Top 10'},
   {key:'funnel_assists_over',label:'Assists Funnel Over — Top 10'},
@@ -9792,7 +10105,7 @@ function _nhlLeg(p){
   return {player:p.name,playerKey:(p.pid!=null?String(p.pid):String(p.name||'')),team:p.team||'',opp:p.opponent||'',market:market,dir:dir,line:line,rate:Math.round(rate||0),odds:odds,book:_nhlBookName(p,dir),dec:dec,hasOdds:!!dec,source:'normal',modelOnly:modelOnly,injuryStatus:p.injuryStatus,injuryWarning:p.injuryWarning,injuryCheckedAt:p.injuryCheckedAt};
 }
 function _nhlParlayCatKey(c){
-  var base={'Shots on Goal':'SHOTS','Points (1+)':'POINTS','Power Play Points (1+)':'PP','Plus/Minus':'PM','Assists (1+)':'ASSISTS','Goals (1+)':'GOALS','Goalie Saves':'SAVES','Hot Shots':'HOT_SHOTS','Hot Points':'HOT_POINTS','Hot Goals':'HOT_GOALS','Hot Assists':'HOT_ASSISTS','Hot PP Points':'HOT_PP_POINTS','Hot Plus/Minus':'HOT_PLUS_MINUS','Hot Saves':'HOT_SAVES','Double Hot Shots':'DOUBLE_HOT_SHOTS','Double Hot Points':'DOUBLE_HOT_POINTS','Double Hot Goals':'DOUBLE_HOT_GOALS','Double Hot Assists':'DOUBLE_HOT_ASSISTS','Double Hot PP Points':'DOUBLE_HOT_PP_POINTS','Double Hot Plus/Minus':'DOUBLE_HOT_PLUS_MINUS','Double Hot Saves':'DOUBLE_HOT_SAVES','Cold Shots':'COLD_SHOTS','Cold Points':'COLD_POINTS','Cold Goals':'COLD_GOALS','Cold Assists':'COLD_ASSISTS','Cold PP Points':'COLD_PP_POINTS','Cold Plus/Minus':'COLD_PLUS_MINUS','Cold Saves':'COLD_SAVES','Double Cold Shots':'DOUBLE_COLD_SHOTS','Double Cold Points':'DOUBLE_COLD_POINTS','Double Cold Goals':'DOUBLE_COLD_GOALS','Double Cold Assists':'DOUBLE_COLD_ASSISTS','Double Cold PP Points':'DOUBLE_COLD_PP_POINTS','Double Cold Plus/Minus':'DOUBLE_COLD_PLUS_MINUS','Double Cold Saves':'DOUBLE_COLD_SAVES','Shots Funnel':'FUNNEL_SHOTS','Saves Funnel':'FUNNEL_SAVES','Goals Funnel':'FUNNEL_GOALS','Assists Funnel':'FUNNEL_ASSISTS','Points Funnel':'FUNNEL_POINTS'}[c.market]||'SHOTS';
+  var base={'Shots on Goal':'SHOTS','Points (1+)':'POINTS','Power Play Points (1+)':'PP','Plus/Minus':'PM','Assists (1+)':'ASSISTS','Goals (1+)':'GOALS','Goalie Saves':'SAVES','Hot Shots':'HOT_SHOTS','Hot Points':'HOT_POINTS','Hot Goals':'HOT_GOALS','Hot Assists':'HOT_ASSISTS','Hot PP Points':'HOT_PP_POINTS','Hot Plus/Minus':'HOT_PLUS_MINUS','Hot Saves':'HOT_SAVES','Double Hot Shots':'DOUBLE_HOT_SHOTS','Double Hot Points':'DOUBLE_HOT_POINTS','Double Hot Goals':'DOUBLE_HOT_GOALS','Double Hot Assists':'DOUBLE_HOT_ASSISTS','Double Hot PP Points':'DOUBLE_HOT_PP_POINTS','Double Hot Plus/Minus':'DOUBLE_HOT_PLUS_MINUS','Double Hot Saves':'DOUBLE_HOT_SAVES','Cold Shots':'COLD_SHOTS','Cold Points':'COLD_POINTS','Cold Goals':'COLD_GOALS','Cold Assists':'COLD_ASSISTS','Cold PP Points':'COLD_PP_POINTS','Cold Plus/Minus':'COLD_PLUS_MINUS','Cold Saves':'COLD_SAVES','Double Cold Shots':'DOUBLE_COLD_SHOTS','Double Cold Points':'DOUBLE_COLD_POINTS','Double Cold Goals':'DOUBLE_COLD_GOALS','Double Cold Assists':'DOUBLE_COLD_ASSISTS','Double Cold PP Points':'DOUBLE_COLD_PP_POINTS','Double Cold Plus/Minus':'DOUBLE_COLD_PLUS_MINUS','Double Cold Saves':'DOUBLE_COLD_SAVES','Shots Funnel':'FUNNEL_SHOTS','Saves Funnel':'FUNNEL_SAVES','Goalie 2.0':'FUNNEL_GOALIE2','Goals Funnel':'FUNNEL_GOALS','Assists Funnel':'FUNNEL_ASSISTS','Points Funnel':'FUNNEL_POINTS'}[c.market]||'SHOTS';
   return base+(c.dir==='UNDER'?'_U':'_O');
 }
 function _nhlCoachParlayCandidates(){
@@ -10203,7 +10516,9 @@ var _NHL_FORM_TYPES=[
   {key:'assistsFunnelOver',label:'Assists Funnel',stat:'assists',side:'OVER',market:'funnel_assists',funnel:true,src:'assistsFunnelPlayers'},
   {key:'assistsFunnelUnder',label:'Assists Funnel',stat:'assists',side:'UNDER',market:'funnel_assists',funnel:true,src:'assistsFunnelPlayers'},
   {key:'pointsFunnelOver',label:'Points Funnel',stat:'points',side:'OVER',market:'funnel_points',funnel:true,src:'pointsFunnelPlayers'},
-  {key:'pointsFunnelUnder',label:'Points Funnel',stat:'points',side:'UNDER',market:'funnel_points',funnel:true,src:'pointsFunnelPlayers'}
+  {key:'pointsFunnelUnder',label:'Points Funnel',stat:'points',side:'UNDER',market:'funnel_points',funnel:true,src:'pointsFunnelPlayers'},
+  {key:'goalie2Over',label:'Goalie 2.0',stat:'saves',side:'OVER',market:'funnel_goalie2',funnel:true,src:'goalie2Players',noFormMin:true},
+  {key:'goalie2Under',label:'Goalie 2.0',stat:'saves',side:'UNDER',market:'funnel_goalie2',funnel:true,src:'goalie2Players',noFormMin:true}
 ];
 function _nhlRowPriced(p,side){
   if(!p)return false;
@@ -10262,7 +10577,7 @@ function _nhlFormGroups(raw){
     var seen={};
     var rows=(groups[form.key]||[]).filter(function(p){
       var reportDate=raw.targetDate||raw.date||'';
-      if(!p.savedSnapshot&&_nhlCurrentSeasonGames(p.hotColdRecentGames,reportDate).length<_nhlHotColdMinGames(reportDate))return false;
+      if(!form.noFormMin&&!p.savedSnapshot&&_nhlCurrentSeasonGames(p.hotColdRecentGames,reportDate).length<_nhlHotColdMinGames(reportDate))return false;
       // Priced only (Dec 10, 2026): unpriced plays are skipped; the next priced one moves up.
       if(!p.savedSnapshot&&!_nhlRowPriced(p,form.side))return false;
       var id=String(p.pid)+'|'+String(p.team)+'|'+String(p.side)+'|'+String(p.dispLine);
@@ -11494,6 +11809,26 @@ async function runAllNhlSystems(){
   }
 }
 
+// Goalie overhaul (Dec 11, 2026): admin re-pull of goalie Saves lines only.
+async function refreshNhlGoalieLines(){
+  if(!window.IS_ADMIN){alert('Admin only');return;}
+  var tok=localStorage.getItem('__mpa_token')||'';
+  var adm=new URLSearchParams(location.search).get('admin')||'';
+  var btn=document.getElementById('nhlGoalieRefreshBtn'),st=document.getElementById('nhlRunAllStatus');
+  var dp=document.getElementById('datePicker');var dt=(dp&&dp.value)||_nhlLocalDate();
+  if(btn){btn.disabled=true;btn.textContent='Refreshing goalie lines…';}
+  if(st){st.style.display='block';st.style.color='#94a3b8';st.textContent='Re-pulling goalie Saves lines for games that have not started…';}
+  try{
+    var r=await fetch('/api/nhl/refresh-goalie-lines?date_str='+encodeURIComponent(dt)+'&token='+encodeURIComponent(tok)+'&admin='+encodeURIComponent(adm),{method:'POST'});
+    var data=await r.json();
+    if(!r.ok)throw new Error(data.detail||data.message||('HTTP '+r.status));
+    var parts=Object.keys(data.systems||{}).map(function(k){var x=data.systems[k];return k+': '+x.priceUpdates+' updated, '+x.lineMoves+' line moves, '+x.removed+' removed, '+x.goalie2+' Goalie 2.0';});
+    if(st){st.style.color=data.ok?'#4ade80':'#fbbf24';st.textContent=(data.message||'')+(parts.length?' · '+parts.join(' · '):'');}
+    if(data.ok)await getPicks();
+  }catch(e){if(st){st.style.color='#f87171';st.textContent='Goalie line refresh failed: '+(e.message||'request failed');}}
+  finally{if(btn){btn.disabled=false;btn.textContent='Refresh Goalie Lines';}}
+}
+
 window.NHL_HIST_SYSTEM='A';
 function _nhlHistAllCard(system,result){
   var labels={A:'A · NEW',B:'B · OLD',C:'C · SELECTIVE',D:'D · TOP PLAYERS'};
@@ -11818,7 +12153,8 @@ function nhlHotColdOpen(id){
 function _nhlOrd(n){n=Number(n);var s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
 function _sfCard(raw,r){
   var id='SF|'+_hcId(raw,r);_nhlHcRegistry[id]=r;
-  var sv=r.funnel==='SAVES'||r.marketKey==='saves'||r.formCategory==='Saves Funnel';
+  var vol=r.funnel==='GOALIE2'||r.formCategory==='Goalie 2.0';
+  var sv=vol||r.funnel==='SAVES'||r.marketKey==='saves'||r.formCategory==='Saves Funnel';
   var sc=_NHL_SCORING_FUNNEL[r.marketKey]||null;
   var mktName=sc?sc.mkt:sv?'Goalie Saves':'Shots on Goal';
   var head='https://assets.nhle.com/mugs/nhl/'+(window.__NHL_SEASON__||'20252026')+'/'+(r.team||'')+'/'+(r.pid||'')+'.png';
@@ -11834,16 +12170,16 @@ function _sfCard(raw,r){
   var recent=(r.hotColdRecentGames||[]).map(function(g){return _nhlSafe(g.value);}).join(' · ');
   var vs=(r.hotColdOpponentGames||[]).map(function(g){return _nhlSafe(g.value);}).join(' · ');
   return '<article class="hc-card"><div class="hc-top"><div class="hs-wrap"><span class="hs-ini">'+_nhlSafe(_initials(r.name))+'</span><img class="hs-img" src="'+_nhlSafe(head)+'" alt="" onerror="this.style.display=&quot;none&quot;"/></div><div><div class="hc-nm">'+_nhlSafe(r.name)+'</div><div class="hc-vs">'+_nhlSafe(r.team)+' '+(r.homeRoad==='H'?'vs':'at')+' <img src="'+_nhlSafe(logo)+'" alt="" style="width:16px;height:16px;vertical-align:middle"/> '+_nhlSafe(r.opponent)+'</div></div></div>'
-    +'<div><span class="hc-tag '+(over?'hc-hot':'hc-cold')+'">'+(sc?sc.tag+' ':sv?'SAVES ':'SHOTS ')+(over?'OVER':'UNDER')+' FUNNEL</span></div>'
+    +'<div><span class="hc-tag '+(over?'hc-hot':'hc-cold')+'">'+(vol?'GOALIE 2.0 '+(over?'OVER':'UNDER'):(sc?sc.tag+' ':sv?'SAVES ':'SHOTS ')+(over?'OVER':'UNDER')+' FUNNEL')+'</span></div>'
     +'<div class="hc-row"><span>Market</span><b>'+mktName+' · '+r.side+' '+_nhlSafe(r.realLine)+'</b></div>'
-    +'<div class="hc-row"><span>'+_nhlSafe(r.opponent)+(sc?' goals against':sv?' shots for':' shots against')+'</span><b>'+tier+'</b></div>'
+    +(vol?_nhlGoalieProjRows(r):'<div class="hc-row"><span>'+_nhlSafe(r.opponent)+(sc?' goals against':sv?' shots for':' shots against')+'</span><b>'+tier+'</b></div>')
     +(r.recentTotal==null?'':'<div class="hc-row"><span>Last '+_nhlSafe(r.recentTotal)+(sv?' starts':'')+' this season</span><b>'+_nhlSafe(r.recentHits)+'/'+_nhlSafe(r.recentTotal)+' '+word+(r.recentAverage!=null?' · avg '+_nhlSafe(r.recentAverage):'')+(recent?' <span style="color:#94a3b8;font-weight:600">('+recent+')</span>':'')+'</b></div>')
     +(r.opponentTotal==null?'':'<div class="hc-row"><span>'+(sv?_nhlSafe(r.opponent)+' last '+_nhlSafe(r.opponentTotal)+' games (goalies facing them)':'Last '+_nhlSafe(r.opponentTotal)+' vs '+_nhlSafe(r.opponent))+'</span><b>'+_nhlSafe(r.opponentHits)+'/'+_nhlSafe(r.opponentTotal)+' '+word+(vs?' <span style="color:#94a3b8;font-weight:600">('+vs+')</span>':'')+'</b></div>')
     +'<div class="hc-row"><span>Lineup</span><b>'+(conf?lineup:'<span class="hc-tag hc-warn">'+lineup+'</span>')+_nhlInjuryBadge(r)+'</b></div>'
     +'<div class="hc-row"><span>'+r.side+' odds</span><b>'+odds+'</b></div>'
     +(r.appProbability!=null?'<div class="hc-row"><span>App probability</span><b>'+Math.round(Number(r.appProbability))+'%'+(r.edge!=null?' · edge '+(Number(r.edge)>0?'+':'')+Number(r.edge).toFixed(1):'')+'</b></div>':'')
     +'<button type="button" class="hc-gl" data-hc="'+_nhlSafe(id)+'">Game Log</button>'
-    +_nhlBetBtn(Object.assign({},r,{mkt:mktName,formCategory:sc?sc.label:sv?'Saves Funnel':'Shots Funnel'}),r.side)+'</article>';
+    +_nhlBetBtn(Object.assign({},r,{mkt:mktName,formCategory:sc?sc.label:vol?'Goalie 2.0':sv?'Saves Funnel':'Shots Funnel'}),r.side)+'</article>';
 }
 var _NHL_SCORING_FUNNEL={
   goals:{label:'Goals Funnel',mkt:'Goals (1+)',tag:'GOALS',word:'goal',over:'2 of his last 5',vsOver:'2',icon:'&#129349;',src:'goalsFunnelPlayers',over_key:'goalsFunnelOver',under_key:'goalsFunnelUnder'},
@@ -11867,8 +12203,36 @@ function _nhlScoringFunnelSection(d,q,kind){
   });
   return html+'</section>';
 }
+// Goalie projection rows (Dec 11, 2026): shown on Goalie 2.0 cards only.
+function _nhlGoalieProjRows(r){
+  if(r.projectedSaves==null)return '';
+  var gap=r.projectionGap!=null?Number(r.projectionGap):null;
+  return '<div class="hc-row"><span>Projected saves</span><b>'+Number(r.projectedSaves).toFixed(1)
+    +(gap!=null?' <span style="color:'+(gap<=-2?'#60a5fa':gap>=2?'#4ade80':'#94a3b8')+'">('+(gap>0?'+':'')+gap.toFixed(1)+' vs line)</span>':'')+'</b></div>'
+    +'<div class="hc-row"><span>Expected shots faced</span><b>'+Number(r.projectedShots).toFixed(1)
+    +(r.projectionOppSF!=null?' <span style="color:#94a3b8;font-weight:600">('+_nhlSafe(r.opponent)+' '+Number(r.projectionOppSF).toFixed(1)+' SF/gm · '+_nhlSafe(r.team)+' '+Number(r.projectionTeamSA).toFixed(1)+' SA/gm)</span>':'')+'</b></div>'
+    +'<div class="hc-row"><span>Save % used</span><b>'+(r.projectedSavePct!=null?Number(r.projectedSavePct).toFixed(3):'&#8212;')+'</b></div>';
+}
+function _nhlGoalie2Section(d,q){
+  var note='<div class="hc-note">Goalie Saves, today&#39;s starting goalies only (Confirmed, or Expected/Likely as labelled), genuine sportsbook line and a genuine price on that side required. <b>Over:</b> the old Goalie Saves form rule still qualifies him AND projected saves are at least 2.0 above the line. <b>Under:</b> projected saves are at least 2.0 below the line. Projected saves = expected shots faced (opponent shots-for &#215; his team&#39;s shots-against, vs league average) &#215; his recent save %. The main Goalie Saves boards still use the old rules. Top 10 each side saved before puck drop to its own Goalie 2.0 Record; ranks 11&#8211;20 go to Overflow.</div>';
+  var html='<section id="nhl-section-goalie2-funnel" class="hc-section" style="margin-top:18px"><h3 style="font-size:1rem;color:#f8fafc;margin:0 0 8px">&#129349; Goalie 2.0</h3>'+note;
+  if(!Array.isArray(d.goalie2Players)&&!Array.isArray(d.goalie2Over)&&!Array.isArray(d.goalie2Under))
+    return html+'<div class="hc-note" style="color:#fbbf24">This board was saved before Goalie 2.0 was added. Run the picks again to build it.</div></section>';
+  var fg=_nhlFormGroups(d);
+  function keep(p){return _nhlRowUpcoming(p,d)&&_nhlPositionMatches(p)&&(!q||(p.name||'').toLowerCase().indexOf(q)>=0);}
+  [['goalie2Over','OVER','&#128200; Goalie 2.0 Over','#4ade80'],['goalie2Under','UNDER','&#128201; Goalie 2.0 Under','#60a5fa']].forEach(function(sd){
+    var rows=(fg[sd[0]]||[]).concat(fg[sd[0]+'Rest']||[]).filter(keep);
+    [[sd[2]+' &#183; Top 10',rows.slice(0,10),sd[3]],[sd[2]+' &#183; Overflow ranks 11&#8211;20',rows.slice(10,20),'#94a3b8']].forEach(function(part,i){
+      if(i===1&&!part[1].length)return;
+      html+='<h3 style="font-size:.9rem;color:'+part[2]+';margin:14px 0 8px">'+part[0]+' <span style="color:#94a3b8;font-weight:600">('+part[1].length+')</span></h3>';
+      html+=part[1].length?'<div class="hc-grid">'+part[1].map(function(p){return _sfCard(d,p);}).join('')+'</div>'
+        :'<div class="hc-note">No upcoming starting goalie meets the Goalie 2.0 '+(sd[1]==='OVER'?'Over':'Under')+' rule with a priced line today.</div>';
+    });
+  });
+  return html+'</section>';
+}
 function _nhlSavesFunnelSection(d,q){
-  var note='<div class="hc-note">Goalie Saves only, genuine sportsbook line required, today&#39;s starting goalies only (Confirmed, or Expected/Likely as labelled). <b>Over:</b> opponent is one of the 10 teams taking the most shots per game, the goalie went Over his line in 3 of his last 5 starts this season, and the goalies facing that opponent made more saves than today&#39;s line in at least 7 of the opponent&#39;s last 10 games this season. <b>Under:</b> the mirror &#8212; one of the 10 teams taking the fewest shots, Under in 3 of his last 5, and the opponent&#39;s last 10 games Under today&#39;s line at least 7 times. Top 10 each side, saved before puck drop to its own Saves Funnel Record.</div>';
+  var note='<div class="hc-note">Goalie Saves only, genuine sportsbook line required, today&#39;s starting goalies only (Confirmed, or Expected/Likely as labelled). <b>Over:</b> opponent is one of the 10 teams taking the most shots per game, the goalie went Over his line in 3 of his last 5 starts this season, and the goalies facing that opponent made more saves than today&#39;s line in at least 6 of the opponent&#39;s last 10 games this season. <b>Under:</b> the mirror &#8212; one of the 10 teams taking the fewest shots, Under in 3 of his last 5, and the opponent&#39;s last 10 games Under today&#39;s line at least 6 times. Top 10 each side, saved before puck drop to its own Saves Funnel Record.</div>';
   var html='<section id="nhl-section-saves-funnel" class="hc-section" style="margin-top:18px"><h3 style="font-size:1rem;color:#f8fafc;margin:0 0 8px">&#129508; Saves Funnel</h3>'+note;
   if(!Array.isArray(d.savesFunnelPlayers)&&!Array.isArray(d.savesFunnelOver)&&!Array.isArray(d.savesFunnelUnder))
     return html+'<div class="hc-note" style="color:#fbbf24">This board was saved before the Saves Funnel was added. Run the picks again to build it.</div></section>';
@@ -11900,7 +12264,7 @@ function _nhlShotFunnelSection(d,q){
   return html+'</section>';
 }
 // ── Funnel Plays category buttons (display-only; same boards as before) ──
-var _NHL_FN_MKTS=[['all','All'],['shots','Shots'],['saves','Saves'],['goals','Goals'],['assists','Assists'],['points','Points']],_nhlFnMkt='all';
+var _NHL_FN_MKTS=[['all','All'],['shots','Shots'],['saves','Saves'],['goalie2','Goalie 2.0'],['goals','Goals'],['assists','Assists'],['points','Points']],_nhlFnMkt='all';
 function _nhlFunnelPicker(secs){
   var btns='<div class="hc-grp" role="group" aria-label="Funnel category" style="flex-wrap:wrap;margin:4px 0 10px"><span>Category</span>'
     +_NHL_FN_MKTS.map(function(m){return '<button type="button" class="hc-btn" data-fnmkt="'+m[0]+'" aria-pressed="'+(_nhlFnMkt===m[0])+'" onclick="_nhlFunnelSet(&quot;'+m[0]+'&quot;)">'+m[1]+'</button>';}).join('')+'</div>';
@@ -12115,8 +12479,9 @@ function _nhlStRecRender(){
   body.innerHTML=html;
 }
 var _nhlSfRec=null,_nhlSfPeriod='day',_nhlSfAnchor='',_nhlSfSide='ALL',_nhlSfKind='shots',_nhlSfRecs={};
-function _nhlSfName(){return _NHL_SCORING_FUNNEL[_nhlSfKind]?_NHL_SCORING_FUNNEL[_nhlSfKind].label:_nhlSfKind==='saves'?'Saves Funnel':'Shots Funnel';}
+function _nhlSfName(){return _NHL_SCORING_FUNNEL[_nhlSfKind]?_NHL_SCORING_FUNNEL[_nhlSfKind].label:_nhlSfKind==='goalie2'?'Goalie 2.0':_nhlSfKind==='saves'?'Saves Funnel':'Shots Funnel';}
 function openNhlSavesFunnelRecord(){openNhlShotFunnelRecord('saves');}
+function openNhlGoalie2Record(){openNhlShotFunnelRecord('goalie2');}
 function _nhlSfBounds(){
   var a=_nhlSfAnchor||_nhlGpToday();
   if(_nhlSfPeriod==='season'){var y=Number(a.slice(0,4)),m=Number(a.slice(5,7));if(m<7)y-=1;return {start:y+'-07-01',end:(y+1)+'-06-30',label:y+'&#8211;'+String(y+1).slice(2)+' Season'};}
@@ -12133,7 +12498,8 @@ function _nhlSfSet(kind,v){
   _nhlSfRecRender();
 }
 function openNhlShotFunnelRecord(kind){
-  _nhlSfKind=(kind==='saves'||_NHL_SCORING_FUNNEL[kind])?kind:'shots';
+  _nhlSfKind=(kind==='saves'||kind==='goalie2'||_NHL_SCORING_FUNNEL[kind])?kind:'shots';
+  var vol=_nhlSfKind==='goalie2';
   _nhlSfRec=_nhlSfRecs[_nhlSfKind]||null;
   var sv=_nhlSfKind==='saves',sc=_NHL_SCORING_FUNNEL[_nhlSfKind]||null;
   var recWord=sc?sc.label.replace(' Funnel',''):sv?'Saves':'Shots';
@@ -12147,9 +12513,9 @@ function openNhlShotFunnelRecord(kind){
   m.style.display='flex';
   var sel='background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff;color-scheme:dark';
   m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:900px;width:100%;padding:18px;color:#e2e8f0">'
-    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">'+(sc?sc.icon+' '+sc.label:sv?'&#129508; Saves Funnel':'&#127919; Shots Funnel')+' &#8212; Track Record</h2>'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">'+(vol?'&#129349; Goalie 2.0':sc?sc.icon+' '+sc.label:sv?'&#129508; Saves Funnel':'&#127919; Shots Funnel')+' &#8212; Track Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlSfRecLoad(true)">Get Results</button> <button type="button" class="hc-btn" style="background:#7f1d1d;border-color:#f87171;color:#fff" onclick="document.getElementById(&quot;nhlSfRecModal&quot;).style.display=&quot;none&quot;">&#10005; Close</button></div></div>'
-    +'<div class="hc-note" style="margin-bottom:10px">Separate record: Top 10 '+recWord+' Over Funnel + Top 10 '+recWord+' Under Funnel, saved before puck drop on each official run. Profit uses only the saved sportsbook price ($100 per play); unpriced plays count W/L only. Not counted in any other record.</div>'
+    +'<div class="hc-note" style="margin-bottom:10px">'+(vol?'Separate record: Top 10 Goalie 2.0 Over (old form rule + projected saves 2.0+ above a genuine priced line) + Top 10 Goalie 2.0 Under (projected saves 2.0+ below), saved before puck drop on each official run; ranks 11&#8211;20 count in the Overflow record only.':'Separate record: Top 10 '+recWord+' Over Funnel + Top 10 '+recWord+' Under Funnel, saved before puck drop on each official run.')+' Profit uses only the saved sportsbook price ($100 per play); unpriced plays count W/L only. Not counted in any other record.</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">'
     +'<div class="hc-grp" role="group" aria-label="Side"><span>Side</span>'+[['ALL','Both'],['OVER','Over'],['UNDER','Under']].map(function(o){return '<button type="button" class="hc-btn" data-sfside="'+o[0]+'" aria-pressed="'+(_nhlSfSide===o[0])+'" onclick="_nhlSfSet(&quot;side&quot;,&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>'
     +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">PERIOD <select id="nhlSfPeriod" onchange="_nhlSfSet(&quot;period&quot;)" style="'+sel+'">'
@@ -13344,7 +13710,7 @@ function _nhlUpcomingBoard(raw){
   if(Array.isArray(raw.hotColdPlayers))d.hotColdPlayers=raw.hotColdPlayers.filter(function(p){return _nhlRowUpcoming(p,raw);});
   if(Array.isArray(raw.shotFunnelPlayers))d.shotFunnelPlayers=raw.shotFunnelPlayers.filter(function(p){return _nhlRowUpcoming(p,raw);});
   if(Array.isArray(raw.savesFunnelPlayers))d.savesFunnelPlayers=raw.savesFunnelPlayers.filter(function(p){return _nhlRowUpcoming(p,raw);});
-  ['goalsFunnelPlayers','assistsFunnelPlayers','pointsFunnelPlayers','streakPlayers'].forEach(function(k){
+  ['goalsFunnelPlayers','assistsFunnelPlayers','pointsFunnelPlayers','streakPlayers','goalie2Players'].forEach(function(k){
     if(Array.isArray(raw[k]))d[k]=raw[k].filter(function(p){return _nhlRowUpcoming(p,raw);});
   });
   d.liveHotColdCount=Array.isArray(d.hotColdPlayers)?d.hotColdPlayers.length:0;
@@ -13564,7 +13930,7 @@ function _nhlPaint(q){
   h += _nhlHotColdSection(d,(d.hotColdPlayers||[]).filter(_nhlPositionMatches).filter(function(p){return !q||(p.name||'').toLowerCase().indexOf(q)>=0;}),q);
 
   var _panHc=h;h='';
-  var _panFunnel=_nhlFunnelPicker({shots:_nhlShotFunnelSection(d,q),saves:_nhlSavesFunnelSection(d,q),
+  var _panFunnel=_nhlFunnelPicker({shots:_nhlShotFunnelSection(d,q),saves:_nhlSavesFunnelSection(d,q),goalie2:_nhlGoalie2Section(d,q),
     goals:_nhlScoringFunnelSection(d,q,'goals'),assists:_nhlScoringFunnelSection(d,q,'assists'),points:_nhlScoringFunnelSection(d,q,'points')});
   var _panStreaks=_nhlStreaksSection(d,q);
 
@@ -17280,7 +17646,7 @@ _NHL_TOP30_STAKE = 100.0
 _NHL_TOP30_ODDS_BACKFILL = 1
 # Saved categories that never hold a pregame Points Over 0.5 price.
 _NHL_TOP30_ODDS_SKIP_CATS = (
-    "__top30_ppg__", "__top30_outside_ppg__", "__shot_funnel__", "__saves_funnel__", "__gp__",
+    "__top30_ppg__", "__top30_outside_ppg__", "__shot_funnel__", "__saves_funnel__", "__goalie2_funnel__", "__gp__",
     "__goals_funnel__", "__assists_funnel__", "__points_funnel__", "__streaks__",
     "__sim_snapshot__", "__sim_graded__", "__historical_odds_cache_v3__",
     "__historical_analysis_detail__", "__historical_analysis_b_detail__",
@@ -17654,6 +18020,7 @@ _NHL_SHOT_FUNNEL_STAKE = 100.0
 
 
 _NHL_SAVES_FUNNEL_CAT = "__saves_funnel__"
+_NHL_GOALIE2_FUNNEL_CAT = "__goalie2_funnel__"
 
 
 def _nhl_shot_funnel_capture(date_str: str, players: list):
@@ -17704,7 +18071,14 @@ def _nhl_funnel_capture(date_str: str, players: list, label: str = "Shots Funnel
                         "odds": p.get("odds"), "book": p.get("book") or "",
                         "recentHits": p.get("recentHits"), "recentTotal": p.get("recentTotal"),
                         "opponentHits": p.get("opponentHits"), "opponentTotal": p.get("opponentTotal"),
-                        **({"oppSF": p.get("oppSF"), "oppSFRank": p.get("oppSFRank"),
+                        **({"projectedSaves": p.get("projectedSaves"),
+                            "projectedShots": p.get("projectedShots"),
+                            "projectedSavePct": p.get("projectedSavePct"),
+                            "projectionGap": p.get("projectionGap"),
+                            "appProbability": p.get("appProbability"),
+                            "lineupStatus": p.get("lineupStatus")}
+                           if label == "Goalie 2.0" else
+                           {"oppSF": p.get("oppSF"), "oppSFRank": p.get("oppSFRank"),
                             "oppSFTier": p.get("oppSFTier"),
                             "lineupStatus": p.get("lineupStatus")}
                            if label == "Saves Funnel" else
@@ -17808,7 +18182,7 @@ def _nhl_shot_funnel_grade_date(date_str: str, detail: list, saves: bool = False
 
 def _nhl_update_shot_funnel_ledger(record_cat: str = _NHL_SHOT_FUNNEL_CAT):
     today = _nhl_record_today()
-    saves = record_cat == _NHL_SAVES_FUNNEL_CAT
+    saves = record_cat in (_NHL_SAVES_FUNNEL_CAT, _NHL_GOALIE2_FUNNEL_CAT)
     stat = _NHL_SCORING_FUNNEL_STATS.get(record_cat, "")
     with _NHL_TOP30_LOCK:
         rows = _nhl_top30_read("", record_cat)
@@ -17836,6 +18210,10 @@ def _nhl_update_shot_funnel_ledger(record_cat: str = _NHL_SHOT_FUNNEL_CAT):
 
 def _nhl_update_saves_funnel_ledger():
     _nhl_update_shot_funnel_ledger(_NHL_SAVES_FUNNEL_CAT)
+
+
+def _nhl_update_goalie2_funnel_ledger():
+    _nhl_update_shot_funnel_ledger(_NHL_GOALIE2_FUNNEL_CAT)
 
 
 # Goals / Assists / Points Funnel records (separate; graded from final box scores).
@@ -19508,6 +19886,13 @@ async def _nhl_scoring_funnel_record(record_cat: str, label: str, update, grade:
                         headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/nhl/goalie2-funnel-record")
+async def nhl_goalie2_funnel_record(grade: bool = False):
+    """Separate Goalie 2.0 record (Top 10 Over + Top 10 Under, Goalie Saves)."""
+    return await _nhl_scoring_funnel_record(
+        _NHL_GOALIE2_FUNNEL_CAT, "Goalie 2.0", _nhl_update_goalie2_funnel_ledger, grade)
+
+
 @app.get("/api/nhl/goals-funnel-record")
 async def nhl_goals_funnel_record(grade: bool = False):
     """Separate Goals Funnel record (Top 10 Over + Top 10 Under, Goals 0.5)."""
@@ -21026,6 +21411,9 @@ async def validate_dashboard_shell():
     if getattr(app.state, "nhl_startup_record_task", None) is None:
         app.state.nhl_startup_record_task = asyncio.create_task(
             _nhl_startup_record_catchup())
+    if getattr(app.state, "nhl_goalie_refresh_task", None) is None:
+        app.state.nhl_goalie_refresh_task = asyncio.create_task(
+            _nhl_goalie_refresh_scheduler())
     logging.getLogger("uvicorn.error").info(
         "NHL startup: ready for port binding in %.2fs; record catch-up deferred",
         time.monotonic() - _NHL_BOOT_STARTED)
@@ -22934,6 +23322,311 @@ async def _nhl_run_all_and_cache(date_str: str) -> dict:
     return batch
 
 
+# ── Goalie line refresh (Dec 11, 2026 goalie overhaul) ─────────────────────
+# Books often post or move goalie Saves lines after the morning run. This
+# re-pulls only player_total_saves for games that have not started, merges the
+# fresh quotes into the odds cache, updates saved Goalie Saves boards (old rules;
+# fresh line and price only, a side with no genuine price is dropped), rebuilds
+# Goalie 2.0 from the saved starter projections, and re-saves the
+# pregame records (started games stay locked). Never synthesizes a quote.
+_NHL_GOALIE_REFRESH_LEAD_MIN = 75
+_NHL_GOALIE_REFRESH_STATE = {"date": None, "done": False, "firstStart": None,
+                             "last": None}
+_NHL_GOALIE_REFRESH_ALOCK = None
+
+
+async def _nhl_fetch_live_saves_lines(games: List[Dict]) -> Optional[Dict[str, Dict]]:
+    """Fresh standard Saves quotes for unstarted slate games; None when unavailable."""
+    api_key = os.environ.get("ODDS_API_KEY", "")
+    if not api_key or not games:
+        return None
+    now = datetime.now(timezone.utc)
+    out: Dict[str, Dict] = {}
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
+        r = await c.get(f"{ODDS_API}/sports/icehockey_nhl/events",
+                        params={"apiKey": api_key, "dateFormat": "iso"})
+        if r.status_code != 200:
+            return None
+        events = []
+        for e in r.json():
+            try:
+                start = datetime.fromisoformat(str(e.get("commence_time", "")).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if start.tzinfo is None:
+                start = start.replace(tzinfo=timezone.utc)
+            if start > now and _odds_event_matches_slate(e, games):
+                events.append(e)
+
+        async def _one(ev):
+            r2 = await c.get(
+                f"{ODDS_API}/sports/icehockey_nhl/events/{ev['id']}/odds",
+                params={"apiKey": api_key, "regions": "us,us2,ca",
+                        "markets": "player_total_saves", "oddsFormat": "american"})
+            if r2.status_code != 200:
+                return {}
+            cand = {}
+            for book in _nhl_ok_books(r2.json().get("bookmakers", [])):
+                book_name = book.get("title") or book.get("key") or ""
+                for mkt in book.get("markets", []):
+                    if mkt.get("key") != "player_total_saves":
+                        continue
+                    for oc in mkt.get("outcomes", []):
+                        nm = oc.get("name")
+                        player = str(oc.get("description") or "").strip()
+                        if nm not in ("Over", "Under") or not player:
+                            continue
+                        try:
+                            line = float(oc.get("point") or 0)
+                            price = float(oc.get("price"))
+                        except (TypeError, ValueError):
+                            continue
+                        if not math.isfinite(line) or line <= 0:
+                            continue
+                        slot = cand.setdefault(player, {}).setdefault(
+                            line, {"seen": set(), "priced": set(), "Over": None, "Under": None})
+                        slot["seen"].add(book_name)
+                        if (not book_name or not math.isfinite(price) or not price.is_integer()
+                                or not (price >= 100 or -1000 <= price <= -100)):
+                            continue
+                        slot["priced"].add(book_name)
+                        if slot[nm] is None or price > slot[nm][0]:
+                            slot[nm] = (price, book_name, book.get("key"))
+            found = {}
+            for player, by_line in cand.items():
+                line, slot = max(by_line.items(), key=lambda kv: (
+                    kv[1]["Over"] is not None and kv[1]["Under"] is not None,
+                    len(kv[1]["priced"]),
+                    kv[1]["Over"] is not None or kv[1]["Under"] is not None,
+                    len(kv[1]["seen"]), -kv[0]))
+                rec = {"line": line, "odds": "", "under_odds": "", "source": "OddsAPI",
+                       "eventId": ev["id"], "market": "player_total_saves"}
+                for side, key, book_key, line_key, quote_key in (
+                        ("Over", "odds", "odds_book", "odds_line", "odds_quote"),
+                        ("Under", "under_odds", "under_book", "under_odds_line", "under_odds_quote")):
+                    if slot[side] is None:
+                        continue
+                    price, book_name, bkey = slot[side]
+                    rec[key] = str(int(price))
+                    rec[book_key] = book_name
+                    rec[line_key] = line
+                    rec[quote_key] = {"eventId": ev["id"], "player": player,
+                                      "market": "player_total_saves", "side": side.upper(),
+                                      "line": line, "odds": price, "book": book_name,
+                                      "bookKey": bkey}
+                found[player] = rec
+            return found
+
+        results = await asyncio.gather(*[_one(ev) for ev in events], return_exceptions=True)
+    for res in results:
+        if isinstance(res, dict):
+            for player, rec in res.items():
+                out.setdefault(player, rec)
+    return out
+
+
+def _nhl_apply_goalie_refresh(board: dict, fresh: Dict[str, Dict], pregame_teams: set) -> dict:
+    """Update one saved board in place with fresh Saves quotes for unstarted games."""
+    stats = {"priceUpdates": 0, "lineMoves": 0, "removed": 0, "goalie2": 0}
+
+    def quote_for(name):
+        return next((info for oname, info in fresh.items()
+                     if _match_odds_name(oname, [{"name": name}])), None)
+
+    for primary, rest, side in (("savesPicks", "savesRest", "OVER"),
+                                ("savesUnders", "savesUndersRest", "UNDER")):
+        rows = list(board.get(primary) or []) + list(board.get(rest) or [])
+        if not rows:
+            continue
+        kept = []
+        for p in rows:
+            if (not isinstance(p, dict) or p.get("savedSnapshot")
+                    or p.get("team") not in pregame_teams
+                    or p.get("lineSource") != "OddsAPI"):
+                kept.append(p)
+                continue
+            q = quote_for(p.get("name"))
+            if not q:
+                kept.append(p)
+                continue
+            p = dict(p)
+            new_line = float(q["line"])
+            old_line = p.get("realLine")
+            try:
+                moved = old_line is not None and abs(float(old_line) - new_line) > 1e-9
+            except (TypeError, ValueError):
+                moved = True
+            if moved:
+                p["lineMovedFrom"] = old_line
+                stats["lineMoves"] += 1
+            p.update({
+                "realLine": new_line, "dispLine": new_line,
+                "realOdds": q.get("odds", ""), "realUnderOdds": q.get("under_odds", ""),
+                "over_book": _nhl_side_book(q, "OVER"), "under_book": _nhl_side_book(q, "UNDER"),
+                "goalieLinesRefreshed": True,
+            })
+            if not _nhl_row_priced(p, side):
+                stats["removed"] += 1
+                continue
+            if moved and isinstance(p.get("vsTeamSaves"), list):
+                # A moved line re-checks the goalie vs team gate at the new line.
+                vs = p["vsTeamSaves"]
+                p["vsTeamOverHits"] = sum(1 for v in vs if v > new_line)
+                p["vsTeamUnderHits"] = sum(1 for v in vs if v < new_line)
+                if not _nhl_saves_vs_team_ok(vs, new_line, side):
+                    stats["removed"] += 1
+                    continue
+            stats["priceUpdates"] += 1
+            kept.append(p)
+        board[primary], board[rest] = kept[:TOP_N], kept[TOP_N:TOP_N * 2]
+
+    contexts = board.get("goalieProjections")
+    if isinstance(contexts, list) and isinstance(board.get("goalie2Players"), list):
+        old = board["goalie2Players"]
+        locked = [r for r in old if r.get("team") not in pregame_teams]
+        old_by_pid = {}
+        for r in old:
+            if r.get("team") in pregame_teams:
+                old_by_pid.setdefault(r.get("pid"), []).append(r)
+        fresh_rows = []
+        for ctx in contexts:
+            if not isinstance(ctx, dict) or ctx.get("team") not in pregame_teams:
+                continue
+            q = quote_for(ctx.get("name"))
+            if q:
+                fresh_rows.extend(_nhl_goalie2_rows_from_context(ctx, q))
+            else:
+                fresh_rows.extend(old_by_pid.get(ctx.get("pid"), []))
+        board["goalie2Players"] = locked + _nhl_sort_goalie2(fresh_rows)
+        stats["goalie2"] = len(fresh_rows)
+        board.update({k: v for k, v in _nhl_funnel_pick_groups(board).items()
+                      if k.startswith("goalie2")})
+    return stats
+
+
+async def _nhl_refresh_goalie_lines(date_str: str = None) -> dict:
+    global _NHL_GOALIE_REFRESH_ALOCK
+    if _NHL_GOALIE_REFRESH_ALOCK is None:
+        _NHL_GOALIE_REFRESH_ALOCK = asyncio.Lock()
+    date_str = date_str or _nhl_record_today()
+    if _NHL_BATCH_PROGRESS.get("status") == "RUNNING":
+        return {"ok": False, "message": "A picks run is in progress; refresh goalie lines after it finishes."}
+    async with _NHL_GOALIE_REFRESH_ALOCK:
+        boards, errors = {}, []
+        for system in ("A", "B", "C", "D"):
+            try:
+                board = await asyncio.to_thread(_nhl_load_live_board, date_str, system)
+            except RuntimeError as exc:
+                errors.append(f"{system}: {exc}")
+                continue
+            if isinstance(board, dict) and not board.get("error") and not board.get("no_games"):
+                boards[system] = board
+        if not boards:
+            return {"ok": False, "message": "No saved board for this date. Run the picks first.",
+                    "errors": errors}
+        games = next((b.get("games") for b in boards.values() if b.get("games")), []) or []
+        pregame_games = [
+            g for g in games
+            if str(g.get("gameState") or "").upper() not in ("LIVE", "CRIT", "OFF", "FINAL")
+            and _nhl_gp_is_pre_game({"startTime": g.get("startTime")})]
+        pregame_teams = {t for g in pregame_games for t in (g.get("homeTeam"), g.get("awayTeam")) if t}
+        if not pregame_teams:
+            return {"ok": False, "message": "Every game on this slate has started; nothing to refresh."}
+        try:
+            fresh = await _nhl_fetch_live_saves_lines(pregame_games)
+        except httpx.HTTPError as exc:
+            fresh = None
+            errors.append(f"Odds API: {exc}")
+        if fresh is None:
+            return {"ok": False, "message": "Goalie lines could not be read from the sportsbook feed. Nothing was changed.",
+                    "errors": errors}
+        oc = _odds_cache_get("nhl_lineup_v5_us_ca", date_str)
+        if isinstance(oc, dict):
+            sv = dict(oc.get("sv") or {})
+            for name in [n for n, rec in sv.items()
+                         if any(_match_odds_name(n, [{"name": f}]) for f in fresh)]:
+                sv.pop(name, None)
+            sv.update(fresh)
+            oc["sv"] = sv
+            _odds_cache_set("nhl_lineup_v5_us_ca", date_str, oc)
+        refreshed_at = datetime.utcnow().isoformat() + "Z"
+        summary = {}
+        for system, board in boards.items():
+            stats = _nhl_apply_goalie_refresh(board, fresh, pregame_teams)
+            board["goalieLinesRefreshedAt"] = refreshed_at
+            _cache_set("nhl" if system == "A" else f"nhl_live_board_v1_{system}", date_str, board)
+            saved = await asyncio.to_thread(_nhl_save_live_board, date_str, system, board)
+            captured = None
+            # The snapshot writer keeps started games frozen; only unstarted rows change.
+            if (not board.get("preseason") and board.get("officialCaptureAllowed", True)
+                    and system in _NHL_SYSTEM_SNAP_CATS):
+                captured = await asyncio.to_thread(
+                    _nhl_save_picks_snapshot, date_str, board, _NHL_SYSTEM_SNAP_CATS[system])
+                if system == "A" and isinstance(board.get("goalie2Players"), list):
+                    await asyncio.to_thread(_nhl_funnel_capture, date_str,
+                                            list(board["goalie2Players"]), "Goalie 2.0")
+            summary[system] = {**stats, "boardSaved": bool(saved), "recordSaved": captured}
+        _NHL_GOALIE_REFRESH_STATE["last"] = refreshed_at
+        return {"ok": True, "date": date_str, "goalieLines": len(fresh),
+                "refreshedAt": refreshed_at, "systems": summary, "errors": errors,
+                "message": f"Refreshed {len(fresh)} goalie Saves lines for unstarted games."}
+
+
+async def _nhl_goalie_refresh_scheduler():
+    """Once per day, about 75 minutes before the first puck drop of the saved slate."""
+    await asyncio.sleep(120)
+    while True:
+        try:
+            today = _nhl_record_today()
+            st = _NHL_GOALIE_REFRESH_STATE
+            if st["date"] != today:
+                st.update({"date": today, "done": False, "firstStart": None})
+            if not st["done"]:
+                if st["firstStart"] is None:
+                    try:
+                        board = await asyncio.to_thread(_nhl_load_live_board, today, "A")
+                    except RuntimeError:
+                        board = None
+                    starts = []
+                    for g in (board or {}).get("games") or []:
+                        try:
+                            starts.append(datetime.fromisoformat(
+                                str(g.get("startTime") or "").replace("Z", "+00:00")))
+                        except ValueError:
+                            continue
+                    starts = [x if x.tzinfo else x.replace(tzinfo=timezone.utc) for x in starts]
+                    if starts:
+                        st["firstStart"] = min(starts)
+                first = st["firstStart"]
+                if first is not None:
+                    left = (first - datetime.now(timezone.utc)).total_seconds() / 60
+                    if left <= 0:
+                        st["done"] = True
+                    elif left <= _NHL_GOALIE_REFRESH_LEAD_MIN:
+                        result = await _nhl_refresh_goalie_lines(today)
+                        logger.info("NHL auto goalie line refresh: %s", result.get("message"))
+                        if result.get("ok") or "started" in str(result.get("message")):
+                            st["done"] = True
+        except Exception:
+            logger.exception("NHL auto goalie line refresh failed; will retry")
+        await asyncio.sleep(600)
+
+
+@app.post("/api/nhl/refresh-goalie-lines")
+async def api_nhl_refresh_goalie_lines(request: Request, date_str: str = "",
+                                       token: str = "", admin: str = ""):
+    """Admin: re-pull goalie Saves lines for unstarted games and update saved boards."""
+    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    if not _nhl_bet_admin_ok(tok, admin):
+        raise HTTPException(status_code=403, detail="Admin only")
+    ds = date_str or _nhl_record_today()
+    try:
+        date.fromisoformat(ds)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="A valid date is required")
+    return JSONResponse(await _nhl_refresh_goalie_lines(ds), headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/nhl/run-all-systems")
 async def api_run_all_nhl_systems(
         request: Request, date_str: str = "", token: str = "",
@@ -24008,6 +24701,7 @@ def _t3_get_results(full: bool = False, mode: str = "") -> dict:
             ("Goals Funnel", _nhl_update_goals_funnel_ledger),
             ("Assists Funnel", _nhl_update_assists_funnel_ledger),
             ("Points Funnel", _nhl_update_points_funnel_ledger),
+            ("Goalie 2.0", _nhl_update_goalie2_funnel_ledger),
             ("Streaks", _nhl_update_streak_ledger),
         ]
         for label, work in jobs:
@@ -24094,7 +24788,7 @@ _T3_NHL_SYSTEMS = (("A", "__detail__", "__picks__"), ("B", "__detail_B__", "__pi
 _T3_NHL_TOP30 = (("__top30_ppg__", "Top 30 PPG vs Team"),
                  ("__top30_outside_ppg__", "Outside Top 30 PPG vs Team"))
 _T3_NHL_SPECIAL = {"80-100% Locks", "Shots Funnel", "Saves Funnel",
-                    "Goals Funnel", "Assists Funnel", "Points Funnel"}
+                    "Goals Funnel", "Assists Funnel", "Points Funnel", "Goalie 2.0"}
 # "Plus/Minus · Model-only" presets are exact copies of the Plus/Minus Top 10 presets.
 _T3_NHL_SKIP_COACH = {"Plus/Minus OVER · Model-only", "Plus/Minus UNDER · Model-only"}
 
