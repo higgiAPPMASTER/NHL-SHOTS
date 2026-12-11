@@ -317,6 +317,10 @@ def _nhl_batch_worker(date_str: str):
                 status=status, pct=100, result=result,
                 stage=batch.get("message") or status.replace("_", " ").title(),
                 finished_at_ms=int(time.time() * 1000), done=0, total=0)
+        if status != "NO_GAMES":
+            # The 10K Game Simulator runs automatically after every picks run
+            # and saves its pregame sims to the Sim Record (same rules as Run Sims).
+            _nhl_progress_threading.Thread(target=_nhl_gsim_auto, args=(date_str,), daemon=True).start()
         return batch
     except Exception as exc:
         with _NHL_BATCH_PROGRESS_LOCK:
@@ -19060,6 +19064,21 @@ def _nhl_gsim_tip(v):
     return datetime.fromisoformat(str(v).replace("Z", "+00:00")).replace(tzinfo=None)
 
 
+def _nhl_gsim_auto(ds: str):
+    """Run the sims for a just-finished picks run and save the pregame calls."""
+    try:
+        if ds < _nhl_record_today():
+            return
+        inp = asyncio.run(asyncio.wait_for(_nhl_gsim_inputs(ds), timeout=180))
+        data = _nhl_gsim_build(inp)
+        games = data.get("games") or []
+        if games:
+            _nhl_gsim_save_snapshot(ds, games)
+        print(f"[nhl_gamesim] auto sims after run: {len(games)} games -> {ds}")
+    except Exception as exc:
+        print(f"[nhl_gamesim] auto sims after run failed: {exc!r}")
+
+
 def _nhl_gsim_save_snapshot(ds, games):
     """Latest pregame sim per game wins; each game freezes at puck drop.
     Preseason games are never tracked."""
@@ -19271,7 +19290,7 @@ _NHL_GSIM_UI = r"""
     <button type="button" class="ngs-btn go" id="nhlGsimRun" onclick="runNhlGameSim()">&#127922; Run Sims</button>
     <button type="button" class="ngs-btn" onclick="openNhlSimRecord()">&#128202; Sim Record</button>
   </div>
-  <div id="nhlGsimBody"><p class="ngs-note">Pick a date and press Run Sims.</p></div>
+  <div id="nhlGsimBody"><p class="ngs-note">Sims run automatically after each picks run and when this opens. Pick another date and press Run Sims to re-run.</p></div>
 </div>
 </div>
 <div id="nhl-gsim-record-section" class="ngs" style="display:none">
@@ -19362,6 +19381,7 @@ window.runNhlGameSim=function(){
 window.openNhlGameSim=function(){
   var s=_nhlRecOpen('nhl-gsim-section');if(!s)return;
   var dp=$('datePicker'),di=$('nhlGsimDate');if(di&&!di.value)di.value=(dp&&dp.value)||today();
+  if(!S.busy&&(!S.data||S.data.date!==(di&&di.value)))window.runNhlGameSim();
 };
 function inPeriod(ds,per,anchor){
   if(per==='all')return true;if(per==='today')return ds===anchor;
@@ -19385,7 +19405,7 @@ window._nhlGsimRecRender=function(){
   var h='<div class="ngs-tiles">'+winSort(Object.keys(M),function(m){return agg[m];}).map(function(m){var a=agg[m],n=a.w+a.l;return '<div class="ngs-tile"><div class="t">'+M[m]+'</div><div class="n">'+a.w+'-'+a.l+(a.p?'-'+a.p:'')+'</div><div style="font-size:.74rem;color:#cbd5e1">Hit rate '+(n?(a.w/n*100).toFixed(1)+'%':'-')+'</div><div style="font-size:.74rem;color:#cbd5e1">Profit <b class="'+(a.profit>=0?'ngs-pos':'ngs-neg')+'">'+(a.profit>=0?'+':'-')+'$'+Math.abs(a.profit).toFixed(2)+'</b> <span class="ngs-mut">('+a.pr+' priced)</span></div></div>';}).join('')+'</div>';
   var bl=winSort(Object.keys(bk).sort().map(function(x){return bk[x];}),function(r){return r;});
   if(bl.length)h+='<div class="ngs-h">By sim confidence</div><table class="ngs-tbl"><tr><th>Market</th><th>Sim %</th><th>W-L</th><th>Hit %</th></tr>'+bl.map(function(r){var n=r.w+r.l;return '<tr><td>'+M[r.m]+'</td><td>'+esc(r.b)+'</td><td>'+r.w+'-'+r.l+'</td><td>'+(n?(r.w/n*100).toFixed(1)+'%':'-')+'</td></tr>';}).join('')+'</table>';
-  if(!days.length)h+='<p class="ngs-note">No saved sims in this period yet. Run Sims before puck drop to save calls.</p>';
+  if(!days.length)h+='<p class="ngs-note">No saved sims in this period yet. Sims are saved automatically after each picks run.</p>';
   days.forEach(function(d){
     h+='<div class="ngs-h">'+esc(d.date)+(d.locked?'':' <span class="ngs-tag" style="background:#334155;color:#cbd5e1">OPEN</span>')+'</div><table class="ngs-tbl"><tr><th>Game</th><th>Final</th><th>Moneyline</th><th>Puck line</th><th>Total</th></tr>';
     function cell(x,lbl){if(!x)return '<td class="ngs-mut">-</td>';var p=x.profit==null?'<span class="ngs-mut"> W/L only</span>':' <span class="'+(x.profit>=0?'ngs-pos':'ngs-neg')+'">'+(x.profit>=0?'+':'-')+'$'+Math.abs(x.profit*k).toFixed(2)+'</span>';return '<td>'+esc(lbl)+' '+pct(x.prob)+(x.odds!=null?' ('+odds(x.odds)+')':'')+' '+resTag(x)+p+'</td>';}
