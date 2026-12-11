@@ -26355,7 +26355,7 @@ function renderSplits(d){
   if(!(d.groups||[]).length){el('r30Body').innerHTML=h+'<p class="r30-note">No saved category tickets in this period yet.</p>';return;}
   var ntl=(cols.filter(function(x){return x[0]===SPNIGHT;})[0]||cols[0])[1];
   (d.groups||[]).forEach(function(g,gi){
-    h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3>'+spKpis(g,d);
+    h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3>';
     var rows=g.categories.map(function(c,ci){return [c,ci,c.buckets[SPNIGHT]];}).filter(function(x){return x[2]&&x[2].roi!=null&&(x[2].decided||0)>=spMin();});
     rows.sort(function(a,b){return (b[2].roi-a[2].roi)||(b[2].decided-a[2].decided);});
     var qual=rows.length;rows=rows.slice(0,30);rows.forEach(function(x,i){x[3]=i+1;});
