@@ -25798,7 +25798,7 @@ _MPA_RB_MARK = "auto_rebuild"
 
 def _mpa_busy() -> bool:
     """Another saved-record job is running (captures or a run still saving)."""
-    if any((globals().get(n) or {}).get("running") for n in ("_T3_CAPTURE", "_BP_CAP", "_CP_CAP_STATE")):
+    if any((globals().get(n) or {}).get("running") for n in ("_T3_CAPTURE", "_BP_CAP", "_CP_CAP_STATE", "_DW_CAP")):
         return True
     return _t3_time.time() - (globals().get("_T3_CAPTURE") or {}).get("last", 0) < 120
 
@@ -27463,3 +27463,417 @@ window.nhlAllLinesMount=function(p,overlay){
 """
 HTML = HTML.replace("</body>", _NHL_LINES_UI + "</body>", 1)
 
+
+
+# ─── Day of Week Win % Bank (own record) ─────────────────────────────────────
+# Separate from Building Bank Protocol so the two can be compared over the
+# season. Each day: Top 30 ROI Categories (Top Picks), All Time, today's day of
+# week, sorted by Win % exactly like the Top 30 view (Win %, then wins, then
+# ROI rank); the Top 3 categories for each size (singles to 5-leg) are bet.
+# Ticket = the category's first N priced plays (Top Picks). Same browser bank
+# and plan rules as Building Bank; every bettable ticket is saved pregame in
+# its own record. Never changes picks, boards, rankings or other records.
+_DW_SNAP_CAT = "__dow_win_bank__"
+_DW_PER_SIZE = 3
+_DW_CACHE: dict = {}
+_DW_LOCK = _t3_th.Lock()
+_DW_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def _dw_today_dow() -> str:
+    from datetime import date as _dwd
+    return str(_dwd.fromisoformat(_t3_today()).weekday())
+
+
+def _dw_core(dow: str, slate: str = "", sizes=None, per: int = _DW_PER_SIZE) -> dict:
+    """[(category, legs, win-%-rank)] Top 3 by Win % per size for that weekday."""
+    rep = _r30_build(False, "", dow, slate)
+    core, through = [], ""
+    for n in (sizes or _R30_SIZES):
+        for grp in rep["reports"]["top"][str(n)]:
+            cats = [c for c in (grp.get("categories") or [])
+                    if not _BP_ONLY_GROUP or c.get("group") == _BP_ONLY_GROUP]
+            for c in cats:
+                if (c.get("last") or "") > through:
+                    through = c.get("last") or ""
+
+            def _wr(c):
+                d = (c.get("wins") or 0) + (c.get("losses") or 0)
+                return c["wins"] / d if d else -1
+            cats.sort(key=lambda c: (-_wr(c), -(c.get("wins") or 0), c.get("rank") or 999))
+            for i, c in enumerate(cats[:per], 1):
+                core.append((c, n, i))
+    return {"core": core, "through": through, "ts": rep.get("ts")}
+
+
+def _dw_build(capture: bool = True, dow: str = "", slate: str = "", cat: str = _DW_SNAP_CAT,
+              sizes=None, per: int = _DW_PER_SIZE) -> dict:
+    """Tonight's tickets. Saved tickets lock once any of their games starts;
+    until then the latest run replaces them."""
+    today_dow = _dw_today_dow()
+    dow = _roi_dow(dow) or today_dow
+    slate = _roi_slate(slate)
+    preview = dow != today_dow or bool(slate)
+    if preview:
+        capture = False  # Another weekday / night size is an unsaved preview only.
+    from datetime import timezone as _tz
+    now_utc = datetime.now(_tz.utc)
+    today = _t3_today()
+    with _DW_LOCK:
+        ent = _DW_CACHE.get(today)
+        if ent and _t3_time.time() - ent[0] < 90:
+            tb = ent[1]
+        else:
+            tb = _t3_today_boards(today)
+            _DW_CACHE.clear()
+            _DW_CACHE[today] = (_t3_time.time(), tb)
+    saved = None
+    if capture:
+        try:
+            saved = _t3_snap_read(today, cat)
+        except Exception as exc:
+            print(f"[dow-win-bank] saved tickets could not be read: {exc!r}")
+    saved_t = {t.get("id"): t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)}
+    bc = _dw_core(dow, slate, sizes, per)
+    out, used = [], {}
+    for c, n, wrank in bc["core"]:
+        g, sec, board, side, system = c["group"], c["section"], c["board"], c["side"], c.get("system") or ""
+        tid = _bp_tid(g, sec, board, side, system, n)
+        dec_n = (c.get("wins") or 0) + (c.get("losses") or 0)
+        hist = {"bets": dec_n, "win": round(c["wins"] / dec_n, 3) if dec_n else 0,
+                "roi": round((c.get("roi") or 0) / 100, 3), "wins": c.get("wins"),
+                "losses": c.get("losses"), "wrank": wrank, "roi_rank": c.get("rank")}
+        prev = saved_t.get(tid)
+        if prev and prev.get("legs") and any(_t3_started(l, now_utc) for l in prev["legs"]):
+            t = dict(prev, hist=hist, locked=True, saved=True)
+            t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
+            if n == 1:
+                used.setdefault(_t3_name(t["legs"][0].get("name")), board)
+            out.append(t)
+            continue
+        key, rows = None, []
+        for k in c.get("keys") or []:
+            if tb.get(k):
+                key, rows = k, tb[k]
+                break
+        if key is None:
+            key = (c.get("keys") or [""])[0]
+        top = _t3_top(rows) if rows else []
+        legs, note = [], ""
+        if not top:
+            note = "No plays in this category today."
+        else:
+            priced = [p for p in top if _t3_odds(p.get("odds")) is not None]
+            if len(priced) >= n:
+                legs = priced[:n]
+            elif not priced:
+                note = "No play in this category has a sportsbook price today."
+            else:
+                note = (f"Only {len(priced)} priced play{'s' if len(priced) != 1 else ''} today; "
+                        f"this ticket needs {n}. Skip today.")
+        if not legs and prev and prev.get("legs") and not any((tb or {}).values()):
+            t = dict(prev, hist=hist, locked=False, saved=True)
+            t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
+            if n == 1:
+                used.setdefault(_t3_name(t["legs"][0].get("name")), board)
+            out.append(t)
+            continue
+        dd = 1.0
+        for p in legs:
+            dd *= _t3_dec(_t3_odds(p.get("odds")))
+        legs_out = [_t3_leg_out(p, now_utc) for p in legs]
+        dup = ""
+        if n == 1 and legs_out:
+            nk = _t3_name(legs_out[0].get("name"))
+            if nk in used:
+                dup = used[nk]
+            else:
+                used[nk] = board
+        out.append({"id": tid, "key": key, "group": g, "section": sec, "board": board, "side": side,
+                    "system": system, "legs_n": n, "hist": hist, "legs": legs_out, "note": note,
+                    "dup_of": dup, "locked": False, "saved": False,
+                    "dec": round(dd, 4) if legs else None,
+                    "parlay_odds": _t3_amer(dd) if legs else None})
+    listed = {t["id"] for t in out}
+    for tid, prev in saved_t.items():
+        # A ticket already locked today stays, even if today's list changed.
+        if tid in listed or not prev.get("legs") or not any(_t3_started(l, now_utc) for l in prev["legs"]):
+            continue
+        t = dict(prev, hist={}, locked=True, saved=True,
+                 note="Saved and locked before today's category list changed.")
+        t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
+        if t.get("legs_n") == 1:
+            used.setdefault(_t3_name(t["legs"][0].get("name")), t.get("board"))
+        out.append(t)
+    out.sort(key=lambda t: (t.get("legs_n") or 0, (t.get("hist") or {}).get("wrank") or 9))
+    if capture and saved is not None:
+        keep = []
+        for t in out:
+            if not t.get("legs") or t.get("dup_of"):
+                continue
+            if not t.get("locked") and any(l.get("started") for l in t["legs"]):
+                continue
+            keep.append({k: v for k, v in t.items() if k not in ("hist", "note", "locked", "saved")})
+        old = [t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)]
+        if (keep or (old and any((tb or {}).values()))) and _bp_sig(keep) != _bp_sig(old):
+            ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": cat, "side": "ALL",
+                              "wins": 0, "losses": 0, "locked": False,
+                              "detail": {"sport": _BP_SPORT, "dow": dow, "tickets": keep,
+                                         "updated_at": now_utc.isoformat()}}])
+            print(f"[dow-win-bank] {'saved' if ok else 'FAILED to save'} {len(keep)} {cat} tickets for {today}")
+            if ok:
+                for t in out:
+                    if t.get("legs") and not t.get("dup_of") and any(k["id"] == t["id"] for k in keep):
+                        t["saved"] = True
+        elif keep:
+            for t in out:
+                if any(k["id"] == t["id"] for k in keep):
+                    t["saved"] = True
+    return {"date": today, "sport": _BP_SPORT, "tickets": out, "core_through": bc.get("through") or "",
+            "dow": dow, "today_dow": today_dow, "dow_label": _DW_DAYS[int(dow)],
+            "slate": slate, "slate_label": _roi_slate_label(slate) if slate else "",
+            "slates": _roi_slate_options(), "preview": preview}
+
+
+def _dw_record(cat: str = _DW_SNAP_CAT) -> dict:
+    """Every saved Win % Bank ticket, graded from the same plays' results in
+    their own categories. Pushed legs drop out; pending tickets do not count."""
+    hist = _t3_history()
+    res = hist["results"]
+    snaps = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{cat}",
+                      "side": "eq.ALL", "select": "date,detail", "order": "date.desc"}, page=50)
+    days = []
+    for s in snaps:
+        d = s.get("date")
+        tickets = []
+        for t in ((s.get("detail") or {}).get("tickets") or []):
+            if not isinstance(t, dict) or not t.get("legs"):
+                continue
+            legs, dec, lost, pend = [], 1.0, False, False
+            for l in t["legs"]:
+                got = ((res.get(t.get("key")) or {}).get(d) or {}).get(l.get("gk"))
+                r = got[0] if got else None
+                leg = {k: l.get(k) for k in ("name", "team", "opp", "market", "side", "line", "odds", "book")}
+                leg.update(result=r or "PENDING", actual=got[1] if got else None)
+                legs.append(leg)
+                if r == "LOSS":
+                    lost = True
+                elif r == "WIN":
+                    o = _t3_odds(l.get("odds"))
+                    dec *= _t3_dec(o) if o is not None else 1.0
+                elif r != "PUSH":
+                    pend = True
+            if lost:
+                outc = "LOSS"
+            elif pend:
+                outc = "PENDING"
+            elif dec == 1.0:
+                outc = "PUSH"
+            else:
+                outc = "WIN"
+            tickets.append({"group": t.get("group"), "section": t.get("section"), "board": t.get("board"),
+                            "side": t.get("side"), "system": t.get("system"), "legs_n": t.get("legs_n") or len(legs),
+                            "parlay_odds": t.get("parlay_odds"), "result": outc, "key": t.get("key"),
+                            "dec": round(dec, 4) if outc == "WIN" else None, "legs": legs})
+        if tickets:
+            tickets.sort(key=lambda x: x["legs_n"])
+            days.append({"date": d, "tickets": tickets})
+    counts = hist.get("slate_counts") or {}
+    slate_of = {}
+    for dd in days:
+        slate_of[dd["date"]] = [o[0] for o in _roi_slate_options()
+                                if o[0] and _roi_slate_ok(dd["date"], o[0], counts)]
+    return {"sport": _BP_SPORT, "days": days, "ranked_at": hist["ts"], "slate_of": slate_of,
+            "slates": _roi_slate_options()}
+
+
+_DW_CAP = {"last": 0.0, "running": False}
+_DW_CAP_LOCK = _t3_th.Lock()
+
+
+def _dw_capture_bg():
+    """After a run saves its boards: save tonight's Win % Bank tickets once the
+    saves are quiet and the other bank / report jobs have finished (one heavy
+    saved-record read at a time)."""
+    with _DW_CAP_LOCK:
+        _DW_CAP["last"] = _t3_time.time()
+        if _DW_CAP["running"]:
+            return
+        _DW_CAP["running"] = True
+
+    def _go():
+        try:
+            end = _t3_time.time() + 1800
+            while _t3_time.time() < end and (
+                    _t3_time.time() - _DW_CAP["last"] < 90 or _BP_CAP.get("running")
+                    or _T3_CAPTURE.get("running") or _MPA_RB_LOCK.locked()):
+                _t3_time.sleep(10)
+            with _DW_LOCK:
+                _DW_CACHE.clear()
+            _dw_build(capture=True)
+        except Exception as exc:
+            print(f"[dow-win-bank] capture after run failed: {exc!r}")
+        try:
+            _dws_build(capture=True)
+        except Exception as exc:
+            print(f"[dow-singles-bank] capture after run failed: {exc!r}")
+        finally:
+            _DW_CAP["running"] = False
+    _t3_th.Thread(target=_go, daemon=True).start()
+
+
+_dw_t3_capture_orig = _t3_capture_bg
+
+
+def _t3_capture_bg():
+    _dw_t3_capture_orig()
+    try:
+        _dw_capture_bg()
+    except Exception as exc:
+        print(f"[dow-win-bank] capture not scheduled: {exc}")
+
+
+@app.get("/api/dow-win-bank")
+async def dow_win_bank_today(dow: str = "", slate: str = ""):
+    dow = _roi_require_dow(dow)
+    slate = _roi_require_slate(slate)
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await asyncio.to_thread(_dw_build, True, dow, slate))
+    except Exception as exc:
+        print(f"[dow-win-bank] build failed: {exc!r}")
+        return _JR({"detail": "Day of Week Win % Bank is unavailable right now. Please retry."}, status_code=503)
+
+
+@app.get("/api/dow-win-bank/record")
+async def dow_win_bank_record():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        try:
+            await asyncio.to_thread(_dw_build, True)
+        except Exception as exc:
+            print(f"[dow-win-bank] capture before record failed: {exc!r}")
+        return _JR(await asyncio.to_thread(_dw_record))
+    except Exception as exc:
+        print(f"[dow-win-bank] record failed: {exc!r}")
+        return _JR({"detail": "Win % Bank Record is unavailable right now. Please retry."}, status_code=503)
+
+
+def _dw_ui_from_bp(src: str, pre: str = "dw", api: str = "/api/dow-win-bank",
+                   title: str = "&#128197; Day of Week Win % Bank", rec: str = "Win % Bank",
+                   opener: str = "DowBank", note: str = "", rule: str = "") -> str:
+    """The Win % Bank screen = the Building Bank screen with its own ids,
+    endpoints, saved settings, wording and Top Picks ticket rule."""
+    import re as _dwre
+    reps = [
+        ("openBankProtocol", "open" + opener), ("closeBankProtocol", "close" + opener),
+        ("/api/bank-protocol", api),
+        ("KEY='bp_'+", "KEY='" + pre + "_'+"),
+        ("&#127974; Building Bank Protocol", title),
+        (">Bank Protocol Record</button>", ">" + rec + " Record</button>"),
+        ('<option value="">All Days</option>', '<option value="">Today\'s weekday</option>'),
+        ("method:'bank'", "method:'top'"),
+        ("dow:DOW,slate:SLATE,stake:rstake()", "dow:(DATA&&DATA.dow)||DOW,slate:SLATE,stake:rstake()"),
+        ("'Saved Bank Protocol Record tickets ('", "'Saved " + rec + " Record tickets ('"),
+        ("No saved Bank Protocol tickets for this filter yet.", "No saved " + rec + " tickets for this filter yet."),
+        ("No Bank Protocol tickets saved yet.", "No " + rec + " tickets saved yet."),
+        ("Loading tonight\\'s core plays...", "Loading tonight\\'s Win % plays..."),
+        ("Categories use results through", "Results through"),
+        ("(L===1?'#1 priced play':'#1-#'+L+' together')", "(L===1?'#1 priced play':'first '+L+' priced plays')"),
+        (" core categor'+(rows.length===1?'y':'ies')", " Win % categor'+(rows.length===1?'y':'ies')"),
+        ("'<div class=\"bp-hist\">Record so far: '",
+         "'<div class=\"bp-hist\">'+(hs.wrank?'Win % #'+esc(hs.wrank)+(hs.roi_rank?' (ROI #'+esc(hs.roi_rank)+')':'')+' &middot; ':'')+esc((DATA&&DATA.dow_label)||'')+'s so far: '"),
+        ("if(DATA.dow!=null&&DATA.dow!=='')pv.push(DOWN[Number(DATA.dow)]+'s');",
+         "if(DATA.dow!=null&&DATA.dow!==''&&DATA.dow!==DATA.today_dow)pv.push(DOWN[Number(DATA.dow)]+'s');"),
+    ]
+    out = src
+    for a, b in reps:
+        if a not in out:
+            raise RuntimeError("Win % Bank screen could not be built: " + a[:40])
+        out = out.replace(a, b)
+    out, _pvn = _dwre.subn(r"the core list and Record so far use only saved results from these days\. These tickets are not saved; the official tickets come from All Days and (All [A-Za-z ]+)\.",
+                           lambda m: "the Win % ranking uses only saved results from these days. These tickets are not saved; the official tickets always use today\\'s weekday and " + m.group(1) + ".", out)
+    if _pvn != 1:
+        raise RuntimeError("Win % Bank screen could not be built: preview text")
+    out = _dwre.sub(r"\bbp([A-Z])", pre + r"\1", out)
+    # Own description of which categories are bet.
+    s = out.index('<p class="bp-note">Tonight\'s bets from')
+    e = out.index("</p>", s) + 4
+    out = out[:s] + (note or (
+        '<p class="bp-note">Separate from Building Bank Protocol, so you can see which one does better '
+        'over the season. Every day it uses the Top 30 ROI Categories (Top Picks, All Time) for '
+        '<b>today\'s day of week</b>, sorted by Win % the same way as that view (Win %, then wins, then '
+        'ROI rank), and bets the <b>Top 3 categories for each ticket size</b>: singles, 2, 3, 4 and 5-leg. '
+        'Single = the category\'s first priced play; N-leg = its first N priced plays (Top Picks). '
+        'Dollar amounts come from your bank below, with the same plan rules as Building Bank. Every '
+        'ticket you can bet is saved before its games start (locked once one starts) and graded in the '
+        'Win % Bank Record.</p>')) + out[e:]
+    s = out.index("<li><b>Retire a category</b>")
+    e = out.index("</li>", s) + 5
+    out = out[:s] + (rule or ("<li><b>Categories</b> are re-picked every day: the Top 3 by Win % for each ticket "
+                     "size on today's day of week. Tickets already locked today stay.</li>")) + out[e:]
+    s = out.index('<p class="bp-note">Every saved Bank Protocol ticket')
+    e = out.index("</p>", s) + 4
+    out = out[:s] + (
+        '<p class="bp-note">Every saved ' + rec + ' ticket, graded from the same plays\' results in '
+        'their own categories. A ticket wins only if every leg wins; a pushed or void leg drops out; '
+        'pending tickets do not count. Tracks from the first run after this update; the bank cap and '
+        'your own stakes are not applied here. Your running bank total is on Tonight\'s Bets.</p>') + out[e:]
+    return out
+
+
+# ─── Day of Week Singles Bank (own record) ───────────────────────────────────
+# Same weekday Win % ranking as the Win % Bank, singles only: the Top 5 single
+# categories by Win % on today's day of week, each betting its first priced
+# play. Own saved tickets and record; separate from every other bank/record.
+_DWS_SNAP_CAT = "__dow_singles_bank__"
+_DWS_PER = 5
+
+
+def _dws_build(capture: bool = True, dow: str = "", slate: str = "") -> dict:
+    return _dw_build(capture, dow, slate, _DWS_SNAP_CAT, (1,), _DWS_PER)
+
+
+@app.get("/api/dow-singles-bank")
+async def dow_singles_bank_today(dow: str = "", slate: str = ""):
+    dow = _roi_require_dow(dow)
+    slate = _roi_require_slate(slate)
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await asyncio.to_thread(_dws_build, True, dow, slate))
+    except Exception as exc:
+        print(f"[dow-singles-bank] build failed: {exc!r}")
+        return _JR({"detail": "Day of Week Singles Bank is unavailable right now. Please retry."}, status_code=503)
+
+
+@app.get("/api/dow-singles-bank/record")
+async def dow_singles_bank_record():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        try:
+            await asyncio.to_thread(_dws_build, True)
+        except Exception as exc:
+            print(f"[dow-singles-bank] capture before record failed: {exc!r}")
+        return _JR(await asyncio.to_thread(_dw_record, _DWS_SNAP_CAT))
+    except Exception as exc:
+        print(f"[dow-singles-bank] record failed: {exc!r}")
+        return _JR({"detail": "Singles Bank Record is unavailable right now. Please retry."}, status_code=503)
+
+
+_DW_UI = _dw_ui_from_bp(_BP_UI)
+HTML = HTML.replace('onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 'onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openDowBank)">&#128197; Day of Week Win % Bank</button>', 1)
+HTML = HTML.replace("</body>", _DW_UI + "</body>", 1)
+_DWS_UI = _dw_ui_from_bp(
+    _BP_UI, pre="ds", api="/api/dow-singles-bank", title="&#127919; Day of Week Singles Bank",
+    rec="Singles Bank", opener="DowSingles",
+    note=('<p class="bp-note">Single bets only, separate from Building Bank Protocol and the Win % Bank, '
+          'with its own record. Every day it uses the Top 30 ROI Categories (Singles, Top Picks, All Time) '
+          'for <b>today\'s day of week</b>, sorted by Win % the same way as that view (Win %, then wins, '
+          'then ROI rank), and bets the <b>Top 5 categories</b>: one single each, the category\'s first '
+          'priced play. Stakes are 1% of Monday\'s bank from your bank below (same plan rules as Building '
+          'Bank). A player is bet only once per night. Every single you can bet is saved before its game '
+          'starts (locked once it starts) and graded in the Singles Bank Record.</p>'),
+    rule=("<li><b>Categories</b> are re-picked every day: the Top 5 single categories by Win % on "
+          "today's day of week. Singles already locked today stay.</li>"))
+HTML = HTML.replace('onclick="_nhlNavGo(openDowBank)">&#128197; Day of Week Win % Bank</button>', 'onclick="_nhlNavGo(openDowBank)">&#128197; Day of Week Win % Bank</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f472b6" onclick="_nhlNavGo(openDowSingles)">&#127919; Day of Week Singles Bank</button>', 1)
+HTML = HTML.replace("</body>", _DWS_UI + "</body>", 1)
