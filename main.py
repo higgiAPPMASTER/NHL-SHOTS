@@ -24104,14 +24104,23 @@ def _t3_rank(boards: dict, n: int, full: bool = False, win: bool = False,
                                 sum(p["result"] == "WIN" for p in live), len(live), s))
         if tickets:
             found.append((k, tuple(tickets)))
-    # Systems / boards with identical parlays are one category (e.g. "System A/B").
+    # Systems / boards with identical parlays are one category (prefer regular boards over Edge Coach).
     merged = {}
     for k, tickets in found:
         kp = _t3_key_parts(k)
-        sig = (kp["group"], kp["section"], kp["board"], kp["side"], tickets)
-        merged.setdefault(sig, []).append(k)
+        sig = (kp["group"], tickets)
+        prev = merged.get(sig)
+        if prev is None:
+            merged[sig] = [kp, [k]]
+        else:
+            if _r30_sec_prio(kp["section"], kp["board"]) < _r30_sec_prio(prev[0]["section"], prev[0]["board"]):
+                prev[0] = kp
+                prev[1].insert(0, k)
+            else:
+                prev[1].append(k)
     out = {}
-    for (g, sec, board, side, tickets), keys in merged.items():
+    for (g, tickets), (kp, keys) in merged.items():
+        sec, board, side = kp["section"], kp["board"], kp["side"]
         n_p = len(tickets)
         if n_p < (_T3_MIN_PARLAYS if min_n is None else min_n):
             continue
@@ -24121,7 +24130,9 @@ def _t3_rank(boards: dict, n: int, full: bool = False, win: bool = False,
             continue  # Win % sections: positive ROI only.
         lw = sum(t[4] for t in tickets)
         lt = sum(t[5] for t in tickets)
-        systems = sorted({_t3_key_parts(x)["system"] for x in keys})
+        systems = sorted({
+            _t3_key_parts(x)["system"] for x in keys
+            if _t3_key_parts(x)["section"] == sec and _t3_key_parts(x)["board"] == board})
         out.setdefault(g, []).append({
             "keys": sorted(keys), "group": g, "section": sec, "board": board, "side": side,
             "system": "/".join(s for s in systems if s),
@@ -24131,10 +24142,30 @@ def _t3_rank(boards: dict, n: int, full: bool = False, win: bool = False,
             "first": tickets[0][0], "last": tickets[-1][0],
             "win_pct": round(w / n_p * 100, 1)})
     for g in out:
+        # Also remove same-numbers duplicates (prefer regular boards over Edge Coach).
+        by_num, deduped = {}, []
+        for c in out[g]:
+            if c["parlays"] < 2:
+                deduped.append(c)
+                continue
+            nsig = (c["parlays"], c["wins"], c["losses"], c["net"], c["roi"], c["first"], c["last"])
+            prev = by_num.get(nsig)
+            if prev is None:
+                by_num[nsig] = c
+                deduped.append(c)
+            elif _r30_sec_prio(c["section"], c["board"]) < _r30_sec_prio(prev["section"], prev["board"]):
+                c["keys"] = sorted(set(c["keys"]) | set(prev["keys"]))
+                deduped[deduped.index(prev)] = c
+                by_num[nsig] = c
+            else:
+                prev["keys"] = sorted(set(prev["keys"]) | set(c["keys"]))
+        out[g] = deduped
         if win:
-            out[g].sort(key=lambda c: (-c["win_pct"], -c["roi"], -c["parlays"]))
+            out[g].sort(key=lambda c: (-c["win_pct"], -c["roi"], -c["parlays"],
+                                       _r30_sec_prio(c["section"], c["board"])))
         else:
-            out[g].sort(key=lambda c: (-c["roi"], -c["net"]))
+            out[g].sort(key=lambda c: (-c["roi"], -c["net"],
+                                       _r30_sec_prio(c["section"], c["board"])))
     return out
 
 
@@ -25354,9 +25385,18 @@ def _bp_core_from(boards: dict) -> dict:
     merged = {}
     for k, n, tk in found:
         kp = _t3_key_parts(k)
-        merged.setdefault((kp["group"], kp["section"], kp["board"], kp["side"], n, tk), []).append(k)
+        sig = (kp["group"], n, tk)
+        prev = merged.get(sig)
+        if prev is None:
+            merged[sig] = [kp, [k]]
+        elif _r30_sec_prio(kp["section"], kp["board"]) < _r30_sec_prio(prev[0]["section"], prev[0]["board"]):
+            prev[0] = kp
+            prev[1].insert(0, k)
+        else:
+            prev[1].append(k)
     rows = []
-    for (g, sec, board, side, n, tk), keys in merged.items():
+    for (g, n, tk), (kp, keys) in merged.items():
+        sec, board, side = kp["section"], kp["board"], kp["side"]
         if _BP_ONLY_GROUP and g != _BP_ONLY_GROUP:
             continue
         if _t3_re.search(r"TD Scor|Anytime TD", board):
@@ -25383,7 +25423,7 @@ def _bp_core_from(boards: dict) -> dict:
     for L in range(1, 6):
         rr = [r for r in rows if r["legs"] == L and r["roi"] >= _BP_MINROI[L]
               and r["n"] >= _BP_MIN[L] and r["h1"] > 0 and r["h2"] > 0]
-        rr.sort(key=lambda r: (-r["wk_pos"] / r["weeks"], -r["roi"], r["system"] != "A"))
+        rr.sort(key=lambda r: (-r["wk_pos"] / r["weeks"], -r["roi"], _r30_sec_prio(r["sec"], r["board"]), r["system"] != "A"))
         seen, picked, k = set(), [], 0
         for r in rr:
             ks = [("s", tuple(r["nets"])), ("b", r["g"], r["sec"], r["board"], r["side"])]
@@ -26141,6 +26181,53 @@ def _r30_summary(tickets):
             "last": max((t["date"] for t in tickets), default=None)}
 
 
+def _r30_sec_prio(section, board=""):
+    s = str(section or "").lower()
+    if "coach" not in s:
+        return (0, s, str(board or "").lower())
+    if "sub-categor" in s:
+        return (3, s, str(board or "").lower())
+    if "market" in s:
+        return (2, s, str(board or "").lower())
+    return (1, s, str(board or "").lower())
+
+
+def _r30_num_sig(c):
+    return (c.get("wins"), c.get("losses"), c.get("pushes"), c.get("pending"),
+            c.get("decided"), c.get("returned"), c.get("net"), c.get("roi"),
+            c.get("first"), c.get("last"))
+
+
+def _r30_dedup_entries(entries):
+    by_sig = {}
+    out = []
+    for c in entries:
+        if (c.get("decided") or 0) < 2:
+            out.append(c)
+            continue
+        sig = _r30_num_sig(c)
+        prev = by_sig.get(sig)
+        if prev is None:
+            by_sig[sig] = c
+            out.append(c)
+            continue
+        if _r30_sec_prio(c.get("section"), c.get("board")) < _r30_sec_prio(prev.get("section"), prev.get("board")):
+            c_keys = list(c.get("keys") or [])
+            for k in (prev.get("keys") or []):
+                if k not in c_keys:
+                    c_keys.append(k)
+            c = dict(c, keys=c_keys)
+            out[out.index(prev)] = c
+            by_sig[sig] = c
+        else:
+            prev_keys = list(prev.get("keys") or [])
+            for k in (c.get("keys") or []):
+                if k not in prev_keys:
+                    prev_keys.append(k)
+            prev["keys"] = prev_keys
+    return out
+
+
 def _r30_report(boards, n, full, min_n=None):
     min_n = _T3_MIN_PARLAYS if min_n is None else min_n
     merged = {}
@@ -26157,11 +26244,17 @@ def _r30_report(boards, n, full, min_n=None):
         if not tickets:
             continue
         parts = _t3_key_parts(key)
-        signature = (parts["group"], parts["section"], parts["board"], parts["side"],
+        signature = (parts["group"],
                      tuple((t["date"], t["position"], t["_signature"]) for t in tickets))
         entry = merged.get(signature)
         if entry is not None:
-            entry["keys"].append(key)
+            if _r30_sec_prio(parts["section"], parts["board"]) < _r30_sec_prio(entry["section"], entry["board"]):
+                entry["section"] = parts["section"]
+                entry["board"] = parts["board"]
+                entry["side"] = parts["side"]
+                entry["keys"].insert(0, key)
+            else:
+                entry["keys"].append(key)
             continue
         merged[signature] = dict(parts, keys=[key], tickets_detail=tickets,
                                  skipped=skipped, **_r30_summary(tickets))
@@ -26169,10 +26262,13 @@ def _r30_report(boards, n, full, min_n=None):
     for entry in merged.values():
         entry["system"] = "/".join(sorted({
             _t3_key_parts(k)["system"] for k in entry["keys"]
-            if _t3_key_parts(k)["system"]}))
+            if _t3_key_parts(k)["system"]
+            and _t3_key_parts(k)["section"] == entry["section"]
+            and _t3_key_parts(k)["board"] == entry["board"]}))
         groups.setdefault(entry["group"], []).append(entry)
     out = []
     for group, entries in groups.items():
+        entries = _r30_dedup_entries(entries)
         qualified = [c for c in entries if c["decided"] >= min_n]
         qualified.sort(key=lambda c: (-c["roi"], -c["net"], -c["decided"],
                                       c["section"], c["board"], c["system"]))
@@ -26306,7 +26402,7 @@ def _r30_build(force=False, month="", dow="", slate=""):
                           for n in _R30_SIZES} for mode in ("top", "full")}
         payload = {"ts": now, "as_of": date_str, "stake": _T3_STAKE,
                    "min_tickets": _roi_min_tickets(month, dow), "reports": reports,
-                   "month": month, "dow": dow, "slate": slate, "months": months}
+                   "month": month, "dow": dow, "slate": slate, "months": months, "dedup_v": 2}
         if len(_R30_CACHE) >= 5 and key not in _R30_CACHE:
             oldest = min(_R30_CACHE, key=lambda k: _R30_CACHE[k]["ts"])
             _R30_CACHE.pop(oldest, None)
@@ -26319,6 +26415,14 @@ def _r30_build(force=False, month="", dow="", slate=""):
 
 def _r30_public(payload, mode, size, category=None):
     groups = payload["reports"][mode][str(size)]
+    if not payload.get("dedup_v"):
+        cleaned = []
+        for g in groups:
+            cats = _r30_dedup_entries([dict(c) for c in g["categories"]])
+            for i, c in enumerate(cats, 1):
+                c["rank"] = i
+            cleaned.append(dict(g, categories=cats))
+        groups = cleaned
     if category:
         for group in groups:
             for entry in group["categories"]:
@@ -26410,10 +26514,17 @@ def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False, fresh=F
             if not tickets:
                 continue
             parts = _t3_key_parts(bkey)
-            sig = (parts["group"], parts["section"], parts["board"], parts["side"],
+            sig = (parts["group"],
                    tuple((t["date"], t["position"], t["_signature"]) for t in tickets))
             if sig in merged:
-                merged[sig]["keys"].append(bkey)
+                prev = merged[sig]
+                if _r30_sec_prio(parts["section"], parts["board"]) < _r30_sec_prio(prev["section"], prev["board"]):
+                    prev["section"] = parts["section"]
+                    prev["board"] = parts["board"]
+                    prev["side"] = parts["side"]
+                    prev["keys"].insert(0, bkey)
+                else:
+                    prev["keys"].append(bkey)
                 continue
             merged[sig] = dict(parts, keys=[bkey], _t=tickets)
         groups = {}
@@ -26421,8 +26532,11 @@ def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False, fresh=F
             groups[g] = {"label": g, "categories": [], "_all": {o[0]: [] for o in opts}}
         for entry in merged.values():
             tickets = entry.pop("_t")
-            entry["system"] = "/".join(sorted({_t3_key_parts(k)["system"] for k in entry["keys"]
-                                               if _t3_key_parts(k)["system"]}))
+            entry["system"] = "/".join(sorted({
+                _t3_key_parts(k)["system"] for k in entry["keys"]
+                if _t3_key_parts(k)["system"]
+                and _t3_key_parts(k)["section"] == entry["section"]
+                and _t3_key_parts(k)["board"] == entry["board"]}))
             entry["first"], entry["last"] = tickets[0]["date"], tickets[-1]["date"]
             g = groups.setdefault(entry["group"], {"label": entry["group"], "categories": [],
                                                    "_all": {o[0]: [] for o in opts}})
@@ -28207,6 +28321,8 @@ def _dw_core(dow: str, slate: str = "", sizes=None, per: int = _DW_PER_SIZE) -> 
         for grp in rep["reports"]["top"][str(n)]:
             cats = [c for c in (grp.get("categories") or [])
                     if not _BP_ONLY_GROUP or c.get("group") == _BP_ONLY_GROUP]
+            if not rep.get("dedup_v"):
+                cats = _r30_dedup_entries([dict(c) for c in cats])
             for c in cats:
                 if (c.get("last") or "") > through:
                     through = c.get("last") or ""
