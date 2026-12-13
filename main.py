@@ -16544,13 +16544,24 @@ def _nhl_coach_storage_rows(category: str, date_str: str = "",
         params["and"] = f"(date.gte.{start},date.lte.{end})"
     rows, offset = [], 0
     while True:
-        r = httpx.get(f"{_NHL_SB_URL}/rest/v1/mpa_track_ledger",
-                      headers={"apikey": _NHL_SB_KEY,
-                               "Authorization": f"Bearer {_NHL_SB_KEY}"},
-                      params={**params, "limit": "50", "offset": str(offset)},
-                      timeout=20)
-        r.raise_for_status()
-        page = r.json()
+        last_exc = None
+        page = None
+        for attempt in range(3):
+            try:
+                r = httpx.get(f"{_NHL_SB_URL}/rest/v1/mpa_track_ledger",
+                              headers={"apikey": _NHL_SB_KEY,
+                                       "Authorization": f"Bearer {_NHL_SB_KEY}"},
+                              params={**params, "limit": "50", "offset": str(offset)},
+                              timeout=40)
+                r.raise_for_status()
+                page = r.json()
+                break
+            except Exception as exc:
+                last_exc = exc
+                if attempt < 2:
+                    time.sleep(0.8 * (attempt + 1))
+        if page is None:
+            raise last_exc
         if not isinstance(page, list):
             raise RuntimeError("Coach record storage returned an invalid response")
         rows.extend(page)
@@ -23912,13 +23923,14 @@ def _t3_iter(params: dict, page: int = 25):
     A failed read raises; it is never treated as 'no history'."""
     url, h = _t3_sb()
     offset = 0
-    with httpx.Client(timeout=40) as client:
+    with httpx.Client(timeout=45) as client:
         while True:
             q = dict(params)
             q.update(limit=str(page), offset=str(offset))
             q.setdefault("order", "date.asc")
             last = None
-            for attempt in range(3):
+            last_err = None
+            for attempt in range(4):
                 try:
                     r = client.get(f"{url}/rest/v1/mpa_track_ledger", params=q, headers=h)
                     if r.status_code == 200:
@@ -23926,10 +23938,12 @@ def _t3_iter(params: dict, page: int = 25):
                         if isinstance(body, list):
                             last = body
                             break
-                except Exception:
-                    pass
+                    last_err = f"HTTP {r.status_code}"
+                except Exception as exc:
+                    last_err = repr(exc)
                 _t3_time.sleep(0.8 * (attempt + 1))
             if last is None:
+                print(f"[t3] ledger read failed ({params.get('category')} offset={offset}): {last_err}")
                 raise RuntimeError("Saved records could not be read. Please retry.")
             for row in last:
                 yield row
@@ -24617,7 +24631,9 @@ def _t3_capture_bg():
 
     def _go():
         try:
-            while _t3_time.time() - _T3_CAPTURE["last"] < 60:
+            end = _t3_time.time() + 1800
+            while _t3_time.time() < end and (
+                    globals().get("_CRON_BUSY_NHL") or _t3_time.time() - _T3_CAPTURE["last"] < 60):
                 _t3_time.sleep(10)
             _t3_build(capture=True)
         except Exception as exc:
@@ -25007,15 +25023,15 @@ def _t3_history_boards() -> dict:
     boards: dict = {}
     for system, det_cat, _ in _T3_NHL_SYSTEMS:
         for r in _t3_iter({"app": "eq.nhl", "category": f"eq.{det_cat}",
-                           "date": f"gte.{_T3_NHL_START}", "select": "date,detail"}):
+                           "date": f"gte.{_T3_NHL_START}", "select": "date,detail"}, page=10):
             det = r.get("detail")
             _t3_nhl_rows(boards, "system", system, r.get("date"), det if isinstance(det, list) else [])
     for cat, label in _T3_NHL_TOP30:
-        for r in _t3_iter({"app": "eq.nhl", "category": f"eq.{cat}", "select": "date,detail"}):
+        for r in _t3_iter({"app": "eq.nhl", "category": f"eq.{cat}", "select": "date,detail"}, page=15):
             det = r.get("detail")
             _t3_nhl_rows(boards, "top30", "", r.get("date"), det if isinstance(det, list) else [], label)
     for r in _t3_iter({"app": "eq.nhl", "category": "eq.__coach_presets_detail_A__",
-                       "select": "date,detail"}):
+                       "select": "date,detail"}, page=10):
         det = r.get("detail")
         rows = det.get("rows") if isinstance(det, dict) else det
         _t3_nhl_rows(boards, "coach", "A", r.get("date"), rows if isinstance(rows, list) else [])
@@ -25766,7 +25782,10 @@ def _bp_capture_bg():
 
     def _go():
         try:
-            while _t3_time.time() - _BP_CAP["last"] < 60:
+            end = _t3_time.time() + 1800
+            while _t3_time.time() < end and (
+                    globals().get("_CRON_BUSY_NHL") or _T3_CAPTURE.get("running")
+                    or _t3_time.time() - _BP_CAP["last"] < 75):
                 _t3_time.sleep(10)
             with _BP_LOCK:
                 _BP_CACHE.clear()
@@ -26740,6 +26759,8 @@ _MPA_RB_MARK = "auto_rebuild"
 
 def _mpa_busy() -> bool:
     """Another saved-record job is running (captures or a run still saving)."""
+    if globals().get("_CRON_BUSY_NHL"):
+        return True
     if any((globals().get(n) or {}).get("running") for n in ("_T3_CAPTURE", "_BP_CAP", "_CP_CAP_STATE", "_DW_CAP")):
         return True
     return _t3_time.time() - (globals().get("_T3_CAPTURE") or {}).get("last", 0) < 120
@@ -28084,7 +28105,10 @@ def _cp_capture_bg():
 
     def _go():
         try:
-            while _t3_time.time() - _CP_CAP_STATE["last"] < 60:
+            end = _t3_time.time() + 1800
+            while _t3_time.time() < end and (
+                    globals().get("_CRON_BUSY_NHL") or _T3_CAPTURE.get("running")
+                    or _BP_CAP.get("running") or _t3_time.time() - _CP_CAP_STATE["last"] < 80):
                 _t3_time.sleep(10)
             _cp_today(capture=True)
         except Exception as exc:
@@ -28699,7 +28723,8 @@ def _dw_capture_bg():
         try:
             end = _t3_time.time() + 1800
             while _t3_time.time() < end and (
-                    _t3_time.time() - _DW_CAP["last"] < 90 or _BP_CAP.get("running")
+                    globals().get("_CRON_BUSY_NHL") or _t3_time.time() - _DW_CAP["last"] < 90
+                    or _BP_CAP.get("running") or _CP_CAP_STATE.get("running")
                     or _T3_CAPTURE.get("running") or _MPA_RB_LOCK.locked()):
                 _t3_time.sleep(10)
             with _DW_LOCK:
