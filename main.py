@@ -6012,8 +6012,6 @@ async def get_pts_picks(
             score = c2["overScore"] if c2 else raw_score
             if c2:
                 over_ok = bool(c2["curGames"] >= C_MIN_SAMPLE and c2["overScore"] >= effective_thresh)
-                if stat_key == "powerPlayPoints" and over_ok:
-                    over_ok = bool(c2["l5PpToiSec"] >= 90 or pp_toi_avg_sec >= C_PP_MIN_AVG_TOI_SEC)
             vsl_hits, vsl_total, vsl_rate = h3, len(r_logs), r3
             gap = round(avg3 - line, 2)
             tag = _book_tag(line, avg3, vsl_rate)
@@ -6027,6 +6025,8 @@ async def get_pts_picks(
                 sum(float(g.get("shots", 0) or 0) for g in r_logs)
                 / len(r_logs), 2
             ) if r_logs else 0.0
+            if c2 and over_ok and stat_key == "powerPlayPoints":
+                over_ok = bool(c2["l5PpToiSec"] >= 90 or pp_toi_avg_sec >= C_PP_MIN_AVG_TOI_SEC)
             if c_mode and over_ok and stat_key == "assists":
                 over_ok = bool(
                     toi_avg_sec >= C_ASSISTS_MIN_TOI_SEC
