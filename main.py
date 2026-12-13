@@ -15103,7 +15103,7 @@ function renderNhlOverflowDay(){
          +(showRank?'<td style="color:#fbbf24;font-family:monospace;font-weight:900">#'+(r.rank!=null?r.rank:'—')+'</td>':'')
           +'<td style="color:#f8fafc;font-weight:850;font-size:.82rem">'+r.name+(r.date?'<div style="color:#94a3b8;font-size:.68rem">'+r.date+'</div>':'')+'</td>'
          +'<td style="color:#94a3b8;font-weight:800">'+r.team+'</td>'
-          +'<td style="color:#e2e8f0;font-weight:800">'+(r.side||'')+(r.line!=null?' '+r.line:(r.model_line!=null?' model '+r.model_line:' —'))+'</td>'
+          +'<td style="color:#e2e8f0;font-weight:800">'+((cat==='80-100% Locks'||cat==='NHL Overflow')&&r.stat_key?('<span style="color:#fbbf24">'+({shots:'Shots on Goal',points:'Points (1+)',goals:'Goals (1+)',assists:'Assists (1+)',pp_points:'Power Play Points (1+)',plus_minus:'Plus/Minus',saves:'Goalie Saves'}[String(r.stat_key).toLowerCase()]||r.stat_key)+'</span> '):'')+(r.side||'')+(r.line!=null?' '+r.line:(r.model_line!=null?' model '+r.model_line:' —'))+'</td>'
          +'<td style="font-family:monospace;color:#cbd5e1;font-weight:700">'+odds+_nhlBookBadge(r,side)+'</td>'
          +'<td style="color:#cbd5e1;font-weight:700">'+((r.actual!=null)?r.actual:'—')+'</td>'
          +'<td><span class="nhl-trk-result '+resultClass+'">'+result+'</span></td>'
@@ -24939,6 +24939,22 @@ _T3_NHL_TOP30 = (("__top30_ppg__", "Top 30 PPG vs Team"),
                  ("__top30_outside_ppg__", "Outside Top 30 PPG vs Team"))
 _T3_NHL_SPECIAL = {"80-100% Locks", "Shots Funnel", "Saves Funnel",
                     "Goals Funnel", "Assists Funnel", "Points Funnel", "Goalie 2.0"}
+_T3_NHL_STAT_LABELS = {
+    "shots": "Shots on Goal",
+    "points": "Points (1+)",
+    "goals": "Goals (1+)",
+    "assists": "Assists (1+)",
+    "pp_points": "Power Play Points (1+)",
+    "plus_minus": "Plus/Minus",
+    "saves": "Goalie Saves",
+}
+
+
+def _t3_nhl_stat_label(p: dict, fallback: str = "") -> str:
+    sk = str(p.get("stat_key") or "").strip().lower()
+    if sk in _T3_NHL_STAT_LABELS:
+        return _T3_NHL_STAT_LABELS[sk]
+    return p.get("market_label") or p.get("market") or fallback
 # "Plus/Minus · Model-only" presets are exact copies of the Plus/Minus Top 10 presets.
 _T3_NHL_SKIP_COACH = {"Plus/Minus OVER · Model-only", "Plus/Minus UNDER · Model-only"}
 
@@ -24959,7 +24975,9 @@ def _t3_nhl_rows(boards, kind, system, date_str, rows, label=""):
             sec = ("Special boards" if cat in _T3_NHL_SPECIAL
                    else "Hot / Cold" if _t3_nhl_is_hc(cat) else "Main Top 10")
             board = cat if _t3_nhl_is_hc(cat) else f"{cat} {side.title()}"
-            _t3_add(boards, (_t3_nhl_grp(system), sec, board, system), date_str, p, p.get("rank"), i, side)
+            ml = _t3_nhl_stat_label(p, "" if cat == "80-100% Locks" else cat)
+            row_in = dict(p, market_label=ml) if ml else p
+            _t3_add(boards, (_t3_nhl_grp(system), sec, board, system), date_str, row_in, p.get("rank"), i, side)
         elif kind == "top30":
             mk = p.get("market") or "Points (1+)"
             rank = p.get("rank") if isinstance(p.get("rank"), int) else None
@@ -24997,7 +25015,9 @@ def _t3_nhl_today_locks(rows):
                 if key in seen:
                     continue
                 seen.add(key)
-                out.append(dict(p, category="80-100% Locks", is_overflow=False, rank=count + 1))
+                out.append(dict(p, category="80-100% Locks",
+                                market_label=_t3_nhl_stat_label(p, cat),
+                                is_overflow=False, rank=count + 1))
                 count += 1
                 if count >= 10:
                     break
@@ -25015,7 +25035,8 @@ def _t3_nhl_today_locks(rows):
         key = (_t3_name(p.get("name")), p.get("stat_key"), str(p.get("side")).upper(), str(p.get("line")))
         if score >= 80 and key not in seen:
             seen.add(key)
-            out.append(dict(p, category="80-100% Locks"))
+            out.append(dict(p, category="80-100% Locks",
+                            market_label=_t3_nhl_stat_label(p, cat)))
     return out
 
 
@@ -27505,8 +27526,8 @@ document.addEventListener('click',function(ev){
 <script>
 function mpaPlNhlLabel(s){
   s=String(s||'').toLowerCase();
-  if(/power ?play|\bppp?\b|pp points/.test(s))return 'Power Play Points (1+)';
-  if(/save/.test(s))return 'Goalie Saves';
+  if(/power ?play|\bppp?\b|pp[_ ]points/.test(s))return 'Power Play Points (1+)';
+  if(/save|goalie/.test(s))return 'Goalie Saves';
   if(/shot|\bsog\b/.test(s))return 'Shots on Goal';
   if(/plus|\+\/-|minus/.test(s))return 'Plus/Minus';
   if(/assist/.test(s))return 'Assists (1+)';
@@ -27514,28 +27535,54 @@ function mpaPlNhlLabel(s){
   if(/point/.test(s))return 'Points (1+)';
   return '';
 }
+function mpaPlNhlOdds(p,side){
+  if(!p)return null;
+  var v=side==='UNDER'
+    ?(p.underOdds!=null?p.underOdds:(p.under_odds!=null?p.under_odds:p.odds))
+    :(p.overOdds!=null?p.overOdds:(p.over_odds!=null?p.over_odds:p.odds));
+  var n=Number(String(v==null?'':v).replace('+',''));
+  return isFinite(n)&&n!==0?n:null;
+}
 window.mpaPlOpen=function(i){
   var raw=window.__NHL_RAW__||{},want=mpaPlNorm(i.n),team=String(i.t||'').toUpperCase();
-  var label=mpaPlNhlLabel(i.m),side=String(i.s||'').toUpperCase(),exact=null,mkt=null,any=null;
+  var label=mpaPlNhlLabel(i.m)||mpaPlNhlLabel(i.head),side=String(i.s||'').toUpperCase();
+  var wantLine=(i.l!=null&&i.l!==''&&isFinite(Number(i.l)))?Number(i.l):null;
+  var wantOdds=(i.od!=null&&String(i.od).trim()!==''&&isFinite(Number(String(i.od).replace('+',''))))?Number(String(i.od).replace('+','')):null;
+  var wantBook=String(i.b||'').trim().toLowerCase();
+  var best=null,bestScore=-1;
   Object.keys(raw).forEach(function(k){
     var arr=raw[k];if(!Array.isArray(arr))return;
     var under=/under/i.test(k);
     arr.forEach(function(p){
       if(!p||typeof p!=='object'||!p.name||mpaPlNorm(p.name)!==want)return;
       if(team&&p.team&&String(p.team).toUpperCase()!==team)return;
-      if(!any)any=p;
-      if(label&&p.mkt===label){
-        if(!mkt)mkt=p;
-        if(!exact&&side&&(side==='UNDER')===under)exact=p;
-        if(!exact&&!side)exact=p;
+      var sc=1;
+      var pm=p.mkt||mpaPlNhlLabel(p.stat_key||p.category||k);
+      if(label){
+        if(pm===label)sc+=1000;
+        else return;
       }
+      var pUnder=under||String(p.side||p.pick||'').toUpperCase()==='UNDER';
+      if(side){
+        if((side==='UNDER')===pUnder)sc+=200;
+        else if(!label)sc-=50;
+      }
+      var pl=p.realLine!=null?p.realLine:(p.dispLine!=null?p.dispLine:p.line);
+      if(wantLine!=null&&pl!=null&&Number(pl)===wantLine)sc+=120;
+      var po=mpaPlNhlOdds(p,side||(pUnder?'UNDER':'OVER'));
+      if(wantOdds!=null&&po!=null&&po===wantOdds)sc+=300;
+      var pb=String((side==='UNDER'?(p.under_book||p.book):(p.over_book||p.book))||'').trim().toLowerCase();
+      if(wantBook&&pb&&pb.indexOf(wantBook)>=0)sc+=40;
+      if(sc>bestScore){bestScore=sc;best=p;}
     });
   });
-  var p=exact||mkt||any;if(!p||typeof openNhlPlayerSummary!=='function')return false;
+  var p=best;if(!p||typeof openNhlPlayerSummary!=='function')return false;
   window.__mpaPlLastMatch=p;
+  var resolved=label||p.mkt||mpaPlNhlLabel(p.stat_key||p.category)||'';
+  if(resolved)i._resolvedMkt=resolved;
   var line=(i.l!=null&&i.l!=='')?i.l:(p.realLine!=null?p.realLine:p.dispLine);
-  var extra={_coachFocus:{label:label||p.mkt||'',market:i.m||'',side:side,line:line,odds:i.od,book:i.b,fromClick:1}};
-  if(label)extra.mkt=label;
+  var extra={_coachFocus:{label:resolved,market:resolved||i.m||'',side:side,line:line,odds:i.od,book:i.b,fromClick:1}};
+  if(resolved)extra.mkt=resolved;
   openNhlPlayerSummary(Object.assign({},p,extra));return true;
 };
 </script>
@@ -27697,8 +27744,12 @@ window.mpaPlFocus=function(i,ok,b){
   var od=i.od!=null&&String(i.od).trim()!==''?String(i.od):'',bk=i.b||'';
   if(od&&Number(od)>0&&od.charAt(0)!=='+')od='+'+od;
   if(!od){var pr=priceOf(window.__mpaPlLastMatch,side);od=pr.odds;bk=bk||pr.book;}
-  var title=cat||head||'This play';
-  var sub=(head&&cat&&cat.toLowerCase().indexOf(head.toLowerCase())<0&&head.toLowerCase().indexOf(cat.toLowerCase())<0)?head:'';
+  var rm=String(i._resolvedMkt||'').trim();
+  var title=cat||rm||head||'This play';
+  if(rm&&title.toLowerCase().indexOf(rm.toLowerCase())<0&&rm.toLowerCase().indexOf(title.toLowerCase())<0){
+    title=title+' · '+rm;
+  }
+  var sub=(head&&title.toLowerCase().indexOf(head.toLowerCase())<0&&head.toLowerCase().indexOf(title.toLowerCase())<0)?head:'';
   var play=(side?side.charAt(0)+side.slice(1).toLowerCase():'')+(i.l!=null&&i.l!==''?' '+i.l:'');
   var html='<div style="margin:0 0 10px;padding:10px 12px;border:1px solid #f59e0b;border-radius:10px;background:rgba(245,158,11,.10)">'
     +'<div style="font-size:.62rem;letter-spacing:.08em;font-weight:800;color:#fbbf24;text-transform:uppercase">Category you opened</div>'
