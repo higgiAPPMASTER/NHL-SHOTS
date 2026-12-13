@@ -28547,6 +28547,10 @@ def _dw_capture_bg():
             _dws_build(capture=True)
         except Exception as exc:
             print(f"[dow-singles-bank] capture after run failed: {exc!r}")
+        try:
+            _tpp_build(capture=True)
+        except Exception as exc:
+            print(f"[top-picks-parlays] capture after run failed: {exc!r}")
         finally:
             _DW_CAP["running"] = False
     _t3_th.Thread(target=_go, daemon=True).start()
@@ -28707,3 +28711,340 @@ _DWS_UI = _dw_ui_from_bp(
           "today's day of week. Singles already locked today stay.</li>"))
 HTML = HTML.replace('onclick="_nhlNavGo(openDowBank)">&#128197; Day of Week Win % Bank</button>', 'onclick="_nhlNavGo(openDowBank)">&#128197; Day of Week Win % Bank</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f472b6" onclick="_nhlNavGo(openDowSingles)">&#127919; Day of Week Singles Bank</button>', 1)
 HTML = HTML.replace("</body>", _DWS_UI + "</body>", 1)
+
+
+# ─── Top Picks Parlays (own record) ─────────────────────────────────────────
+# Each day: Top 30 ROI Categories (Top Picks, All Time) for TODAY'S DAY OF
+# WEEK, sorted by Win % (Win %, then wins, then ROI rank). Bets 5 singles,
+# 2 two-leg, 1 three-leg, 1 four-leg and 1 five-leg ticket. Ticket = one
+# category's first N priced, unstarted plays, walking down the Win % list when
+# a category has too few plays today. No player repeats inside the same size.
+# Saved pregame in its own record (locked once one of its games starts).
+# Never changes picks, boards, rankings or any other record.
+_TPP_SNAP_CAT = "__top_picks_parlays__"
+_TPP_PER = {1: 5, 2: 2, 3: 1, 4: 1, 5: 1}
+
+
+def _tpp_ranked(dow: str, slate: str = "") -> dict:
+    rep = _r30_build(False, "", dow, slate)
+    ranked, through = {}, ""
+    for n in _TPP_PER:
+        cats = []
+        for grp in (rep["reports"]["top"].get(str(n)) or []):
+            cats.extend(c for c in (grp.get("categories") or [])
+                        if not _BP_ONLY_GROUP or c.get("group") == _BP_ONLY_GROUP)
+        if not rep.get("dedup_v"):
+            cats = _r30_dedup_entries([dict(c) for c in cats])
+        for c in cats:
+            if (c.get("last") or "") > through:
+                through = c.get("last") or ""
+
+        def _wr(c):
+            d = (c.get("wins") or 0) + (c.get("losses") or 0)
+            return (c.get("wins") or 0) / d if d else -1
+        cats.sort(key=lambda c: (-_wr(c), -(c.get("wins") or 0), c.get("rank") or 999))
+        ranked[n] = cats
+    return {"ranked": ranked, "through": through}
+
+
+def _tpp_hist(c, wrank):
+    w, l = c.get("wins") or 0, c.get("losses") or 0
+    return {"wins": w, "losses": l, "bets": w + l,
+            "win": round(w / (w + l) * 100, 1) if (w + l) else None,
+            "roi": c.get("roi"), "net": c.get("net"), "wrank": wrank, "roi_rank": c.get("rank")}
+
+
+def _tpp_build(capture: bool = True, dow: str = "", slate: str = "") -> dict:
+    from datetime import timezone as _tz
+    today_dow = _dw_today_dow()
+    dow = _roi_dow(dow) or today_dow
+    slate = _roi_slate(slate)
+    preview = dow != today_dow or bool(slate)
+    if preview:
+        capture = False  # Another weekday / night size is an unsaved preview only.
+    now_utc = datetime.now(_tz.utc)
+    today = _t3_today()
+    with _DW_LOCK:
+        ent = _DW_CACHE.get(today)
+        if ent and _t3_time.time() - ent[0] < 90:
+            tb = ent[1]
+        else:
+            tb = _t3_today_boards(today)
+            _DW_CACHE.clear()
+            _DW_CACHE[today] = (_t3_time.time(), tb)
+    saved = None
+    if capture:
+        try:
+            saved = _t3_snap_read(today, _TPP_SNAP_CAT)
+        except Exception as exc:
+            print(f"[top-picks-parlays] saved tickets could not be read: {exc!r}")
+    saved_t = [t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict) and t.get("legs")]
+    rk = _tpp_ranked(dow, slate)
+    sizes, flat = [], []
+    for n, want in _TPP_PER.items():
+        ranked = rk["ranked"].get(n) or []
+        info = {}
+        for i, c in enumerate(ranked, 1):
+            tid = _bp_tid(c["group"], c["section"], c["board"], c["side"], c.get("system") or "", n)
+            info.setdefault(tid, (c, i))
+        picked, used = [], set()
+        for prev in saved_t:
+            if (prev.get("legs_n") or len(prev["legs"])) != n:
+                continue
+            if not any(_t3_started(l, now_utc) for l in prev["legs"]):
+                continue
+            c_i = info.get(prev.get("id"))
+            t = dict(prev, hist=_tpp_hist(*c_i) if c_i else {}, locked=True, saved=True)
+            t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
+            picked.append(t)
+            used.update(_t3_name(l.get("name")) for l in t["legs"])
+        taken = {t.get("id") for t in picked}
+        for i, c in enumerate(ranked, 1):
+            if len(picked) >= want:
+                break
+            g, sec, board, side, system = c["group"], c["section"], c["board"], c["side"], c.get("system") or ""
+            tid = _bp_tid(g, sec, board, side, system, n)
+            if tid in taken:
+                continue
+            key, rows = None, []
+            for k in c.get("keys") or []:
+                if tb.get(k):
+                    key, rows = k, tb[k]
+                    break
+            if not rows:
+                continue
+            legs = []
+            for p in _t3_top(rows):
+                if _t3_odds(p.get("odds")) is None or _t3_started(p, now_utc):
+                    continue
+                if _t3_name(p.get("name")) in used:
+                    continue
+                legs.append(p)
+                if len(legs) >= n:
+                    break
+            if len(legs) < n:
+                continue
+            dd = 1.0
+            for p in legs:
+                dd *= _t3_dec(_t3_odds(p.get("odds")))
+            picked.append({"id": tid, "key": key, "group": g, "section": sec, "board": board,
+                           "side": side, "system": system, "legs_n": n, "hist": _tpp_hist(c, i),
+                           "legs": [_t3_leg_out(p, now_utc) for p in legs], "locked": False,
+                           "saved": False, "dec": round(dd, 4), "parlay_odds": _t3_amer(dd)})
+            taken.add(tid)
+            used.update(_t3_name(p.get("name")) for p in legs)
+        picked.sort(key=lambda t: (t.get("hist") or {}).get("wrank") or 999)
+        sizes.append({"legs": n, "want": want, "ranked": len(ranked),
+                      "locked_n": sum(1 for t in picked if t.get("locked")), "tickets": picked})
+        flat.extend(picked)
+    if capture and saved is not None:
+        keep = [{k: v for k, v in t.items() if k not in ("hist", "locked", "saved")} for t in flat]
+        old = [t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)]
+        if keep and _bp_sig(keep) != _bp_sig(old):
+            ok = _t3_upsert([{"app": _T3_APP, "date": today, "category": _TPP_SNAP_CAT, "side": "ALL",
+                              "wins": 0, "losses": 0, "locked": False,
+                              "detail": {"sport": _BP_SPORT, "dow": dow, "tickets": keep,
+                                         "updated_at": now_utc.isoformat()}}])
+            print(f"[top-picks-parlays] {'saved' if ok else 'FAILED to save'} {len(keep)} tickets for {today}")
+            if ok:
+                for t in flat:
+                    t["saved"] = True
+        elif keep:
+            for t in flat:
+                t["saved"] = True
+    return {"date": today, "sport": _BP_SPORT, "sizes": sizes, "through": rk.get("through") or "",
+            "dow": dow, "today_dow": today_dow, "dow_label": _DW_DAYS[int(dow)],
+            "slate": slate, "slate_label": _roi_slate_label(slate) if slate else "",
+            "preview": preview, "per": {str(k): v for k, v in _TPP_PER.items()}}
+
+
+def _tpp_record_job():
+    try:
+        _tpp_build(True)
+    except Exception as exc:
+        print(f"[top-picks-parlays] capture before record failed: {exc!r}")
+    return _dw_record(_TPP_SNAP_CAT)
+
+
+def _tpp_results():
+    out = _t3_get_results(False, "")
+    rec = _dw_record(_TPP_SNAP_CAT)
+    rec["grading"] = (out or {}).get("grading") or {"warnings": []}
+    return rec
+
+
+@app.get("/api/top-picks-parlays")
+async def top_picks_parlays_today(dow: str = "", slate: str = ""):
+    dow = _roi_require_dow(dow)
+    slate = _roi_require_slate(slate)
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await _mpa_bg(_tpp_build, True, dow, slate), headers={"Cache-Control": "no-store"})
+    except _MpaPending:
+        return _mpa_pending_reply()
+    except Exception as exc:
+        print(f"[top-picks-parlays] build failed: {exc!r}")
+        return _JR({"detail": "Top Picks Parlays are unavailable right now. Please retry."}, status_code=503)
+
+
+@app.get("/api/top-picks-parlays/record")
+async def top_picks_parlays_record():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await _mpa_bg(_tpp_record_job), headers={"Cache-Control": "no-store"})
+    except _MpaPending:
+        return _mpa_pending_reply()
+    except Exception as exc:
+        print(f"[top-picks-parlays] record failed: {exc!r}")
+        return _JR({"detail": "Top Picks Parlays Record is unavailable right now. Please retry."}, status_code=503)
+
+
+@app.post("/api/top-picks-parlays/results")
+async def top_picks_parlays_results():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await _mpa_bg(_tpp_results), headers={"Cache-Control": "no-store"})
+    except _MpaPending:
+        return _mpa_pending_reply()
+    except Exception as exc:
+        print(f"[top-picks-parlays] results failed: {exc!r}")
+        return _JR({"detail": str(exc) or "Results are unavailable right now. Saved tickets are unchanged. Please retry."},
+                   status_code=503)
+
+
+_TPP_UI = r"""
+<style>
+#tppOv{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
+#tppOv.open{display:block}
+#tppPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.tpp-kpis{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.tpp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:110px}
+.tpp-kpi span{display:block;font-size:.66rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em}
+.tpp-kpi b{font-size:.98rem;color:#fff}
+@media (max-width:600px){#tppOv{padding:8px 4px}}
+</style>
+<div id="tppOv" role="dialog" aria-modal="true" aria-labelledby="tppTitle" onclick="if(event.target===this)closeTopPicksParlays()">
+  <div id="tppPanel">
+    <div class="t3-bar"><span class="t3-title" id="tppTitle">&#127775; Top Picks Parlays</span><button type="button" class="t3-tab" id="tppGetResults" onclick="tppGetResults()">Get Results</button><button type="button" class="t3-close" onclick="closeTopPicksParlays()" aria-label="Close">&#10005; Close</button></div>
+    <div class="t3-tabs" role="tablist" aria-label="View">
+      <button type="button" class="t3-tab on" id="tppTabToday" role="tab" onclick="tppShow('today')">Today's Parlays</button>
+      <button type="button" class="t3-tab" id="tppTabRec" role="tab" onclick="tppShow('record')">Top Picks Parlays Record</button>
+    </div>
+    <div class="t3-tabs"><label>Amount per ticket ($) <input id="tppStake" data-sport="nhl" type="number" min="0.01" step="0.01" value="500" inputmode="decimal" oninput="tppStakeChange()" style="width:110px;background:#111827;color:#fff;border:1px solid #475569;border-radius:6px;padding:7px"></label></div>
+    <div class="t3-body" id="tppBody"></div>
+  </div>
+</div>
+<script>
+(function(){
+var S={tab:'today',lid:0,last:null,lastTab:'',busy:false};
+var KEY='mpa_tpp_stake_'+document.getElementById('tppStake').getAttribute('data-sport');
+try{var sv=Number(localStorage.getItem(KEY));if(isFinite(sv)&&sv>=0.01)document.getElementById('tppStake').value=sv;}catch(e){}
+function el(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function stake(){var v=Number(el('tppStake').value);return isFinite(v)&&v>=0.01?v:500;}
+function money(v){v=Number(v)||0;return (v<0?'-$':'$')+Math.abs(v).toFixed(2);}
+function smoney(v){v=Number(v)||0;return (v>0?'+$':v<0?'-$':'$')+Math.abs(v).toFixed(2);}
+function cls(v){return v>0?'t3-pos':v<0?'t3-neg':'';}
+function odds(o){if(o==null||o==='')return '-';o=Number(o);return o>0?'+'+o:String(o);}
+function wpct(w,l){return (w+l)?(w/(w+l)*100).toFixed(1)+'%':'-';}
+function sizeName(n){return n===1?'Singles':n+'-Leg Parlays';}
+function sizeOne(n){return n===1?'Single':n+'-Leg';}
+function catName(t){var sub=[t.section,t.side,t.system?'System '+t.system:''].filter(function(x){return x;}).join(' &middot; ');return esc(t.board||'')+(sub?'<small>'+sub+'</small>':'');}
+function legsTable(ls,graded){
+  return '<table class="t3-legs"><tbody>'+(ls||[]).map(function(l){
+    var r=l.result||'PENDING';
+    return '<tr><td><span class="nm">'+esc(l.name)+'</span>'+(!graded&&l.started?'<span class="t3-started">STARTED</span>':'')+'<div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+'</div></td>'+
+      '<td>'+esc(l.market||'')+' '+esc(l.side||'')+' '+esc(l.line==null?'':l.line)+'</td>'+
+      '<td class="r">'+odds(l.odds)+'</td><td class="r bk sub">'+esc(l.book||'')+'</td>'+
+      (graded?'<td class="r"><span class="t3-res t3-'+esc(r)+'">'+esc(r)+'</span>'+(l.actual!=null?'<div class="sub">Actual '+esc(l.actual)+'</div>':'')+'</td>':'')+'</tr>';
+  }).join('')+'</tbody></table>';
+}
+function renderToday(d){
+  var st=stake(),n=0,bet=0;
+  (d.sizes||[]).forEach(function(sz){n+=sz.tickets.length;});
+  bet=n*st;
+  var day=esc(d.dow_label||'');
+  var h='<p class="t3-note">Every day this uses the Top 30 ROI Categories (Top Picks, All Time) for <b>today\'s day of week ('+day+')</b>, sorted by Win % (Win %, then wins, then ROI rank), and bets <b>5 singles, 2 two-leg, 1 three-leg, 1 four-leg and 1 five-leg</b> ticket. Each ticket = one category\'s first priced plays that have not started; if a category has too few plays today the next category on the Win % list is used. No player repeats inside the same size. Saved pregame in its own record and frozen once a game starts.</p>';
+  if(d.preview)h+='<p class="t3-note"><b>Preview only</b> &middot; not saved.</p>';
+  h+='<div class="tpp-kpis"><div class="tpp-kpi"><span>Date</span><b>'+esc(d.date)+'</b></div><div class="tpp-kpi"><span>Day</span><b>'+day+'</b></div><div class="tpp-kpi"><span>Tickets today</span><b>'+n+' of 10</b></div><div class="tpp-kpi"><span>Bet per ticket</span><b>'+money(st)+'</b></div><div class="tpp-kpi"><span>Total if all bet</span><b>'+money(bet)+'</b></div>'+(d.through?'<div class="tpp-kpi"><span>Results through</span><b>'+esc(d.through)+'</b></div>':'')+'</div>';
+  (d.sizes||[]).forEach(function(sz){
+    h+='<div class="t3-size"><div class="t3-size-h"><b>'+sizeName(sz.legs)+'</b><span>'+sz.tickets.length+' of '+sz.want+' &middot; '+sz.ranked+' ranked categories'+(sz.locked_n?' &middot; <span class="t3-lock">'+sz.locked_n+' LOCKED &middot; games started</span>':'')+'</span></div>';
+    if(!sz.tickets.length){h+='<div class="t3-empty">'+(sz.ranked?'No ranked category has '+sz.legs+' priced, unstarted plays today.':'No category has graded '+sizeOne(sz.legs).toLowerCase()+' tickets on '+day+'s yet.')+'</div></div>';return;}
+    sz.tickets.forEach(function(t,i){
+      var hs=t.hist||{},w=hs.wins||0,l=hs.losses||0,dd=Number(t.dec)||1;
+      h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">#'+(i+1)+' '+catName(t)+'</span><span class="t3-roi t3-pos">Win % '+wpct(w,l)+'</span></div>'+
+        '<div class="t3-hist">'+(hs.wrank?'Win % rank #'+esc(hs.wrank)+' &middot; ':'')+w+'-'+l+' on '+day+'s'+(hs.roi!=null?' &middot; ROI <span class="'+cls(hs.roi)+'">'+(hs.roi>=0?'+':'')+Number(hs.roi).toFixed(1)+'%</span>':'')+(hs.roi_rank?' (ROI #'+esc(hs.roi_rank)+')':'')+(t.locked?' &middot; <span class="t3-lock">LOCKED</span>':(t.saved?' &middot; saved':''))+'</div>'+
+        legsTable(t.legs,false)+'<div class="t3-tot"><span>'+(t.legs_n===1?'Odds':'Parlay odds')+' <b>'+esc(odds(t.parlay_odds))+'</b></span><span>Bet <b>'+money(st)+'</b></span><span>Pays <b>'+money(st*dd)+'</b></span></div></div>';
+    });
+    h+='</div>';
+  });
+  return h;
+}
+function tnet(t,st){if(t.result==='WIN')return st*((Number(t.dec)||1)-1);if(t.result==='LOSS')return -st;return 0;}
+function tally(list,st){
+  var s={w:0,l:0,p:0,pe:0,bet:0,ret:0,net:0};
+  list.forEach(function(t){s.bet+=st;if(t.result==='WIN'){s.w++;var nn=tnet(t,st);s.net+=nn;s.ret+=st+nn;}else if(t.result==='LOSS'){s.l++;s.net-=st;}else if(t.result==='PUSH'){s.p++;s.ret+=st;}else{s.pe++;}});
+  s.roi=(s.w+s.l)?s.net/((s.w+s.l)*st)*100:null;return s;
+}
+function row(label,s){return '<tr><td>'+label+'</td><td>'+s.w+'-'+s.l+(s.p?'-'+s.p:'')+'</td><td><b>'+wpct(s.w,s.l)+'</b></td><td>'+s.pe+'</td><td>'+money(s.bet)+'</td><td>'+money(s.ret)+'</td><td class="'+cls(s.net)+'">'+smoney(s.net)+'</td><td class="'+(s.roi==null?'':cls(s.roi))+'">'+(s.roi==null?'-':(s.roi>=0?'+':'')+s.roi.toFixed(1)+'%')+'</td></tr>';}
+function renderRecord(d){
+  var st=stake(),all=[],by={};
+  (d.days||[]).forEach(function(day){day.tickets.forEach(function(t){all.push(t);(by[t.legs_n]=by[t.legs_n]||[]).push(t);});});
+  var tot=tally(all,st);
+  var h='<p class="t3-note">Every saved Top Picks Parlays ticket, graded from the same plays\' results in their own categories. '+money(st)+' per ticket (change the amount above; display-only, saved in this browser). A ticket wins only if every leg wins; a pushed or void leg drops out; pending tickets do not count. Separate from every other record.</p>';
+  h+='<div class="tpp-kpis"><div class="tpp-kpi"><span>Tickets graded</span><b>'+(tot.w+tot.l)+'</b></div><div class="tpp-kpi"><span>Won-Lost</span><b>'+tot.w+'-'+tot.l+'</b></div><div class="tpp-kpi"><span>Win %</span><b>'+wpct(tot.w,tot.l)+'</b></div><div class="tpp-kpi"><span>Pending</span><b>'+tot.pe+'</b></div><div class="tpp-kpi"><span>Total bet</span><b>'+money(tot.bet)+'</b></div><div class="tpp-kpi"><span>Total return</span><b>'+money(tot.ret)+'</b></div><div class="tpp-kpi"><span>Net</span><b class="'+cls(tot.net)+'">'+smoney(tot.net)+'</b></div><div class="tpp-kpi"><span>ROI</span><b class="'+(tot.roi==null?'':cls(tot.roi))+'">'+(tot.roi==null?'-':(tot.roi>=0?'+':'')+tot.roi.toFixed(1)+'%')+'</b></div></div>';
+  h+='<div style="overflow-x:auto"><table class="t3-tbl"><thead><tr><th>Size</th><th>W-L</th><th>Win %</th><th>Pending</th><th>Total Bet</th><th>Total Return</th><th>Net</th><th>ROI</th></tr></thead><tbody>'+
+    [1,2,3,4,5].map(function(n){return row(sizeName(n),tally(by[n]||[],st));}).join('')+row('<b>All</b>',tot)+'</tbody></table></div>';
+  if(!(d.days||[]).length){h+='<div class="t3-empty">No Top Picks Parlays tickets saved yet. Tracking starts from the first run after this update.</div>';return h;}
+  d.days.forEach(function(day){
+    var s=tally(day.tickets,st);
+    h+='<details class="t3-day"><summary><span>'+esc(day.date)+'</span><span>'+s.w+'-'+s.l+(s.pe?' &middot; '+s.pe+' pending':'')+' &middot; <span class="'+cls(s.net)+'">'+smoney(s.net)+'</span></span></summary>';
+    day.tickets.forEach(function(t){
+      var nn=tnet(t,st);
+      h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">'+sizeOne(t.legs_n)+' &middot; '+catName(t)+'</span><span><span class="t3-res t3-'+esc(t.result)+'">'+esc(t.result)+'</span> '+(t.result==='WIN'||t.result==='LOSS'?'<span class="'+cls(nn)+'">'+smoney(nn)+'</span>':'')+'</span></div>'+
+        legsTable(t.legs,true)+'<div class="t3-tot"><span>'+(t.legs_n===1?'Odds':'Parlay odds')+' <b>'+esc(odds(t.parlay_odds))+'</b></span><span>Bet <b>'+money(st)+'</b></span><span>Return <b>'+(t.result==='PENDING'?'Pending':money(t.result==='LOSS'?0:st+nn))+'</b></span></div></div>';
+    });
+    h+='</details>';
+  });
+  return h;
+}
+function paint(){var b=el('tppBody');if(!b||!S.last)return;try{b.innerHTML=S.lastTab==='today'?renderToday(S.last):renderRecord(S.last);}catch(e){console.error(e);b.innerHTML='<div class="t3-empty">Could not display this view: '+esc(e.message)+'</div>';}}
+function getJ(url,opt,id,ok,bad){
+  fetch(url,Object.assign({credentials:'include',cache:'no-store'},opt||{}))
+    .then(function(r){return r.json().then(function(j){return {r:r,j:j};});})
+    .then(function(x){if(id!==S.lid)return;if(x.r.status===202||(x.j&&x.j.pending)){setTimeout(function(){if(id===S.lid)getJ(url,opt,id,ok,bad);},5000);return;}if(!x.r.ok)throw new Error((x.j&&x.j.detail)||('HTTP '+x.r.status));ok(x.j);})
+    .catch(function(e){if(id===S.lid)bad(e);});
+}
+function load(){
+  var body=el('tppBody');if(!body)return;
+  var id=++S.lid,tab=S.tab;
+  body.innerHTML='<div class="t3-empty">Loading '+(tab==='today'?"today's Top Picks Parlays":'the Top Picks Parlays record')+'... (first load reads every saved record, so it can take a minute)</div>';
+  getJ('/api/top-picks-parlays'+(tab==='today'?'':'/record'),null,id,function(j){S.last=j;S.lastTab=tab;paint();},
+    function(e){body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="tppRetry()">Retry</button></div>';});
+}
+window.tppRetry=function(){tppShow(S.tab);};
+window.tppShow=function(tab){S.tab=tab;el('tppTabToday').classList.toggle('on',tab==='today');el('tppTabRec').classList.toggle('on',tab==='record');load();};
+window.tppStakeChange=function(){var i=el('tppStake');if(!i.value||!i.checkValidity())return;try{localStorage.setItem(KEY,String(stake()));}catch(e){}if(!S.busy)paint();};
+window.tppGetResults=function(){
+  if(S.busy)return;S.busy=true;
+  var btn=el('tppGetResults');if(btn){btn.disabled=true;btn.textContent='Getting results...';}
+  S.tab='record';el('tppTabToday').classList.remove('on');el('tppTabRec').classList.add('on');
+  var id=++S.lid,body=el('tppBody');
+  body.innerHTML='<div class="t3-empty">Getting final results for saved tickets... This can take a few minutes. Picks are not being rebuilt.</div>';
+  function done(){S.busy=false;if(btn){btn.disabled=false;btn.textContent='Get Results';}}
+  getJ('/api/top-picks-parlays/results',{method:'POST'},id,function(j){
+    S.last=j;S.lastTab='record';paint();
+    var notes=((j.grading||{}).warnings)||[];
+    if(notes.length)body.innerHTML=notes.map(function(n){return '<p class="t3-note">'+esc(n)+'</p>';}).join('')+body.innerHTML;
+    done();
+  },function(e){body.innerHTML='<div class="t3-empty">'+esc(e.message||'Could not get results.')+' <button type="button" class="t3-tab" onclick="tppGetResults()">Retry Get Results</button></div>';done();});
+};
+window.openTopPicksParlays=function(){var ov=el('tppOv');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';tppShow(S.tab);};
+window.closeTopPicksParlays=function(){var ov=el('tppOv');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeTopPicksParlays();});
+})();
+</script>
+"""
+
+HTML = HTML.replace('onclick="_nhlNavGo(openDowSingles)">&#127919; Day of Week Singles Bank</button>', 'onclick="_nhlNavGo(openDowSingles)">&#127919; Day of Week Singles Bank</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#facc15" onclick="_nhlNavGo(openTopPicksParlays)">&#127775; Top Picks Parlays</button>', 1)
+HTML = HTML.replace("</body>", _TPP_UI + "</body>", 1)
