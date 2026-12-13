@@ -28879,9 +28879,7 @@ async def top_picks_parlays_today(dow: str = "", slate: str = ""):
     slate = _roi_require_slate(slate)
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await _mpa_bg(_tpp_build, True, dow, slate), headers={"Cache-Control": "no-store"})
-    except _MpaPending:
-        return _mpa_pending_reply()
+        return _JR(await asyncio.to_thread(_tpp_build, True, dow, slate), headers={"Cache-Control": "no-store"})
     except Exception as exc:
         print(f"[top-picks-parlays] build failed: {exc!r}")
         return _JR({"detail": "Top Picks Parlays are unavailable right now. Please retry."}, status_code=503)
@@ -28891,9 +28889,7 @@ async def top_picks_parlays_today(dow: str = "", slate: str = ""):
 async def top_picks_parlays_record():
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await _mpa_bg(_tpp_record_job), headers={"Cache-Control": "no-store"})
-    except _MpaPending:
-        return _mpa_pending_reply()
+        return _JR(await asyncio.to_thread(_tpp_record_job), headers={"Cache-Control": "no-store"})
     except Exception as exc:
         print(f"[top-picks-parlays] record failed: {exc!r}")
         return _JR({"detail": "Top Picks Parlays Record is unavailable right now. Please retry."}, status_code=503)
@@ -28903,9 +28899,7 @@ async def top_picks_parlays_record():
 async def top_picks_parlays_results():
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await _mpa_bg(_tpp_results), headers={"Cache-Control": "no-store"})
-    except _MpaPending:
-        return _mpa_pending_reply()
+        return _JR(await asyncio.to_thread(_tpp_results), headers={"Cache-Control": "no-store"})
     except Exception as exc:
         print(f"[top-picks-parlays] results failed: {exc!r}")
         return _JR({"detail": str(exc) or "Results are unavailable right now. Saved tickets are unchanged. Please retry."},
