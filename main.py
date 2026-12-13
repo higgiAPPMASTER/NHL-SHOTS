@@ -5478,6 +5478,268 @@ def _nhl_history_profile(player: Dict, full_logs: List[Dict],
     }
 
 
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  System C v2 — Current Form + Role (TOI/PP TOI) + Matchup Environment
+#  Starts fresh from 2026-12-13 so old System C records never mix with C v2.
+#  Systems A, B, and D are completely untouched.
+# ─────────────────────────────────────────────────────────────────────────────
+_NHL_C2_START = "2026-12-13"
+_NHL_C2_ENV_CACHE: dict = {}
+
+
+def _nhl_c2_season_start(season: str) -> str:
+    try:
+        return f"{int(str(season)[:4])}-09-01"
+    except Exception:
+        return "2026-09-01"
+
+
+def _nhl_c2_recent_opp_start(season: str) -> str:
+    try:
+        return f"{int(str(season)[:4]) - 1}-09-01"
+    except Exception:
+        return "2025-09-01"
+
+
+async def _nhl_c2_env_context(games: list, target_date: str, season: str,
+                              shared_totals: dict = None) -> dict:
+    """Fetch current-season team GF/GA/SF/SA/PP%/PK%/shorthanded per game once
+    for System C v2, paired with Vegas game totals (reusing Game Predictor totals)."""
+    cache_key = (target_date, season)
+    cached = _NHL_C2_ENV_CACHE.get(cache_key)
+    teams, lg = {}, {}
+    if cached is not None:
+        teams, lg = cached["teams"], cached["lg"]
+    else:
+        try:
+            selection = _nhl_display_selection(target_date, 2)
+            async with httpx.AsyncClient(follow_redirects=True, timeout=15) as client:
+                reports = await asyncio.gather(*(
+                    _nhl_display_report(client, "team", rpt, selection)
+                    for rpt in ("summary", "powerplay", "penaltykill")
+                ), return_exceptions=True)
+            for idx, rows in enumerate(reports):
+                if isinstance(rows, Exception) or not isinstance(rows, list):
+                    continue
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    abbr = _nhl_display_team_abbr(row)
+                    if not abbr:
+                        continue
+                    t = teams.setdefault(abbr, {})
+                    gp = _nhl_display_number(row.get("gamesPlayed")) or 0
+                    if idx == 0 and gp > 0:
+                        for fld, src_k, tot_k in (
+                            ("sfPG", "shotsForPerGame", "shotsFor"),
+                            ("saPG", "shotsAgainstPerGame", "shotsAgainst"),
+                            ("gfPG", "goalsForPerGame", "goalsFor"),
+                            ("gaPG", "goalsAgainstPerGame", "goalsAgainst"),
+                        ):
+                            v = _nhl_display_number(row.get(src_k))
+                            if v is None:
+                                tv = _nhl_display_number(row.get(tot_k))
+                                v = (tv / gp) if tv is not None else None
+                            if v is not None:
+                                t[fld] = round(float(v), 2)
+                    elif idx == 1:
+                        v = _nhl_display_number(row.get("powerPlayPct"))
+                        if v is not None:
+                            t["ppForPct"] = round(float(v) * (100.0 if v <= 1.0 else 1.0), 2)
+                        opp_v = _nhl_display_number(row.get("ppOpportunities"))
+                        if opp_v is not None and gp > 0:
+                            t["ppChancesPG"] = round(float(opp_v) / gp, 2)
+                    elif idx == 2:
+                        v = _nhl_display_number(row.get("penaltyKillPct"))
+                        if v is not None:
+                            t["pkPct"] = round(float(v) * (100.0 if v <= 1.0 else 1.0), 2)
+                        sh_v = _nhl_display_number(row.get("timesShorthanded"))
+                        if sh_v is not None and gp > 0:
+                            t["shorthandedPG"] = round(float(sh_v) / gp, 2)
+            def _mean(k, default):
+                vals = [v[k] for v in teams.values() if v.get(k) not in (None, 0)]
+                return round(sum(vals) / len(vals), 3) if vals else default
+            lg = {
+                "gfPG": _mean("gfPG", 3.05), "gaPG": _mean("gaPG", 3.05),
+                "sfPG": _mean("sfPG", 29.5), "saPG": _mean("saPG", 29.5),
+                "ppForPct": _mean("ppForPct", 21.0), "pkPct": _mean("pkPct", 79.0),
+                "shorthandedPG": _mean("shorthandedPG", 3.0),
+            }
+            if teams:
+                _NHL_C2_ENV_CACHE.clear()
+                _NHL_C2_ENV_CACHE[cache_key] = {"teams": teams, "lg": lg}
+        except Exception as exc:
+            logger.warning("System C v2 team environment fetch failed: %s", exc)
+            lg = {"gfPG": 3.05, "gaPG": 3.05, "sfPG": 29.5, "saPG": 29.5,
+                  "ppForPct": 21.0, "pkPct": 79.0, "shorthandedPG": 3.0}
+    totals = dict(shared_totals or {})
+    if not totals and games:
+        try:
+            gp_cached = _nhl_gp_cache_get(target_date)
+            for gp in (gp_cached or []):
+                bt = gp.get("bookTotal")
+                if bt is not None:
+                    if gp.get("homeTeam"):
+                        totals[gp["homeTeam"]] = float(bt)
+                    if gp.get("awayTeam"):
+                        totals[gp["awayTeam"]] = float(bt)
+        except Exception:
+            pass
+    return {"teams": teams, "lg": lg, "totals": totals, "season": season}
+
+
+def _nhl_c2_score(logs: list, stat_key: str, line: float, hr: str, opp: str,
+                  team: str, c_env: dict, opp_sv=None, schedule_factor: float = 1.0) -> dict:
+    """System C v2: 55% recent form (60/40 L5+L10 current season) + 25% current-season
+    venue baseline + 20% recent vs-opponent (last 2 seasons, >=3 games else shifted to form),
+    adjusted by TOI/PP-TOI trend, Team GF/GA/SA/PK%/penalties, opposing goalie Sv%,
+    and Vegas game total."""
+    def _clamp(v, lo, hi):
+        return max(lo, min(hi, v))
+
+    season = (c_env or {}).get("season") or ""
+    s_start = _nhl_c2_season_start(season)
+    opp_start = _nhl_c2_recent_opp_start(season)
+    cur = [g for g in logs if str(g.get("date") or "") >= s_start]
+    if len(cur) < 5:
+        cur = list(logs[:20])
+    l5 = cur[:5]
+    l10 = cur[:10]
+    cur_ha = [g for g in cur if g.get("homeRoad") == hr]
+    base_pool = cur_ha if len(cur_ha) >= 3 else cur
+    opp_recent = [g for g in logs if g.get("opponent") == opp and str(g.get("date") or "") >= opp_start][:10]
+
+    def _rate(arr):
+        if not arr:
+            return None
+        return sum(1 for g in arr if float(g.get(stat_key, 0) or 0) > line) / len(arr) * 100.0
+
+    r_l5 = _rate(l5)
+    r_l10 = _rate(l10)
+    r_form = (0.60 * r_l5 + 0.40 * r_l10) if (r_l5 is not None and r_l10 is not None) else (r_l10 if r_l10 is not None else 50.0)
+    r_base = _rate(base_pool)
+    if r_base is None:
+        r_base = r_form
+    r_opp = _rate(opp_recent) if len(opp_recent) >= 3 else None
+
+    if r_opp is not None:
+        base_over = 0.55 * r_form + 0.25 * r_base + 0.20 * r_opp
+        w_tag = "55/25/20"
+    else:
+        base_over = 0.70 * r_form + 0.30 * r_base
+        w_tag = "70/30"
+    base_under = 100.0 - base_over
+
+    # Factor 2: TOI & PP-TOI trend (Last 5 vs Current Season)
+    l5_toi = sum(g.get("toi_sec", 0) for g in l5) / len(l5) if l5 else 0.0
+    s_toi = sum(g.get("toi_sec", 0) for g in cur) / len(cur) if cur else 0.0
+    toi_diff_min = (l5_toi - s_toi) / 60.0 if (l5_toi > 0 and s_toi > 0) else 0.0
+    toi_mult = 1.0
+    if toi_diff_min >= 1.5:
+        toi_mult = _clamp(1.0 + (toi_diff_min - 0.5) * 0.025, 1.0, 1.08)
+    elif toi_diff_min <= -1.5:
+        toi_mult = _clamp(1.0 + (toi_diff_min + 0.5) * 0.025, 0.92, 1.0)
+    l5_pp_toi = sum(g.get("pp_toi_sec", 0) for g in l5) / len(l5) if l5 else 0.0
+    s_pp_toi = sum(g.get("pp_toi_sec", 0) for g in cur) / len(cur) if cur else 0.0
+    if stat_key == "powerPlayPoints" and l5_pp_toi > 0 and s_pp_toi > 0:
+        pp_diff = (l5_pp_toi - s_pp_toi) / 60.0
+        if pp_diff >= 0.5:
+            toi_mult = _clamp(toi_mult * 1.05, 0.90, 1.12)
+        elif pp_diff <= -0.5:
+            toi_mult = _clamp(toi_mult * 0.93, 0.88, 1.10)
+
+    # Factor 3: Team GF/GA/SA/PK%/Times Shorthanded
+    teams = (c_env or {}).get("teams") or {}
+    lg = (c_env or {}).get("lg") or {}
+    tm = teams.get(team) or {}
+    op = teams.get(opp) or {}
+    env_mult = 1.0
+    env_chip = ""
+    if stat_key == "shots":
+        if op.get("saPG") and lg.get("saPG"):
+            env_mult = _clamp(op["saPG"] / lg["saPG"], 0.86, 1.14)
+            env_chip = f"Opp SA {op['saPG']:.1f}"
+    elif stat_key == "powerPlayPoints":
+        parts = []
+        if tm.get("ppForPct") and lg.get("ppForPct"):
+            parts.append((0.35, tm["ppForPct"] / lg["ppForPct"]))
+        if op.get("pkPct") and lg.get("pkPct") and (100.0 - lg["pkPct"]) > 0:
+            parts.append((0.35, (100.0 - op["pkPct"]) / (100.0 - lg["pkPct"])))
+        if op.get("shorthandedPG") and lg.get("shorthandedPG"):
+            parts.append((0.30, op["shorthandedPG"] / lg["shorthandedPG"]))
+        if parts:
+            wsum = sum(w for w, _ in parts)
+            env_mult = _clamp(sum(w * v for w, v in parts) / wsum, 0.82, 1.18)
+            bits = []
+            if op.get("pkPct"):
+                bits.append(f"PK {op['pkPct']:.0f}%")
+            if op.get("shorthandedPG"):
+                bits.append(f"Opp SH {op['shorthandedPG']:.1f}/g")
+            env_chip = " · ".join(bits)
+    elif stat_key == "plusMinus":
+        if tm.get("gfPG") and tm.get("gaPG") and op.get("gfPG") and op.get("gaPG"):
+            gd = (tm["gfPG"] - tm["gaPG"]) - (op["gfPG"] - op["gaPG"])
+            env_mult = _clamp(1.0 + gd * 0.06, 0.85, 1.15)
+            env_chip = f"GD {gd:+.2f}"
+    else:  # points, goals, assists
+        if tm.get("gfPG") and op.get("gaPG") and lg.get("gfPG") and lg.get("gaPG"):
+            ratio = 0.45 * (tm["gfPG"] / lg["gfPG"]) + 0.55 * (op["gaPG"] / lg["gaPG"])
+            env_mult = _clamp(ratio, 0.85, 1.15)
+            env_chip = f"GF {tm['gfPG']:.2f} / Opp GA {op['gaPG']:.2f}"
+
+    # Factor 4: Opposing Goalie Save %
+    goalie_mult = 1.0
+    goalie_chip = ""
+    if stat_key in ("points", "goals", "assists", "powerPlayPoints") and opp_sv:
+        try:
+            sv = float(opp_sv)
+            if 0.80 <= sv <= 0.96:
+                goalie_mult = _clamp(1.0 + (0.903 - sv) * 3.0, 0.90, 1.10)
+                goalie_chip = f"Opp G .{int(round(sv * 1000))}"
+        except (TypeError, ValueError):
+            pass
+
+    # Factor 5: Vegas Game Total
+    total_mult = 1.0
+    total_chip = ""
+    bt = ((c_env or {}).get("totals") or {}).get(team)
+    if bt is not None:
+        try:
+            bt_f = float(bt)
+            if 4.5 <= bt_f <= 8.5:
+                total_mult = _clamp(1.0 + (bt_f - 6.0) * 0.08, 0.90, 1.10)
+                total_chip = f"O/U {bt_f:g}"
+        except (TypeError, ValueError):
+            pass
+
+    combined_mult = _clamp(toi_mult * env_mult * goalie_mult * total_mult * float(schedule_factor or 1.0), 0.78, 1.25)
+    over_score = round(_clamp(base_over * combined_mult, 1.0, 99.0), 1)
+    under_score = round(_clamp(base_under * (1.0 / combined_mult), 1.0, 99.0), 1)
+
+    chips = [f"Form {base_over:.0f}% ({w_tag})"]
+    if abs(toi_diff_min) >= 0.8:
+        chips.append(f"TOI {toi_diff_min:+.1f}m")
+    if env_chip:
+        chips.append(env_chip)
+    if goalie_chip:
+        chips.append(goalie_chip)
+    if total_chip:
+        chips.append(total_chip)
+
+    return {
+        "overScore": over_score,
+        "underScore": under_score,
+        "baseOver": round(base_over, 1),
+        "baseUnder": round(base_under, 1),
+        "toiDiffMin": round(toi_diff_min, 2),
+        "l5PpToiSec": round(l5_pp_toi),
+        "curGames": len(cur),
+        "mult": round(combined_mult, 3),
+        "note": " · ".join(chips),
+    }
+
+
 async def get_pts_picks(
     games: List[Dict],
     sa_map: Dict[str, float],
@@ -5496,6 +5758,7 @@ async def get_pts_picks(
     pp_rosters: Optional[Dict[str, List[Dict]]] = None,
     extra_markets: Optional[Dict] = None,
     streak_top_units: Optional[Dict] = None,
+    c_env: Optional[Dict] = None,
 ):
     """Independent points + power-play points + assists + goals picks using NHL Stats API game logs.
     Returns (points_picks, assist_picks, points_unders, assist_unders, goal_picks,
@@ -5742,7 +6005,15 @@ async def get_pts_picks(
                 ) * schedule_factor,
                 1,
             )
-            score = confidence_score if c_mode else raw_score
+            c2 = _nhl_c2_score(
+                logs, stat_key, line, hr, opp, team, c_env,
+                opp_sv=goalie_map.get(opp), schedule_factor=schedule_factor
+            ) if c_mode else None
+            score = c2["overScore"] if c2 else raw_score
+            if c2:
+                over_ok = bool(c2["curGames"] >= C_MIN_SAMPLE and c2["overScore"] >= effective_thresh)
+                if stat_key == "powerPlayPoints" and over_ok:
+                    over_ok = bool(c2["l5PpToiSec"] >= 90 or pp_toi_avg_sec >= C_PP_MIN_AVG_TOI_SEC)
             vsl_hits, vsl_total, vsl_rate = h3, len(r_logs), r3
             gap = round(avg3 - line, 2)
             tag = _book_tag(line, avg3, vsl_rate)
@@ -5775,6 +6046,11 @@ async def get_pts_picks(
                 min_vo=C_UNDER_MIN_VO if c_mode else None,
                 min_any=C_UNDER_MIN_ANY if c_mode else None,
             )
+            if c2:
+                uf["underConfidence"] = c2["underScore"]
+                uf["underOk"] = bool(c2["curGames"] >= C_MIN_SAMPLE and c2["underScore"] >= 60.0 and (uf["underOk"] or c2["baseUnder"] >= 60.0))
+                if uf["underOk"] and not uf.get("underBasis"):
+                    uf["underBasis"] = "Form+Env"
             if not over_ok and not uf["underOk"]:
                 return None
             # Game log for the per-card dropdown (vs opp if available, else L10 H/A)
@@ -5825,6 +6101,7 @@ async def get_pts_picks(
                 "playerWorkload": workload,
                 "frankSplits": _nhl_frank_splits(
                     logs, stat_key, line, hr, opp, target_date),
+                "cModelNote": c2["note"] if c2 else "",
                 "simActual": sim_actual, "simVoidReason": sim_void_reason,
             }
 
@@ -7650,6 +7927,7 @@ async def run_picks(
     system: str = "A",
     shared_games: Optional[List[Dict]] = None,
     defer_coach_capture: bool = False,
+    shared_totals: Optional[Dict[str, float]] = None,
 ) -> Dict:
     global _progress
     sem_nhl = asyncio.Semaphore(SEM_NHL)
@@ -7696,7 +7974,7 @@ async def run_picks(
 
     # Games exist — now fetch SA map, lines, and goalie SV% map in parallel.
     (sa_map, _lines_tuple, goalie_map, opponent_sf_map, injury_report,
-     team_volume_map) = await asyncio.gather(
+     team_volume_map, c_env) = await asyncio.gather(
         get_team_sa_map(season),
         get_shot_lines(
             target_date, games,
@@ -7706,6 +7984,7 @@ async def run_picks(
         _nhl_injury_report(target_date, simulate=simulate),
         # Goalie projection inputs (live only; replays keep the earlier rules).
         get_team_volume_map(season) if not simulate else asyncio.sleep(0, result={}),
+        _nhl_c2_env_context(games, target_date, season, shared_totals) if c_mode else asyncio.sleep(0, result=None),
     )
     lines_map, pts_lines_map, ast_lines_map, sv_lines_map, goal_lines_map = _lines_tuple
     unpriced_mode = not any((lines_map, pts_lines_map, ast_lines_map, sv_lines_map, goal_lines_map))
@@ -7895,7 +8174,13 @@ async def run_picks(
             ),
             1,
         )
-        score = confidence_score if c_mode else raw_score
+        c2 = _nhl_c2_score(
+            logs, "shots", line, hr, opp, p.get("team", ""), c_env,
+            opp_sv=goalie_map.get(opp), schedule_factor=float((schedule_context.get(p.get("team", ""), {}) or {}).get("scheduleFactor", 1.0))
+        ) if c_mode else None
+        score = c2["overScore"] if c2 else raw_score
+        if c2:
+            over_ok = bool(c2["curGames"] >= C_MIN_SAMPLE and c2["overScore"] >= HIT_THRESH)
 
         # NEW: hit rate vs real sportsbook line (last 10 H/A) + gap + tag
         vsl_hits, vsl_total, vsl_rate = 0, 0, 0.0
@@ -7913,6 +8198,11 @@ async def run_picks(
             min_vo=C_UNDER_MIN_VO if c_mode else None,
             min_any=C_UNDER_MIN_ANY if c_mode else None,
         )
+        if c2:
+            uf["underConfidence"] = c2["underScore"]
+            uf["underOk"] = bool(c2["curGames"] >= C_MIN_SAMPLE and c2["underScore"] >= 60.0 and (uf["underOk"] or c2["baseUnder"] >= 60.0))
+            if uf["underOk"] and not uf.get("underBasis"):
+                uf["underBasis"] = "Form+Env"
         legacy_over_ok = bool(
             ((t2 < MIN_GAMES) or (r2 >= HIT_THRESH))
             and r3 >= HIT_THRESH
@@ -7988,6 +8278,7 @@ async def run_picks(
             "oppGoalieSv": opp_sv,
             "scheduleContext": schedule,
             "scheduleFactor": combined_schedule_factor,
+            "cModelNote": c2["note"] if c2 else "",
             "playerWorkload": workload,
             "frankSplits": _nhl_frank_splits(
                 logs, "shots", line, hr, opp, target_date),
@@ -8049,7 +8340,7 @@ async def run_picks(
         goalie_map=goalie_map, shared_logs=logs_map, shared_rosters=skater_rosters,
         schedule_context=schedule_context, system=system,
         pp_units=pp_units, pp_rosters=pp_rosters, extra_markets=(pm_bundle := {}),
-        streak_top_units=streak_top_units)
+        streak_top_units=streak_top_units, c_env=c_env)
     pm_all, pm_unders = pm_bundle.get("pmPicks", []), pm_bundle.get("pmUnders", [])
     _progress = _nhl_pipeline_progress({"stage": "Analyzing goalie saves...", "done": len(pool), "total": len(pool), "pct": 98})
     goalie_lookup_profiles = []
@@ -8488,7 +8779,7 @@ async def run_picks(
         "game_predictions": game_preds,
         "simulation": bool(simulate),
         "comparisonSystem": (
-            "C Enhanced/selective" if c_mode
+            "C Form+Env v2" if c_mode
             else ("D Forward Lines 1-2 / Defense Pairs 1-2"
                   if d_mode else "A New/current")),
         "system": system,
@@ -8681,6 +8972,12 @@ async def run_all_nhl_systems(target_date: str = None) -> dict:
 
     # Keep the verified schedule in RAM, not every completed system board.
     shared_games = a.get("games") or []
+    shared_totals = {}
+    for _gp in (a.get("game_predictions") or []):
+        if _gp.get("bookTotal") is not None:
+            for _abbr in (_gp.get("homeTeam"), _gp.get("awayTeam")):
+                if _abbr:
+                    shared_totals[_abbr] = float(_gp["bookTotal"])
     systems = _nhl_run_working_map()
     systems["A"] = a
     systems["B"] = b
@@ -8695,6 +8992,7 @@ async def run_all_nhl_systems(target_date: str = None) -> dict:
                 skip_game_predictor=True,
                 system=system,
                 shared_games=shared_games,
+                shared_totals=shared_totals if system == "C" else None,
             )
         except Exception as exc:
             logger.exception("NHL system %s batch run failed", system)
@@ -9532,7 +9830,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
       <div role="group" aria-label="Choose live NHL system" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
         <button type="button" class="frank-ai-system" id="nhlLiveA" onclick="_nhlSelectLiveSystem('A')">A · NEW</button>
         <button type="button" class="frank-ai-system" id="nhlLiveB" onclick="_nhlSelectLiveSystem('B')">B · OLD</button>
-        <button type="button" class="frank-ai-system" id="nhlLiveC" onclick="_nhlSelectLiveSystem('C')">C · SELECTIVE</button>
+        <button type="button" class="frank-ai-system" id="nhlLiveC" onclick="_nhlSelectLiveSystem('C')">C · FORM+ENV</button>
         <button type="button" class="frank-ai-system" id="nhlLiveD" onclick="_nhlSelectLiveSystem('D')">D · TOP PLAYERS</button>
       </div>
       <div id="nhlLiveSystemStatus" role="status" style="color:#93c5fd;font-size:.7rem;margin-top:7px">A is the public default. Run A+B+C+D to load the other boards.</div>
@@ -9551,7 +9849,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
         <button id="nhlReplayA" onclick="_nhlSelectReplay('A')" style="background:#1d4ed8;color:#fff;border:2px solid #60a5fa;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">A · NEW</button>
         <button id="nhlReplayB" onclick="_nhlSelectReplay('B')" style="background:#1e293b;color:#cbd5e1;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">B · OLD</button>
-        <button id="nhlReplayC" onclick="_nhlSelectReplay('C')" style="background:#1e293b;color:#cbd5e1;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">C · SELECTIVE</button>
+        <button id="nhlReplayC" onclick="_nhlSelectReplay('C')" style="background:#1e293b;color:#cbd5e1;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
         <button id="nhlReplayD" onclick="_nhlSelectReplay('D')" style="background:#1e293b;color:#cbd5e1;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
          <button id="nhlReplayAll" onclick="runNhlHistoricalAll()" style="background:#7c3aed;color:#fff;border:2px solid #c4b5fd;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">RUN ALL A+B+C+D</button>
       </div>
@@ -9597,7 +9895,7 @@ function _nhlTogglePastDates(force){
             <div class="frank-src-k">Coach source</div>
         <button id="frankSysA" class="frank-ai-system active" onclick="_frankSetSystem('A')">A · NEW</button>
         <button id="frankSysB" class="frank-ai-system" onclick="_frankSetSystem('B')">B · OLD</button>
-        <button id="frankSysC" class="frank-ai-system" onclick="_frankSetSystem('C')">C · SELECTIVE</button>
+        <button id="frankSysC" class="frank-ai-system" onclick="_frankSetSystem('C')">C · FORM+ENV</button>
         <button id="frankSysD" class="frank-ai-system" onclick="_frankSetSystem('D')">D · TOP PLAYERS</button>
         <span id="frankAiSystemStatus" style="color:#fbbf24;font-size:.64rem;font-weight:800">System A loaded board</span>
           </div>
@@ -10323,7 +10621,7 @@ function _frankPosLabel(){
   return window.NHL_FRANK_POS==='F'?'Forwards':window.NHL_FRANK_POS==='D'?'Defensemen':'All players';
 }
 function _frankSystemLabel(system){
-  return system==='B'?'B · OLD':system==='C'?'C · SELECTIVE':system==='D'?'D · TOP PLAYERS':'A · NEW';
+  return system==='B'?'B · OLD':system==='C'?'C · FORM+ENV':system==='D'?'D · TOP PLAYERS':'A · NEW';
 }
 var _frankBoardRequests={};
 var _frankBoardState={};
@@ -10406,7 +10704,7 @@ function _frankPaintSystemButtons(){
     b.style.opacity=_frankRawForSystem(system)?'1':'.48';
   });
   var srcLbl=document.getElementById('frankSrcLabel');
-  if(srcLbl)srcLbl.textContent=({A:'A · NEW',B:'B · OLD',C:'C · SELECTIVE',D:'D · TOP PLAYERS'})[window.NHL_FRANK_SYSTEM]||'A · NEW';
+  if(srcLbl)srcLbl.textContent=({A:'A · NEW',B:'B · OLD',C:'C · FORM+ENV',D:'D · TOP PLAYERS'})[window.NHL_FRANK_SYSTEM]||'A · NEW';
   var status=document.getElementById('frankAiSystemStatus');
   var state=_frankBoardState[_frankBoardEpoch+'|'+_frankBoardDate()+'|'+window.NHL_FRANK_SYSTEM]||{};
   if(status)status.textContent=_frankRawForSystem(window.NHL_FRANK_SYSTEM)
@@ -11831,7 +12129,7 @@ async function refreshNhlGoalieLines(){
 
 window.NHL_HIST_SYSTEM='A';
 function _nhlHistAllCard(system,result){
-  var labels={A:'A · NEW',B:'B · OLD',C:'C · SELECTIVE',D:'D · TOP PLAYERS'};
+  var labels={A:'A · NEW',B:'B · OLD',C:'C · FORM+ENV',D:'D · TOP PLAYERS'};
   var colors={A:'#60a5fa',B:'#fbbf24',C:'#c4b5fd',D:'#34d399'};
   var tr=(result&&result.historicalTrackRecord)||{},s=tr.summary||{};
   var decided=Number(s.wins||0)+Number(s.losses||0);
@@ -13059,6 +13357,7 @@ function nhlCard(p,i){
          <div class="pc-stat"><div class="k">Avg vs ${p.opponent||'opponent'}</div><div class="v gold">${p.totA?p.avgA:'—'}</div></div>
          <div class="pc-stat"><div class="k">L10 Avg</div><div class="v gold">${p.avg==null?'—':p.avg}</div></div>
      </div>
+     ${p.cModelNote?`<div style="margin:6px 0 2px;padding:5px 8px;border-radius:8px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28);color:#bae6fd;font-size:.70rem;font-weight:700;line-height:1.35">C v2 · ${p.cModelNote}</div>`:''}
      <div class="pc-why"><span class="why-k">Why qualifies</span>${_nhlQualText(p)}</div>
       <div class="pc-foot"><span class="pc-score">${p.dispScore==null?'—':p.dispScore}</span>
         <span style="display:flex;gap:6px">${_nhlBetBtn(p)}<button class="pc-tap" ${p.savedSnapshot?'disabled title="Game logs were not stored with these selections"':`onclick="openNhlLadder('${key}')"`}>📊 Game Log</button></span></div>
@@ -13111,6 +13410,7 @@ function nhlUnderCard(p,i){
          <div class="pc-stat"><div class="k">Avg</div><div class="v gold">${p.avg==null?'—':p.avg}</div></div>
        <div class="pc-stat"><div class="k">Basis</div><div class="v">${p.underBasis||'—'}</div></div>
      </div>
+     ${p.cModelNote?`<div style="margin:6px 0 2px;padding:5px 8px;border-radius:8px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28);color:#bae6fd;font-size:.70rem;font-weight:700;line-height:1.35">C v2 · ${p.cModelNote}</div>`:''}
      <div class="pc-why"><span class="why-k">Why qualifies</span>${_nhlUnderWhy(p)}</div>
       <div class="pc-foot"><span class="pc-score ${underClass(p.underRate)}">${p.savedSnapshot?(p.savedCoachProbability==null?'—':p.savedCoachProbability+'%'):p.underHits+'/'+p.underTotal+' ('+p.underRate+'%)'}</span>
         <span style="display:flex;gap:6px">${_nhlBetBtn(p,'UNDER')}<button class="pc-tap" ${p.savedSnapshot?'disabled title="Game logs were not stored with these selections"':`onclick="openNhlLadder('${key}')"`}>📊 Game Log</button></span></div>
@@ -13727,7 +14027,7 @@ function renderResults(d){
   window.__NHL_DATE__ = d.date || '';
   var _preseason=!!d.preseason;
   var _liveSystem=String(d.system||'A').toUpperCase();
-  var _liveLabel={A:'A · NEW',B:'B · OLD',C:'C · SELECTIVE',D:'D · TOP PLAYERS'}[_liveSystem]||'A · NEW';
+  var _liveLabel={A:'A · NEW',B:'B · OLD',C:'C · FORM+ENV',D:'D · TOP PLAYERS'}[_liveSystem]||'A · NEW';
   document.getElementById('out').innerHTML = (_preseason?'<div style="margin:0 0 12px;padding:11px 14px;border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.22);border-radius:10px;color:#fde68a;font-size:.75rem;font-weight:900;letter-spacing:.04em">PRESEASON · TUNING / VIEW-ONLY · OFFICIAL RECORDS NOT WRITTEN</div>':'')+'<div class="nhl-toolbar" id="nhlToolbar"><div class="nhl-lookup"><div class="nhl-lookup-label">Player lookup</div><div class="nhl-lookup-row"><input id="nhlSearch" type="search" autocomplete="off" placeholder="Search a player…" aria-label="Search NHL player" oninput="_nhlPaint(this.value)" onkeydown="if(event.key===\\'Enter\\'){nhlLookupPlayer();}"/><button type="button" class="nhl-lookup-btn" onclick="nhlLookupPlayer()">View stats</button></div><div id="nhlLookupHint" class="nhl-lookup-hint">Search the loaded slate, then view all available category history.</div></div></div><div id="nhlBody"></div>';
   if(window.IS_ADMIN){
     var loadedSystem=String(d.system||window.NHL_HIST_SYSTEM||'A').toUpperCase();
@@ -14565,7 +14865,7 @@ document.addEventListener('keydown',function(e){
   _nhlRecClose();
 });
 function _nhlTrackSystemLabel(system){
-  return system==='B'?'B · OLD':system==='C'?'C · SELECTIVE':system==='D'?'D · TOP PLAYERS':'A · NEW';
+  return system==='B'?'B · OLD':system==='C'?'C · FORM+ENV':system==='D'?'D · TOP PLAYERS':'A · NEW';
 }
 function _nhlTrackSystemButtonStyle(system){
   var active=_nhlTrkSystem===system;
@@ -14737,7 +15037,7 @@ function openNhlHotColdRecord(){
     }).join('')+'</div>';
   }
   var systems=[['A','A · NEW']];
-  if(window.IS_ADMIN)systems=systems.concat([['B','B · OLD'],['C','C · SELECTIVE'],['D','D · TOP PLAYERS']]);
+  if(window.IS_ADMIN)systems=systems.concat([['B','B · OLD'],['C','C · FORM+ENV'],['D','D · TOP PLAYERS']]);
   m.innerHTML='<div style="background:#0b1222;border:1px solid #9a3412;border-radius:14px;max-width:960px;width:100%;padding:18px;color:#e2e8f0">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">&#128293; Hot / Cold Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlHcRecLoad(true)">Grade &amp; Get Results</button> <button type="button" class="hc-btn" style="background:#7f1d1d;border-color:#f87171;color:#fff" onclick="document.getElementById(&quot;nhlHcRecModal&quot;).style.display=&quot;none&quot;">&#10005; Close</button></div></div>'
@@ -15451,14 +15751,14 @@ function renderNhlHistoricalAnalysis(){
   var banner='<div style="margin-bottom:12px;padding:10px 12px;border:1px solid rgba(59,130,246,.4);border-radius:10px;background:#0c1830;color:#bfdbfe;font-size:.76rem;font-weight:700">REPLAY ARCHIVE · '+label+' · excluded from every official NHL record</div>';
   var a=_nhlHistView(_nhlHistDataA,'A · NEW','#60a5fa');
   var b=_nhlHistView(_nhlHistDataB,'B · OLD','#fbbf24');
-  var c=_nhlHistView(_nhlHistDataC,'C · SELECTIVE','#c4b5fd');
+  var c=_nhlHistView(_nhlHistDataC,'C · FORM+ENV','#c4b5fd');
   var d=_nhlHistView(_nhlHistDataD,'D · TOP PLAYERS','#60a5fa');
   if(_nhlHistSystem==='COMPARE'){
     sum.innerHTML=banner+'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'+a.summary+b.summary+c.summary+d.summary+'</div>';
     body.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">'
       +'<div><div style="color:#60a5fa;font-weight:900;margin:0 0 8px">A · NEW</div>'+a.body+'</div>'
       +'<div><div style="color:#fbbf24;font-weight:900;margin:0 0 8px">B · OLD</div>'+b.body+'</div>'
-      +'<div><div style="color:#c4b5fd;font-weight:900;margin:0 0 8px">C · SELECTIVE</div>'+c.body+'</div>'
+      +'<div><div style="color:#c4b5fd;font-weight:900;margin:0 0 8px">C · FORM+ENV</div>'+c.body+'</div>'
       +'<div><div style="color:#60a5fa;font-weight:900;margin:0 0 8px">D · TOP PLAYERS</div>'+d.body+'</div></div>';
   }else{
     var view=_nhlHistSystem==='B'?b:(_nhlHistSystem==='C'?c:(_nhlHistSystem==='D'?d:a));
@@ -15640,7 +15940,7 @@ function renderNhlCoachTrack(){
        <span style="color:#94a3b8;font-size:.7rem;font-weight:900;letter-spacing:.08em">SYSTEM</span>
        <button id="nhlTrkSystemA" onclick="_nhlSetTrackSystem('A')" style="background:#1d4ed8;color:#fff;border:2px solid #60a5fa;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">A · NEW</button>
        <button class="admin-only" id="nhlTrkSystemB" onclick="_nhlSetTrackSystem('B')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">B · OLD</button>
-       <button class="admin-only" id="nhlTrkSystemC" onclick="_nhlSetTrackSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">C · SELECTIVE</button>
+       <button class="admin-only" id="nhlTrkSystemC" onclick="_nhlSetTrackSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
        <button class="admin-only" id="nhlTrkSystemD" onclick="_nhlSetTrackSystem('D')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
        <span style="color:#64748b;font-size:.68rem">A is public; B/C/D are admin comparison records</span>
      </div>
@@ -15664,7 +15964,7 @@ function renderNhlCoachTrack(){
       <span style="color:#94a3b8;font-size:.68rem;font-weight:900;letter-spacing:.06em">SYSTEM</span>
       <button id="nhlCoachTrkSysA" onclick="_nhlSetCoachTrackSystem('A')" style="background:#1d4ed8;border:1px solid #60a5fa;color:#fff;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">A · NEW</button>
       <button id="nhlCoachTrkSysB" onclick="_nhlSetCoachTrackSystem('B')" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">B · OLD</button>
-      <button id="nhlCoachTrkSysC" onclick="_nhlSetCoachTrackSystem('C')" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">C · SELECTIVE</button>
+      <button id="nhlCoachTrkSysC" onclick="_nhlSetCoachTrackSystem('C')" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">C · FORM+ENV</button>
       <button id="nhlCoachTrkSysD" onclick="_nhlSetCoachTrackSystem('D')" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
     </div>
     <div id="nhlCoachTrackSummary"></div>
@@ -15702,7 +16002,7 @@ function renderNhlCoachTrack(){
       <span class="admin-only" style="color:#94a3b8;font-size:.7rem;font-weight:900">SHOW</span>
       <button class="admin-only" id="nhlHistSystemA" onclick="_nhlHistSetSystem('A')" style="background:#1d4ed8;color:#fff;border:2px solid #60a5fa;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">A · NEW</button>
       <button class="admin-only" id="nhlHistSystemB" onclick="_nhlHistSetSystem('B')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">B · OLD</button>
-      <button class="admin-only" id="nhlHistSystemC" onclick="_nhlHistSetSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">C · SELECTIVE</button>
+      <button class="admin-only" id="nhlHistSystemC" onclick="_nhlHistSetSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
       <button class="admin-only" id="nhlHistSystemD" onclick="_nhlHistSetSystem('D')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
       <button class="admin-only" id="nhlHistSystemCompare" onclick="_nhlHistSetSystem('COMPARE')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">COMPARE A vs B vs C vs D</button>
     </div>
@@ -15730,7 +16030,7 @@ function renderNhlCoachTrack(){
        <span style="color:#94a3b8;font-size:.7rem;font-weight:900;letter-spacing:.08em">SYSTEM</span>
        <button id="nhlOvfSystemA" onclick="_nhlSetTrackSystem('A')" style="background:#1d4ed8;color:#fff;border:2px solid #60a5fa;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">A · NEW</button>
        <button class="admin-only" id="nhlOvfSystemB" onclick="_nhlSetTrackSystem('B')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">B · OLD</button>
-       <button class="admin-only" id="nhlOvfSystemC" onclick="_nhlSetTrackSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">C · SELECTIVE</button>
+       <button class="admin-only" id="nhlOvfSystemC" onclick="_nhlSetTrackSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
        <button class="admin-only" id="nhlOvfSystemD" onclick="_nhlSetTrackSystem('D')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
        <span style="color:#64748b;font-size:.68rem">same selected system as the main record</span>
      </div>
@@ -25043,8 +25343,9 @@ def _t3_nhl_today_locks(rows):
 def _t3_history_boards() -> dict:
     boards: dict = {}
     for system, det_cat, _ in _T3_NHL_SYSTEMS:
+        start_d = _NHL_C2_START if system == "C" else _T3_NHL_START
         for r in _t3_iter({"app": "eq.nhl", "category": f"eq.{det_cat}",
-                           "date": f"gte.{_T3_NHL_START}", "select": "date,detail"}, page=10):
+                           "date": f"gte.{start_d}", "select": "date,detail"}, page=10):
             det = r.get("detail")
             _t3_nhl_rows(boards, "system", system, r.get("date"), det if isinstance(det, list) else [])
     for cat, label in _T3_NHL_TOP30:
@@ -26446,7 +26747,7 @@ def _r30_report(boards, n, full, min_n=None):
 # report from storage instead of rebuilding every saved record after each
 # restart. Rebuilt only on Refresh / Get Results; a failed rebuild keeps the
 # last saved report. Never changes picks, records or rankings.
-_R30_SAVED_CAT = "__r30_saved_report_sys__"
+_R30_SAVED_CAT = "__r30_saved_report_c2__"
 _R30_SAVED_DATE = "2000-01-01"
 
 
