@@ -16664,12 +16664,18 @@ def _nhl_save_picks_snapshot(
         date_str: str, result: dict, snapshot_category: str = _NHL_SNAP_CAT):
     """Latest saved pregame run owns pending records; started games stay frozen."""
     with _NHL_SNAPSHOT_CAPTURE_LOCK:
-        try:
-            return _nhl_save_latest_picks_snapshot(date_str, result, snapshot_category)
-        except (httpx.HTTPError, ValueError, RuntimeError, TypeError):
-            logger.exception("NHL latest-run record capture failed for %s/%s; previous snapshot retained.",
-                             date_str, snapshot_category)
-            return False
+        for _attempt in range(3):
+            try:
+                if _nhl_save_latest_picks_snapshot(date_str, result, snapshot_category):
+                    return True
+            except (httpx.HTTPError, ValueError, RuntimeError, TypeError):
+                logger.exception("NHL latest-run record capture attempt %d failed for %s/%s.",
+                                 _attempt + 1, date_str, snapshot_category)
+            if _attempt < 2:
+                time.sleep(1.5 * (_attempt + 1))
+        logger.warning("NHL latest-run record capture failed after retries for %s/%s; previous snapshot retained.",
+                       date_str, snapshot_category)
+        return False
 
 
 def _nhl_save_latest_picks_snapshot(date_str: str, result: dict, snapshot_category: str):
@@ -16780,7 +16786,8 @@ def _nhl_save_latest_picks_snapshot(date_str: str, result: dict, snapshot_catego
               "category": snapshot_category,
               "side": "ALL", "wins": 0, "losses": 0, "locked": False,
               "detail": _nhl_cap_record_rows(retained + flat)}],
-            "app,date,category,side")
+            "app,date,category,side",
+            retries=2)
         print(f"[nhl_track] latest-run snapshot {'saved' if ok else 'FAILED'}: "
               f"{len(flat)} refreshed pregame picks, {len(retained)} frozen picks -> {date_str}")
         if ok:
