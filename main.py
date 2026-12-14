@@ -14273,7 +14273,7 @@ function _nhlPaint(q){
   });
   _lockAll.sort(function(a,b){return b._lockScore-a._lockScore;});
   var _lockSeen={}; _lockAll=_lockAll.filter(function(p){
-    var k=(p.name||'')+'|'+(p.mkt||'')+'|'+p._lockSide;
+    var k=String(p.name||'').toLowerCase().trim()+'|'+(p.mkt||'')+'|'+p._lockSide;
     if(_lockSeen[k]) return false; _lockSeen[k]=true; return true;
   });
   if(q) _lockAll=_lockAll.filter(function(p){return (p.name||'').toLowerCase().indexOf(q)>=0;});
@@ -16591,7 +16591,9 @@ def _nhl_cap_record_rows(rows: list) -> list:
         seen = set()
         counts = {False: 0, True: 0}
         for _, row in sorted(entries, key=rank_key):
-            key = identity(row)
+            key = (str(row.get("name") or row.get("pid") or "").strip().lower(),
+                   str(row.get("stat_key") or "").strip().lower(),
+                   row.get("side"))
             if key in seen:
                 continue
             seen.add(key)
@@ -16602,7 +16604,7 @@ def _nhl_cap_record_rows(rows: list) -> list:
             rank = counts[overflow] + (_NHL_TRK_TOP if overflow else 0)
             row.update(rank=rank, is_overflow=overflow)
             out.append(row)
-            ownership.setdefault(key, row["is_overflow"])
+            ownership.setdefault(identity(row), row["is_overflow"])
 
     # Locks duplicate the source market but retain its pool. Never move a
     # main-market pick into Overflow just to fill the Locks overflow list.
@@ -16623,9 +16625,12 @@ def _nhl_cap_record_rows(rows: list) -> list:
         seen = set()
         for _, row in sorted(entries, key=lock_key):
             key = identity(row)
-            if key in seen or (groups and key not in ownership):
+            lk_key = (str(row.get("name") or row.get("pid") or "").strip().lower(),
+                      str(row.get("stat_key") or "").strip().lower(),
+                      row.get("side"))
+            if lk_key in seen or (groups and key not in ownership):
                 continue
-            seen.add(key)
+            seen.add(lk_key)
             if len(seen) > _NHL_TRK_TOP * 2:
                 break
             overflow = len(seen) > _NHL_TRK_TOP
@@ -16963,9 +16968,22 @@ def _nhl_coach_board_groups(board: dict) -> dict:
                 unique.append(row)
         return unique[:limit]
 
+    def _dedupe_same_play(rows):
+        seen_sp, uniq = set(), []
+        for row in rows:
+            sp = (str(row.get("name") or "").strip().casefold(),
+                  str(row.get("stat_key") or row.get("category") or "").strip().lower(),
+                  str(row.get("side") or "").upper())
+            if sp[0] and sp in seen_sp:
+                continue
+            if sp[0]:
+                seen_sp.add(sp)
+            uniq.append(row)
+        return uniq
+
     groups = {
-        "All Coach Edge Plays · uncapped": sorted(
-            candidates, key=lambda p: (p["coach_edge"], p["app_probability"]), reverse=True),
+        "All Coach Edge Plays · uncapped": _dedupe_same_play(sorted(
+            candidates, key=lambda p: (p["coach_edge"], p["app_probability"]), reverse=True)),
         "Coach Edge Top 10": select(candidates, 10),
         "Safest Bets Top 10": select(candidates, 10, safe=True),
         "Top 3": select(candidates, 3),
