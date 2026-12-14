@@ -26068,7 +26068,7 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
             print(f"[bank-protocol] saved tickets could not be read: {exc!r}")
     saved_t = {t.get("id"): t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)}
     bc = _bp_core(dow, slate, sysg, mode)
-    out, used = [], {}
+    out, used, used_parlays = [], {}, {}
     for _row in bc["core"]:
         g, sec, board, side, system, n, bets, win, roi = _row[:9]
         sr_row = int(_row[9]) if len(_row) > 9 else (2 if mode == "top2" else 1)
@@ -26091,20 +26091,29 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
             note = "No plays in this category today."
         elif n == 1:
             _pr1 = [p for p in top if _t3_odds(p.get("odds")) is not None]
-            legs = _pr1[_off:_off + 1]
+            _fresh = [p for p in _pr1[_off:] if _t3_name(p.get("name")) not in used]
+            if not _fresh and _off > 0:
+                _fresh = [p for p in _pr1 if _t3_name(p.get("name")) not in used]
+            legs = _fresh[:1]
             if not legs:
-                note = "Not enough priced plays in this category today."
+                note = ("All priced plays in this category are already bet as singles today."
+                        if _pr1 else "Not enough priced plays in this category today.")
         else:
-            grp = top[_off:_off + n]
-            if len(grp) < n:
-                note = f"Only {len(top)} play{'s' if len(top) != 1 else ''} today; this ticket needs picks #{_off + 1}-#{_off + n}. Skip today."
+            _prn = [p for p in top if _t3_odds(p.get("odds")) is not None]
+            if len(_prn) < _off + n:
+                note = f"Only {len(_prn)} priced play{'s' if len(_prn) != 1 else ''} today; this ticket needs picks #{_off + 1}-#{_off + n}. Skip today."
             else:
-                miss = [i + 1 + _off for i, p in enumerate(grp) if _t3_odds(p.get("odds")) is None]
-                if miss:
-                    note = ("Pick #" + ", #".join(str(x) for x in miss)
-                            + " has no price (or is shorter than -1000). Skip this ticket today.")
+                _picked = []
+                for _sh in range(_off, len(_prn) - n + 1):
+                    _cand = _prn[_sh:_sh + n]
+                    _sig = tuple(sorted(_t3_gkey(p) for p in _cand))
+                    if _sig not in used_parlays:
+                        _picked = _cand
+                        break
+                if _picked:
+                    legs = _picked
                 else:
-                    legs = grp
+                    note = "Every priced combination in this category duplicates an earlier ticket today."
         if not legs and prev and prev.get("legs") and not any((tb or {}).values()):
             # Today's boards could not be read: keep the saved ticket. Otherwise
             # the latest run is the day's lock (only started games stay frozen).
@@ -26125,6 +26134,12 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
                 dup = used[nk]
             else:
                 used[nk] = board
+        elif n >= 2 and legs_out:
+            _psig = tuple(sorted(l.get("gk") or "" for l in legs_out))
+            if _psig in used_parlays:
+                dup = used_parlays[_psig]
+            else:
+                used_parlays[_psig] = board
         out.append({"id": tid, "key": key, "group": g, "section": sec, "board": board, "side": side,
                     "system": system, "legs_n": n, "start_rank": sr_row, "hist": hist, "legs": legs_out, "note": note,
                     "dup_of": dup, "locked": False, "saved": False,
@@ -26460,7 +26475,7 @@ function stakeFor(mon,n,half){var s=Math.max(1,Math.round(mon*(PCT[n]||0.25))/10
 // One set of plan rules for tonight's view and for replaying saved days:
 // stake from Monday's bank, half stakes/brake, one single per player, 15% cap.
 function plan(tickets,mon,cur,half,live){
-  var brake=cur<=mon*0.8,cap=Math.round(cur*0.15*100)/100;
+  var brake=cur<=mon*0.8,cap=Infinity;
   var tks=(tickets||[]).map(function(t){return {t:t,stake:stakeFor(mon,t.legs_n,half||brake),state:'',why:''};});
   var used={};
   tks.forEach(function(x){
@@ -26471,9 +26486,7 @@ function plan(tickets,mon,cur,half,live){
     x.state='bet';
   });
   function total(){return tks.reduce(function(a,x){return a+(x.state==='bet'?x.stake:0);},0);}
-  [5,4].forEach(function(L){
-    for(var i=tks.length-1;i>=0&&total()>cap+1e-9;i--){var x=tks[i];if(x.state==='bet'&&x.t.legs_n===L){x.state='cap';x.why='Dropped to keep tonight under the 15% daily cap.';}}
-  });
+  // Daily cap disabled during performance testing — keep all qualifying tickets (1 to 5 legs).
   return {tks:tks,brake:brake,cap:cap,total:total};
 }
 function computeBank(){
@@ -26524,7 +26537,7 @@ function bankBlock(B){
     kpi('Current bank','<span class="'+ccls(B.cur-B.start)+'">'+money(B.cur)+'</span>')+
     kpi('Pending stake',B.pend==null?'-':money(B.pend)+(B.pendN?' <small>('+B.pendN+')</small>':''))+
     kpi('Monday\'s bank',money(B.mon))+'</div>';
-  h+='<p class="bp-note">Current bank = starting bank + settled wins - settled losses from the tickets this plan told you to bet'+(B.from?' since '+esc(B.from):'')+'. Skipped and dropped tickets do not count. Pending stakes are shown separately and are not losses. Monday\'s bank is the bank at the start of each week. Tonight\'s stakes and the 15% cap use the bank at the start of tonight ('+money(B.startCur)+'). These settings are saved in this browser only.</p>';
+  h+='<p class="bp-note">Current bank = starting bank + settled wins - settled losses from the tickets this plan told you to bet'+(B.from?' since '+esc(B.from):'')+'. Skipped tickets do not count. Pending stakes are shown separately and are not losses. Monday\'s bank is the bank at the start of each week. Tonight\'s stakes use the bank at the start of tonight ('+money(B.startCur)+') with no daily cap. These settings are saved in this browser only.</p>';
   if(B.hist&&B.hist.length){
     h+='<details class="bp-rules"><summary>Bank history (day by day)</summary><div style="padding:0 12px 10px"><table class="bp-rt"><thead><tr><th>Date</th><th class="r hm">Monday bank</th><th class="r">Bet</th><th class="r">W-L</th><th class="r">Profit</th><th class="r hm">Pending</th><th class="r">Bank after</th></tr></thead><tbody>';
     B.hist.slice().reverse().forEach(function(r){
@@ -26544,7 +26557,7 @@ window.bpBankLoad=function(){
 };
 function legsTable(legs){
   return '<table class="bp-legs">'+legs.map(function(l,i){
-    return '<tr><td><div class="nm">#'+(i+1)+' '+mpaPlBtn(l)+(l.started?' <span class="bp-tag st">STARTED</span>':'')+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+(l.start?' &middot; '+esc(when(l.start)):'')+'</div></td>'+
+    return '<tr><td><div class="nm">#'+(l.rank||(i+1))+' '+mpaPlBtn(l)+(l.started?' <span class="bp-tag st">STARTED</span>':'')+'</div><div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+(l.start?' &middot; '+esc(when(l.start)):'')+'</div></td>'+
       '<td>'+esc(l.market)+' <b>'+esc(String(l.side||'').charAt(0))+' '+esc(l.line)+'</b></td>'+
       '<td class="r">'+esc(odds(l.odds))+'<div class="sub bk">'+esc(l.book||'')+'</div></td></tr>';
   }).join('')+'</table>';
@@ -26570,16 +26583,15 @@ function render(){
   h+=bankBlock(B);
   if(stop)h+='<div class="bp-warn red">Bank is under $350. The plan says stop and review before betting again.</div>';
   else if(brake)h+='<div class="bp-warn amb">Down 20% or more from Monday\'s bank: half stakes for the rest of the week (applied below).</div>';
-  if(tot>cap+1e-9)h+='<div class="bp-warn amb">Tonight is still over the 15% cap after dropping the 4 and 5-leg tickets. Trim the smallest-edge tickets yourself.</div>';
+  // No daily cap banner while testing full performance.
   h+='<div class="bp-sum">'+
     '<div class="bp-kpi"><span>Date</span><b>'+esc(DATA.date)+'</b></div>'+
     '<div class="bp-kpi"><span>Categories use results through</span><b>'+esc(DATA.core_through||'-')+'</b></div>'+
     '<div class="bp-kpi"><span>Tickets to bet</span><b>'+nBet+'</b></div>'+
     '<div class="bp-kpi"><span>Total stake</span><b>'+money(tot)+'</b></div>'+
     '<div class="bp-kpi"><span>Share of bank</span><b>'+(cur?(tot/cur*100).toFixed(1):'0')+'%</b></div>'+
-    '<div class="bp-kpi"><span>15% daily cap</span><b>'+money(cap)+'</b></div>'+
     '<div class="bp-kpi"><span>Stake basis</span><b>'+((half||brake)?'Half':'Full')+'</b></div></div>';
-  h+='<p class="bp-note">The 15% cap covers every sport you bet tonight. If you are also betting another app tonight, keep the combined total under '+money(cap)+'.</p>';
+  h+='<p class="bp-note">No daily cap active — all qualifying tickets (singles through 5-leg) are included and saved to the record.</p>';
   [1,2,3,4,5].forEach(function(L){
     var rows=tks.filter(function(x){return x.t.legs_n===L;});if(!rows.length)return;
     var pctTxt=(PCT[L]*((half||brake)?0.5:1));
@@ -29142,7 +29154,7 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
             print(f"[dow-win-bank] saved tickets could not be read: {exc!r}")
     saved_t = {t.get("id"): t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)}
     bc = _dw_core(dow, slate, sizes, grp, per, mode)
-    out, used = [], {}
+    out, used, used_parlays = [], {}, {}
     for c, n, wrank in bc["core"]:
         g, sec, board, side, system = c["group"], c["section"], c["board"], c["side"], c.get("system") or ""
         tid = _bp_tid(g, sec, board, side, system, n)
@@ -29173,10 +29185,28 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
             sr_c = int(c.get("start_rank") or (2 if mode == "top2" else 1))
             _off = 1 if sr_c == 2 else 0
             priced = [p for p in top if _t3_odds(p.get("odds")) is not None]
-            if len(priced) >= _off + n:
-                legs = priced[_off:_off + n]
-            elif not priced:
+            if not priced:
                 note = "No play in this category has a sportsbook price today."
+            elif n == 1:
+                _fresh = [p for p in priced[_off:] if _t3_name(p.get("name")) not in used]
+                if not _fresh and _off > 0:
+                    _fresh = [p for p in priced if _t3_name(p.get("name")) not in used]
+                if _fresh:
+                    legs = _fresh[:1]
+                else:
+                    note = "All priced plays in this category are already bet as singles today."
+            elif len(priced) >= _off + n:
+                _picked = []
+                for _sh in range(_off, len(priced) - n + 1):
+                    _cand = priced[_sh:_sh + n]
+                    _sig = tuple(sorted(_t3_gkey(p) for p in _cand))
+                    if _sig not in used_parlays:
+                        _picked = _cand
+                        break
+                if _picked:
+                    legs = _picked
+                else:
+                    note = "Every priced combination in this category duplicates an earlier ticket today."
             else:
                 note = (f"Only {len(priced)} priced play{'s' if len(priced) != 1 else ''} today; "
                         f"this ticket needs picks #{_off + 1}-#{_off + n}. Skip today.")
@@ -29198,6 +29228,12 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
                 dup = used[nk]
             else:
                 used[nk] = board
+        elif n >= 2 and legs_out:
+            _psig = tuple(sorted(l.get("gk") or "" for l in legs_out))
+            if _psig in used_parlays:
+                dup = used_parlays[_psig]
+            else:
+                used_parlays[_psig] = board
         out.append({"id": tid, "key": key, "group": g, "section": sec, "board": board, "side": side,
                     "system": system, "legs_n": n, "start_rank": int(c.get("start_rank") or (2 if mode == "top2" else 1)), "hist": hist, "legs": legs_out, "note": note,
                     "dup_of": dup, "locked": False, "saved": False,
