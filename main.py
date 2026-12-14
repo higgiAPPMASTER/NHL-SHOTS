@@ -24808,8 +24808,9 @@ def _t3_leg_out(p, now_utc) -> dict:
 
 def _t3_select(ranked: list, today: dict, n: int, now_utc, start_rank: int = 1) -> list:
     out, used = [], set()
-    off = 1 if int(start_rank or 1) == 2 else 0
     for c in ranked:
+        sr_c = 2 if int(c.get("start_rank", start_rank) or 1) == 2 else 1
+        off = 1 if sr_c == 2 else 0
         pr, used_key = None, None
         for k in c["keys"]:
             rows = today.get(k)
@@ -24829,7 +24830,7 @@ def _t3_select(ranked: list, today: dict, n: int, now_utc, start_rank: int = 1) 
         for p in pr:
             dd *= _t3_dec(_t3_odds(p["odds"]))
         out.append({"key": used_key, "keys": c["keys"], "legs_n": n, "section": c["section"],
-                    "board": c["board"], "side": c["side"], "system": c["system"],
+                    "board": c["board"], "side": c["side"], "system": c["system"], "start_rank": sr_c,
                     "hist": {x: c[x] for x in ("parlays", "wins", "losses", "net", "roi", "leg_hit", "first", "last")},
                     "legs": [_t3_leg_out(p, now_utc) for p in pr], "parlay_odds": _t3_amer(dd),
                     "payout": round(_T3_STAKE * (dd - 1), 2)})
@@ -24882,17 +24883,43 @@ def _t3_snap_read(date_str: str, cat: str = _T3_SNAP_CAT):
     return d if isinstance(d, dict) else {}
 
 
+def _t3_mix_ranked(r1: list, r2: list, win: bool = False) -> list:
+    by_cat = {}
+    for sr, lst in ((1, r1 or []), (2, r2 or [])):
+        for c in lst:
+            ck = (c.get("section", ""), c.get("board", ""), c.get("side", ""), c.get("system", ""))
+            w, l = int(c.get("wins") or 0), int(c.get("losses") or 0)
+            wp = (w / (w + l)) if (w + l) else -1.0
+            roi = float(c["roi"]) if c.get("roi") is not None else -1e9
+            net = float(c.get("net") or 0.0)
+            sc = (wp, roi, w, 1 if sr == 1 else 0) if win else (roi, net, w, 1 if sr == 1 else 0)
+            cur = by_cat.get(ck)
+            if cur is None or sc > cur[0]:
+                by_cat[ck] = (sc, dict(c, start_rank=sr))
+    out = [v[1] for v in by_cat.values()]
+    if win:
+        out.sort(key=lambda c: (-(int(c.get("wins") or 0) / max(1, int(c.get("wins") or 0) + int(c.get("losses") or 0))),
+                                -(float(c["roi"]) if c.get("roi") is not None else -1e9),
+                                -int(c.get("wins") or 0), c.get("section", ""), c.get("board", ""), c.get("side", "")))
+    else:
+        out.sort(key=lambda c: (-(float(c["roi"]) if c.get("roi") is not None else -1e9),
+                                -float(c.get("net") or 0.0), -int(c.get("wins") or 0),
+                                c.get("section", ""), c.get("board", ""), c.get("side", "")))
+    return out
+
+
 def _t3_build(capture: bool = True, full: bool = False, month: str = "", win: bool = False,
-              dow: str = "", slate: str = "", system: str = "", start_rank: int = 1) -> dict:
+              dow: str = "", slate: str = "", system: str = "", start_rank: int = 1, mix: bool = False) -> dict:
     """Today's Top 3 ROI parlays per size (Top Picks, or Full Category Tickets
     when full=True; each saved in its own record). Each size's saved parlays
     lock once any of their games starts; until then the latest run replaces them."""
     month = _roi_month(month)
     dow = _roi_dow(dow)
     slate = _roi_slate(slate)
-    start_rank = 2 if (int(start_rank or 1) == 2 and not full and not win) else 1
-    if month or dow or slate or start_rank == 2:
-        capture = False  # Month / day-of-week / slate / Start-at-#2 rankings are an unsaved preview only.
+    mix = bool(mix) and not full
+    start_rank = 2 if (int(start_rank or 1) == 2 and not full and not mix) else 1
+    if month or dow or slate or start_rank == 2 or mix:
+        capture = False  # Month / day-of-week / slate / #2 / Mix rankings are an unsaved preview only.
     from datetime import timezone as _tz
     now_utc = datetime.now(_tz.utc)
     today = _t3_today()
@@ -24904,17 +24931,32 @@ def _t3_build(capture: bool = True, full: bool = False, month: str = "", win: bo
     groups, sizes_out = [], {}
     for g in _T3_GROUPS:
         sz = []
-        for n in (_T3W_SIZES if win else _T3_SIZES):
+        _sz_list = _T3W_SIZES if (win or start_rank == 2 or mix) else _T3_SIZES
+        for n in _sz_list:
             sk = f"{g}|{n}"
-            if start_rank == 2:
+            if start_rank == 2 or mix:
                 if "_sr2_boards" not in hist:
-                    _b2 = _roi_filter_boards(_rc_boards(), month, dow, slate)
-                    hist["_sr2_boards"] = _b2
-                    hist["_sr2_ranked"] = {
-                        nn: _t3_rank(_b2, nn, False, False, _roi_min_tickets(month, dow), start_rank=2)
-                        for nn in _T3_SIZES
+                    hist["_sr2_boards"] = _roi_filter_boards(_rc_boards(), month, dow, slate)
+                _rk2_key = "_sr2_win" if win else "_sr2_roi"
+                if _rk2_key not in hist:
+                    _b2 = hist["_sr2_boards"]
+                    hist[_rk2_key] = {
+                        nn: _t3_rank(_b2, nn, False, win, _roi_min_tickets(month, dow), start_rank=2)
+                        for nn in _T3W_SIZES
                     }
-                ranked = (hist["_sr2_ranked"].get(n) or {}).get(g) or []
+                r2 = (hist[_rk2_key].get(n) or {}).get(g) or []
+                if mix:
+                    if win:
+                        r1 = (hist["ranked_win"].get(n) or {}).get(g) or []
+                    elif n in hist["ranked"]:
+                        r1 = (hist["ranked"].get(n) or {}).get(g) or []
+                    else:
+                        if "_sr1_roi_1" not in hist:
+                            hist["_sr1_roi_1"] = _t3_rank(hist["_sr2_boards"], 1, False, False, _roi_min_tickets(month, dow), start_rank=1)
+                        r1 = (hist["_sr1_roi_1"] or {}).get(g) or []
+                    ranked = _t3_mix_ranked(r1, r2, win=win)
+                else:
+                    ranked = [dict(c, start_rank=2) for c in r2]
             else:
                 ranked = (hist[("ranked_winfull" if full else "ranked_win") if win else ("ranked_full" if full else "ranked")].get(n) or {}).get(g) or []
             prev = saved_sizes.get(sk)
@@ -24943,7 +24985,7 @@ def _t3_build(capture: bool = True, full: bool = False, month: str = "", win: bo
         label = ("Win % Full Category tickets" if full else "Top 3 by Win % tickets") if win else ("Full Category Tickets" if full else "Top 3 ROI parlays")
         print(f"[t3] {'saved' if ok else 'FAILED to save'} {label} for {today}")
     return {"date": today, "stake": _T3_STAKE, "min_parlays": _roi_min_tickets(month, dow),
-            "mode": ("winfull" if full else "win") if win else ("full" if full else ("top2" if start_rank == 2 else "top")),
+            "mode": (("winfull" if full else ("winmix" if mix else ("win2" if start_rank == 2 else "win"))) if win else ("full" if full else ("mix" if mix else ("top2" if start_rank == 2 else "top")))),
             "start_rank": start_rank,
             "groups": [x for x in groups if x["label"] == _sys_group(system)],
             "system": _sys_code(_sys_group(system)), "ranked_at": hist["ts"],
@@ -25137,11 +25179,11 @@ def _t3_api_routes(app_obj, prefix: str = "/api/top3-roi"):
         return await reply(_roi_results_for_month, full, month, "win" if win else "", dow, slate, grp)
 
     @app_obj.get(prefix)
-    async def t3_today_plays(month: str = "", dow: str = "", slate: str = "", system: str = "", start_rank: int = 1):
+    async def t3_today_plays(month: str = "", dow: str = "", slate: str = "", system: str = "", start_rank: int = 1, mix: bool = False):
         month, dow, slate = _roi_require_month(month), _roi_require_dow(dow), _roi_require_slate(slate)
         grp = _sys_require(system)
-        sr = 2 if int(start_rank or 1) == 2 else 1
-        return await reply(_t3_build, sr == 1, False, month, False, dow, slate, grp, sr)
+        sr = 2 if (int(start_rank or 1) == 2 and not mix) else 1
+        return await reply(_t3_build, sr == 1 and not mix, False, month, False, dow, slate, grp, sr, bool(mix))
 
     @app_obj.get(prefix + "/record")
     async def t3_record(month: str = "", dow: str = "", slate: str = "", system: str = ""):
@@ -25162,10 +25204,11 @@ def _t3_api_routes(app_obj, prefix: str = "/api/top3-roi"):
         return await reply(_t3_record, True, month, False, dow, slate, grp)
 
     @app_obj.get(prefix + "/win")
-    async def t3_win_today(month: str = "", dow: str = "", slate: str = "", system: str = ""):
+    async def t3_win_today(month: str = "", dow: str = "", slate: str = "", system: str = "", start_rank: int = 1, mix: bool = False):
         month, dow, slate = _roi_require_month(month), _roi_require_dow(dow), _roi_require_slate(slate)
         grp = _sys_require(system)
-        return await reply(_t3_build, True, False, month, True, dow, slate, grp)
+        sr = 2 if (int(start_rank or 1) == 2 and not mix) else 1
+        return await reply(_t3_build, sr == 1 and not mix, False, month, True, dow, slate, grp, sr, bool(mix))
 
     @app_obj.get(prefix + "/win/record")
     async def t3_win_record(month: str = "", dow: str = "", slate: str = "", system: str = ""):
@@ -25522,8 +25565,11 @@ _T3_UI = r"""
     <div class="t3-tabs" role="tablist" aria-label="Betting method">
       <button type="button" class="t3-tab t3-mode on" id="t3ModeTop" role="tab" onclick="t3Mode('top')">Top Picks</button>
       <button type="button" class="t3-tab t3-mode" id="t3ModeTop2" role="tab" onclick="t3Mode('top2')">Start at #2</button>
+      <button type="button" class="t3-tab t3-mode" id="t3ModeMix" role="tab" onclick="t3Mode('mix')">Mix (#1 / #2)</button>
       <button type="button" class="t3-tab t3-mode" id="t3ModeFull" role="tab" onclick="t3Mode('full')">Full Category Tickets</button>
       <button type="button" class="t3-tab t3-mode" id="t3ModeWin" role="tab" style="display:none" onclick="t3Mode('win')">Top Picks</button>
+      <button type="button" class="t3-tab t3-mode" id="t3ModeWin2" role="tab" style="display:none" onclick="t3Mode('win2')">Start at #2</button>
+      <button type="button" class="t3-tab t3-mode" id="t3ModeWinMix" role="tab" style="display:none" onclick="t3Mode('winmix')">Mix (#1 / #2)</button>
       <button type="button" class="t3-tab t3-mode" id="t3ModeWinFull" role="tab" style="display:none" onclick="t3Mode('winfull')">Full Category Tickets</button>
     </div>
     <div class="t3-tabs" role="tablist" aria-label="View">
@@ -25619,7 +25665,8 @@ function pct(v){if(v==null)return '-';var n=Number(v);return (n>0?'+':'')+n.toFi
 function cls(v){return Number(v)>=0?'t3-pos':'t3-neg';}
 function when(s){if(!s)return '';var d=new Date(String(s));if(isNaN(d))d=new Date(String(s)+'Z');if(isNaN(d))return '';return d.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});}
 function wpct(w,l){w=Number(w)||0;l=Number(l)||0;return (w+l)?(w/(w+l)*100).toFixed(1)+'%':'-';}
-function catName(p,n){var t=esc(p.board)+' <small>'+esc(p.section)+' &middot; '+esc(p.side)+(p.system?' &middot; System '+esc(p.system):'')+'</small>';var k=(p.keys&&p.keys.length)?p.keys:(p.key?[p.key]:null);n=n||p.legs_n;if(!k||!n)return t;return '<button type="button" class="t3-catbtn" title="See every day for this category" data-rc="'+esc(JSON.stringify({keys:k,size:n,board:p.board,section:p.section,side:p.side,system:p.system||''}))+'">'+t+'</button>';}
+function t3SrBadge(sr,n){if(T3.mode!=='mix'&&T3.mode!=='winmix')return '';sr=Number(sr||1);n=Number(n||1);var lbl=sr===2?(n===1?'#2':'2–'+(n+1)):(n===1?'#1':'1–'+n);var bg=sr===2?'#f59e0b;color:#1a1204':'#38bdf8;color:#0b1220';return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:.66rem;font-weight:800;vertical-align:middle;background:'+bg+'">'+lbl+'</span>';}
+function catName(p,n){n=n||p.legs_n;var sr=p.start_rank||(T3.mode==='top2'||T3.mode==='win2'?2:1);var t=esc(p.board)+t3SrBadge(sr,n)+' <small>'+esc(p.section)+' &middot; '+esc(p.side)+(p.system?' &middot; System '+esc(p.system):'')+'</small>';var k=(p.keys&&p.keys.length)?p.keys:(p.key?[p.key]:null);if(!k||!n)return t;return '<button type="button" class="t3-catbtn" title="See every day for this category" data-rc="'+esc(JSON.stringify({keys:k,size:n,board:p.board,section:p.section,side:p.side,system:p.system||'',start_rank:sr}))+'">'+t+'</button>';}
 function legsTable(legs,graded){
   return '<table class="t3-legs">'+legs.map(function(l){
     var res=graded?'<td class="r"><span class="t3-res t3-'+esc(l.result)+'">'+esc(l.result)+'</span>'+(l.actual!=null?'<div class="sub">actual '+esc(l.actual)+'</div>':'')+'</td>':'';
@@ -25653,7 +25700,7 @@ function renderFullToday(d){
 }
 function sizeName(n){return Number(n)===1?'Single':n+'-Leg';}
 function rankBadge(d,h){
-  if(d.mode==='win'||d.mode==='winfull')return '<span class="t3-roi t3-pos">Win '+wpct(h.wins,h.losses)+'</span> <span class="t3-roi '+cls(h.roi)+'" style="font-size:.74rem">ROI '+pct(h.roi)+'</span>';
+  if(d.mode==='win'||d.mode==='win2'||d.mode==='winmix'||d.mode==='winfull')return '<span class="t3-roi t3-pos">Win '+wpct(h.wins,h.losses)+'</span> <span class="t3-roi '+cls(h.roi)+'" style="font-size:.74rem">ROI '+pct(h.roi)+'</span>';
   return '<span class="t3-roi '+cls(h.roi)+'">ROI '+pct(h.roi)+'</span>';
 }
 function renderWinToday(d){
@@ -25702,12 +25749,12 @@ function renderToday(d){
   d=t3ScaledView(d,'today');
   if(d.month||(d.dow!=null&&d.dow!=='')||d.slate)return renderMonthlyToday(d);
   if(d.mode==='full'||d.mode==='winfull')return renderFullToday(d);
-  if(d.mode==='win')return renderWinToday(d);
+  if(d.mode==='win'||d.mode==='win2'||d.mode==='winmix')return renderWinToday(d);
   var h='<p class="t3-note">For each parlay size, the 3 categories with the best ROI from this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player, $'+esc(d.stake)+' per parlay; Overs and Unders never mixed; only categories with '+esc(d.min_parlays)+'+ parlays qualify). Today\'s parlay = each category\'s top priced plays that have not started. No play repeats inside the same size. Saved pregame and frozen once a game starts.</p>';
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
     g.sizes.forEach(function(sz){
-      h+='<div class="t3-size"><div class="t3-size-h"><b>'+sz.legs+'-Leg Parlays</b><span>'+sz.qualified+' qualified categories'+(sz.locked?' &middot; <span class="t3-lock">LOCKED &middot; games started</span>':'')+'</span></div>';
+      h+='<div class="t3-size"><div class="t3-size-h"><b>'+(sz.legs===1?'Single Plays':sz.legs+'-Leg Parlays')+'</b><span>'+sz.qualified+' qualified categories'+(sz.locked?' &middot; <span class="t3-lock">LOCKED &middot; games started</span>':'')+'</span></div>';
       if(!sz.picks.length){h+='<div class="t3-empty">'+(sz.qualified?'No qualified category has '+sz.legs+' priced, unstarted plays today.':'No category has '+esc(d.min_parlays)+'+ graded '+sz.legs+'-leg parlays saved yet.')+'</div></div>';return;}
       sz.picks.forEach(function(p,i){
         var hs=p.hist||{};
@@ -25779,18 +25826,19 @@ function load(){
   if(mode==='winfull')full=true;
   var wl=mode==='winfull'?'Win % Full Category':'Win % Top Picks';
   body.innerHTML=(mode==='win'||mode==='winfull')?'<div class="t3-empty">Loading '+(tab==='today'?"today's "+wl+' tickets':'the '+wl+' record')+'... (first load reads every saved record, so it can take a minute)</div>':'<div class="t3-empty">Loading '+(tab==='today'?(full?"today's Full Category Tickets":"today's Top 3 ROI parlays"):(full?'the Full Category Tickets record':'the Top 3 ROI record'))+'... (first load reads every saved record, so it can take a minute)</div>';
-  fetch('/api/top3-roi'+(mode==='winfull'?'/win/full':mode==='win'?'/win':full?'/full':'')+(tab==='today'||mode==='top2'?'':'/record')+'?month='+encodeURIComponent(month)+'&dow='+encodeURIComponent(dow)+'&slate='+encodeURIComponent(slate)+(mode==='top2'?'&start_rank=2':''),{credentials:'include',cache:'no-store'})
+  var _isWin=(mode==='win'||mode==='win2'||mode==='winmix'),_noRec=(mode==='top2'||mode==='mix'||mode==='win2'||mode==='winmix'),_srq=(mode==='top2'||mode==='win2')?'&start_rank=2':((mode==='mix'||mode==='winmix')?'&mix=true':'');
+  fetch('/api/top3-roi'+(mode==='winfull'?'/win/full':_isWin?'/win':full?'/full':'')+(tab==='today'||_noRec?'':'/record')+'?month='+encodeURIComponent(month)+'&dow='+encodeURIComponent(dow)+'&slate='+encodeURIComponent(slate)+_srq,{credentials:'include',cache:'no-store'})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
     .then(function(j){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode||T3.month!==month||T3.dow!==dow||T3.slate!==slate)return;try{body.innerHTML=tab==='today'?renderToday(j):renderRecord(j);}catch(e){console.error(e);body.innerHTML='<div class="t3-empty">Could not display this view: '+esc(e.message)+'</div>';}})
     .catch(function(e){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode||T3.month!==month||T3.dow!==dow||T3.slate!==slate)return;body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="t3Show(\''+tab+'\')">Retry</button></div>';});
 }
 window.t3Show=function(tab){T3.tab=tab;document.getElementById('t3TabToday').classList.toggle('on',tab==='today');var rec=document.getElementById('t3TabRec');rec.classList.toggle('on',tab==='record');rec.textContent=T3.mode==='winfull'?'Full Category Record':T3.mode==='win'?'Top Picks Record':T3.mode==='full'?'Full Category Record':'Top Picks Record';load();};
-window.t3Mode=function(mode){if(RESULTS_BUSY)return;T3.mode=mode;document.getElementById('t3ModeTop').classList.toggle('on',mode==='top');var b2=document.getElementById('t3ModeTop2');if(b2)b2.classList.toggle('on',mode==='top2');document.getElementById('t3ModeFull').classList.toggle('on',mode==='full');document.getElementById('t3ModeWin').classList.toggle('on',mode==='win');document.getElementById('t3ModeWinFull').classList.toggle('on',mode==='winfull');var recTab=document.getElementById('t3TabRec');if(recTab)recTab.style.display=mode==='top2'?'none':'';if(mode==='top2')T3.tab='today';var tt=document.getElementById('t3Title');if(tt)tt.innerHTML=(mode==='win'||mode==='winfull')?'&#127919; Top 3 Categories by Win %':(mode==='top2'?'&#127942; Top 3 ROI Plays · Start at #2':'&#127942; Top 3 ROI Plays');t3Show(T3.tab);};
-document.getElementById('t3Body').addEventListener('click',function(e){var b=e.target.closest('[data-rc]');if(!b)return;e.preventDefault();var c=JSON.parse(b.getAttribute('data-rc'));openRoiCat({keys:c.keys,size:c.size,method:(T3.mode==='full'||T3.mode==='winfull')?'full':(T3.mode==='top2'?'top2':'top'),month:T3.month,dow:T3.dow,slate:T3.slate,stake:t3Stake(),title:c.board,sub:c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
+window.t3Mode=function(mode){if(RESULTS_BUSY)return;T3.mode=mode;[['t3ModeTop','top'],['t3ModeTop2','top2'],['t3ModeMix','mix'],['t3ModeFull','full'],['t3ModeWin','win'],['t3ModeWin2','win2'],['t3ModeWinMix','winmix'],['t3ModeWinFull','winfull']].forEach(function(x){var b=document.getElementById(x[0]);if(b)b.classList.toggle('on',mode===x[1]);});var noRec=(mode==='top2'||mode==='mix'||mode==='win2'||mode==='winmix');var recTab=document.getElementById('t3TabRec');if(recTab)recTab.style.display=noRec?'none':'';if(noRec)T3.tab='today';var tt=document.getElementById('t3Title');if(tt){var isW=(mode==='win'||mode==='win2'||mode==='winmix'||mode==='winfull');var suf=(mode==='top2'||mode==='win2')?' · Start at #2':((mode==='mix'||mode==='winmix')?' · Mix (#1 / #2)':'');tt.innerHTML=(isW?'&#127919; Top 3 Categories by Win %':'&#127942; Top 3 ROI Plays')+suf;}t3Show(T3.tab);};
+document.getElementById('t3Body').addEventListener('click',function(e){var b=e.target.closest('[data-rc]');if(!b)return;e.preventDefault();var c=JSON.parse(b.getAttribute('data-rc'));var _m=(T3.mode==='full'||T3.mode==='winfull')?'full':((T3.mode==='top2'||T3.mode==='win2')?'top2':((T3.mode==='mix'||T3.mode==='winmix')?(c.start_rank===2?'top2':'top'):'top'));openRoiCat({keys:c.keys,size:c.size,method:_m,month:T3.month,dow:T3.dow,slate:T3.slate,stake:t3Stake(),title:c.board,sub:c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 window.openT3Roi=function(){var ov=document.getElementById('t3Ov');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';t3Show(T3.tab);};
-function t3Section(win){['t3ModeTop','t3ModeTop2','t3ModeFull'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display=win?'none':'';});['t3ModeWin','t3ModeWinFull'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display=win?'':'none';});var tt=document.getElementById('t3Title');if(tt)tt.innerHTML=win?'&#127919; Top 3 Categories by Win %':'&#127942; Top 3 ROI Plays';var td=document.getElementById('t3TabToday');if(td&&!T3.month)td.textContent=win?"Today's Plays":"Today's Parlays";}
+function t3Section(win){['t3ModeTop','t3ModeTop2','t3ModeMix','t3ModeFull'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display=win?'none':'';});['t3ModeWin','t3ModeWin2','t3ModeWinMix','t3ModeWinFull'].forEach(function(id){var b=document.getElementById(id);if(b)b.style.display=win?'':'none';});var tt=document.getElementById('t3Title');if(tt)tt.innerHTML=win?'&#127919; Top 3 Categories by Win %':'&#127942; Top 3 ROI Plays';var td=document.getElementById('t3TabToday');if(td&&!T3.month)td.textContent=win?"Today's Plays":"Today's Parlays";}
 window.openT3Win=function(){if(RESULTS_BUSY)return;var ov=document.getElementById('t3Ov');if(!ov)return;t3Section(true);t3Mode('win');ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';};
-window.openT3RoiTop=window.openT3Roi;window.openT3Roi=function(){if(!RESULTS_BUSY)t3Section(false);if((T3.mode==='win'||T3.mode==='winfull')&&!RESULTS_BUSY){T3.mode='top';document.getElementById('t3ModeTop').classList.add('on');document.getElementById('t3ModeWin').classList.remove('on');document.getElementById('t3ModeWinFull').classList.remove('on');var tt=document.getElementById('t3Title');if(tt)tt.innerHTML='&#127942; Top 3 ROI Plays';}window.openT3RoiTop();};
+window.openT3RoiTop=window.openT3Roi;window.openT3Roi=function(){if(!RESULTS_BUSY)t3Section(false);if((T3.mode==='win'||T3.mode==='win2'||T3.mode==='winmix'||T3.mode==='winfull')&&!RESULTS_BUSY){T3.mode='top';document.getElementById('t3ModeTop').classList.add('on');document.getElementById('t3ModeWin').classList.remove('on');document.getElementById('t3ModeWinFull').classList.remove('on');var tt=document.getElementById('t3Title');if(tt)tt.innerHTML='&#127942; Top 3 ROI Plays';}window.openT3RoiTop();};
 window.closeT3Roi=function(){var ov=document.getElementById('t3Ov');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeT3Roi();});
 })();
@@ -25820,7 +25868,7 @@ _BP_MINROI = {1: 0.05, 2: 0.10, 3: 0.10, 4: 0.10, 5: 0.10}
 _BP_NEARCOPY = True
 
 
-def _bp_core_from(boards: dict, only: str = "") -> dict:
+def _bp_core_from(boards: dict, only: str = "", start_rank: int = 1) -> dict:
     """[(group, section, board, side, system, legs, bets, win, roi)] in plan order.
     Single = the category's first priced play; N-leg = its #1..#N plays, all
     priced (-1000 or longer) and graded. Pushes drop out."""
@@ -25834,13 +25882,15 @@ def _bp_core_from(boards: dict, only: str = "") -> dict:
             top = _t3_top(days[d])
             if any(p.get("result") for p in top) and d > through:
                 through = d
-            pr = [p for p in top if _t3_odds(p.get("odds")) is not None][:1]
+            _off = 1 if int(start_rank or 1) == 2 else 0
+            _pr_all = [p for p in top if _t3_odds(p.get("odds")) is not None]
+            pr = _pr_all[_off:_off + 1]
             if pr and pr[0].get("result") in _T3_RESULTS:
                 o = _t3_odds(pr[0]["odds"])
                 per[1].append((d, pr[0]["result"], round(_t3_dec(o), 4),
                                ((_t3_name(pr[0].get("name")), pr[0]["result"], o),)))
             for n in range(2, 6):
-                grp = top[:n]
+                grp = top[_off:_off + n]
                 if len(grp) < n:
                     continue
                 os_ = [_t3_odds(p.get("odds")) for p in grp]
@@ -25923,14 +25973,34 @@ def _bp_core_from(boards: dict, only: str = "") -> dict:
     return {"core": core, "through": through}
 
 
-def _bp_core(dow: str = "", slate: str = "", grp: str = "") -> dict:
+def _bp_core(dow: str = "", slate: str = "", grp: str = "", mode: str = "top") -> dict:
     """Today's core list (rebuilt with the Top 3 ROI history; same cache).
     A day of week builds the list from only that weekday's saved results."""
     hist = _t3_history(dow=dow, slate=slate)
-    bc = (hist.get("bank_core_g") or {}).get(grp or _T3_GROUPS[0])
+    gkey = grp or _T3_GROUPS[0]
+    bc = (hist.get("bank_core_g") or {}).get(gkey)
     if not isinstance(bc, dict):
         raise RuntimeError(hist.get("bank_core_error") or "The Bank Protocol category list could not be built.")
-    return bc
+    if mode not in ("top2", "mix"):
+        return bc
+    c2_map = hist.setdefault("_bp_core_g2", {})
+    if gkey not in c2_map:
+        b2 = _roi_filter_boards(_rc_boards(), "", dow, slate)
+        c2_map[gkey] = _bp_core_from(b2, gkey, start_rank=2)
+    bc2 = c2_map[gkey]
+    if mode == "top2":
+        return dict(bc2, core=[tuple(list(r) + [2]) for r in (bc2.get("core") or [])])
+    by_cat = {}
+    for sr, src in ((1, bc), (2, bc2)):
+        for r in (src.get("core") or []):
+            ck = (r[0], r[1], r[2], r[3], r[4], r[5])
+            sc = (float(r[8]), float(r[7]), int(r[6]), 1 if sr == 1 else 0)
+            cur = by_cat.get(ck)
+            if cur is None or sc > cur[0]:
+                by_cat[ck] = (sc, tuple(list(r) + [sr]))
+    merged = [v[1] for v in by_cat.values()]
+    merged.sort(key=lambda r: (r[5], -float(r[8]), -float(r[7]), r[2]))
+    return dict(bc, core=merged)
 _BP_CACHE: dict = {}
 _BP_LOCK = _t3_th.Lock()
 _BP_SNAP_CAT = "__bank_protocol__"
@@ -25945,7 +26015,7 @@ def _bp_sig(tickets: list) -> str:
                            for t in tickets], sort_keys=True, default=str)
 
 
-def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str = "") -> dict:
+def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str = "", mode: str = "top") -> dict:
     """Tonight's core tickets. Every bettable ticket is saved to the Bank
     Protocol Record; a saved ticket locks once any of its games starts, until
     then the latest run replaces it."""
@@ -25953,8 +26023,9 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
     snap_cat = _sys_cat(_BP_SNAP_CAT, sysg)
     dow = _roi_dow(dow)
     slate = _roi_slate(slate)
-    if dow or slate:
-        capture = False  # Day-of-week / slate core lists are an unsaved preview only.
+    mode = mode if mode in ("top", "top2", "mix") else "top"
+    if dow or slate or mode != "top":
+        capture = False  # Day-of-week / slate / #2 / Mix core lists are an unsaved preview only.
     from datetime import timezone as _tz
     now_utc = datetime.now(_tz.utc)
     today = _t3_today()
@@ -25973,9 +26044,12 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
         except Exception as exc:
             print(f"[bank-protocol] saved tickets could not be read: {exc!r}")
     saved_t = {t.get("id"): t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)}
-    bc = _bp_core(dow, slate, sysg)
+    bc = _bp_core(dow, slate, sysg, mode)
     out, used = [], {}
-    for g, sec, board, side, system, n, bets, win, roi in bc["core"]:
+    for _row in bc["core"]:
+        g, sec, board, side, system, n, bets, win, roi = _row[:9]
+        sr_row = int(_row[9]) if len(_row) > 9 else (2 if mode == "top2" else 1)
+        _off = 1 if sr_row == 2 else 0
         tid = _bp_tid(g, sec, board, side, system, n)
         key = "\u241f".join((g, sec, board, side, system))
         hist = {"bets": bets, "win": win, "roi": roi}
@@ -25993,15 +26067,16 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
         if not top:
             note = "No plays in this category today."
         elif n == 1:
-            legs = [p for p in top if _t3_odds(p.get("odds")) is not None][:1]
+            _pr1 = [p for p in top if _t3_odds(p.get("odds")) is not None]
+            legs = _pr1[_off:_off + 1]
             if not legs:
-                note = "No play in this category has a sportsbook price today."
+                note = "Not enough priced plays in this category today."
         else:
-            grp = top[:n]
+            grp = top[_off:_off + n]
             if len(grp) < n:
-                note = f"Only {len(grp)} play{'s' if len(grp) != 1 else ''} today; this ticket needs {n}. Skip today."
+                note = f"Only {len(top)} play{'s' if len(top) != 1 else ''} today; this ticket needs picks #{_off + 1}-#{_off + n}. Skip today."
             else:
-                miss = [i + 1 for i, p in enumerate(grp) if _t3_odds(p.get("odds")) is None]
+                miss = [i + 1 + _off for i, p in enumerate(grp) if _t3_odds(p.get("odds")) is None]
                 if miss:
                     note = ("Pick #" + ", #".join(str(x) for x in miss)
                             + " has no price (or is shorter than -1000). Skip this ticket today.")
@@ -26028,7 +26103,7 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
             else:
                 used[nk] = board
         out.append({"id": tid, "key": key, "group": g, "section": sec, "board": board, "side": side,
-                    "system": system, "legs_n": n, "hist": hist, "legs": legs_out, "note": note,
+                    "system": system, "legs_n": n, "start_rank": sr_row, "hist": hist, "legs": legs_out, "note": note,
                     "dup_of": dup, "locked": False, "saved": False,
                     "dec": round(dd, 4) if legs else None,
                     "parlay_odds": _t3_amer(dd) if legs else None})
@@ -26067,10 +26142,10 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
             for t in out:
                 if any(k["id"] == t["id"] for k in keep):
                     t["saved"] = True
-    return {"date": today, "sport": _BP_SPORT, "tickets": out, "core_through": bc.get("through") or "",
+    return {"date": today, "sport": _BP_SPORT, "mode": mode, "tickets": out, "core_through": bc.get("through") or "",
             "system": _sys_code(sysg), "system_label": sysg,
             "dow": dow, "slate": slate, "slate_label": _roi_slate_label(slate) if slate else "",
-            "slates": _roi_slate_options(), "preview": bool(dow or slate)}
+            "slates": _roi_slate_options(), "preview": bool(dow or slate or mode != "top")}
 
 
 def _bp_record(system: str = "") -> dict:
@@ -26172,13 +26247,14 @@ def _t3_capture_bg():
 
 
 @app.get("/api/bank-protocol")
-async def bank_protocol_today(dow: str = "", slate: str = "", system: str = ""):
+async def bank_protocol_today(dow: str = "", slate: str = "", system: str = "", mode: str = "top"):
     grp = _sys_require(system)
     dow = _roi_require_dow(dow)
     slate = _roi_require_slate(slate)
+    mode = mode if mode in ("top", "top2", "mix") else "top"
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_bp_build, True, dow, slate, grp))
+        return _JR(await asyncio.to_thread(_bp_build, mode == "top", dow, slate, grp, mode))
     except Exception as exc:
         print(f"[bank-protocol] build failed: {exc!r}")
         return _JR({"detail": "Building Bank Protocol is unavailable right now. Please retry."}, status_code=503)
@@ -26268,7 +26344,12 @@ _BP_UI = r"""
 </style>
 <div id="bpOv" role="dialog" aria-modal="true" aria-labelledby="bpTitle" onclick="if(event.target===this)closeBankProtocol()">
   <div id="bpPanel">
-    <div class="bp-bar"><span class="bp-title" id="bpTitle">&#127974; Building Bank Protocol</span><span><button type="button" class="bp-btn" onclick="bpRefresh()">Refresh</button> <button type="button" class="bp-btn" onclick="closeBankProtocol()" aria-label="Close">&#10005; Close</button></span></div>
+    <div class="bp-bar"><span class="bp-title" id="bpTitle">&#127974; Building Bank Protocol</span><span><button type="button" class="bp-btn" id="bpGetResults" onclick="bpGetResults()">Get Results</button> <button type="button" class="bp-btn" onclick="bpRefresh()">Refresh</button> <button type="button" class="bp-btn" onclick="closeBankProtocol()" aria-label="Close">&#10005; Close</button></span></div>
+    <div class="bp-tabs" role="tablist" aria-label="Pick start">
+      <button type="button" class="bp-tab on" id="bpModeTop" role="tab" onclick="bpMode('top')">Top Picks (#1)</button>
+      <button type="button" class="bp-tab" id="bpModeTop2" role="tab" onclick="bpMode('top2')">Start at #2</button>
+      <button type="button" class="bp-tab" id="bpModeMix" role="tab" onclick="bpMode('mix')">Mix (#1 / #2)</button>
+    </div>
     <div class="bp-tabs" role="tablist" aria-label="View">
       <button type="button" class="bp-tab on" id="bpTabToday" role="tab" onclick="bpTab('today')">Tonight's Bets</button>
       <button type="button" class="bp-tab" id="bpTabRec" role="tab" onclick="bpTab('record')">Bank Protocol Record</button>
@@ -26314,7 +26395,8 @@ function odds(v){if(v==null||v==='')return '-';var n=Number(v);return n>0?'+'+n:
 function num(id,def){var v=parseFloat((document.getElementById(id)||{}).value);return isFinite(v)&&v>0?v:def;}
 function when(s){if(!s)return '';var d=new Date(String(s));if(isNaN(d))d=new Date(String(s)+'Z');if(isNaN(d))return '';return d.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});}
 function bpSub(t){return (t.section||'')+(SPORT==='NFL'&&t.group?' \u00b7 '+t.group:'')+(t.system?' \u00b7 System '+t.system:'')+' \u00b7 '+(t.side||'');}
-function bpCatBtn(t,inner){if(!t.key)return inner;return '<button type="button" class="bp-catbtn" title="See every day for this category" data-rc="'+esc(JSON.stringify({keys:[t.key],size:t.legs_n,board:t.board,sub:bpSub(t)}))+'">'+inner+'</button>';}
+function bpSrBadge(t){if(BMODE!=='mix'&&BMODE!=='top2')return '';var sr=Number(t.start_rank||(BMODE==='top2'?2:1)),n=Number(t.legs_n||1);var lbl=sr===2?(n===1?'#2':'2–'+(n+1)):(n===1?'#1':'1–'+n);var bg=sr===2?'#f59e0b;color:#1a1204':'#38bdf8;color:#0b1220';return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:.64rem;font-weight:800;vertical-align:middle;background:'+bg+'">'+lbl+'</span>';}
+function bpCatBtn(t,inner){var sr=Number(t.start_rank||(BMODE==='top2'?2:1));var b=bpSrBadge(t);if(!t.key)return inner+b;return '<button type="button" class="bp-catbtn" title="See every day for this category" data-rc="'+esc(JSON.stringify({keys:[t.key],size:t.legs_n,board:t.board,sub:bpSub(t),start_rank:sr}))+'">'+inner+b+'</button>';}
 function catKey(t){return [t.group,t.section,t.board,t.side,t.system,t.legs_n].join('|');}
 function nk(s){return String(s||'').toLowerCase().replace(/[^a-z ]/g,'').trim();}
 function restore(){
@@ -26326,7 +26408,8 @@ window.bpSave=function(){
   localStorage.setItem(KEY+'start',String(startBank()));localStorage.setItem(KEY+'from',startDate());
   localStorage.setItem(KEY+'half',document.getElementById('bpHalf').checked?'1':'0');render();
 };
-var BBUSY=false,BERR='',DOW='',SLATE='',BPSEQ=0;
+var BBUSY=false,BERR='',DOW='',SLATE='',BMODE='top',BPSEQ=0;
+window.bpMode=function(m){BMODE=m;[['bpModeTop','top'],['bpModeTop2','top2'],['bpModeMix','mix']].forEach(function(x){var e=document.getElementById(x[0]);if(e)e.classList.toggle('on',m===x[1]);});var rt=document.getElementById('bpTabRec');if(rt)rt.style.display=m==='top'?'':'none';if(m!=='top'&&TAB==='record')bpTab('today');else{DATA=null;bpLoad();}};
 function fillSlates(list){var el=document.getElementById('bpSlate');if(!el||!list||el.options.length>1)return;list.forEach(function(x){if(!x[0])return;var o=document.createElement('option');o.value=x[0];o.textContent=x[1];el.appendChild(o);});el.value=SLATE;}
 function slateOk(d){if(!SLATE)return true;return !!(REC&&REC.slate_of&&(REC.slate_of[d.date]||[]).indexOf(SLATE)>=0);}
 function slateText(){var el=document.getElementById('bpSlate');if(!el||!SLATE)return '';var o=el.options[el.selectedIndex];return o?o.textContent:'';}
@@ -26568,12 +26651,13 @@ window.bpTab=function(tab){TAB=tab;
   document.getElementById('bpToday').style.display=tab==='today'?'':'none';document.getElementById('bpRec').style.display=tab==='record'?'':'none';
   if(tab==='record'){var st=document.getElementById('bpRecStake');if(st&&!st.value)st.value=localStorage.getItem(KEY+'recstake')||'100';bpRecLoad();}else bpLoad();
 };
+window.bpGetResults=function(){var btn=document.getElementById('bpGetResults');if(btn&&btn.disabled)return;if(btn){btn.disabled=true;btn.textContent='Getting results...';}var out=document.getElementById(TAB==='record'?'bpRecOut':'bpOut');if(out)out.innerHTML='<div class="bp-empty">Getting final results for saved tickets... This can take a few minutes. Picks are not being rebuilt.</div>';fetch('/api/top3-roi/results',{method:'POST',credentials:'include',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.detail)||('HTTP '+r.status));return j;});}).then(function(){if(btn){btn.disabled=false;btn.textContent='Get Results';}REC=null;bpRecLoad();if(TAB==='today')bpLoad();}).catch(function(e){if(btn){btn.disabled=false;btn.textContent='Get Results';}if(out)out.innerHTML='<div class="bp-empty">'+esc(e.message||'Could not get results.')+' <button type="button" class="bp-btn" onclick="bpGetResults()">Retry Get Results</button></div>';});};
 window.bpRefresh=function(){if(TAB==='record')bpRecLoad();else bpLoad();};
 window.bpLoad=function(){
   var out=document.getElementById('bpOut');if(!out)return;BUSY=true;bpBankLoad();
   var id=++BPSEQ;
   out.innerHTML='<div class="bp-empty">Loading tonight\'s core plays...</div>';
-  fetch('/api/bank-protocol?dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE),{credentials:'include',cache:'no-store'})
+  fetch('/api/bank-protocol?dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE)+'&mode='+encodeURIComponent(BMODE),{credentials:'include',cache:'no-store'})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
     .then(function(j){if(id!==BPSEQ)return;DATA=j;fillSlates(j.slates);try{render();}catch(e){console.error(e);out.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}})
     .catch(function(e){if(id!==BPSEQ)return;out.innerHTML='<div class="bp-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="bp-btn" onclick="bpLoad()">Retry</button></div>';})
@@ -26581,7 +26665,7 @@ window.bpLoad=function(){
 };
 document.getElementById('bpOv').addEventListener('click',function(e){
   var b=e.target.closest('[data-rc]');
-  if(b){e.preventDefault();var c=JSON.parse(b.getAttribute('data-rc'));openRoiCat({keys:c.keys,size:c.size,method:'bank',month:'',dow:DOW,slate:SLATE,stake:rstake(),title:c.board,sub:c.sub});return;}
+  if(b){e.preventDefault();var c=JSON.parse(b.getAttribute('data-rc'));var _rc={keys:c.keys,size:c.size,method:'bank',month:'',dow:DOW,slate:SLATE,stake:rstake(),title:c.board,sub:c.sub};if(c.start_rank===2)_rc.method='top2';openRoiCat(_rc);return;}
   b=e.target.closest('[data-bprc]');if(!b||!REC)return;e.preventDefault();
   var k=b.getAttribute('data-bprc'),s=rstake(),days=[],first=null;
   (REC.days||[]).filter(dowOk).forEach(function(d){
@@ -26908,8 +26992,58 @@ def _r30_build(force=False, month="", dow="", slate=""):
         return payload
 
 
+def _r30_mix_groups(top_groups, top2_groups, by_win=False):
+    g2_by_label = {g["label"]: g for g in (top2_groups or [])}
+    out, seen = [], set()
+    for g1 in (top_groups or []):
+        lbl = g1["label"]
+        seen.add(lbl)
+        g2 = g2_by_label.get(lbl) or {"label": lbl, "qualified": 0, "below_minimum": 0, "categories": []}
+        by_cat = {}
+        for sr, grp in ((1, g1), (2, g2)):
+            for c in (grp.get("categories") or []):
+                ck = (c.get("section", ""), c.get("board", ""), c.get("side", ""), c.get("system", ""))
+                w, l = int(c.get("wins") or 0), int(c.get("losses") or 0)
+                wp = (w / (w + l)) if (w + l) else -1.0
+                roi = float(c["roi"]) if c.get("roi") is not None else -1e9
+                net = float(c.get("net") or 0.0)
+                sc = (wp, w, roi, 1 if sr == 1 else 0) if by_win else (roi, net, w, 1 if sr == 1 else 0)
+                cur = by_cat.get(ck)
+                if cur is None or sc > cur[0]:
+                    by_cat[ck] = (sc, dict(c, start_rank=sr))
+        cats = [v[1] for v in by_cat.values()]
+        if by_win:
+            cats.sort(key=lambda c: (-(int(c.get("wins") or 0) / max(1, int(c.get("wins") or 0) + int(c.get("losses") or 0))),
+                                     -int(c.get("wins") or 0), -(float(c["roi"]) if c.get("roi") is not None else -1e9),
+                                     c.get("section", ""), c.get("board", ""), c.get("side", "")))
+        else:
+            cats.sort(key=lambda c: (-(float(c["roi"]) if c.get("roi") is not None else -1e9),
+                                     -float(c.get("net") or 0.0), -int(c.get("wins") or 0),
+                                     c.get("section", ""), c.get("board", ""), c.get("side", "")))
+        cats = cats[:30]
+        for i, c in enumerate(cats, 1):
+            c["rank"] = i
+        out.append({
+            "label": lbl,
+            "qualified": max(int(g1.get("qualified") or 0), int(g2.get("qualified") or 0), len(cats)),
+            "below_minimum": min(int(g1.get("below_minimum") or 0), int(g2.get("below_minimum") or 0)),
+            "categories": cats,
+        })
+    for lbl, g2 in g2_by_label.items():
+        if lbl in seen:
+            continue
+        cats = [dict(c, start_rank=2) for c in (g2.get("categories") or [])[:30]]
+        for i, c in enumerate(cats, 1):
+            c["rank"] = i
+        out.append(dict(g2, categories=cats))
+    return out
+
+
 def _r30_public(payload, mode, size, category=None, grp=""):
-    groups = payload["reports"][mode][str(size)]
+    if mode == "mix":
+        groups = _r30_mix_groups(payload["reports"]["top"][str(size)], payload["reports"]["top2"][str(size)])
+    else:
+        groups = payload["reports"][mode][str(size)]
     if not payload.get("dedup_v"):
         cleaned = []
         for g in groups:
@@ -26959,6 +27093,35 @@ def _sp_stats(tickets):
 
 
 def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False, fresh=False):
+    if mode == "mix":
+        p1 = _r30_slate_splits("top", size, month, dow, force, fresh)
+        p2 = _r30_slate_splits("top2", size, month, dow, force, fresh)
+        g2_map = {g["label"]: g for g in (p2.get("groups") or [])}
+        out_g = []
+        for g1 in (p1.get("groups") or []):
+            lbl = g1["label"]
+            g2 = g2_map.get(lbl) or {"label": lbl, "categories": [], "totals": {}}
+            c_map = {}
+            for sr, grp in ((1, g1), (2, g2)):
+                for c in (grp.get("categories") or []):
+                    ck = (c.get("section", ""), c.get("board", ""), c.get("side", ""), c.get("system", ""))
+                    ent = c_map.get(ck)
+                    if ent is None:
+                        ent = {k: v for k, v in c.items() if k != "buckets"}
+                        ent["buckets"] = {}
+                        c_map[ck] = ent
+                    for bk, st in (c.get("buckets") or {}).items():
+                        cur = ent["buckets"].get(bk)
+                        sc = (float(st["roi"]) if st.get("roi") is not None else -1e9, float(st.get("net") or 0.0), int(st.get("wins") or 0), 1 if sr == 1 else 0)
+                        if cur is None or sc > cur[0]:
+                            ent["buckets"][bk] = (sc, dict(st, start_rank=sr))
+            cats = []
+            for ent in c_map.values():
+                ent["buckets"] = {bk: v[1] for bk, v in ent["buckets"].items()}
+                cats.append(ent)
+            cats.sort(key=lambda c: (-((c["buckets"].get("") or {}).get("roi") if (c["buckets"].get("") or {}).get("roi") is not None else -1e9), c.get("section", ""), c.get("board", ""), c.get("side", "")))
+            out_g.append({"label": lbl, "categories": cats, "totals": g1.get("totals") or {}})
+        return dict(p1, mode="mix", groups=out_g)
     month = _roi_month(month)
     dow = _roi_dow(dow)
     size = int(size)
@@ -27191,7 +27354,7 @@ async def roi30_slate_splits(mode: str = "top", size: int = 1, month: str = "", 
     month = _roi_require_month(month)
     dow = _roi_require_dow(dow)
     from fastapi.responses import JSONResponse as _JR
-    if mode not in ("top", "top2", "full") or size not in _R30_SIZES:
+    if mode not in ("top", "top2", "mix", "full") or size not in _R30_SIZES:
         return _JR({"detail": "Choose Top Picks or Full Category and a size from 1 to 5."},
                    status_code=400)
     try:
@@ -27213,12 +27376,13 @@ async def roi30_categories(mode: str = "top", size: int = 1, refresh: bool = Fal
     dow = _roi_require_dow(dow)
     slate = _roi_require_slate(slate)
     from fastapi.responses import JSONResponse as _JR
-    if mode not in ("top", "top2", "full") or size not in _R30_SIZES:
+    if mode not in ("top", "top2", "mix", "full") or size not in _R30_SIZES:
         return _JR({"detail": "Choose Top Picks or Full Category and a size from 1 to 5."},
                    status_code=400)
     try:
         payload = await asyncio.to_thread(_r30_build, refresh, month, dow, slate)
-        if mode not in (payload.get("reports") or {}):
+        _reps = payload.get("reports") or {}
+        if (mode == "mix" and ("top" not in _reps or "top2" not in _reps)) or (mode != "mix" and mode not in _reps):
             payload = await asyncio.to_thread(_r30_build, True, month, dow, slate)
         return _JR(_r30_public(payload, mode, size, category, grp),
                    headers={"Cache-Control": "no-store"})
@@ -27238,7 +27402,7 @@ async def roi30_results(mode: str = "top", size: int = 1, month: str = "", dow: 
     dow = _roi_require_dow(dow)
     slate = _roi_require_slate(slate)
     from fastapi.responses import JSONResponse as _JR
-    if mode not in ("top", "top2", "full") or size not in _R30_SIZES:
+    if mode not in ("top", "top2", "mix", "full") or size not in _R30_SIZES:
         return _JR({"detail": "Choose a valid method and ticket size."}, status_code=400)
     try:
         settled = await asyncio.to_thread(_t3_get_results, False)
@@ -27638,7 +27802,7 @@ _R30_UI = r"""
 <div class="r30-head"><strong id="r30Title">Top 30 ROI Categories</strong><div><button type="button" id="r30Refresh" onclick="r30Load(true)">Refresh Rankings</button> <button type="button" id="r30Results" onclick="r30Load(false,true)">Get Results</button> <button type="button" onclick="closeRoi30()">Close</button></div></div>
 <div class="r30-controls" aria-label="View"><button type="button" id="r30ViewRank" class="on" onclick="r30View('rank')">Top 30 Rankings</button><button type="button" id="r30ViewSplit" onclick="r30View('splits')">Big vs Small Nights ROI</button></div>
 <div class="r30-controls" id="r30Months" aria-label="ROI month"></div>
-<div class="r30-controls" aria-label="Betting method"><button type="button" id="r30Top" class="on" onclick="r30Method('top')">Top Picks</button><button type="button" id="r30Top2" onclick="r30Method('top2')">Start at #2</button><button type="button" id="r30Full" onclick="r30Method('full')">Full Category</button></div>
+<div class="r30-controls" aria-label="Betting method"><button type="button" id="r30Top" class="on" onclick="r30Method('top')">Top Picks</button><button type="button" id="r30Top2" onclick="r30Method('top2')">Start at #2</button><button type="button" id="r30Mix" onclick="r30Method('mix')">Mix (#1 / #2)</button><button type="button" id="r30Full" onclick="r30Method('full')">Full Category</button></div>
 <div class="r30-controls" aria-label="Ticket size"><button type="button" data-r30-size="1" class="on" onclick="r30Size(1)">Singles</button><button type="button" data-r30-size="2" onclick="r30Size(2)">2 Legs</button><button type="button" data-r30-size="3" onclick="r30Size(3)">3 Legs</button><button type="button" data-r30-size="4" onclick="r30Size(4)">4 Legs</button><button type="button" data-r30-size="5" onclick="r30Size(5)">5 Legs</button><label>Amount per ticket $ <input id="r30Stake" type="number" min="0.01" step="0.01" value="500" inputmode="decimal" style="width:105px" oninput="r30Amount()"></label></div>
 <div id="r30Body" aria-live="polite"></div>
 </div></div>
@@ -27693,6 +27857,7 @@ function cls(n){return n==null?'':Number(n)>=0?'r30-pos':'r30-neg';}
 function endpoint(){return '/api/top30-roi?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE);}
 function req(url,method){return fetch(url,{method:method||'GET',credentials:'include',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});});}
 function wpct(w,l){w=Number(w)||0;l=Number(l)||0;return (w+l)?(w/(w+l)*100).toFixed(1)+'%':'-';}
+function r30MixBadge(mode,sr,n){if(mode!=='mix')return '';sr=Number(sr||1);n=Number(n||1);var lbl=sr===2?(n===1?'#2':'2–'+(n+1)):(n===1?'#1':'1–'+n);var bg=sr===2?'#f59e0b;color:#1a1204':'#38bdf8;color:#0b1220';return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:.66rem;font-weight:800;vertical-align:middle;background:'+bg+'">'+lbl+'</span>';}
 function summaryCells(c){return '<td>'+c.wins+'–'+c.losses+'</td><td><b>'+wpct(c.wins,c.losses)+'</b></td><td>'+c.pending+'</td><td>'+money(c.bet)+'</td><td>'+money(c.returned)+'</td><td>'+money(c.pending_bet)+'</td><td class="'+cls(c.net)+'">'+money(c.net)+'</td><td class="'+cls(c.roi)+'"><b>'+pct(c.roi)+'</b></td>';}
 var R30SORT='roi';
 function r30WinRate(c){var d=(c.wins||0)+(c.losses||0);return d?c.wins/d:-1;}
@@ -27701,7 +27866,7 @@ function headers(first,sortable){return '<tr><th>'+first+'</th><th>Category / Si
 function render(d){
   monthButtons('r30Months',d.months,MONTH,r30Month,DOW,r30Dow,d.slates,SLATE,r30Slate);
   var counts={1:'10 singles',2:'five 2-leg tickets: 1–2, 3–4, 5–6, 7–8, 9–10',3:'three 3-leg tickets: 1–3, 4–6, 7–9',4:'two 4-leg tickets: 1–4, 5–8',5:'two 5-leg tickets: 1–5, 6–10'};
-  var h='<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':d.mode==='top2'?'Start at #2 skips #1 and uses '+(d.size===1?'the #2 priced pick':'picks #2 to #'+(d.size+1)+' priced picks')+' from the category’s Top 10 each day, one ticket per category.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+((d.month||d.dow)?'No minimum for a selected month or day of week: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
+  var h='<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':d.mode==='mix'?'Mix (#1 / #2) compares #1 vs #2 for each category in this filter and shows whichever has the higher ROI (one row per category, badged #1 or #2).':d.mode==='top2'?'Start at #2 skips #1 and uses '+(d.size===1?'the #2 priced pick':'picks #2 to #'+(d.size+1)+' priced picks')+' from the category’s Top 10 each day, one ticket per category.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+((d.month||d.dow)?'No minimum for a selected month or day of week: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
   h+='<p class="r30-note">Ranking is ROI, not total profit. $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click any category to see every day it was bet: date, players, odds, result and profit.</p>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   h+='<div id="r30Detail"></div>';
@@ -27710,7 +27875,7 @@ function render(d){
     if(!g.categories.length){h+='<p class="r30-note">No categories have enough decided tickets for this ranking yet.</p>';return;}
     h+='<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank',true)+'</thead><tbody>';
     var order=g.categories.map(function(c,ci){return [c,ci];});if(R30SORT==='win')order.sort(function(a,b){return (r30WinRate(b[0])-r30WinRate(a[0]))||(b[0].wins-a[0].wins)||(a[0].rank-b[0].rank);});
-    order.forEach(function(x,oi){var c=x[0],ci=x[1];h+='<tr><td>'+(R30SORT==='win'?(oi+1)+'<small>ROI #'+c.rank+'</small>':c.rank)+'</td><td><button type="button" class="r30-category" data-r30-group="'+gi+'" data-r30-cat="'+ci+'">'+esc(c.board)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+' · '+c.decided+' decided'+(c.skipped?' · '+c.skipped+' unpriced groups skipped':'')+'</small></td>'+summaryCells(c)+'</tr>';});
+    order.forEach(function(x,oi){var c=x[0],ci=x[1];h+='<tr><td>'+(R30SORT==='win'?(oi+1)+'<small>ROI #'+c.rank+'</small>':c.rank)+'</td><td><button type="button" class="r30-category" data-r30-group="'+gi+'" data-r30-cat="'+ci+'">'+esc(c.board)+r30MixBadge(d.mode,c.start_rank,d.size)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+' · '+c.decided+' decided'+(c.skipped?' · '+c.skipped+' unpriced groups skipped':'')+'</small></td>'+summaryCells(c)+'</tr>';});
     h+='</tbody></table></div>';
   });
   el('r30Body').innerHTML=h;
@@ -27784,7 +27949,7 @@ function renderSplits(d){
     if(!rows.length){h+='<p class="r30-note">No categories have decided tickets for this '+nt+' yet.</p>';return;}
     h+='<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank',true)+'</thead><tbody>';
     rows.forEach(function(x,oi){var c=x[0],ci=x[1],st=x[2];
-      h+='<tr><td>'+(R30SORT==='win'?(oi+1)+'<small>ROI #'+x[3]+'</small>':x[3])+'</td><td><button type="button" class="r30-category" data-sp-g="'+gi+'" data-sp-c="'+ci+'" data-sp-k="'+esc(SPNIGHT)+'">'+esc(c.board)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(st.first||c.first)+' to '+esc(st.last||c.last)+' · '+st.decided+' decided</small></td>'+summaryCells(st)+'</tr>';});
+      h+='<tr><td>'+(R30SORT==='win'?(oi+1)+'<small>ROI #'+x[3]+'</small>':x[3])+'</td><td><button type="button" class="r30-category" data-sp-g="'+gi+'" data-sp-c="'+ci+'" data-sp-k="'+esc(SPNIGHT)+'">'+esc(c.board)+r30MixBadge(d.mode,st.start_rank,d.size)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(st.first||c.first)+' to '+esc(st.last||c.last)+' · '+st.decided+' decided</small></td>'+summaryCells(st)+'</tr>';});
     h+='</tbody></table></div>';
   });
   el('r30Body').innerHTML=h;
@@ -27792,7 +27957,7 @@ function renderSplits(d){
 window.r30Amount=function(){if(!el('r30Stake').checkValidity())return;try{localStorage.setItem(STAKE_KEY,String(amount()));}catch(e){}if(LAST){if(VIEW==='splits'){renderSplits(LAST);return;}render(LAST);if(FOCUS)showDetail(FOCUS);}};
 function showDetail(d){var h='<div class="r30-detail"><button type="button" onclick="r30CloseDetail()">Close daily breakdown</button><h3>'+esc(d.category.board)+' · '+esc(d.category.side)+'</h3><div class="r30-scroll"><table class="r30-table"><thead>'+headers('Date')+'</thead><tbody>';d.days.forEach(function(day){h+='<tr><td>'+esc(day.date)+'</td><td>'+day.tickets+' ticket'+(day.tickets===1?'':'s')+'</td>'+summaryCells(day)+'</tr>';});el('r30Detail').innerHTML=h+'</tbody></table></div></div>';}
 window.r30CloseDetail=function(){FOCUS=null;el('r30Detail').innerHTML='';};
-el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];openRoiCat({keys:sc.keys,size:SIZE,method:MODE,month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:MODE,month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
+el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];var _spst=(sc.buckets||{})[sk];openRoiCat({keys:sc.keys,size:SIZE,method:(MODE==='mix'?(_spst&&_spst.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:(MODE==='mix'?(c.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 window.r30Load=function(refresh,settle){
   if(SETTLING)return;
   var id=++SEQ,mode=MODE,size=SIZE,month=MONTH,dow=DOW,slate=SLATE,view=VIEW,spl=VIEW==='splits';
@@ -27803,7 +27968,7 @@ window.r30Load=function(refresh,settle){
   var job=spl?(settle?req(url,'POST').then(function(){return req(spEndpoint(true));}):req(spEndpoint(refresh))):req(url,settle?'POST':'GET');
   job.then(function(d){if(id!==SEQ||MODE!==mode||SIZE!==size||MONTH!==month||DOW!==dow||SLATE!==slate||VIEW!==view)return;LAST=d;if(spl)renderSplits(d);else render(d);}).catch(function(e){if(id===SEQ)el('r30Body').innerHTML='<p class="r30-note">'+esc(e.message)+' <button type="button" onclick="r30Load(true)">Retry Rankings</button></p>';}).then(function(){if(settle){SETTLING=false;el('r30Results').disabled=false;el('r30Refresh').disabled=false;}});
 };
-window.r30Method=function(mode){if(SETTLING)return;MODE=mode;el('r30Top').classList.toggle('on',mode==='top');if(el('r30Top2'))el('r30Top2').classList.toggle('on',mode==='top2');el('r30Full').classList.toggle('on',mode==='full');var lb=mode==='top2'?{1:'#2 Single',2:'2–3',3:'2–3–4',4:'2–3–4–5',5:'2–3–4–5–6'}:{1:'Singles',2:'2 Legs',3:'3 Legs',4:'4 Legs',5:'5 Legs'};document.querySelectorAll('[data-r30-size]').forEach(function(b){var k=Number(b.dataset.r30Size);if(lb[k])b.textContent=lb[k];});r30Load();};
+window.r30Method=function(mode){if(SETTLING)return;MODE=mode;el('r30Top').classList.toggle('on',mode==='top');if(el('r30Top2'))el('r30Top2').classList.toggle('on',mode==='top2');if(el('r30Mix'))el('r30Mix').classList.toggle('on',mode==='mix');el('r30Full').classList.toggle('on',mode==='full');var lb=mode==='top2'?{1:'#2 Single',2:'2–3',3:'2–3–4',4:'2–3–4–5',5:'2–3–4–5–6'}:{1:'Singles',2:'2 Legs',3:'3 Legs',4:'4 Legs',5:'5 Legs'};document.querySelectorAll('[data-r30-size]').forEach(function(b){var k=Number(b.dataset.r30Size);if(lb[k])b.textContent=lb[k];});r30Load();};
 window.r30Size=function(size){if(SETTLING)return;SIZE=size;document.querySelectorAll('[data-r30-size]').forEach(function(b){b.classList.toggle('on',Number(b.dataset.r30Size)===size);});r30Load();};
 window.openRoi30=function(){el('r30Ov').classList.add('open');el('r30Ov').scrollTop=0;document.body.style.overflow='hidden';r30Load();};
 window.closeRoi30=function(){el('r30Ov').classList.remove('open');document.body.style.overflow='';};
@@ -28892,12 +29057,16 @@ def _dw_today_dow() -> str:
     return str(_dwd.fromisoformat(_t3_today()).weekday())
 
 
-def _dw_core(dow: str, slate: str = "", sizes=None, sysg: str = "", per: int = _DW_PER_SIZE) -> dict:
-    """[(category, legs, win-%-rank)] Top 3 by Win % per size for that weekday."""
+def _dw_core(dow: str, slate: str = "", sizes=None, sysg: str = "", per: int = _DW_PER_SIZE, mode: str = "top") -> dict:
+    """[(category, legs, win-%-rank)] Top N by Win % per size for that weekday (no minimum)."""
     rep = _r30_build(False, "", dow, slate)
+    if mode in ("top2", "mix") and "top2" not in (rep.get("reports") or {}):
+        rep = _r30_build(True, "", dow, slate)
     core, through = [], ""
     for n in (sizes or _R30_SIZES):
-        for grp in rep["reports"]["top"][str(n)]:
+        _grps = (_r30_mix_groups(rep["reports"]["top"][str(n)], rep["reports"]["top2"][str(n)], by_win=True)
+                 if mode == "mix" else rep["reports"]["top2" if mode == "top2" else "top"][str(n)])
+        for grp in _grps:
             cats = [c for c in (grp.get("categories") or [])
                     if c.get("group") == (sysg or _T3_GROUPS[0])]
             if not rep.get("dedup_v"):
@@ -28916,7 +29085,7 @@ def _dw_core(dow: str, slate: str = "", sizes=None, sysg: str = "", per: int = _
 
 
 def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str = "",
-              cat: str = _DW_SNAP_CAT, sizes=None, per: int = _DW_PER_SIZE) -> dict:
+              cat: str = _DW_SNAP_CAT, sizes=None, per: int = _DW_PER_SIZE, mode: str = "top") -> dict:
     """Tonight's tickets. Saved tickets lock once any of their games starts;
     until then the latest run replaces them."""
     grp = _sys_group(system)
@@ -28924,9 +29093,10 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
     today_dow = _dw_today_dow()
     dow = _roi_dow(dow) or today_dow
     slate = _roi_slate(slate)
-    preview = dow != today_dow or bool(slate)
+    mode = mode if mode in ("top", "top2", "mix") else "top"
+    preview = dow != today_dow or bool(slate) or mode != "top"
     if preview:
-        capture = False  # Another weekday / night size is an unsaved preview only.
+        capture = False  # Another weekday / night size / #2 / Mix is an unsaved preview only.
     from datetime import timezone as _tz
     now_utc = datetime.now(_tz.utc)
     today = _t3_today()
@@ -28945,7 +29115,7 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
         except Exception as exc:
             print(f"[dow-win-bank] saved tickets could not be read: {exc!r}")
     saved_t = {t.get("id"): t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)}
-    bc = _dw_core(dow, slate, sizes, grp, per)
+    bc = _dw_core(dow, slate, sizes, grp, per, mode)
     out, used = [], {}
     for c, n, wrank in bc["core"]:
         g, sec, board, side, system = c["group"], c["section"], c["board"], c["side"], c.get("system") or ""
@@ -28974,14 +29144,16 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
         if not top:
             note = "No plays in this category today."
         else:
+            sr_c = int(c.get("start_rank") or (2 if mode == "top2" else 1))
+            _off = 1 if sr_c == 2 else 0
             priced = [p for p in top if _t3_odds(p.get("odds")) is not None]
-            if len(priced) >= n:
-                legs = priced[:n]
+            if len(priced) >= _off + n:
+                legs = priced[_off:_off + n]
             elif not priced:
                 note = "No play in this category has a sportsbook price today."
             else:
                 note = (f"Only {len(priced)} priced play{'s' if len(priced) != 1 else ''} today; "
-                        f"this ticket needs {n}. Skip today.")
+                        f"this ticket needs picks #{_off + 1}-#{_off + n}. Skip today.")
         if not legs and prev and prev.get("legs") and not any((tb or {}).values()):
             t = dict(prev, hist=hist, locked=False, saved=True)
             t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
@@ -29001,7 +29173,7 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
             else:
                 used[nk] = board
         out.append({"id": tid, "key": key, "group": g, "section": sec, "board": board, "side": side,
-                    "system": system, "legs_n": n, "hist": hist, "legs": legs_out, "note": note,
+                    "system": system, "legs_n": n, "start_rank": int(c.get("start_rank") or (2 if mode == "top2" else 1)), "hist": hist, "legs": legs_out, "note": note,
                     "dup_of": dup, "locked": False, "saved": False,
                     "dec": round(dd, 4) if legs else None,
                     "parlay_odds": _t3_amer(dd) if legs else None})
@@ -29040,7 +29212,7 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
             for t in out:
                 if any(k["id"] == t["id"] for k in keep):
                     t["saved"] = True
-    return {"date": today, "sport": _BP_SPORT, "tickets": out, "core_through": bc.get("through") or "",
+    return {"date": today, "sport": _BP_SPORT, "mode": mode, "tickets": out, "core_through": bc.get("through") or "",
             "system": _sys_code(grp), "system_label": grp,
             "dow": dow, "today_dow": today_dow, "dow_label": _DW_DAYS[int(dow)],
             "slate": slate, "slate_label": _roi_slate_label(slate) if slate else "",
@@ -29151,13 +29323,14 @@ def _t3_capture_bg():
 
 
 @app.get("/api/dow-win-bank")
-async def dow_win_bank_today(dow: str = "", slate: str = "", system: str = ""):
+async def dow_win_bank_today(dow: str = "", slate: str = "", system: str = "", mode: str = "top"):
     grp = _sys_require(system)
     dow = _roi_require_dow(dow)
     slate = _roi_require_slate(slate)
+    mode = mode if mode in ("top", "top2", "mix") else "top"
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_dw_build, True, dow, slate, grp))
+        return _JR(await asyncio.to_thread(_dw_build, mode == "top", dow, slate, grp, _DW_SNAP_CAT, None, _DW_PER_SIZE, mode))
     except Exception as exc:
         print(f"[dow-win-bank] build failed: {exc!r}")
         return _JR({"detail": "Day of Week Win % Bank is unavailable right now. Please retry."}, status_code=503)
@@ -29249,18 +29422,19 @@ _DWS_SNAP_CAT = "__dow_singles_bank__"
 _DWS_PER = 5
 
 
-def _dws_build(capture: bool = True, dow: str = "", slate: str = "", system: str = "") -> dict:
-    return _dw_build(capture, dow, slate, system, cat=_DWS_SNAP_CAT, sizes=(1,), per=_DWS_PER)
+def _dws_build(capture: bool = True, dow: str = "", slate: str = "", system: str = "", mode: str = "top") -> dict:
+    return _dw_build(capture, dow, slate, system, cat=_DWS_SNAP_CAT, sizes=(1,), per=_DWS_PER, mode=mode)
 
 
 @app.get("/api/dow-singles-bank")
-async def dow_singles_bank_today(dow: str = "", slate: str = "", system: str = ""):
+async def dow_singles_bank_today(dow: str = "", slate: str = "", system: str = "", mode: str = "top"):
     grp = _sys_require(system)
     dow = _roi_require_dow(dow)
     slate = _roi_require_slate(slate)
+    mode = mode if mode in ("top", "top2", "mix") else "top"
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_dws_build, True, dow, slate, grp))
+        return _JR(await asyncio.to_thread(_dws_build, mode == "top", dow, slate, grp, mode))
     except Exception as exc:
         print(f"[dow-singles-bank] build failed: {exc!r}")
         return _JR({"detail": "Day of Week Singles Bank is unavailable right now. Please retry."}, status_code=503)
@@ -29323,10 +29497,14 @@ _TPP_COMBOS = (
 )
 
 
-def _tpp_ranked(dow: str, slate: str = "", sysg: str = "") -> dict:
+def _tpp_ranked(dow: str, slate: str = "", sysg: str = "", mode: str = "top") -> dict:
     rep = _r30_build(False, "", dow, slate)
+    if mode in ("top2", "mix") and "top2" not in (rep.get("reports") or {}):
+        rep = _r30_build(True, "", dow, slate)
     cats, through = [], ""
-    for grp in (rep["reports"]["top"].get("1") or []):
+    _grps = (_r30_mix_groups(rep["reports"]["top"].get("1") or [], rep["reports"]["top2"].get("1") or [], by_win=True)
+             if mode == "mix" else (rep["reports"]["top2" if mode == "top2" else "top"].get("1") or []))
+    for grp in _grps:
         cats.extend(c for c in (grp.get("categories") or [])
                     if c.get("group") == (sysg or _T3_GROUPS[0]))
     if not rep.get("dedup_v"):
@@ -29349,16 +29527,17 @@ def _tpp_hist(c, wrank):
             "roi": c.get("roi"), "net": c.get("net"), "wrank": wrank, "roi_rank": c.get("rank")}
 
 
-def _tpp_build(capture: bool = True, dow: str = "", slate: str = "", system: str = "") -> dict:
+def _tpp_build(capture: bool = True, dow: str = "", slate: str = "", system: str = "", mode: str = "top") -> dict:
     from datetime import timezone as _tz
     grp = _sys_group(system)
     tpp_cat = _sys_cat(_TPP_SNAP_CAT, grp)
     today_dow = _dw_today_dow()
     dow = _roi_dow(dow) or today_dow
     slate = _roi_slate(slate)
-    preview = dow != today_dow or bool(slate)
+    mode = mode if mode in ("top", "top2", "mix") else "top"
+    preview = dow != today_dow or bool(slate) or mode != "top"
     if preview:
-        capture = False  # Another weekday / night size is an unsaved preview only.
+        capture = False  # Another weekday / night size / #2 / Mix is an unsaved preview only.
     now_utc = datetime.now(_tz.utc)
     today = _t3_today()
     with _DW_LOCK:
@@ -29377,7 +29556,7 @@ def _tpp_build(capture: bool = True, dow: str = "", slate: str = "", system: str
             print(f"[top-picks-parlays] saved tickets could not be read: {exc!r}")
     saved_t = [t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict) and t.get("legs")]
     saved_by_id = {t.get("id"): t for t in saved_t if t.get("id")}
-    rk = _tpp_ranked(dow, slate, grp)
+    rk = _tpp_ranked(dow, slate, grp, mode)
     ranked = rk["ranked"]
     info = {}
     for i, c in enumerate(ranked, 1):
@@ -29413,10 +29592,11 @@ def _tpp_build(capture: bool = True, dow: str = "", slate: str = "", system: str
                 break
         if not rows:
             continue
+        sr_c = int(c.get("start_rank") or (2 if mode == "top2" else 1))
+        _off = 1 if sr_c == 2 else 0
+        _elig = [p for p in _t3_top(rows) if _t3_odds(p.get("odds")) is not None and not _t3_started(p, now_utc)]
         pick = None
-        for p in _t3_top(rows):
-            if _t3_odds(p.get("odds")) is None or _t3_started(p, now_utc):
-                continue
+        for p in _elig[_off:]:
             if _t3_name(p.get("name")) in used:
                 continue
             pick = p
@@ -29428,7 +29608,7 @@ def _tpp_build(capture: bool = True, dow: str = "", slate: str = "", system: str
         leg["key"] = key
         leg["board"] = board
         singles.append({"id": tid, "key": key, "group": g, "section": sec, "board": board,
-                        "side": side, "system": system, "legs_n": 1, "hist": _tpp_hist(c, i),
+                        "side": side, "system": system, "legs_n": 1, "start_rank": sr_c, "hist": _tpp_hist(c, i),
                         "legs": [leg], "locked": False, "saved": False,
                         "dec": round(dd, 4), "parlay_odds": _t3_amer(dd)})
         taken.add(tid)
@@ -29552,13 +29732,14 @@ def _tpp_results(system: str = ""):
 
 
 @app.get("/api/top-picks-parlays")
-async def top_picks_parlays_today(dow: str = "", slate: str = "", system: str = ""):
+async def top_picks_parlays_today(dow: str = "", slate: str = "", system: str = "", mode: str = "top"):
     grp = _sys_require(system)
     dow = _roi_require_dow(dow)
     slate = _roi_require_slate(slate)
+    mode = mode if mode in ("top", "top2", "mix") else "top"
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_tpp_build, True, dow, slate, grp), headers={"Cache-Control": "no-store"})
+        return _JR(await asyncio.to_thread(_tpp_build, mode == "top", dow, slate, grp, mode), headers={"Cache-Control": "no-store"})
     except Exception as exc:
         print(f"[top-picks-parlays] build failed: {exc!r}")
         return _JR({"detail": "Top Picks Parlays are unavailable right now. Please retry."}, status_code=503)
@@ -29601,6 +29782,11 @@ _TPP_UI = r"""
 <div id="tppOv" role="dialog" aria-modal="true" aria-labelledby="tppTitle" onclick="if(event.target===this)closeTopPicksParlays()">
   <div id="tppPanel">
     <div class="t3-bar"><span class="t3-title" id="tppTitle">&#127775; Top Picks Parlays</span><button type="button" class="t3-tab" id="tppGetResults" onclick="tppGetResults()">Get Results</button><button type="button" class="t3-close" onclick="closeTopPicksParlays()" aria-label="Close">&#10005; Close</button></div>
+    <div class="t3-tabs" role="tablist" aria-label="Pick start">
+      <button type="button" class="t3-tab on" id="tppModeTop" role="tab" onclick="tppMode('top')">Top Picks (#1)</button>
+      <button type="button" class="t3-tab" id="tppModeTop2" role="tab" onclick="tppMode('top2')">Start at #2</button>
+      <button type="button" class="t3-tab" id="tppModeMix" role="tab" onclick="tppMode('mix')">Mix (#1 / #2)</button>
+    </div>
     <div class="t3-tabs" role="tablist" aria-label="View">
       <button type="button" class="t3-tab on" id="tppTabToday" role="tab" onclick="tppShow('today')">Today's Parlays</button>
       <button type="button" class="t3-tab" id="tppTabRec" role="tab" onclick="tppShow('record')">Top Picks Parlays Record</button>
@@ -29611,7 +29797,7 @@ _TPP_UI = r"""
 </div>
 <script>
 (function(){
-var S={tab:'today',lid:0,last:null,lastTab:'',busy:false};
+var S={tab:'today',mode:'top',lid:0,last:null,lastTab:'',busy:false};
 var KEY='mpa_tpp_stake_'+document.getElementById('tppStake').getAttribute('data-sport');
 try{var sv=Number(localStorage.getItem(KEY));if(isFinite(sv)&&sv>=0.01)document.getElementById('tppStake').value=sv;}catch(e){}
 function el(i){return document.getElementById(i);}
@@ -29624,7 +29810,8 @@ function odds(o){if(o==null||o==='')return '-';o=Number(o);return o>0?'+'+o:Stri
 function wpct(w,l){return (w+l)?(w/(w+l)*100).toFixed(1)+'%':'-';}
 function sizeName(n){return n===1?'Top 5 Singles':n+'-Leg Parlays';}
 function sizeOne(n){return n===1?'Single':n+'-Leg';}
-function catName(t){var sub=[t.section,t.side,t.system?'System '+t.system:''].filter(function(x){return x;}).join(' &middot; ');return esc(t.board||'')+(sub?'<small>'+sub+'</small>':'');}
+function tppSrBadge(t){if(S.mode!=='mix'&&S.mode!=='top2')return '';if(t.legs_n!==1)return '';var sr=Number(t.start_rank||(S.mode==='top2'?2:1));var bg=sr===2?'#f59e0b;color:#1a1204':'#38bdf8;color:#0b1220';return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:.64rem;font-weight:800;vertical-align:middle;background:'+bg+'">#'+sr+'</span>';}
+function catName(t){var sub=[t.section,t.side,t.system?'System '+t.system:''].filter(function(x){return x;}).join(' &middot; ');return esc(t.board||'')+tppSrBadge(t)+(sub?'<small>'+sub+'</small>':'');}
 function legsTable(ls,graded,showSrc){
   return '<table class="t3-legs"><tbody>'+(ls||[]).map(function(l){
     var r=l.result||'PENDING';
@@ -29699,10 +29886,11 @@ function load(){
   var body=el('tppBody');if(!body)return;
   var id=++S.lid,tab=S.tab;
   body.innerHTML='<div class="t3-empty">Loading '+(tab==='today'?"today's Top Picks Parlays":'the Top Picks Parlays record')+'... (first load reads every saved record, so it can take a minute)</div>';
-  getJ('/api/top-picks-parlays'+(tab==='today'?'':'/record'),null,id,function(j){S.last=j;S.lastTab=tab;paint();},
+  getJ('/api/top-picks-parlays'+(tab==='today'?'?mode='+encodeURIComponent(S.mode):'/record'),null,id,function(j){S.last=j;S.lastTab=tab;paint();},
     function(e){body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="tppRetry()">Retry</button></div>';});
 }
 window.tppRetry=function(){tppShow(S.tab);};
+window.tppMode=function(m){S.mode=m;[['tppModeTop','top'],['tppModeTop2','top2'],['tppModeMix','mix']].forEach(function(x){var e=el(x[0]);if(e)e.classList.toggle('on',m===x[1]);});var rt=el('tppTabRec');if(rt)rt.style.display=m==='top'?'':'none';if(m!=='top')S.tab='today';tppShow(S.tab);};
 window.tppShow=function(tab){S.tab=tab;el('tppTabToday').classList.toggle('on',tab==='today');el('tppTabRec').classList.toggle('on',tab==='record');load();};
 window.tppStakeChange=function(){var i=el('tppStake');if(!i.value||!i.checkValidity())return;try{localStorage.setItem(KEY,String(stake()));}catch(e){}if(!S.busy)paint();};
 window.tppGetResults=function(){
