@@ -24172,13 +24172,13 @@ async def health():
 # side (Overs and Unders never mixed), is scored by its historical Top-N parlay
 # ROI from this app's own graded records: each day the category's top N priced
 # plays (-1000 to plus money, one play per player inside its Top 10) form one
-# $500 parlay. Only categories with 15+ parlays qualify; the 3 best by ROI are
+# $500 parlay. Only categories with 10+ parlays qualify; the 3 best by ROI are
 # shown with today's top N plays. Display + its own record only: it never
 # changes picks, boards, rankings or any other record.
 import os as _t3_os, re as _t3_re, json as _t3_json, threading as _t3_th, time as _t3_time
 _T3_STAKE = 500.0
 _T3_SIZES = (2, 3, 4, 5)
-_T3_MIN_PARLAYS = 15
+_T3_MIN_PARLAYS = 10
 _T3_PER_SIZE = 3
 _T3_TOP_CUT = 10
 _T3_CACHE_TTL = 1200
@@ -26624,7 +26624,7 @@ def _r30_summary(tickets):
     net = round(sum(t["net"] or 0 for t in tickets), 2)
     returned = round(sum(t["returned"] or 0 for t in tickets), 2)
     # Match report ROI: all-push tickets refund the stake, and do not qualify
-    # toward the 15 decided-ticket minimum or the risked-stake denominator.
+    # toward the 10 decided-ticket minimum or the risked-stake denominator.
     risked = round((w + l) * _T3_STAKE, 2)
     return {"wins": w, "losses": l, "pushes": push, "pending": pending,
             "tickets": len(tickets), "decided": w+l,
