@@ -29987,3 +29987,559 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')window.close
 
 HTML = HTML.replace('onclick="_nhlNavGo(openDowSingles)">&#127919; Day of Week Singles Bank</button>', 'onclick="_nhlNavGo(openDowSingles)">&#127919; Day of Week Singles Bank</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#facc15" onclick="_nhlNavGo(openTopPicksParlays)">&#127775; Top Picks Parlays</button>', 1)
 HTML = HTML.replace("</body>", _TPP_UI + "</body>", 1)
+
+
+
+# ─── New Banking Test Protocol (Top 30 Positive-ROI x DOW x Slate Size Barbell) ──
+# Standalone test protocol built from the $5,000 Smart Bank Builder Blueprint.
+# Isolated pregame-saved record (__new_bank_test__), never alters any existing board or record.
+_NBTP_SNAP_CAT = "__new_bank_test__"
+_NBTP_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_NBTP_PCT = {1: 0.01, 2: 0.005, 3: 0.0025, 4: 0.0015, 5: 0.001}
+_NBTP_CACHE: dict = {}
+_NBTP_LOCK = _t3_th.Lock()
+
+
+def _nbtp_slate_plan(dow_i: int, gcnt: int) -> dict:
+    """NHL Blueprint rules: Small (1-4 gms) & Mon/Wed/Fri = Peak Full Barbell; Thu = Core Only; Big (9+) = Core Focus."""
+    day_name = _NBTP_DAYS[dow_i]
+    sl_lbl = "Small (1-4 gms)" if gcnt <= 4 else ("Medium (5-8 gms)" if gcnt <= 8 else "Big (9+ gms)")
+    if dow_i == 3:
+        return {"tier": "CHOPPY DOW (Thu) - Core Only", "color": "#f59e0b", "day": day_name, "games": gcnt, "slate_label": sl_lbl,
+                "reason": "NHL Thursdays historically dip (56.1% WR). Trimmed to Core Singles + 2-Leg only; 3-5 leg parlays paused.",
+                "counts": {1: 4, 2: 2, 3: 0, 4: 0, 5: 0}}
+    if gcnt <= 4 or dow_i in (0, 2, 4):
+        return {"tier": "PEAK NHL DAY - Full Barbell", "color": "#10b981", "day": day_name, "games": gcnt, "slate_label": sl_lbl,
+                "reason": "NHL Small slates (60.8% WR) and Mon/Wed/Fri (59.6%-60.5%) are NHL peak windows. Full 75/25 Barbell active.",
+                "counts": {1: 5, 2: 3, 3: 2, 4: 2, 5: 2}}
+    if gcnt <= 8:
+        return {"tier": "BALANCED NHL SLATE - Barbell", "color": "#38bdf8", "day": day_name, "games": gcnt, "slate_label": sl_lbl,
+                "reason": "Medium 5-8 game NHL slate (57.9% Core / 65.0% Wow). Full Core + controlled 1x 4-leg & 1x 5-leg Wow sleeve.",
+                "counts": {1: 5, 2: 3, 3: 2, 4: 1, 5: 1}}
+    return {"tier": "MEGA-SLATE (9+ gms) - Core Focus", "color": "#a78bfa", "day": day_name, "games": gcnt, "slate_label": sl_lbl,
+            "reason": "NHL 9+ game mega-slates carry extra goalie/fatigue noise (57.0% WR). Core Singles & 2-Leg lead; 3-5 leg capped at 1 each.",
+            "counts": {1: 5, 2: 3, 3: 1, 4: 1, 5: 1}}
+
+
+def _nbtp_count_games(today: str, hist: dict, tb: dict) -> int:
+    sc = (hist.get("slate_counts") or {}).get(today)
+    if isinstance(sc, (int, float)) and sc > 0:
+        return int(sc)
+    pairs = set()
+    for rows in (tb or {}).values():
+        for p in (rows or []):
+            t = str(p.get("team") or "").strip().upper()
+            o = str(p.get("opp") or p.get("opponent") or "").strip().upper()
+            if t and o:
+                pairs.add(tuple(sorted((t, o))))
+    return max(len(pairs), 1 if any((tb or {}).values()) else 0)
+
+
+def _nbtp_pool(hist: dict, sysg: str, n: int) -> list:
+    """Top 30 Positive-ROI categories for size n, prioritizing Both-Halves Bank Core, with Mix (#1/#2) start rank."""
+    src = (hist.get("ranked_win") or {}).get("1") if n == 1 else (hist.get("ranked") or {}).get(str(n))
+    rows = (src or {}).get(sysg) or []
+    src2 = (hist.get("ranked_win_top2") or {}).get("1") if n == 1 else (hist.get("ranked_top2") or {}).get(str(n))
+    rows2 = (src2 or {}).get(sysg) or []
+    r2_map = {}
+    for r in rows2:
+        rk = (r.get("section") or "", r.get("board") or "", r.get("side") or "", r.get("system") or "")
+        r2_map[rk] = float(r.get("roi") or -999.0)
+    bc_obj = ((hist.get("bank_core_g") or {}).get(sysg) if "bank_core_g" in hist else hist.get("bank_core")) or {}
+    core_set = set()
+    for cr in (bc_obj.get("core") or []):
+        if len(cr) >= 6 and int(cr[5]) == n:
+            core_set.add((cr[1], cr[2], cr[3], cr[4]))
+    cands = []
+    for r in rows:
+        roi1 = float(r.get("roi") or 0.0)
+        rk = (r.get("section") or "", r.get("board") or "", r.get("side") or "", r.get("system") or "")
+        roi2 = r2_map.get(rk, -999.0)
+        best_sr = 2 if (roi2 > roi1 and roi2 > 0) else 1
+        best_roi = max(roi1, roi2) if best_sr == 2 else roi1
+        if best_roi <= 0:
+            continue
+        is_core = rk in core_set
+        cands.append({
+            "group": r.get("group") or sysg,
+            "section": r.get("section") or "",
+            "board": r.get("board") or "",
+            "side": r.get("side") or "",
+            "system": r.get("system") or "",
+            "keys": list(r.get("keys") or []),
+            "bets": int(r.get("parlays") or ((r.get("wins") or 0) + (r.get("losses") or 0))),
+            "win": round(float(r.get("win_pct") or 0.0), 1),
+            "roi": round(best_roi, 1),
+            "start_rank": best_sr,
+            "is_core": is_core,
+        })
+    # Top 30 Positive-ROI by ROI, then put Both-Halves Bank Core first within Top 30
+    cands.sort(key=lambda x: -x["roi"])
+    top30 = cands[:30]
+    top30.sort(key=lambda x: (0 if x["is_core"] else 1, -x["roi"]))
+    return top30
+
+
+def _nbtp_build(capture: bool = True, system: str = '') -> dict:
+    from datetime import timezone as _tz
+    now_utc = datetime.now(_tz.utc)
+    today = _t3_today()
+    sysg = _sys_group(system)
+    snap_cat = _sys_cat(_NBTP_SNAP_CAT, sysg)
+    hist = _t3_history()
+    with _NBTP_LOCK:
+        ent = _NBTP_CACHE.get(today)
+        if ent and _t3_time.time() - ent[0] < 90:
+            tb = ent[1]
+        else:
+            tb = _t3_today_boards(today)
+            _NBTP_CACHE.clear()
+            _NBTP_CACHE[today] = (_t3_time.time(), tb)
+    dow_i = date.fromisoformat(today).weekday()
+    gcnt = _nbtp_count_games(today, hist, tb)
+    plan = _nbtp_slate_plan(dow_i, gcnt)
+
+    saved = None
+    if capture:
+        try:
+            saved = _t3_snap_read(today, snap_cat)
+        except Exception as exc:
+            print(f"[new-bank-test] saved tickets read failed: {exc!r}")
+    saved_t = {t.get("id"): t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)}
+
+    out, used_players, used_parlays = [], set(), set()
+    # Preserve any already-locked started tickets first so we never duplicate their players/combos
+    locked_by_size = {1: [], 2: [], 3: [], 4: [], 5: []}
+    for tid, prev in saved_t.items():
+        if prev.get("legs") and any(_t3_started(l, now_utc) for l in prev["legs"]):
+            ln = int(prev.get("legs_n") or len(prev["legs"]))
+            t = dict(prev, locked=True, saved=True)
+            t["legs"] = [dict(l, started=_t3_started(l, now_utc)) for l in prev["legs"]]
+            locked_by_size.setdefault(ln, []).append(t)
+            if ln == 1:
+                used_players.add(_t3_name(t["legs"][0].get("name")))
+            else:
+                used_parlays.add(tuple(sorted(l.get("gk") or "" for l in t["legs"])))
+
+    for n in (1, 2, 3, 4, 5):
+        want = int(plan["counts"].get(n) or 0)
+        sz_out = list(locked_by_size.get(n) or [])
+        locked_ids = {t.get("id") for t in sz_out}
+        if len(sz_out) < want:
+            pool = _nbtp_pool(hist, sysg, n)
+            for c in pool:
+                if len(sz_out) >= want:
+                    break
+                g, sec, board, side, sys_v = c["group"], c["section"], c["board"], c["side"], c["system"]
+                tid = "nbtp:" + _bp_tid(g, sec, board, side, sys_v, n)
+                if tid in locked_ids:
+                    continue
+                key = c["keys"][0] if c["keys"] else "␟".join((g, sec, board, side, sys_v))
+                rows = tb.get(key) or []
+                top = _t3_top(rows) if rows else []
+                if not top:
+                    continue
+                _off = 1 if c["start_rank"] == 2 else 0
+                _pr = [p for p in top if _t3_odds(p.get("odds")) is not None and not _t3_started(_t3_leg_out(p, now_utc), now_utc)]
+                legs = []
+                if n == 1:
+                    _fresh = [p for p in _pr[_off:] if _t3_name(p.get("name")) not in used_players]
+                    if not _fresh and _off > 0:
+                        _fresh = [p for p in _pr if _t3_name(p.get("name")) not in used_players]
+                    legs = _fresh[:1]
+                else:
+                    if len(_pr) >= _off + n:
+                        for _sh in range(_off, len(_pr) - n + 1):
+                            _cand = _pr[_sh:_sh + n]
+                            _sig = tuple(sorted(_t3_gkey(p) for p in _cand))
+                            if _sig not in used_parlays:
+                                legs = _cand
+                                break
+                    if not legs and _off > 0 and len(_pr) >= n:
+                        for _sh in range(0, len(_pr) - n + 1):
+                            _cand = _pr[_sh:_sh + n]
+                            _sig = tuple(sorted(_t3_gkey(p) for p in _cand))
+                            if _sig not in used_parlays:
+                                legs = _cand
+                                break
+                if not legs:
+                    continue
+                dd = 1.0
+                for p in legs:
+                    dd *= _t3_dec(_t3_odds(p.get("odds")))
+                legs_out = [_t3_leg_out(p, now_utc) for p in legs]
+                if n == 1:
+                    used_players.add(_t3_name(legs_out[0].get("name")))
+                else:
+                    used_parlays.add(tuple(sorted(l.get("gk") or "" for l in legs_out)))
+                sz_out.append({
+                    "id": tid, "key": key, "group": g, "section": sec, "board": board, "side": side,
+                    "system": sys_v, "legs_n": n, "start_rank": c["start_rank"], "is_core": c["is_core"],
+                    "hist": {"bets": c["bets"], "win": c["win"], "roi": c["roi"]},
+                    "legs": legs_out, "locked": False, "saved": False,
+                    "dec": round(dd, 4), "parlay_odds": _t3_amer(dd),
+                })
+        out.extend(sz_out)
+
+    if capture and saved is not None:
+        keep = []
+        for t in out:
+            if not t.get("legs"):
+                continue
+            if not t.get("locked") and any(l.get("started") for l in t["legs"]):
+                continue
+            keep.append({k: v for k, v in t.items() if k not in ("locked", "saved")})
+        old = [t for t in ((saved or {}).get("tickets") or []) if isinstance(t, dict)]
+        if (keep or (old and any((tb or {}).values()))) and _bp_sig(keep) != _bp_sig(old):
+            ok = _t3_upsert([{
+                "app": _T3_APP, "date": today, "category": snap_cat, "side": "ALL",
+                "wins": 0, "losses": 0, "locked": False,
+                "detail": {"sport": _BP_SPORT, "plan": plan, "tickets": keep, "updated_at": now_utc.isoformat()}
+            }])
+            print(f"[new-bank-test] {'saved' if ok else 'FAILED to save'} {len(keep)} tickets for {today} ({sysg})")
+            if ok:
+                for t in out:
+                    if any(k["id"] == t["id"] for k in keep):
+                        t["saved"] = True
+        elif keep:
+            for t in out:
+                if any(k["id"] == t["id"] for k in keep):
+                    t["saved"] = True
+
+    return {"date": today, "sport": _BP_SPORT, "system": sysg, "plan": plan, "tickets": out,
+            "through": hist.get("through") or hist.get("ts") or ""}
+
+
+def _nbtp_record(system: str = '') -> dict:
+    sysg = _sys_group(system)
+    snap_cat = _sys_cat(_NBTP_SNAP_CAT, sysg)
+    hist = _t3_history()
+    res = hist["results"]
+    snaps = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{snap_cat}",
+                      "side": "eq.ALL", "select": "date,detail", "order": "date.desc"}, page=50)
+    days = []
+    for s in snaps:
+        d = s.get("date")
+        det = s.get("detail") or {}
+        tickets = []
+        for t in (det.get("tickets") or []):
+            if not isinstance(t, dict) or not t.get("legs"):
+                continue
+            legs, dec, lost, pend = [], 1.0, False, False
+            for l in t["legs"]:
+                got = ((res.get(t.get('key')) or {}).get(d) or {}).get(l.get('gk'))
+                r = got[0] if got else None
+                leg = {k: l.get(k) for k in ("name", "team", "opp", "market", "side", "line", "odds", "book")}
+                leg.update(result=r or "PENDING", actual=got[1] if got else None)
+                legs.append(leg)
+                if r == "LOSS":
+                    lost = True
+                elif r == "WIN":
+                    o = _t3_odds(l.get("odds"))
+                    dec *= _t3_dec(o) if o is not None else 1.0
+                elif r != "PUSH":
+                    pend = True
+            outc = "LOSS" if lost else ("PENDING" if pend else ("PUSH" if dec == 1.0 else "WIN"))
+            tickets.append({
+                "group": t.get("group"), "section": t.get("section"), "board": t.get("board"),
+                "side": t.get("side"), "system": t.get("system"), "legs_n": t.get("legs_n") or len(legs),
+                "start_rank": t.get("start_rank") or 1, "is_core": bool(t.get("is_core")),
+                "parlay_odds": t.get("parlay_odds"), "result": outc, "key": t.get("key"),
+                "dec": round(dec, 4) if outc == "WIN" else None, "legs": legs,
+            })
+        if tickets:
+            tickets.sort(key=lambda x: x["legs_n"])
+            days.append({"date": d, "plan": det.get("plan") or {}, "tickets": tickets})
+    return {"sport": _BP_SPORT, "system": sysg, "days": days, "ranked_at": hist.get("ts") or ""}
+
+
+_NBTP_CAP = {"last": 0.0, "running": False}
+_NBTP_CAP_LOCK = _t3_th.Lock()
+
+
+def _nbtp_capture_bg():
+    with _NBTP_CAP_LOCK:
+        _NBTP_CAP["last"] = _t3_time.time()
+        if _NBTP_CAP["running"]:
+            return
+        _NBTP_CAP["running"] = True
+
+    def _go():
+        try:
+            while _t3_time.time() - _NBTP_CAP["last"] < 60:
+                _t3_time.sleep(10)
+            with _NBTP_LOCK:
+                _NBTP_CACHE.clear()
+            for _sg in _T3_GROUPS:
+                try:
+                    _nbtp_build(capture=True, system=_sg)
+                except Exception as exc:
+                    print(f'[new-bank-test] {_sg} capture failed: {exc!r}')
+        except Exception as exc:
+            print(f"[new-bank-test] capture after run failed: {exc!r}")
+        finally:
+            _NBTP_CAP["running"] = False
+    _t3_th.Thread(target=_go, daemon=True).start()
+
+
+_nbtp_t3_capture_orig = _t3_capture_bg
+
+
+def _t3_capture_bg():
+    _nbtp_t3_capture_orig()
+    try:
+        _nbtp_capture_bg()
+    except Exception as exc:
+        print(f"[new-bank-test] capture not scheduled: {exc}")
+
+
+@app.get("/api/new-bank-test")
+async def new_bank_test_today(system: str = ''):
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await asyncio.to_thread(_nbtp_build, True, system))
+    except Exception as exc:
+        print(f"[new-bank-test] build failed: {exc!r}")
+        return _JR({"detail": "New Banking Test Protocol is unavailable right now. Please retry."}, status_code=503)
+
+
+@app.get("/api/new-bank-test/record")
+async def new_bank_test_record(system: str = ''):
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        try:
+            await asyncio.to_thread(_nbtp_build, True, system)
+        except Exception as exc:
+            print(f"[new-bank-test] pre-record capture failed: {exc!r}")
+        return _JR(await asyncio.to_thread(_nbtp_record, system))
+    except Exception as exc:
+        print(f"[new-bank-test] record failed: {exc!r}")
+        return _JR({"detail": "New Banking Test Protocol Record is unavailable right now. Please retry."}, status_code=503)
+
+
+_NBTP_UI = r"""
+<style>
+#nbtpOv{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
+#nbtpOv.open{display:block}
+#nbtpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.nbtp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2;flex-wrap:wrap}
+.nbtp-title{font-weight:800;font-size:1.1rem;color:#fff}
+.nbtp-btn{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.nbtp-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
+.nbtp-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.nbtp-tab.on{background:#10b981;color:#052e16;border-color:#10b981}
+.nbtp-body{padding:14px 18px 22px}
+.nbtp-banner{border-radius:12px;padding:11px 14px;margin-bottom:12px;background:#0f172a;border:1px solid #1f2a44;border-left:4px solid #10b981}
+.nbtp-banner b{font-size:.94rem;color:#fff}
+.nbtp-banner p{margin:4px 0 0;font-size:.78rem;color:#cbd5e1;line-height:1.45}
+.nbtp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#0f172a;border:1px solid #1f2a44;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.nbtp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#94a3b8;font-weight:700}
+.nbtp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
+.nbtp-ctl .chk{flex-direction:row;align-items:center;gap:6px;color:#e2e8f0;cursor:pointer}
+.nbtp-kpis{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.nbtp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:118px}
+.nbtp-kpi span{display:block;font-size:.64rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.nbtp-kpi b{font-size:1.02rem;color:#fff}
+.nbtp-size{border:1px solid #1f2a44;border-radius:12px;margin:0 0 14px;background:#0f172a}
+.nbtp-size-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #1f2a44;flex-wrap:wrap}
+.nbtp-size-h b{color:#34d399;font-size:.94rem}
+.nbtp-size-h span{font-size:.74rem;color:#94a3b8}
+.nbtp-tk{padding:10px 14px;border-bottom:1px solid #162036}
+.nbtp-tk:last-child{border-bottom:none}
+.nbtp-cat{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.nbtp-cat-n{font-weight:800;color:#fff;font-size:.88rem}
+.nbtp-cat-n small{color:#94a3b8;font-weight:600;font-size:.72rem;margin-left:6px}
+.nbtp-stake{font-weight:800;font-size:.9rem;color:#34d399;white-space:nowrap}
+.nbtp-hist{font-size:.72rem;color:#94a3b8;margin:3px 0 7px}
+.nbtp-legs{width:100%;border-collapse:collapse;font-size:.78rem}
+.nbtp-legs td{padding:5px 6px;border-top:1px solid #162036;vertical-align:top}
+.nbtp-legs td.r{text-align:right;white-space:nowrap}
+.nbtp-legs .nm{font-weight:700;color:#e2e8f0}
+.nbtp-legs .sub{color:#94a3b8;font-size:.7rem}
+.nbtp-tot{display:flex;justify-content:flex-end;gap:14px;font-size:.76rem;color:#cbd5e1;margin-top:6px;flex-wrap:wrap}
+.nbtp-empty{font-size:.78rem;color:#94a3b8;padding:10px 14px}
+.nbtp-badge{display:inline-block;padding:1px 6px;border-radius:999px;font-size:.64rem;font-weight:800;margin-left:5px;vertical-align:middle}
+.nbtp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
+.nbtp-WIN{background:#064e3b;color:#6ee7b7}.nbtp-LOSS{background:#7f1d1d;color:#fecaca}.nbtp-PUSH,.nbtp-PENDING{background:#334155;color:#e2e8f0}
+.nbtp-pos{color:#34d399}.nbtp-neg{color:#f87171}
+.nbtp-rt{width:100%;border-collapse:collapse;font-size:.78rem;margin-bottom:12px}
+.nbtp-rt th,.nbtp-rt td{padding:6px 7px;border-bottom:1px solid #1f2a44;text-align:left}
+.nbtp-rt th{color:#818cf8;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
+.nbtp-rt td.r,.nbtp-rt th.r{text-align:right;white-space:nowrap}
+.nbtp-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
+.nbtp-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px}
+</style>
+<div id="nbtpOv" role="dialog" aria-modal="true" aria-labelledby="nbtpTitle" onclick="if(event.target===this)closeNewBankTest()">
+  <div id="nbtpPanel">
+    <div class="nbtp-bar">
+      <span class="nbtp-title" id="nbtpTitle">&#129514; New Banking Test Protocol</span>
+      <span>
+        <button type="button" class="nbtp-btn" id="nbtpGetResults" onclick="nbtpGetResults()">Get Results</button>
+        <button type="button" class="nbtp-btn" onclick="nbtpRefresh()">Refresh</button>
+        <button type="button" class="nbtp-btn" onclick="closeNewBankTest()" aria-label="Close">&#10005; Close</button>
+      </span>
+    </div>
+    <div class="nbtp-tabs" role="tablist">
+      <button type="button" class="nbtp-tab on" id="nbtpTabToday" role="tab" onclick="nbtpTab('today')">Tonight&#39;s Bets</button>
+      <button type="button" class="nbtp-tab" id="nbtpTabRec" role="tab" onclick="nbtpTab('record')">Test Protocol Record</button>
+    </div>
+    <div class="nbtp-body">
+      <div class="nbtp-ctl">
+        <label>Starting Bank ($)<input type="number" id="nbtpBank" min="50" step="50" value="5000" oninput="nbtpSaveCfg()"></label>
+        <label class="chk"><input type="checkbox" id="nbtpHalf" onchange="nbtpSaveCfg()"> Half stakes (Proof Phase / 15% Drawdown Brake)</label>
+      </div>
+      <div id="nbtpOut"><div class="nbtp-empty">Loading New Banking Test Protocol...</div></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+var S={tab:'today',data:null,rec:null,seq:0,busy:false};
+var KEY='mpa_nbtp_NHL_';
+var PCT={1:0.01,2:0.005,3:0.0025,4:0.0015,5:0.001};
+function el(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function bankAmt(){var v=Number((el('nbtpBank')||{}).value);return isFinite(v)&&v>=50?v:5000;}
+function isHalf(){return !!(el('nbtpHalf')&&el('nbtpHalf').checked);}
+function stakeFor(n,b){var mult=isHalf()?0.5:1.0;return Math.max(1,Math.round(b*(PCT[n]||0.001)*mult*100)/100);}
+function money(v){v=Number(v)||0;return (v<0?'-$':'$')+Math.abs(v).toFixed(2);}
+function smoney(v){v=Number(v)||0;return (v>0?'+$':v<0?'-$':'$')+Math.abs(v).toFixed(2);}
+function cls(v){return v>0?'nbtp-pos':v<0?'nbtp-neg':'';}
+function odds(o){if(o==null||o==='')return '-';o=Number(o);return o>0?'+'+o:String(o);}
+function wpct(w,l){return (w+l)?(w/(w+l)*100).toFixed(1)+'%':'-';}
+function restoreCfg(){
+  try{
+    var b=localStorage.getItem(KEY+'bank');if(b&&el('nbtpBank'))el('nbtpBank').value=b;
+    var h=localStorage.getItem(KEY+'half');if(h!=null&&el('nbtpHalf'))el('nbtpHalf').checked=(h==='1');
+  }catch(e){}
+}
+window.nbtpSaveCfg=function(){
+  try{localStorage.setItem(KEY+'bank',String(bankAmt()));localStorage.setItem(KEY+'half',isHalf()?'1':'0');}catch(e){}
+  paint();
+};
+function legsTbl(ls,graded){
+  return '<table class="nbtp-legs"><tbody>'+(ls||[]).map(function(l){
+    var r=l.result||'PENDING';
+    return '<tr><td><span class="nm">'+esc(l.name)+'</span>'+(!graded&&l.started?' <span class="nbtp-badge" style="background:#713f12;color:#fde68a">STARTED</span>':'')+'<div class="sub">'+esc(l.team||'')+(l.opp?' vs '+esc(l.opp):'')+'</div></td>'+
+      '<td>'+esc(l.market||'')+' '+esc(l.side||'')+' '+esc(l.line==null?'':l.line)+'</td>'+
+      '<td class="r">'+odds(l.odds)+'</td><td class="r sub">'+esc(l.book||'')+'</td>'+
+      (graded?'<td class="r"><span class="nbtp-res nbtp-'+esc(r)+'">'+esc(r)+'</span>'+(l.actual!=null?'<div class="sub">Actual '+esc(l.actual)+'</div>':'')+'</td>':'')+'</tr>';
+  }).join('')+'</tbody></table>';
+}
+function renderToday(d){
+  var b=bankAmt(),p=d.plan||{},counts=p.counts||{},tks=d.tickets||[];
+  var totStake=0;
+  tks.forEach(function(t){totStake+=stakeFor(t.legs_n,b);});
+  var h='<div class="nbtp-banner" style="border-left-color:'+esc(p.color||'#10b981')+'"><b>'+esc(p.day||'')+' &middot; '+esc(p.slate_label||'')+' ('+esc(p.games||0)+' games) &mdash; '+esc(p.tier||'')+'</b><p>'+esc(p.reason||'')+'</p></div>';
+  h+='<div class="nbtp-kpis">'+
+    '<div class="nbtp-kpi"><span>Date</span><b>'+esc(d.date||'')+'</b></div>'+
+    '<div class="nbtp-kpi"><span>Tickets Tonight</span><b>'+tks.length+'</b></div>'+
+    '<div class="nbtp-kpi"><span>Total Night Risk</span><b>'+money(totStake)+' ('+(totStake/b*100).toFixed(1)+'%)</b></div>'+
+    '<div class="nbtp-kpi"><span>Barbell Stakes</span><b>'+money(stakeFor(1,b))+' / '+money(stakeFor(2,b))+' / '+money(stakeFor(3,b))+' / '+money(stakeFor(4,b))+' / '+money(stakeFor(5,b))+'</b></div>'+
+    '</div>';
+  [1,2,3,4,5].forEach(function(n){
+    var want=Number(counts[n]||counts[String(n)]||0);
+    var rows=tks.filter(function(t){return t.legs_n===n;});
+    var st=stakeFor(n,b);
+    var pctLbl=(PCT[n]*100*(isHalf()?0.5:1)).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'%';
+    h+='<div class="nbtp-size"><div class="nbtp-size-h"><b>'+(n===1?'1-Leg Singles':n+'-Leg Parlays')+'</b><span>'+rows.length+' of '+want+' target &middot; '+money(st)+' ('+pctLbl+') each'+(want===0?' &middot; PAUSED ON THIS SLATE':'')+'</span></div>';
+    if(!rows.length){
+      h+='<div class="nbtp-empty">'+(want===0?'Paused today by Slate-Size / Day-of-Week rule to protect bankroll.':'No qualifying Top 30 positive-ROI plays available yet for this size today.')+'</div></div>';
+      return;
+    }
+    rows.forEach(function(t,i){
+      var hs=t.hist||{},dd=Number(t.dec)||1;
+      var badges=(t.is_core?'<span class="nbtp-badge" style="background:#064e3b;color:#6ee7b7">BANK CORE</span>':'<span class="nbtp-badge" style="background:#1e3a8a;color:#bfdbfe">TOP 30</span>')+
+        '<span class="nbtp-badge" style="background:'+(t.start_rank===2?'#f59e0b;color:#1a1204':'#38bdf8;color:#0b1220')+'">#'+(t.start_rank||1)+'</span>'+
+        (t.locked?'<span class="nbtp-badge" style="background:#713f12;color:#fde68a">LOCKED</span>':(t.saved?'<span class="nbtp-badge" style="background:#064e3b;color:#6ee7b7">SAVED</span>':''));
+      h+='<div class="nbtp-tk"><div class="nbtp-cat"><span class="nbtp-cat-n">#'+(i+1)+' '+esc(t.board||'')+badges+'<small>'+esc([t.section,t.side].filter(Boolean).join(' · '))+'</small></span><span class="nbtp-stake">Bet '+money(st)+'</span></div>'+
+        '<div class="nbtp-hist">Top 30 History: '+esc(hs.bets||0)+' tickets &middot; Win '+esc(hs.win||0)+'% &middot; ROI <span class="nbtp-pos">+'+esc(hs.roi||0)+'%</span></div>'+
+        legsTbl(t.legs,false)+
+        '<div class="nbtp-tot"><span>'+(n===1?'Odds':'Parlay odds')+' <b>'+esc(odds(t.parlay_odds))+'</b></span><span>Pays <b>'+money(st*dd)+'</b></span></div></div>';
+    });
+    h+='</div>';
+  });
+  return h;
+}
+function tnet(t,st){if(t.result==='WIN')return st*((Number(t.dec)||1)-1);if(t.result==='LOSS')return -st;return 0;}
+function renderRec(d){
+  var b=bankAmt(),all=[],by={1:[],2:[],3:[],4:[],5:[]};
+  var days=d.days||[];
+  days.forEach(function(day){(day.tickets||[]).forEach(function(t){all.push(t);(by[t.legs_n]=by[t.legs_n]||[]).push(t);});});
+  function tally(list){
+    var s={w:0,l:0,p:0,pe:0,bet:0,ret:0,net:0};
+    list.forEach(function(t){
+      var st=stakeFor(t.legs_n,b);
+      if(t.result==='WIN'){s.w++;s.bet+=st;var nn=tnet(t,st);s.net+=nn;s.ret+=st+nn;}
+      else if(t.result==='LOSS'){s.l++;s.bet+=st;s.net-=st;}
+      else if(t.result==='PUSH'){s.p++;s.bet+=st;s.ret+=st;}
+      else{s.pe++;}
+    });
+    s.roi=s.bet?s.net/s.bet*100:null;return s;
+  }
+  // Chronological bankroll curve & max drawdown
+  var cur=b,pk=b,maxDd=0;
+  days.slice().reverse().forEach(function(day){
+    var dn=0;(day.tickets||[]).forEach(function(t){dn+=tnet(t,stakeFor(t.legs_n,b));});
+    cur+=dn;if(cur>pk)pk=cur;var dd=pk>0?(pk-cur)/pk*100:0;if(dd>maxDd)maxDd=dd;
+  });
+  var tot=tally(all);
+  var h='<div class="nbtp-kpis">'+
+    '<div class="nbtp-kpi"><span>Tracked Bank</span><b class="'+cls(cur-b)+'">'+money(cur)+'</b></div>'+
+    '<div class="nbtp-kpi"><span>W-L (Pending)</span><b>'+tot.w+'-'+tot.l+(tot.pe?' ('+tot.pe+' pend)':'')+'</b></div>'+
+    '<div class="nbtp-kpi"><span>Win %</span><b>'+wpct(tot.w,tot.l)+'</b></div>'+
+    '<div class="nbtp-kpi"><span>Net Profit</span><b class="'+cls(tot.net)+'">'+smoney(tot.net)+'</b></div>'+
+    '<div class="nbtp-kpi"><span>ROI</span><b class="'+(tot.roi==null?'':cls(tot.roi))+'">'+(tot.roi==null?'-':(tot.roi>=0?'+':'')+tot.roi.toFixed(1)+'%')+'</b></div>'+
+    '<div class="nbtp-kpi"><span>Max Drawdown</span><b class="'+(maxDd>=15?'nbtp-neg':'')+'">-'+maxDd.toFixed(1)+'%</b></div>'+
+    '</div>';
+  if(maxDd>=15)h+='<div class="nbtp-banner" style="border-left-color:#ef4444"><b>15% Drawdown Brake Alert</b><p>Tracked drawdown reached -'+maxDd.toFixed(1)+'%. Check "Half stakes" above until bank recovers.</p></div>';
+  h+='<div style="overflow-x:auto"><table class="nbtp-rt"><thead><tr><th>Size</th><th class="r">W-L</th><th class="r">Win %</th><th class="r">Pend</th><th class="r">Staked</th><th class="r">Net</th><th class="r">ROI</th></tr></thead><tbody>'+
+    [1,2,3,4,5].map(function(n){var s=tally(by[n]||[]);return '<tr><td>'+(n===1?'1-Leg Singles':n+'-Leg Parlays')+'</td><td class="r">'+s.w+'-'+s.l+'</td><td class="r"><b>'+wpct(s.w,s.l)+'</b></td><td class="r">'+s.pe+'</td><td class="r">'+money(s.bet)+'</td><td class="r '+cls(s.net)+'">'+smoney(s.net)+'</td><td class="r '+(s.roi==null?'':cls(s.roi))+'">'+(s.roi==null?'-':(s.roi>=0?'+':'')+s.roi.toFixed(1)+'%')+'</td></tr>';}).join('')+
+    '<tr><td><b>All Sizes</b></td><td class="r"><b>'+tot.w+'-'+tot.l+'</b></td><td class="r"><b>'+wpct(tot.w,tot.l)+'</b></td><td class="r">'+tot.pe+'</td><td class="r"><b>'+money(tot.bet)+'</b></td><td class="r '+cls(tot.net)+'"><b>'+smoney(tot.net)+'</b></td><td class="r '+(tot.roi==null?'':cls(tot.roi))+'"><b>'+(tot.roi==null?'-':(tot.roi>=0?'+':'')+tot.roi.toFixed(1)+'%')+'</b></td></tr></tbody></table></div>';
+  if(!days.length){h+='<div class="nbtp-empty">No New Banking Test Protocol tickets saved yet. Tracking starts automatically on your next picks run!</div>';return h;}
+  days.forEach(function(day){
+    var s=tally(day.tickets||[]),pl=day.plan||{};
+    h+='<details class="nbtp-day"><summary><span>'+esc(day.date)+(pl.tier?' &middot; '+esc(pl.tier):'')+'</span><span>'+s.w+'-'+s.l+(s.pe?' &middot; '+s.pe+' pend':'')+' &middot; <span class="'+cls(s.net)+'">'+smoney(s.net)+'</span></span></summary>';
+    (day.tickets||[]).forEach(function(t){
+      var st=stakeFor(t.legs_n,b),nn=tnet(t,st);
+      h+='<div class="nbtp-tk"><div class="nbtp-cat"><span class="nbtp-cat-n">'+(t.legs_n===1?'Single':t.legs_n+'-Leg')+' &middot; '+esc(t.board||'')+'</span><span><span class="nbtp-res nbtp-'+esc(t.result)+'">'+esc(t.result)+'</span> '+(t.result==='WIN'||t.result==='LOSS'?'<span class="'+cls(nn)+'">'+smoney(nn)+'</span>':'')+'</span></div>'+
+        legsTbl(t.legs,true)+'<div class="nbtp-tot"><span>Odds <b>'+esc(odds(t.parlay_odds))+'</b></span><span>Stake <b>'+money(st)+'</b></span></div></div>';
+    });
+    h+='</details>';
+  });
+  return h;
+}
+function paint(){
+  var out=el('nbtpOut');if(!out)return;
+  if(S.tab==='today'&&S.data)out.innerHTML=renderToday(S.data);
+  else if(S.tab==='record'&&S.rec)out.innerHTML=renderRec(S.rec);
+}
+function load(){
+  var out=el('nbtpOut');if(!out)return;
+  var id=++S.seq,sys=(typeof _nhlSystem==='function'?_nhlSystem():'A');
+  var qs=sys?'?system='+encodeURIComponent(sys):'';
+  out.innerHTML='<div class="nbtp-empty">Loading '+(S.tab==='today'?'tonight&#39;s New Banking Test Protocol slate':'New Banking Test Protocol Record')+'...</div>';
+  fetch('/api/new-bank-test'+(S.tab==='today'?'':'/record')+qs,{credentials:'include',cache:'no-store'})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.detail)||('HTTP '+r.status));return j;});})
+    .then(function(j){if(id!==S.seq)return;if(S.tab==='today')S.data=j;else S.rec=j;paint();})
+    .catch(function(e){if(id!==S.seq)return;out.innerHTML='<div class="nbtp-empty">'+esc(e.message||'Unavailable right now.')+' <button type="button" class="nbtp-btn" onclick="nbtpRefresh()">Retry</button></div>';});
+}
+window.nbtpTab=function(t){S.tab=t;el('nbtpTabToday').classList.toggle('on',t==='today');el('nbtpTabRec').classList.toggle('on',t==='record');load();};
+window.nbtpRefresh=function(){load();};
+window.nbtpGetResults=function(){
+  var btn=el('nbtpGetResults');if(btn&&btn.disabled)return;
+  if(btn){btn.disabled=true;btn.textContent='Getting results...';}
+  fetch('/api/top3-roi/results',{method:'POST',credentials:'include',cache:'no-store'})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.detail)||('HTTP '+r.status));return j;});})
+    .then(function(){if(btn){btn.disabled=false;btn.textContent='Get Results';}S.rec=null;nbtpTab('record');})
+    .catch(function(e){if(btn){btn.disabled=false;btn.textContent='Get Results';}var out=el('nbtpOut');if(out)out.innerHTML='<div class="nbtp-empty">'+esc(e.message||'Could not get results.')+'</div>';});
+};
+window.openNewBankTest=function(){var ov=el('nbtpOv');if(!ov)return;restoreCfg();ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';nbtpTab(S.tab);};
+window.closeNewBankTest=function(){var ov=el('nbtpOv');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeNewBankTest();});
+})();
+</script>
+"""
+
+HTML = HTML.replace('onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 'onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openNewBankTest)">&#129514; New Banking Test Protocol</button>', 1)
+HTML = HTML.replace("</body>", _NBTP_UI + "</body>", 1)
