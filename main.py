@@ -5756,9 +5756,29 @@ def _nhl_c2_score(logs: list, stat_key: str, line: float, hr: str, opp: str,
 
     combined_mult = _clamp(toi_mult * env_mult * goalie_mult * total_mult * float(schedule_factor or 1.0), 0.78, 1.25)
     over_score = round(_clamp(base_over * combined_mult, 1.0, 99.0), 1)
-    under_score = round(_clamp(base_under * (1.0 / combined_mult), 1.0, 99.0), 1)
+    l5_under_mult = 1.0
+    l5_chip = ""
+    if stat_key in ("assists", "powerPlayPoints"):
+        l5_map = (c_env or {}).get("l5") or {}
+        l5_vals = [v for v in l5_map.values() if isinstance(v, dict) and v.get("gf") and v.get("ga")]
+        l5_tm = l5_map.get(team)
+        l5_op = l5_map.get(opp)
+        if len(l5_vals) >= 16 and l5_tm and l5_op and l5_tm.get("gf") and l5_op.get("ga"):
+            lg_gf5 = sum(v["gf"] for v in l5_vals) / len(l5_vals)
+            lg_ga5 = sum(v["ga"] for v in l5_vals) / len(l5_vals)
+            if lg_gf5 > 0 and lg_ga5 > 0:
+                l5_env = (l5_tm["gf"] / lg_gf5 + l5_op["ga"] / lg_ga5) / 2.0 - 1.0
+                if l5_env <= -0.05:
+                    l5_under_mult = _clamp(1.0 + (-l5_env) * 0.40, 1.04, 1.12)
+                    l5_chip = f"L5 Under Env ✓ (GF {l5_tm['gf']:.1f} / Opp GA {l5_op['ga']:.1f})"
+                elif l5_env >= 0.05:
+                    l5_under_mult = _clamp(1.0 - l5_env * 0.50, 0.84, 0.94)
+                    l5_chip = f"L5 Hot Env ⚠ (GF {l5_tm['gf']:.1f} / Opp GA {l5_op['ga']:.1f})"
+    under_score = round(_clamp(base_under * (1.0 / combined_mult) * l5_under_mult, 1.0, 99.0), 1)
 
     chips = [f"Form {base_over:.0f}% ({w_tag})"]
+    if l5_chip:
+        chips.append(l5_chip)
     if abs(toi_diff_min) >= 0.8:
         chips.append(f"TOI {toi_diff_min:+.1f}m")
     if env_chip:
@@ -8049,6 +8069,8 @@ async def run_picks(
         get_team_volume_map(season) if not simulate else asyncio.sleep(0, result={}),
         _nhl_c2_env_context(games, target_date, season, shared_totals) if c_mode else asyncio.sleep(0, result=None),
     )
+    if isinstance(c_env, dict) and team_volume_map:
+        c_env["l5"] = team_volume_map
     lines_map, pts_lines_map, ast_lines_map, sv_lines_map, goal_lines_map = _lines_tuple
     unpriced_mode = not any((lines_map, pts_lines_map, ast_lines_map, sv_lines_map, goal_lines_map))
     # Missing book lines are handled independently in each market. A priced
