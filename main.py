@@ -30127,9 +30127,11 @@ def _nbtp_count_games(today: str, hist: dict, tb: dict) -> int:
 
 def _nbtp_pool(hist: dict, sysg: str, n: int) -> list:
     """Top 30 Positive-ROI categories for size n, prioritizing Both-Halves Bank Core, with Mix (#1/#2) start rank."""
-    src = (hist.get("ranked_win") or {}).get("1") if n == 1 else (hist.get("ranked") or {}).get(str(n))
+    _d1 = (hist.get("ranked_win") or {}) if n == 1 else (hist.get("ranked") or {})
+    src = _d1.get(n) or _d1.get(str(n))
     rows = (src or {}).get(sysg) or []
-    src2 = (hist.get("ranked_win_top2") or {}).get("1") if n == 1 else (hist.get("ranked_top2") or {}).get(str(n))
+    _d2 = (hist.get("ranked_win_top2") or {}) if n == 1 else (hist.get("ranked_top2") or {})
+    src2 = _d2.get(n) or _d2.get(str(n))
     rows2 = (src2 or {}).get(sysg) or []
     r2_map = {}
     for r in rows2:
