@@ -30664,3 +30664,4 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')window.close
 
 HTML = HTML.replace('onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 'onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openNewBankTest)">&#129514; New Banking Test Protocol</button>', 1)
 HTML = HTML.replace("</body>", _NBTP_UI + "</body>", 1)
+
