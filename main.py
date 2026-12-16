@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 """
 NHL Money Shots - main.py
@@ -25920,7 +25921,7 @@ window.t3GetResults=function(){
   var mode=T3.mode,month=T3.month,dow=T3.dow,slate=T3.slate,requestId=++LOAD_ID,body=document.getElementById('t3Body');
   body.innerHTML='<div class="t3-empty">Getting final results for saved tickets... This can take a few minutes. Picks are not being rebuilt.</div>';
   fetch('/api/top3-roi/results?full='+((mode==='full'||mode==='winfull')?'true':'false')+'&win='+((mode==='win'||mode==='winfull')?'true':'false')+'&month='+encodeURIComponent(month)+'&dow='+encodeURIComponent(dow)+'&slate='+encodeURIComponent(slate),{method:'POST',credentials:'include',cache:'no-store'})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});})
+    .then(function(r){return mpaJ(r);})
     .then(function(j){
       if(requestId!==LOAD_ID||T3.month!==month||T3.dow!==dow||T3.slate!==slate||T3.mode!==mode)return;
       var pending=0;
@@ -25941,7 +25942,7 @@ function load(){
   body.innerHTML=(mode==='win'||mode==='winfull')?'<div class="t3-empty">Loading '+(tab==='today'?"today's "+wl+' tickets':'the '+wl+' record')+'... (first load reads every saved record, so it can take a minute)</div>':'<div class="t3-empty">Loading '+(tab==='today'?(full?"today's Full Category Tickets":"today's Top 3 ROI parlays"):(full?'the Full Category Tickets record':'the Top 3 ROI record'))+'... (first load reads every saved record, so it can take a minute)</div>';
   var _isWin=(mode==='win'||mode==='win2'||mode==='winmix'),_srq=(mode==='top2'||mode==='win2')?'&start_rank=2':((mode==='mix'||mode==='winmix')?'&mix=true':'');
   fetch('/api/top3-roi'+(mode==='winfull'?'/win/full':_isWin?'/win':full?'/full':'')+(tab==='today'?'':'/record')+'?month='+encodeURIComponent(month)+'&dow='+encodeURIComponent(dow)+'&slate='+encodeURIComponent(slate)+_srq,{credentials:'include',cache:'no-store'})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(r){return mpaJ(r);})
     .then(function(j){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode||T3.month!==month||T3.dow!==dow||T3.slate!==slate)return;try{body.innerHTML=tab==='today'?renderToday(j):renderRecord(j);}catch(e){console.error(e);body.innerHTML='<div class="t3-empty">Could not display this view: '+esc(e.message)+'</div>';}})
     .catch(function(e){if(requestId!==LOAD_ID||T3.tab!==tab||T3.mode!==mode||T3.month!==month||T3.dow!==dow||T3.slate!==slate)return;body.innerHTML='<div class="t3-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="t3-tab" onclick="t3Show(\''+tab+'\')">Retry</button></div>';});
 }
@@ -26640,7 +26641,7 @@ function bankBlock(B){
 window.bpBankLoad=function(){
   if(BBUSY)return;BBUSY=true;
   fetch('/api/bank-protocol/record?mode='+encodeURIComponent(BMODE),{credentials:'include',cache:'no-store'})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(r){return mpaJ(r);})
     .then(function(j){REC=j;BERR='';})
     .catch(function(e){BERR=e.message||'Unavailable right now. Please retry.';})
     .then(function(){BBUSY=false;try{render();}catch(e){console.error(e);var o=document.getElementById('bpOut');if(o)o.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}});
@@ -26769,7 +26770,7 @@ window.bpRecLoad=function(){
   var out=document.getElementById('bpRecOut');if(!out||RBUSY)return;RBUSY=true;
   out.innerHTML='<div class="bp-empty">Grading saved tickets... (first load reads every saved record, so it can take a minute)</div>';
   fetch('/api/bank-protocol/record?mode='+encodeURIComponent(BMODE),{credentials:'include',cache:'no-store'})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(r){return mpaJ(r);})
     .then(function(j){REC=j;BERR='';try{if(DATA)render();}catch(e){console.error(e);}try{renderRec();}catch(e){console.error(e);out.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}})
     .catch(function(e){out.innerHTML='<div class="bp-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="bp-btn" onclick="bpRecLoad()">Retry</button></div>';})
     .then(function(){RBUSY=false;});
@@ -26779,14 +26780,14 @@ window.bpTab=function(tab){TAB=tab;
   document.getElementById('bpToday').style.display=tab==='today'?'':'none';document.getElementById('bpRec').style.display=tab==='record'?'':'none';
   if(tab==='record'){var st=document.getElementById('bpRecStake');if(st&&!st.value)st.value=localStorage.getItem(KEY+'recstake')||'100';bpRecLoad();}else bpLoad();
 };
-window.bpGetResults=function(){var btn=document.getElementById('bpGetResults');if(btn&&btn.disabled)return;if(btn){btn.disabled=true;btn.textContent='Getting results...';}var out=document.getElementById(TAB==='record'?'bpRecOut':'bpOut');if(out)out.innerHTML='<div class="bp-empty">Getting final results for saved tickets... This can take a few minutes. Picks are not being rebuilt.</div>';fetch('/api/top3-roi/results',{method:'POST',credentials:'include',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.detail)||('HTTP '+r.status));return j;});}).then(function(){if(btn){btn.disabled=false;btn.textContent='Get Results';}REC=null;bpRecLoad();if(TAB==='today')bpLoad();}).catch(function(e){if(btn){btn.disabled=false;btn.textContent='Get Results';}if(out)out.innerHTML='<div class="bp-empty">'+esc(e.message||'Could not get results.')+' <button type="button" class="bp-btn" onclick="bpGetResults()">Retry Get Results</button></div>';});};
+window.bpGetResults=function(){var btn=document.getElementById('bpGetResults');if(btn&&btn.disabled)return;if(btn){btn.disabled=true;btn.textContent='Getting results...';}var out=document.getElementById(TAB==='record'?'bpRecOut':'bpOut');if(out)out.innerHTML='<div class="bp-empty">Getting final results for saved tickets... This can take a few minutes. Picks are not being rebuilt.</div>';fetch('/api/top3-roi/results',{method:'POST',credentials:'include',cache:'no-store'}).then(function(r){return mpaJ(r);}).then(function(){if(btn){btn.disabled=false;btn.textContent='Get Results';}REC=null;bpRecLoad();if(TAB==='today')bpLoad();}).catch(function(e){if(btn){btn.disabled=false;btn.textContent='Get Results';}if(out)out.innerHTML='<div class="bp-empty">'+esc(e.message||'Could not get results.')+' <button type="button" class="bp-btn" onclick="bpGetResults()">Retry Get Results</button></div>';});};
 window.bpRefresh=function(){if(TAB==='record')bpRecLoad();else bpLoad();};
 window.bpLoad=function(){
   var out=document.getElementById('bpOut');if(!out)return;BUSY=true;bpBankLoad();
   var id=++BPSEQ;
   out.innerHTML='<div class="bp-empty">Loading tonight\'s core plays...</div>';
   fetch('/api/bank-protocol?dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE)+'&mode='+encodeURIComponent(BMODE),{credentials:'include',cache:'no-store'})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(r){return mpaJ(r);})
     .then(function(j){if(id!==BPSEQ)return;DATA=j;fillSlates(j.slates);try{render();}catch(e){console.error(e);out.innerHTML='<div class="bp-empty">Could not display this view: '+esc(e.message)+'</div>';}})
     .catch(function(e){if(id!==BPSEQ)return;out.innerHTML='<div class="bp-empty">'+esc(e.message||'Unavailable right now. Please retry.')+' <button type="button" class="bp-btn" onclick="bpLoad()">Retry</button></div>';})
     .then(function(){if(id===BPSEQ)BUSY=false;});
@@ -27168,10 +27169,18 @@ def _r30_mix_groups(top_groups, top2_groups, by_win=False):
 
 
 def _r30_public(payload, mode, size, category=None, grp=""):
+    _reps = payload.get("reports") or {}
+    _missing = "This ranking is not in the saved report yet. Press Refresh Rankings to rebuild it; no picks were changed."
     if mode == "mix":
-        groups = _r30_mix_groups(payload["reports"]["top"][str(size)], payload["reports"]["top2"][str(size)])
+        _g1 = (_reps.get("top") or {}).get(str(size))
+        _g2 = (_reps.get("top2") or {}).get(str(size))
+        if _g1 is None and _g2 is None:
+            raise ValueError(_missing)
+        groups = _r30_mix_groups(_g1 or [], _g2 or [])
     else:
-        groups = payload["reports"][mode][str(size)]
+        groups = (_reps.get(mode) or {}).get(str(size))
+        if groups is None:
+            raise ValueError(_missing)
     if not payload.get("dedup_v"):
         cleaned = []
         for g in groups:
@@ -27491,8 +27500,10 @@ async def roi30_slate_splits(mode: str = "top", size: int = 1, month: str = "", 
                        groups=[g for g in (payload.get("groups") or []) if g.get("label") == grp])
         return _JR(payload, headers={"Cache-Control": "no-store"})
     except Exception as exc:
+        import traceback as _tb_r30
+        _tb_r30.print_exc()
         print(f"[slate-splits] record read failed: {exc!r}")
-        return _JR({"detail": "Saved category results could not be read. Retry; no picks were changed."},
+        return _JR({"detail": f"Saved category results could not be read ({type(exc).__name__}). Retry; no picks were changed."},
                    status_code=503)
 
 
@@ -27511,14 +27522,19 @@ async def roi30_categories(mode: str = "top", size: int = 1, refresh: bool = Fal
         payload = await asyncio.to_thread(_r30_build, refresh, month, dow, slate)
         _reps = payload.get("reports") or {}
         if (mode == "mix" and ("top" not in _reps or "top2" not in _reps)) or (mode != "mix" and mode not in _reps):
-            payload = await asyncio.to_thread(_r30_build, True, month, dow, slate)
+            try:
+                payload = await asyncio.to_thread(_r30_build, True, month, dow, slate)
+            except Exception as _rb_exc:
+                print(f"[top30-roi] rebuild for {mode} failed; using the saved report: {_rb_exc!r}")
         return _JR(_r30_public(payload, mode, size, category, grp),
                    headers={"Cache-Control": "no-store"})
     except ValueError as exc:
         return _JR({"detail": str(exc)}, status_code=404)
     except Exception as exc:
+        import traceback as _tb_r30
+        _tb_r30.print_exc()
         print(f"[top30-roi] record read failed: {exc!r}")
-        return _JR({"detail": "Saved category results could not be read. Retry; no picks were changed."},
+        return _JR({"detail": f"Saved category results could not be read ({type(exc).__name__}). Retry; no picks were changed."},
                    status_code=503)
 
 
@@ -27872,7 +27888,7 @@ window.openRoiCat=function(spec){
   show(spec);RC.data=null;var id=++RC.seq;
   el('rcBody').innerHTML='<div class="rc-empty">Loading every saved day for this category... (the first click can take up to a minute)</div>';
   fetch('/api/roi-category?key='+encodeURIComponent(spec.keys[0])+'&size='+encodeURIComponent(spec.size||1)+'&method='+encodeURIComponent(spec.method||'top')+'&month='+encodeURIComponent(spec.month||'')+'&dow='+encodeURIComponent(spec.dow||'')+'&slate='+encodeURIComponent(spec.slate||''),{credentials:'include',cache:'no-store'})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.detail||('HTTP '+r.status));return j;});})
+    .then(function(r){return mpaJ(r);})
     .then(function(j){if(id!==RC.seq)return;RC.data=j;try{render();}catch(e){console.error(e);el('rcBody').innerHTML='<div class="rc-empty">Could not display this category: '+esc(e.message)+'</div>';}})
     .catch(function(e){if(id!==RC.seq)return;el('rcBody').innerHTML='<div class="rc-empty">'+esc(e.message||'Unavailable right now.')+' <button type="button" data-rcretry="1">Retry</button></div>';});
 };
@@ -27983,7 +27999,7 @@ function money(n){n=Number(n||0)*amount()/500;return (n<0?'-$':'$')+Math.abs(n).
 function pct(n){return n==null?'—':(n>0?'+':'')+Number(n).toFixed(1)+'%';}
 function cls(n){return n==null?'':Number(n)>=0?'r30-pos':'r30-neg';}
 function endpoint(){return '/api/top30-roi?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE);}
-function req(url,method){return fetch(url,{method:method||'GET',credentials:'include',cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});});}
+function req(url,method){return fetch(url,{method:method||'GET',credentials:'include',cache:'no-store'}).then(function(r){return mpaJ(r);});}
 function wpct(w,l){w=Number(w)||0;l=Number(l)||0;return (w+l)?(w/(w+l)*100).toFixed(1)+'%':'-';}
 function r30MixBadge(mode,sr,n){if(mode!=='mix')return '';sr=Number(sr||1);n=Number(n||1);var lbl=sr===2?(n===1?'#2':'2–'+(n+1)):(n===1?'#1':'1–'+n);var bg=sr===2?'#f59e0b;color:#1a1204':'#38bdf8;color:#0b1220';return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:.66rem;font-weight:800;vertical-align:middle;background:'+bg+'">'+lbl+'</span>';}
 function summaryCells(c){return '<td>'+c.wins+'–'+c.losses+'</td><td><b>'+wpct(c.wins,c.losses)+'</b></td><td>'+c.pending+'</td><td>'+money(c.bet)+'</td><td>'+money(c.returned)+'</td><td>'+money(c.pending_bet)+'</td><td class="'+cls(c.net)+'">'+money(c.net)+'</td><td class="'+cls(c.roi)+'"><b>'+pct(c.roi)+'</b></td>';}
@@ -28488,6 +28504,20 @@ if(window.fetch){
 </script>
 """
 HTML = HTML.replace("<head>", "<head>" + _PLN_HEAD, 1)
+_MPAJ_HEAD = r'''<script>
+window.mpaJ=function(r){
+  return r.text().then(function(t){
+    var j=null;try{j=t?JSON.parse(t):null;}catch(e){j=null;}
+    if(r.ok&&j!==null&&typeof j==='object'&&!j.pending)return j;
+    var m=(j&&typeof j==='object'&&typeof j.detail==='string')?j.detail:'';
+    if(j&&typeof j==='object'&&j.pending)m='Still calculating from saved records. Press Retry in a minute; nothing was changed.';
+    if(!m)m=r.ok?'The server sent a reply this page could not read. Press Retry; nothing was changed.':'Unavailable right now (HTTP '+r.status+'). Press Retry; nothing was changed.';
+    throw new Error(m);
+  });
+};
+</script>
+'''
+HTML = HTML.replace("<head>", "<head>" + _MPAJ_HEAD, 1)
 _SYS_HEAD = r'''<script>
 (function(){
 if(window.__mpaSysFetch)return;window.__mpaSysFetch=1;
@@ -28937,7 +28967,7 @@ function dec(o){o=Number(o);return o>0?1+o/100:1+100/-o;}
 function money(x){var s='$'+Math.abs(x).toFixed(2);return x>0.004?'+'+s:(x<-0.004?'-'+s:s);}
 function cls(x){return x>0.004?'cp-pos':(x<-0.004?'cp-neg':'');}
 function ruleTxt(r){return 'same play on '+r.boards+'+ category Top 10s, priced '+am(r.lo)+' to '+am(r.hi);}
-function fetchJ(u,opt){return fetch(u,Object.assign({credentials:'include',cache:'no-store'},opt||{})).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j;});});}
+function fetchJ(u,opt){return fetch(u,Object.assign({credentials:'include',cache:'no-store'},opt||{})).then(function(r){return mpaJ(r);});}
 function fmtPct(v){var n=Number(v);if(!isFinite(n))return '';return (Math.abs(n)<=1?n*100:n).toFixed(1).replace(/\.0$/,'')+'%';}
 function sigHtml(sig){
   if(!sig)return '';
@@ -30612,7 +30642,7 @@ function load(){
   var qs=sys?'?system='+encodeURIComponent(sys):'';
   out.innerHTML='<div class="nbtp-empty">Loading '+(S.tab==='today'?'tonight&#39;s New Banking Test Protocol slate':'New Banking Test Protocol Record')+'...</div>';
   fetch('/api/new-bank-test'+(S.tab==='today'?'':'/record')+qs,{credentials:'include',cache:'no-store'})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.detail)||('HTTP '+r.status));return j;});})
+    .then(function(r){return mpaJ(r);})
     .then(function(j){if(id!==S.seq)return;if(S.tab==='today')S.data=j;else S.rec=j;paint();})
     .catch(function(e){if(id!==S.seq)return;out.innerHTML='<div class="nbtp-empty">'+esc(e.message||'Unavailable right now.')+' <button type="button" class="nbtp-btn" onclick="nbtpRefresh()">Retry</button></div>';});
 }
@@ -30622,7 +30652,7 @@ window.nbtpGetResults=function(){
   var btn=el('nbtpGetResults');if(btn&&btn.disabled)return;
   if(btn){btn.disabled=true;btn.textContent='Getting results...';}
   fetch('/api/top3-roi/results',{method:'POST',credentials:'include',cache:'no-store'})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.detail)||('HTTP '+r.status));return j;});})
+    .then(function(r){return mpaJ(r);})
     .then(function(){if(btn){btn.disabled=false;btn.textContent='Get Results';}S.rec=null;nbtpTab('record');})
     .catch(function(e){if(btn){btn.disabled=false;btn.textContent='Get Results';}var out=el('nbtpOut');if(out)out.innerHTML='<div class="nbtp-empty">'+esc(e.message||'Could not get results.')+'</div>';});
 };
