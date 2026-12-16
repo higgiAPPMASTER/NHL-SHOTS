@@ -30154,42 +30154,75 @@ def _nbtp_count_games(today: str, hist: dict, tb: dict) -> int:
     return max(len(pairs), 1 if any((tb or {}).values()) else 0)
 
 
-def _nbtp_pool(hist: dict, sysg: str, n: int) -> list:
-    """Top 30 Positive-ROI categories for size n, prioritizing Both-Halves Bank Core, with Mix (#1/#2) start rank."""
+_NBTP_MODES = ("top", "top2", "mix")
+
+
+def _nbtp_norm_mode(mode: str) -> str:
+    m = (mode or "mix").strip().lower()
+    return m if m in _NBTP_MODES else "mix"
+
+
+def _nbtp_snap_cat(mode: str, sysg: str = "") -> str:
+    m = _nbtp_norm_mode(mode)
+    base = _NBTP_SNAP_CAT if m == "mix" else f"{_NBTP_SNAP_CAT}_{m}"
+    return _sys_cat(base, sysg) if sysg and "_sys_cat" in globals() else base
+
+
+def _nbtp_pool(hist: dict, sysg: str, n: int, mode: str = "mix") -> list:
+    """Top 30 Positive-ROI categories for size n and mode (top=#1, top2=#2, mix=#1/#2), Bank Core first."""
+    m = _nbtp_norm_mode(mode)
     _d1 = (hist.get("ranked_win") or {}) if n == 1 else (hist.get("ranked") or {})
     src = _d1.get(n) or _d1.get(str(n))
-    rows = (src or {}).get(sysg) or []
+    rows1 = (src or {}).get(sysg) or []
     _d2 = (hist.get("ranked_win_top2") or {}) if n == 1 else (hist.get("ranked_top2") or {})
     src2 = _d2.get(n) or _d2.get(str(n))
     rows2 = (src2 or {}).get(sysg) or []
-    r2_map = {}
-    for r in rows2:
-        rk = (r.get("section") or "", r.get("board") or "", r.get("side") or "", r.get("system") or "")
-        r2_map[rk] = float(r.get("roi") or -999.0)
+
+    def _rk(r):
+        return (r.get("section") or "", r.get("board") or "", r.get("side") or "", r.get("system") or "")
+
+    r1_map = {_rk(r): r for r in rows1}
+    r2_map = {_rk(r): r for r in rows2}
     bc_obj = ((hist.get("bank_core_g") or {}).get(sysg) if "bank_core_g" in hist else hist.get("bank_core")) or {}
     core_set = set()
     for cr in (bc_obj.get("core") or []):
         if len(cr) >= 6 and int(cr[5]) == n:
             core_set.add((cr[1], cr[2], cr[3], cr[4]))
+
+    if m == "top":
+        all_keys = list(r1_map.keys())
+    elif m == "top2":
+        all_keys = list(r2_map.keys())
+    else:
+        all_keys = list(dict.fromkeys(list(r1_map.keys()) + list(r2_map.keys())))
+
     cands = []
-    for r in rows:
-        roi1 = float(r.get("roi") or 0.0)
-        rk = (r.get("section") or "", r.get("board") or "", r.get("side") or "", r.get("system") or "")
-        roi2 = r2_map.get(rk, -999.0)
-        best_sr = 2 if (roi2 > roi1 and roi2 > 0) else 1
-        best_roi = max(roi1, roi2) if best_sr == 2 else roi1
-        if best_roi <= 0:
+    for rk in all_keys:
+        r1 = r1_map.get(rk)
+        r2 = r2_map.get(rk)
+        roi1 = float(r1.get("roi") or -999.0) if r1 else -999.0
+        roi2 = float(r2.get("roi") or -999.0) if r2 else -999.0
+        if m == "top":
+            chosen, best_sr, best_roi = r1, 1, roi1
+        elif m == "top2":
+            chosen, best_sr, best_roi = r2, 2, roi2
+        else:
+            if r2 is not None and (r1 is None or (roi2 > roi1 and roi2 > 0)):
+                chosen, best_sr, best_roi = r2, 2, roi2
+            else:
+                chosen, best_sr, best_roi = r1, 1, roi1
+        if not chosen or best_roi <= 0:
             continue
         is_core = rk in core_set
         cands.append({
-            "group": r.get("group") or sysg,
-            "section": r.get("section") or "",
-            "board": r.get("board") or "",
-            "side": r.get("side") or "",
-            "system": r.get("system") or "",
-            "keys": list(r.get("keys") or []),
-            "bets": int(r.get("parlays") or ((r.get("wins") or 0) + (r.get("losses") or 0))),
-            "win": round(float(r.get("win_pct") or 0.0), 1),
+            "group": chosen.get("group") or sysg,
+            "section": chosen.get("section") or "",
+            "board": chosen.get("board") or "",
+            "side": chosen.get("side") or "",
+            "system": chosen.get("system") or "",
+            "keys": list(chosen.get("keys") or []),
+            "bets": int(chosen.get("parlays") or ((chosen.get("wins") or 0) + (chosen.get("losses") or 0))),
+            "win": round(float(chosen.get("win_pct") or 0.0), 1),
             "roi": round(best_roi, 1),
             "start_rank": best_sr,
             "is_core": is_core,
@@ -30201,12 +30234,13 @@ def _nbtp_pool(hist: dict, sysg: str, n: int) -> list:
     return top30
 
 
-def _nbtp_build(capture: bool = True, system: str = '') -> dict:
+def _nbtp_build(capture: bool = True, system: str = '', mode: str = 'mix') -> dict:
     from datetime import timezone as _tz
     now_utc = datetime.now(_tz.utc)
     today = _t3_today()
     sysg = _sys_group(system)
-    snap_cat = _sys_cat(_NBTP_SNAP_CAT, sysg)
+    mode = _nbtp_norm_mode(mode)
+    snap_cat = _nbtp_snap_cat(mode, sysg)
     hist = _t3_history()
     with _NBTP_LOCK:
         ent = _NBTP_CACHE.get(today)
@@ -30247,7 +30281,7 @@ def _nbtp_build(capture: bool = True, system: str = '') -> dict:
         sz_out = list(locked_by_size.get(n) or [])
         locked_ids = {t.get("id") for t in sz_out}
         if len(sz_out) < want:
-            pool = _nbtp_pool(hist, sysg, n)
+            pool = _nbtp_pool(hist, sysg, n, mode)
             for c in pool:
                 if len(sz_out) >= want:
                     break
@@ -30265,7 +30299,7 @@ def _nbtp_build(capture: bool = True, system: str = '') -> dict:
                 legs = []
                 if n == 1:
                     _fresh = [p for p in _pr[_off:] if _t3_name(p.get("name")) not in used_players]
-                    if not _fresh and _off > 0:
+                    if not _fresh and _off > 0 and mode != "top2":
                         _fresh = [p for p in _pr if _t3_name(p.get("name")) not in used_players]
                     legs = _fresh[:1]
                 else:
@@ -30276,7 +30310,7 @@ def _nbtp_build(capture: bool = True, system: str = '') -> dict:
                             if _sig not in used_parlays:
                                 legs = _cand
                                 break
-                    if not legs and _off > 0 and len(_pr) >= n:
+                    if not legs and _off > 0 and mode != "top2" and len(_pr) >= n:
                         for _sh in range(0, len(_pr) - n + 1):
                             _cand = _pr[_sh:_sh + n]
                             _sig = tuple(sorted(_t3_gkey(p) for p in _cand))
@@ -30327,13 +30361,14 @@ def _nbtp_build(capture: bool = True, system: str = '') -> dict:
                 if any(k["id"] == t["id"] for k in keep):
                     t["saved"] = True
 
-    return {"date": today, "sport": _BP_SPORT, "system": sysg, "plan": plan, "tickets": out,
+    return {"date": today, "sport": _BP_SPORT, "system": sysg, "mode": mode, "plan": plan, "tickets": out,
             "through": hist.get("through") or hist.get("ts") or ""}
 
 
-def _nbtp_record(system: str = '') -> dict:
+def _nbtp_record(system: str = '', mode: str = 'mix') -> dict:
     sysg = _sys_group(system)
-    snap_cat = _sys_cat(_NBTP_SNAP_CAT, sysg)
+    mode = _nbtp_norm_mode(mode)
+    snap_cat = _nbtp_snap_cat(mode, sysg)
     hist = _t3_history()
     res = hist["results"]
     snaps = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{snap_cat}",
@@ -30371,7 +30406,7 @@ def _nbtp_record(system: str = '') -> dict:
         if tickets:
             tickets.sort(key=lambda x: x["legs_n"])
             days.append({"date": d, "plan": det.get("plan") or {}, "tickets": tickets})
-    return {"sport": _BP_SPORT, "system": sysg, "days": days, "ranked_at": hist.get("ts") or ""}
+    return {"sport": _BP_SPORT, "system": sysg, "mode": mode, "days": days, "ranked_at": hist.get("ts") or ""}
 
 
 _NBTP_CAP = {"last": 0.0, "running": False}
@@ -30392,10 +30427,11 @@ def _nbtp_capture_bg():
             with _NBTP_LOCK:
                 _NBTP_CACHE.clear()
             for _sg in _T3_GROUPS:
-                try:
-                    _nbtp_build(capture=True, system=_sg)
-                except Exception as exc:
-                    print(f'[new-bank-test] {_sg} capture failed: {exc!r}')
+                for _md in _NBTP_MODES:
+                    try:
+                        _nbtp_build(capture=True, system=_sg, mode=_md)
+                    except Exception as exc:
+                        print(f'[new-bank-test] {_sg} ({_md}) capture failed: {exc!r}')
         except Exception as exc:
             print(f"[new-bank-test] capture after run failed: {exc!r}")
         finally:
@@ -30415,24 +30451,24 @@ def _t3_capture_bg():
 
 
 @app.get("/api/new-bank-test")
-async def new_bank_test_today(system: str = ''):
+async def new_bank_test_today(system: str = '', mode: str = 'mix'):
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await asyncio.to_thread(_nbtp_build, True, system))
+        return _JR(await asyncio.to_thread(_nbtp_build, True, system, mode))
     except Exception as exc:
         print(f"[new-bank-test] build failed: {exc!r}")
         return _JR({"detail": "New Banking Test Protocol is unavailable right now. Please retry."}, status_code=503)
 
 
 @app.get("/api/new-bank-test/record")
-async def new_bank_test_record(system: str = ''):
+async def new_bank_test_record(system: str = '', mode: str = 'mix'):
     from fastapi.responses import JSONResponse as _JR
     try:
         try:
-            await asyncio.to_thread(_nbtp_build, True, system)
+            await asyncio.to_thread(_nbtp_build, True, system, mode)
         except Exception as exc:
             print(f"[new-bank-test] pre-record capture failed: {exc!r}")
-        return _JR(await asyncio.to_thread(_nbtp_record, system))
+        return _JR(await asyncio.to_thread(_nbtp_record, system, mode))
     except Exception as exc:
         print(f"[new-bank-test] record failed: {exc!r}")
         return _JR({"detail": "New Banking Test Protocol Record is unavailable right now. Please retry."}, status_code=503)
@@ -30504,6 +30540,11 @@ _NBTP_UI = r"""
       <button type="button" class="nbtp-tab on" id="nbtpTabToday" role="tab" onclick="nbtpTab('today')">Tonight&#39;s Bets</button>
       <button type="button" class="nbtp-tab" id="nbtpTabRec" role="tab" onclick="nbtpTab('record')">Test Protocol Record</button>
     </div>
+    <div class="nbtp-tabs" role="group" aria-label="Start Rank Mode" style="padding-top:8px">
+      <button type="button" class="nbtp-tab" id="nbtpModeTop" onclick="nbtpMode('top')">Start at #1</button>
+      <button type="button" class="nbtp-tab" id="nbtpModeTop2" onclick="nbtpMode('top2')">Start at #2</button>
+      <button type="button" class="nbtp-tab on" id="nbtpModeMix" onclick="nbtpMode('mix')">Mix (#1 / #2)</button>
+    </div>
     <div class="nbtp-body">
       <div class="nbtp-ctl">
         <label>Starting Bank ($)<input type="number" id="nbtpBank" min="50" step="50" value="5000" oninput="nbtpSaveCfg()"></label>
@@ -30515,7 +30556,7 @@ _NBTP_UI = r"""
 </div>
 <script>
 (function(){
-var S={tab:'today',data:null,rec:null,seq:0,busy:false};
+var S={tab:'today',mode:'mix',data:null,rec:null,seq:0,busy:false};
 var KEY='mpa_nbtp_NHL_';
 var PCT={1:0.01,2:0.005,3:0.0025,4:0.0015,5:0.001};
 function el(i){return document.getElementById(i);}
@@ -30623,7 +30664,7 @@ function renderRec(d){
     h+='<details class="nbtp-day"><summary><span>'+esc(day.date)+(pl.tier?' &middot; '+esc(pl.tier):'')+'</span><span>'+s.w+'-'+s.l+(s.pe?' &middot; '+s.pe+' pend':'')+' &middot; <span class="'+cls(s.net)+'">'+smoney(s.net)+'</span></span></summary>';
     (day.tickets||[]).forEach(function(t){
       var st=stakeFor(t.legs_n,b),nn=tnet(t,st);
-      h+='<div class="nbtp-tk"><div class="nbtp-cat"><span class="nbtp-cat-n">'+(t.legs_n===1?'Single':t.legs_n+'-Leg')+' &middot; '+esc(t.board||'')+'</span><span><span class="nbtp-res nbtp-'+esc(t.result)+'">'+esc(t.result)+'</span> '+(t.result==='WIN'||t.result==='LOSS'?'<span class="'+cls(nn)+'">'+smoney(nn)+'</span>':'')+'</span></div>'+
+      h+='<div class="nbtp-tk"><div class="nbtp-cat"><span class="nbtp-cat-n">'+(t.legs_n===1?'Single':t.legs_n+'-Leg')+' &middot; '+esc(t.board||'')+'<span class="nbtp-badge" style="background:'+(t.start_rank===2?'#f59e0b;color:#1a1204':'#38bdf8;color:#0b1220')+'">#'+(t.start_rank||1)+'</span></span><span><span class="nbtp-res nbtp-'+esc(t.result)+'">'+esc(t.result)+'</span> '+(t.result==='WIN'||t.result==='LOSS'?'<span class="'+cls(nn)+'">'+smoney(nn)+'</span>':'')+'</span></div>'+
         legsTbl(t.legs,true)+'<div class="nbtp-tot"><span>Odds <b>'+esc(odds(t.parlay_odds))+'</b></span><span>Stake <b>'+money(st)+'</b></span></div></div>';
     });
     h+='</details>';
@@ -30638,13 +30679,14 @@ function paint(){
 function load(){
   var out=el('nbtpOut');if(!out)return;
   var id=++S.seq,sys=(typeof _nhlSystem==='function'?_nhlSystem():'A');
-  var qs=sys?'?system='+encodeURIComponent(sys):'';
+  var qp=['mode='+encodeURIComponent(S.mode)];if(sys)qp.push('system='+encodeURIComponent(sys));var qs='?'+qp.join('&');
   out.innerHTML='<div class="nbtp-empty">Loading '+(S.tab==='today'?'tonight&#39;s New Banking Test Protocol slate':'New Banking Test Protocol Record')+'...</div>';
   fetch('/api/new-bank-test'+(S.tab==='today'?'':'/record')+qs,{credentials:'include',cache:'no-store'})
     .then(function(r){return mpaJ(r);})
     .then(function(j){if(id!==S.seq)return;if(S.tab==='today')S.data=j;else S.rec=j;paint();})
     .catch(function(e){if(id!==S.seq)return;out.innerHTML='<div class="nbtp-empty">'+esc(e.message||'Unavailable right now.')+' <button type="button" class="nbtp-btn" onclick="nbtpRefresh()">Retry</button></div>';});
 }
+window.nbtpMode=function(m){S.mode=m;S.data=null;S.rec=null;if(el('nbtpModeTop'))el('nbtpModeTop').classList.toggle('on',m==='top');if(el('nbtpModeTop2'))el('nbtpModeTop2').classList.toggle('on',m==='top2');if(el('nbtpModeMix'))el('nbtpModeMix').classList.toggle('on',m==='mix');load();};
 window.nbtpTab=function(t){S.tab=t;el('nbtpTabToday').classList.toggle('on',t==='today');el('nbtpTabRec').classList.toggle('on',t==='record');load();};
 window.nbtpRefresh=function(){load();};
 window.nbtpGetResults=function(){
@@ -30664,4 +30706,3 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')window.close
 
 HTML = HTML.replace('onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 'onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openNewBankTest)">&#129514; New Banking Test Protocol</button>', 1)
 HTML = HTML.replace("</body>", _NBTP_UI + "</body>", 1)
-
