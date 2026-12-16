@@ -25139,9 +25139,9 @@ def _t3_capture_bg():
         finally:
             _T3_CAPTURE["running"] = False
             try:
-                _mpa_rebuild_first_run()
+                _mpa_settle_after_run()
             except Exception as exc:
-                print(f"[reports] rebuild after run not scheduled: {exc!r}")
+                print(f"[reports] settlement after run not scheduled: {exc!r}")
     _t3_th.Thread(target=_go, daemon=True).start()
 
 
@@ -26833,7 +26833,7 @@ _R30_SIZES = (1, 2, 3, 4, 5)
 def _r30_tickets(rows, n, full, start_rank=1):
     # Preserve positions: an unpriced pick invalidates its whole fixed group,
     # rather than promoting a lower-ranked player into that group.
-    top = _t3_top(rows)
+    top = rows if (rows and rows[0].get("_c")) else _t3_top(rows)
     if full:
         return [(i, top[i:i+n]) for i in range(0, len(top)-n+1, n)]
     # Top Picks matches the existing approved ROI reports' top-priced method
@@ -26862,7 +26862,7 @@ def _r30_ticket(plays, date_str, start):
                 decimal *= _t3_dec(o)
         returned = round(_T3_STAKE * decimal, 2)
         net, result = round(returned - _T3_STAKE, 2), "WIN"
-    signature = tuple((_t3_ident(p), str(p.get("line")), o, r)
+    signature = tuple((p.get("_cid") or _t3_ident(p), str(p.get("line")), o, r)
                       for p, o, r in zip(plays, odds, results))
     return {"date": date_str, "position": start + 1, "legs": len(plays),
             "result": result, "net": net, "returned": returned,
@@ -27068,10 +27068,166 @@ def _r30_saved_put(key, payload):
     return ok
 
 
-def _r30_build(force=False, month="", dow="", slate=""):
+# ─── Instant Top 30 filters ─────────────────────────────────────────────────
+# Every full rebuild also saves a small index of each category's saved Top 10
+# per date (play identity, line, odds and result only). Day of Week, Month and
+# Night Size views are ranked from that index in memory with the same ticket,
+# merge and ranking rules, so switching a dropdown never reloads every saved
+# board or waits behind a running rebuild. Picks and records are unchanged.
+_R30_IDX_KEY = "r30_index"
+_R30_IDX = {"v": None, "tried": 0.0}
+_R30_IDX_LOCK = _t3_th.Lock()
+_R30_RES_CODE = {"WIN": 1, "LOSS": 2, "PUSH": 3}
+_R30_RES_NAME = (None, "WIN", "LOSS", "PUSH")
+_R30_QUICK_MAX = 8
+
+
+def _r30_idx_make(boards, ts, as_of):
+    idents, lines, ii, li, keys = [], [], {}, {}, {}
+    dates = sorted({str(d) for days in boards.values() for d in days})
+    di = {d: i for i, d in enumerate(dates)}
+    for key, days in boards.items():
+        flat = []
+        for d in sorted(days):
+            top = _t3_top(days[d] or [])
+            flat.append(di[str(d)])
+            flat.append(len(top))
+            for p in top:
+                ident = _t3_ident(p)
+                ln = str(p.get("line"))
+                if ident not in ii:
+                    ii[ident] = len(idents)
+                    idents.append(ident)
+                if ln not in li:
+                    li[ln] = len(lines)
+                    lines.append(ln)
+                o = _t3_odds(p.get("odds"))
+                flat.extend((ii[ident], li[ln], 0 if o is None else (int(o) if o == int(o) else o),
+                             _R30_RES_CODE.get(_t3_result(p.get("result")), 0)))
+        keys[key] = flat
+    return {"ts": ts, "as_of": as_of, "v": 1, "dates": dates, "idents": idents,
+            "lines": lines, "counts": _roi_slate_counts(boards), "keys": keys}
+
+
+def _r30_idx_mem(saved):
+    from array import array as _arr
+    return {"ts": saved.get("ts") or 0, "as_of": saved.get("as_of") or "",
+            "dates": list(saved.get("dates") or []), "idents": list(saved.get("idents") or []),
+            "lines": list(saved.get("lines") or []), "counts": dict(saved.get("counts") or {}),
+            "keys": {k: _arr("d", v) for k, v in (saved.get("keys") or {}).items()}}
+
+
+def _r30_idx_store(boards, ts, as_of):
+    """Save and keep the instant-filter index; never breaks the report build."""
+    try:
+        made = _r30_idx_make(boards, ts, as_of)
+        _r30_saved_put(_R30_IDX_KEY, made)
+        mem = _r30_idx_mem(made)
+        made = None
+        with _R30_IDX_LOCK:
+            _R30_IDX["v"] = mem
+        for k in [k for k, v in list(_R30_CACHE.items()) if v.get("_idx") is not None]:
+            _R30_CACHE.pop(k, None)
+        _SP_QCACHE.clear()
+    except Exception as exc:
+        print(f"[top30-roi] instant filter index not saved: {exc!r}")
+
+
+def _r30_idx_get():
+    idx = _R30_IDX["v"]
+    if idx is not None:
+        return idx
+    with _R30_IDX_LOCK:
+        if _R30_IDX["v"] is not None:
+            return _R30_IDX["v"]
+        if _t3_time.time() - _R30_IDX["tried"] < 60:
+            return None
+        _R30_IDX["tried"] = _t3_time.time()
+        saved = _r30_saved_get(_R30_IDX_KEY)
+        if not saved or not saved.get("keys"):
+            return None
+        try:
+            _R30_IDX["v"] = _r30_idx_mem(saved)
+        except Exception as exc:
+            print(f"[top30-roi] instant filter index unreadable: {exc!r}")
+            return None
+        return _R30_IDX["v"]
+
+
+def _r30_idx_boards(idx, month="", dow="", slate=""):
+    """The saved Top 10 lists for the chosen period, ready for the normal
+    ticket rules (same dates the full-board filter would keep)."""
+    counts = idx["counts"]
+    dates, idents, lines = idx["dates"], idx["idents"], idx["lines"]
+    ok = [_roi_day_ok(d, month, dow, slate, counts) for d in dates]
+    out = {}
+    for key, arr in idx["keys"].items():
+        i, end, days = 0, len(arr), {}
+        while i < end:
+            d, m = int(arr[i]), int(arr[i + 1])
+            i += 2
+            if ok[d]:
+                rows = []
+                for j in range(i, i + 4 * m, 4):
+                    o = arr[j + 2]
+                    rows.append({"_c": 1, "_cid": idents[int(arr[j])], "line": lines[int(arr[j + 1])],
+                                 "odds": o if o else None, "result": _R30_RES_NAME[int(arr[j + 3])]})
+                days[dates[d]] = rows
+            i += 4 * m
+        if days:
+            out[key] = days
+    return out
+
+
+def _r30_need(mode):
+    return ("top", "top2") if mode == "mix" else (mode,)
+
+
+def _r30_quick(month, dow, slate, modes=None):
+    """A filtered Top 30 payload from the in-memory index (None = unavailable)."""
+    idx = _r30_idx_get()
+    if idx is None:
+        return None
+    want = tuple(modes or ("top", "top2", "full"))
+    key = "report:" + (month or "all") + ":" + dow + ":" + slate
+    hit = _R30_CACHE.get(key)
+    if not (hit and hit.get("_idx") == idx["ts"]):
+        hit = None
+    missing = [m for m in want if hit is None or m not in hit["reports"]]
+    if not missing:
+        hit["_at"] = _t3_time.time()
+        return hit
+    mn = _roi_min_tickets(month, dow)
+    try:
+        boards = _r30_idx_boards(idx, month, dow, slate)
+        add = {m: {str(n): _r30_report(boards, n, m == "full", mn, start_rank=2 if m == "top2" else 1)
+                   for n in _R30_SIZES} for m in missing}
+        boards = None
+    except Exception as exc:
+        print(f"[top30-roi] instant filter failed; using saved reports: {exc!r}")
+        return None
+    if hit is None:
+        hit = {"ts": idx["ts"], "as_of": idx["as_of"], "stake": _T3_STAKE, "min_tickets": mn,
+               "reports": {}, "month": month, "dow": dow, "slate": slate,
+               "months": _roi_month_options(idx["dates"]), "dedup_v": 2, "_idx": idx["ts"]}
+    hit["reports"] = dict(hit["reports"], **add)
+    hit["_at"] = _t3_time.time()
+    quick = [k for k, v in list(_R30_CACHE.items()) if v.get("_idx") is not None and k != key]
+    if len(quick) >= _R30_QUICK_MAX:
+        _R30_CACHE.pop(min(quick, key=lambda k: _R30_CACHE[k].get("_at", 0)), None)
+    _R30_CACHE[key] = hit
+    return hit
+
+
+def _r30_build(force=False, month="", dow="", slate="", modes=None):
     month = _roi_month(month)
     dow = _roi_dow(dow)
     slate = _roi_slate(slate)
+    if not force and (month or dow or slate):
+        # Day of Week / Month / Night Size: rank from the instant index.
+        quick = _r30_quick(month, dow, slate, modes)
+        if quick is not None:
+            return quick
     if not force:
         # Opening the report never waits for a rebuild: show the saved copy.
         fkey = "report:" + (month or "all") + ":" + dow + ":" + slate
@@ -27104,6 +27260,7 @@ def _r30_build(force=False, month="", dow="", slate=""):
                 return saved
         boards = _r30_boards_today(date_str)
         _rc_keep(boards, date_str)
+        _r30_idx_store(boards, now, date_str)
         months = _roi_month_options(d for days in boards.values() for d in days)
         boards = _roi_filter_boards(boards, month, dow, slate)
         reports = {mode: {str(n): _r30_report(boards, n, mode == "full", _roi_min_tickets(month, dow),
@@ -27266,6 +27423,10 @@ def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False, fresh=F
     full = mode == "full"
     date_str = _t3_today()
     key = (date_str, mode, size, month, dow)
+    if not force and not fresh and (month or dow):
+        quick = _sp_quick(mode, size, month, dow, full, date_str)
+        if quick is not None:
+            return quick
     if not force and not fresh:
         hit = _SP_CACHE.get(key)
         if hit and hit.get("_saved"):
@@ -27294,83 +27455,117 @@ def _r30_slate_splits(mode="top", size=1, month="", dow="", force=False, fresh=F
         counts = _roi_slate_counts(boards)
         months = _roi_month_options(d for days in boards.values() for d in days)
         boards = _roi_filter_boards(boards, month, dow)
-        opts = _roi_slate_options()
-        merged = {}
-        for bkey, days in boards.items():
-            tickets = []
-            for d in sorted(days):
-                for pos, plays in _r30_tickets(days[d], size, full, start_rank=2 if mode == "top2" else 1):
-                    t = _r30_ticket(plays, d, pos)
-                    if t is None:
-                        continue
-                    res = [_t3_result(p.get("result")) for p in plays]
-                    t["lw"] = sum(r == "WIN" for r in res)
-                    t["ll"] = sum(r == "LOSS" for r in res)
-                    tickets.append(t)
-            if not tickets:
-                continue
-            parts = _t3_key_parts(bkey)
-            sig = (parts["group"],
-                   tuple((t["date"], t["position"], t["_signature"]) for t in tickets))
-            if sig in merged:
-                prev = merged[sig]
-                if _r30_sec_prio(parts["section"], parts["board"]) < _r30_sec_prio(prev["section"], prev["board"]):
-                    prev["section"] = parts["section"]
-                    prev["board"] = parts["board"]
-                    prev["side"] = parts["side"]
-                    prev["keys"].insert(0, bkey)
-                else:
-                    prev["keys"].append(bkey)
-                continue
-            merged[sig] = dict(parts, keys=[bkey], _t=tickets)
-        groups = {}
-        for g in _T3_GROUPS:
-            groups[g] = {"label": g, "categories": [], "_all": {o[0]: [] for o in opts}}
-        for entry in merged.values():
-            tickets = entry.pop("_t")
-            entry["system"] = "/".join(sorted({
-                _t3_key_parts(k)["system"] for k in entry["keys"]
-                if _t3_key_parts(k)["system"]
-                and _t3_key_parts(k)["section"] == entry["section"]
-                and _t3_key_parts(k)["board"] == entry["board"]}))
-            entry["first"], entry["last"] = tickets[0]["date"], tickets[-1]["date"]
-            g = groups.setdefault(entry["group"], {"label": entry["group"], "categories": [],
-                                                   "_all": {o[0]: [] for o in opts}})
-            buckets = {}
-            for k, _label in opts:
-                sel = [t for t in tickets if _roi_slate_ok(t["date"], k, counts)]
-                if sel:
-                    g["_all"][k].extend(sel)
-                    buckets[k] = _sp_stats(sel)
-            entry["buckets"] = buckets
-            g["categories"].append(entry)
-        dates = sorted({d for days in boards.values() for d in days})
-        info = {}
-        for k, label in opts:
-            ds = [d for d in dates if _roi_slate_ok(d, k, counts)]
-            gm = [counts.get(d, 0) for d in ds if counts.get(d, 0)]
-            info[k] = {"label": label, "days": len(ds),
-                       "avg_games": round(sum(gm) / len(gm), 1) if gm else None}
-
-        def _all_roi(c):
-            r = (c["buckets"].get("") or {}).get("roi")
-            return -(r if r is not None else -1e9)
-
-        out = []
-        for g in groups.values():
-            g["categories"].sort(key=lambda c: (_all_roi(c), c["section"], c["board"], c["side"]))
-            g["totals"] = {k: _sp_stats(v) for k, v in g.pop("_all").items() if v}
-            if g["categories"]:
-                out.append(g)
-        payload = {"ts": now, "as_of": date_str, "mode": mode, "size": size, "month": month,
-                   "dow": dow, "months": months, "slates": opts, "slate_info": info,
-                   "big_slate": _ROI_BIG_SLATE, "nfl": _T3_APP.startswith("nfl_"),
-                   "stake": _T3_STAKE, "groups": out}
+        payload = _sp_build_payload(boards, counts, months, mode, size, month, dow,
+                                    full, now, date_str)
         if len(_SP_CACHE) >= 6 and key not in _SP_CACHE:
             _SP_CACHE.pop(min(_SP_CACHE, key=lambda k: _SP_CACHE[k]["ts"]), None)
         _SP_CACHE[key] = payload
         _r30_saved_put(skey, payload)
         return payload
+
+
+
+_SP_QCACHE = {}
+
+
+def _sp_quick(mode, size, month, dow, full, date_str):
+    """Slate Splits for a chosen month / day of week from the instant index."""
+    idx = _r30_idx_get()
+    if idx is None:
+        return None
+    qk = (mode, size, month, dow)
+    hit = _SP_QCACHE.get(qk)
+    if hit and hit.get("_idx") == idx["ts"]:
+        return hit
+    try:
+        boards = _r30_idx_boards(idx, month, dow, "")
+        payload = _sp_build_payload(boards, idx["counts"], _roi_month_options(idx["dates"]),
+                                    mode, size, month, dow, full, idx["ts"], idx["as_of"])
+        boards = None
+    except Exception as exc:
+        print(f"[slate-splits] instant filter failed; using saved reports: {exc!r}")
+        return None
+    payload["_idx"] = idx["ts"]
+    if len(_SP_QCACHE) >= _R30_QUICK_MAX and qk not in _SP_QCACHE:
+        _SP_QCACHE.pop(next(iter(_SP_QCACHE)), None)
+    _SP_QCACHE[qk] = payload
+    return payload
+
+
+def _sp_build_payload(boards, counts, months, mode, size, month, dow, full, now, date_str):
+    opts = _roi_slate_options()
+    merged = {}
+    for bkey, days in boards.items():
+        tickets = []
+        for d in sorted(days):
+            for pos, plays in _r30_tickets(days[d], size, full, start_rank=2 if mode == "top2" else 1):
+                t = _r30_ticket(plays, d, pos)
+                if t is None:
+                    continue
+                res = [_t3_result(p.get("result")) for p in plays]
+                t["lw"] = sum(r == "WIN" for r in res)
+                t["ll"] = sum(r == "LOSS" for r in res)
+                tickets.append(t)
+        if not tickets:
+            continue
+        parts = _t3_key_parts(bkey)
+        sig = (parts["group"],
+               tuple((t["date"], t["position"], t["_signature"]) for t in tickets))
+        if sig in merged:
+            prev = merged[sig]
+            if _r30_sec_prio(parts["section"], parts["board"]) < _r30_sec_prio(prev["section"], prev["board"]):
+                prev["section"] = parts["section"]
+                prev["board"] = parts["board"]
+                prev["side"] = parts["side"]
+                prev["keys"].insert(0, bkey)
+            else:
+                prev["keys"].append(bkey)
+            continue
+        merged[sig] = dict(parts, keys=[bkey], _t=tickets)
+    groups = {}
+    for g in _T3_GROUPS:
+        groups[g] = {"label": g, "categories": [], "_all": {o[0]: [] for o in opts}}
+    for entry in merged.values():
+        tickets = entry.pop("_t")
+        entry["system"] = "/".join(sorted({
+            _t3_key_parts(k)["system"] for k in entry["keys"]
+            if _t3_key_parts(k)["system"]
+            and _t3_key_parts(k)["section"] == entry["section"]
+            and _t3_key_parts(k)["board"] == entry["board"]}))
+        entry["first"], entry["last"] = tickets[0]["date"], tickets[-1]["date"]
+        g = groups.setdefault(entry["group"], {"label": entry["group"], "categories": [],
+                                               "_all": {o[0]: [] for o in opts}})
+        buckets = {}
+        for k, _label in opts:
+            sel = [t for t in tickets if _roi_slate_ok(t["date"], k, counts)]
+            if sel:
+                g["_all"][k].extend(sel)
+                buckets[k] = _sp_stats(sel)
+        entry["buckets"] = buckets
+        g["categories"].append(entry)
+    dates = sorted({d for days in boards.values() for d in days})
+    info = {}
+    for k, label in opts:
+        ds = [d for d in dates if _roi_slate_ok(d, k, counts)]
+        gm = [counts.get(d, 0) for d in ds if counts.get(d, 0)]
+        info[k] = {"label": label, "days": len(ds),
+                   "avg_games": round(sum(gm) / len(gm), 1) if gm else None}
+
+    def _all_roi(c):
+        r = (c["buckets"].get("") or {}).get("roi")
+        return -(r if r is not None else -1e9)
+
+    out = []
+    for g in groups.values():
+        g["categories"].sort(key=lambda c: (_all_roi(c), c["section"], c["board"], c["side"]))
+        g["totals"] = {k: _sp_stats(v) for k, v in g.pop("_all").items() if v}
+        if g["categories"]:
+            out.append(g)
+    payload = {"ts": now, "as_of": date_str, "mode": mode, "size": size, "month": month,
+               "dow": dow, "months": months, "slates": opts, "slate_info": info,
+               "big_slate": _ROI_BIG_SLATE, "nfl": _T3_APP.startswith("nfl_"),
+               "stake": _T3_STAKE, "groups": out}
+    return payload
 
 
 # ─── Daily report rebuild ───────────────────────────────────────────────────
@@ -27485,6 +27680,45 @@ def _mpa_rebuild_first_run() -> None:
     _t3_th.Thread(target=_go, daemon=True).start()
 
 
+_MPA_ST = {"want": 0.0, "bg": False}
+
+
+def _mpa_settle_after_run() -> None:
+    """After every run's saves: settle every finished game exactly like Get
+    Results (unfinished or unofficial stats stay pending), refresh every saved
+    record, then rebuild Top 30 (with its instant filters) and Slate Splits."""
+    _MPA_ST["want"] = _t3_time.time()
+    with _MPA_RB_FLAG:
+        if _MPA_ST["bg"]:
+            return
+        _MPA_ST["bg"] = True
+
+    def _go():
+        try:
+            for _pass in range(3):
+                while _t3_time.time() - _MPA_ST["want"] < 60:
+                    _t3_time.sleep(10)
+                _mpa_wait_quiet()
+                started = _t3_time.time()
+                try:
+                    _t3_get_results(False)
+                    print("[reports] finished games settled after run; rebuilding saved reports")
+                except RuntimeError as exc:
+                    # A manual Get Results is already settling and rebuilding.
+                    print(f"[reports] settlement after run skipped: {exc}")
+                if _MPA_ST["want"] <= started:
+                    break
+        except Exception as exc:
+            print(f"[reports] settlement after run failed; rebuilding saved reports: {exc!r}")
+            try:
+                _mpa_rebuild_bg()
+            except Exception:
+                pass
+        finally:
+            _MPA_ST["bg"] = False
+    _t3_th.Thread(target=_go, daemon=True).start()
+
+
 @app.get("/api/top30-roi/slates")
 async def roi30_slate_splits(mode: str = "top", size: int = 1, month: str = "", dow: str = "",
                              refresh: bool = False, system: str = ""):
@@ -27520,7 +27754,7 @@ async def roi30_categories(mode: str = "top", size: int = 1, refresh: bool = Fal
         return _JR({"detail": "Choose Top Picks or Full Category and a size from 1 to 5."},
                    status_code=400)
     try:
-        payload = await asyncio.to_thread(_r30_build, refresh, month, dow, slate)
+        payload = await asyncio.to_thread(_r30_build, refresh, month, dow, slate, _r30_need(mode))
         _reps = payload.get("reports") or {}
         if (mode == "mix" and ("top" not in _reps or "top2" not in _reps)) or (mode != "mix" and mode not in _reps):
             try:
