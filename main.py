@@ -24804,7 +24804,7 @@ def _roi_results_for_month(full=False, month="", mode="", dow="", slate="", syst
 def _t3_hist_restore(h: dict) -> dict:
     def _tup(x):
         return tuple(_tup(i) for i in x) if isinstance(x, list) else x
-    for _k in ("ranked", "ranked_full", "ranked_win", "ranked_winfull"):
+    for _k in ("ranked", "ranked_full", "ranked_win", "ranked_winfull", "ranked_top2", "ranked_win_top2"):
         if isinstance(h.get(_k), dict):
             h[_k] = {int(n): v for n, v in h[_k].items()}
     if isinstance(h.get("results"), dict):
@@ -24861,6 +24861,8 @@ def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str 
         ranked_full = {n: _t3_rank(boards, n, True, min_n=mn) for n in _T3_SIZES}
         ranked_win = {n: _t3_rank(boards, n, False, True, min_n=mn) for n in _T3W_SIZES}
         ranked_winfull = {n: _t3_rank(boards, n, True, True, min_n=mn) for n in _T3W_SIZES}
+        ranked_top2 = {n: _t3_rank(boards, n, False, False, min_n=mn, start_rank=2) for n in _T3_SIZES}
+        ranked_win_top2 = {n: _t3_rank(boards, n, False, True, min_n=mn, start_rank=2) for n in _T3W_SIZES}
         results = _T3Res()
         for k, days in boards.items():
             for d, rows in days.items():
@@ -24869,7 +24871,7 @@ def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str 
                         results.setdefault(k, {}).setdefault(d, {})[_t3_gkey(p)] = (
                             p["result"], p.get("actual"))
         ent = {"ts": _t3_time.time(), "as_of": today, "month": month, "dow": dow,
-               "slate": slate, "slate_counts": slate_counts, "months": months, "ranked": ranked, "ranked_full": ranked_full, "ranked_win": ranked_win, "ranked_winfull": ranked_winfull,
+               "slate": slate, "slate_counts": slate_counts, "months": months, "ranked": ranked, "ranked_full": ranked_full, "ranked_win": ranked_win, "ranked_winfull": ranked_winfull, "ranked_top2": ranked_top2, "ranked_win_top2": ranked_win_top2,
                "results": results}
         if not month:
             try:
@@ -30168,9 +30170,86 @@ def _nbtp_snap_cat(mode: str, sysg: str = "") -> str:
     return _sys_cat(base, sysg) if sysg and "_sys_cat" in globals() else base
 
 
+def _nbtp_ensure_top2(hist: dict, sysg: str = "") -> None:
+    """Guarantee hist has ranked_top2 and ranked_win_top2, even on an older saved t3_history."""
+    _has1 = isinstance(hist.get("ranked_top2"), dict) and any(
+        (v or {}).get(sysg) for v in hist["ranked_top2"].values()
+    ) if sysg else bool(hist.get("ranked_top2"))
+    _hasw = isinstance(hist.get("ranked_win_top2"), dict) and any(
+        (v or {}).get(sysg) for v in hist["ranked_win_top2"].values()
+    ) if sysg else bool(hist.get("ranked_win_top2"))
+    if _has1 and _hasw:
+        return
+    # Fast path: hydrate from the saved Top 30 report (1 row) if it already contains top2 for this group.
+    try:
+        _rep = _r30_saved_get("report:all::")
+        _t2 = ((_rep or {}).get("reports") or {}).get("top2") or {}
+        if _t2:
+            _rt2, _rwt2 = {}, {}
+            for _nn in _T3W_SIZES:
+                _gl = _t2.get(str(_nn)) or _t2.get(_nn) or []
+                _gmap, _wmap = {}, {}
+                for _g in _gl:
+                    _lbl = _g.get("label") or ""
+                    _items = []
+                    for _c in (_g.get("categories") or []):
+                        _w = int(_c.get("wins") or 0)
+                        _l = int(_c.get("losses") or 0)
+                        _p = int(_c.get("decided") or (_w + _l))
+                        _roi = float(_c.get("roi") if _c.get("roi") is not None else -999.0)
+                        _wp = round(_w / max(1, _w + _l) * 100.0, 1)
+                        _items.append({
+                            "keys": list(_c.get("keys") or []),
+                            "group": _c.get("group") or _lbl,
+                            "section": _c.get("section") or "",
+                            "board": _c.get("board") or "",
+                            "side": _c.get("side") or "",
+                            "system": _c.get("system") or "",
+                            "parlays": _p, "wins": _w, "losses": _l,
+                            "net": float(_c.get("net") or 0.0),
+                            "roi": round(_roi, 1),
+                            "win_pct": _wp,
+                        })
+                    if _items:
+                        _gmap[_lbl] = _items
+                        _wpos = [x for x in _items if x["roi"] > 0]
+                        _wpos.sort(key=lambda c: (-c["win_pct"], -c["roi"], -c["parlays"]))
+                        if _wpos:
+                            _wmap[_lbl] = _wpos
+                if _nn in _T3_SIZES:
+                    _rt2[_nn] = _gmap
+                _rwt2[_nn] = _wmap
+            _ok_sys = (not sysg) or any((v or {}).get(sysg) for v in _rt2.values()) or any((v or {}).get(sysg) for v in _rwt2.values())
+            if _ok_sys and (_rt2 or _rwt2):
+                hist["ranked_top2"] = _rt2
+                hist["ranked_win_top2"] = _rwt2
+                return
+    except Exception as _exc:
+        print(f"[new-bank-test] saved top2 hydrate skipped: {_exc!r}")
+    # Fallback: compute start_rank=2 directly from settled boards (same path as Top 3 ROI).
+    try:
+        if "_sr2_boards" not in hist:
+            hist["_sr2_boards"] = _rc_boards()
+        _b2 = hist["_sr2_boards"]
+        if not _has1:
+            hist["ranked_top2"] = {
+                _nn: _t3_rank(_b2, _nn, False, False, min_n=_T3_MIN_PARLAYS, start_rank=2)
+                for _nn in _T3_SIZES
+            }
+        if not _hasw:
+            hist["ranked_win_top2"] = {
+                _nn: _t3_rank(_b2, _nn, False, True, min_n=_T3_MIN_PARLAYS, start_rank=2)
+                for _nn in _T3W_SIZES
+            }
+    except Exception as _exc:
+        print(f"[new-bank-test] top2 compute failed: {_exc!r}")
+
+
 def _nbtp_pool(hist: dict, sysg: str, n: int, mode: str = "mix") -> list:
     """Top 30 Positive-ROI categories for size n and mode (top=#1, top2=#2, mix=#1/#2), Bank Core first."""
     m = _nbtp_norm_mode(mode)
+    if m in ("top2", "mix"):
+        _nbtp_ensure_top2(hist, sysg)
     _d1 = (hist.get("ranked_win") or {}) if n == 1 else (hist.get("ranked") or {})
     src = _d1.get(n) or _d1.get(str(n))
     rows1 = (src or {}).get(sysg) or []
