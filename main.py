@@ -25138,10 +25138,6 @@ def _t3_capture_bg():
             print(f"[t3] capture after run failed: {exc!r}")
         finally:
             _T3_CAPTURE["running"] = False
-            try:
-                _mpa_settle_after_run()
-            except Exception as exc:
-                print(f"[reports] settlement after run not scheduled: {exc!r}")
     _t3_th.Thread(target=_go, daemon=True).start()
 
 
@@ -30735,7 +30731,12 @@ def _nbtp_capture_bg():
 
     def _go():
         try:
-            while _t3_time.time() - _NBTP_CAP["last"] < 60:
+            end = _t3_time.time() + 1800
+            while _t3_time.time() < end and (
+                    globals().get("_CRON_BUSY_NHL") or _t3_time.time() - _NBTP_CAP["last"] < 100
+                    or _T3_CAPTURE.get("running") or _BP_CAP.get("running")
+                    or _CP_CAP_STATE.get("running") or _DW_CAP.get("running")
+                    or _MPA_RB_LOCK.locked()):
                 _t3_time.sleep(10)
             with _NBTP_LOCK:
                 _NBTP_CACHE.clear()
