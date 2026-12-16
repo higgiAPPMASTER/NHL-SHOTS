@@ -26973,10 +26973,13 @@ def _r30_report(boards, n, full, min_n=None, start_rank=1):
     out = []
     for group, entries in groups.items():
         entries = _r30_dedup_entries(entries)
-        qualified = [c for c in entries if c["decided"] >= min_n]
-        qualified.sort(key=lambda c: (-c["roi"], -c["net"], -c["decided"],
+        no_lim = (group == "System C")
+        g_min = 0 if no_lim else min_n
+        qualified = [c for c in entries if c["decided"] >= g_min]
+        qualified.sort(key=lambda c: (c["roi"] is None, -(c["roi"] if c["roi"] is not None else 0.0),
+                                      -c["net"], -c["decided"],
                                       c["section"], c["board"], c["system"]))
-        ranked = qualified[:30]
+        ranked = qualified if no_lim else qualified[:30]
         for rank, entry in enumerate(ranked, 1):
             entry["rank"] = rank
             # Cache only daily totals for the drill-down, not a second copy of
@@ -26987,7 +26990,7 @@ def _r30_report(boards, n, full, min_n=None, start_rank=1):
             entry["daily"] = [dict(date=d, **_r30_summary(daily[d]))
                               for d in sorted(daily, reverse=True)]
         out.append({"label": group, "qualified": len(qualified),
-                    "below_minimum": sum(c["decided"] < min_n for c in entries),
+                    "below_minimum": sum(c["decided"] < g_min for c in entries),
                     "categories": ranked})
     return out
 
@@ -27303,7 +27306,8 @@ def _r30_mix_groups(top_groups, top2_groups, by_win=False):
             cats.sort(key=lambda c: (-(float(c["roi"]) if c.get("roi") is not None else -1e9),
                                      -float(c.get("net") or 0.0), -int(c.get("wins") or 0),
                                      c.get("section", ""), c.get("board", ""), c.get("side", "")))
-        cats = cats[:30]
+        if lbl != "System C":
+            cats = cats[:30]
         for i, c in enumerate(cats, 1):
             c["rank"] = i
         out.append({
@@ -27315,7 +27319,8 @@ def _r30_mix_groups(top_groups, top2_groups, by_win=False):
     for lbl, g2 in g2_by_label.items():
         if lbl in seen:
             continue
-        cats = [dict(c, start_rank=2) for c in (g2.get("categories") or [])[:30]]
+        _g2_cats = g2.get("categories") or []
+        cats = [dict(c, start_rank=2) for c in (_g2_cats if lbl == "System C" else _g2_cats[:30])]
         for i, c in enumerate(cats, 1):
             c["rank"] = i
         out.append(dict(g2, categories=cats))
@@ -27352,7 +27357,8 @@ def _r30_public(payload, mode, size, category=None, grp=""):
                             "days": entry["daily"]}
         raise ValueError("This category is no longer in the current Top 30. Refresh the ranking.")
     return {"as_of": payload["as_of"], "updated": payload["ts"],
-            "stake": payload["stake"], "min_tickets": payload["min_tickets"],
+            "stake": payload["stake"],
+            "min_tickets": 0 if (grp or _T3_GROUPS[0]) == "System C" else payload["min_tickets"],
             "mode": mode, "size": size, "month": payload["month"], "dow": payload.get("dow", ""),
             "slate": payload.get("slate", ""), "slates": _roi_slate_options(),
             "months": payload["months"], "system": _sys_code(grp or _T3_GROUPS[0]),
@@ -28241,12 +28247,12 @@ function headers(first,sortable){return '<tr><th>'+first+'</th><th>Category / Si
 function render(d){
   monthButtons('r30Months',d.months,MONTH,r30Month,DOW,r30Dow,d.slates,SLATE,r30Slate);
   var counts={1:'10 singles',2:'five 2-leg tickets: 1–2, 3–4, 5–6, 7–8, 9–10',3:'three 3-leg tickets: 1–3, 4–6, 7–9',4:'two 4-leg tickets: 1–4, 5–8',5:'two 5-leg tickets: 1–5, 6–10'};
-  var h='<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':d.mode==='mix'?'Mix (#1 / #2) compares #1 vs #2 for each category in this filter and shows whichever has the higher ROI (one row per category, badged #1 or #2).':d.mode==='top2'?'Start at #2 skips #1 and uses '+(d.size===1?'the #2 priced pick':'picks #2 to #'+(d.size+1)+' priced picks')+' from the category’s Top 10 each day, one ticket per category.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+((d.month||d.dow)?'No minimum for a selected month or day of week: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
+  var h='<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':d.mode==='mix'?'Mix (#1 / #2) compares #1 vs #2 for each category in this filter and shows whichever has the higher ROI (one row per category, badged #1 or #2).':d.mode==='top2'?'Start at #2 skips #1 and uses '+(d.size===1?'the #2 priced pick':'picks #2 to #'+(d.size+1)+' priced picks')+' from the category’s Top 10 each day, one ticket per category.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+(d.min_tickets===0?'No minimum or cap for System C: every category is shown as it builds.':(d.month||d.dow)?'No minimum for a selected month or day of week: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
   h+='<p class="r30-note">Ranking is ROI, not total profit. $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click any category to see every day it was bet: date, players, odds, result and profit.</p>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   h+='<div id="r30Detail"></div>';
   (d.groups||[]).forEach(function(g,gi){
-    h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3><p class="r30-note">'+g.qualified+' qualified categories · '+g.below_minimum+' below the minimum · showing '+g.categories.length+' of up to 30. '+(g.label==='NEW model'?'Includes saved historical replay where no live NEW-model record exists; kept separate from OLD.':'')+'</p>';
+    h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3><p class="r30-note">'+(g.label==='System C'?g.qualified+' categories · showing all '+g.categories.length+' (no limits as System C builds).':g.qualified+' qualified categories · '+g.below_minimum+' below the minimum · showing '+g.categories.length+' of up to 30. ')+(g.label==='NEW model'?'Includes saved historical replay where no live NEW-model record exists; kept separate from OLD.':'')+'</p>';
     if(!g.categories.length){h+='<p class="r30-note">No categories have enough decided tickets for this ranking yet.</p>';return;}
     h+='<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank',true)+'</thead><tbody>';
     var order=g.categories.map(function(c,ci){return [c,ci];});if(R30SORT==='win')order.sort(function(a,b){return (r30WinRate(b[0])-r30WinRate(a[0]))||(b[0].wins-a[0].wins)||(a[0].rank-b[0].rank);});
