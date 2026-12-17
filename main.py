@@ -201,7 +201,7 @@ _NHL_TODAY_SEASON = (f"{date.today().year}{date.today().year + 1}" if date.today
 SEASONS       = list(dict.fromkeys([_NHL_TODAY_SEASON, "20252026", "20242025", "20232024",
                                     "20222023", "20212022"]))  # for player game logs
 TOP_N       = 10     # final picks count
-SEM_NHL     = 14     # concurrent NHL API calls
+SEM_NHL     = 20     # concurrent NHL API calls
 
 # C is an isolated, more selective research system.  These values are used
 # only when run_picks(system="C" or "D"); the A path and its attached B comparison
@@ -364,9 +364,9 @@ async def _nhl_shared_feed_scope():
     with TemporaryDirectory(prefix="nhl_feeds_", dir=str(_CACHE_DIR)) as folder:
         async with httpx.AsyncClient(
                 follow_redirects=True, timeout=20,
-                limits=httpx.Limits(max_connections=16, max_keepalive_connections=8)) as client:
+                limits=httpx.Limits(max_connections=32, max_keepalive_connections=16)) as client:
             feeds = {
-                "client": client, "limit": asyncio.Semaphore(8),
+                "client": client, "limit": asyncio.Semaphore(20),
                 "responses": {}, "inflight": {}, "log_keys": set(), "pp_roles": {},
                 "response_dir": pathlib.Path(folder),
             }
@@ -447,21 +447,37 @@ def _nhl_run_working_map():
             if shared is not None else {})
 
 
-async def _nhl_load_history_map(player_ids, loader, preserve_unavailable=False):
+async def _nhl_load_history_map(player_ids, loader, preserve_unavailable=False, on_done=None):
     """Bound complete player loads, including warm-cache parsing, not just HTTP."""
     ids = list(player_ids)
+    total = len(ids)
+    done_count = 0
     empty = None if preserve_unavailable else []
     if _NHL_BATCH_FEEDS.get() is None:
-        rows = await asyncio.gather(
-            *(loader(pid) for pid in ids), return_exceptions=True)
+        async def load_direct(pid):
+            nonlocal done_count
+            try:
+                res = await loader(pid)
+            except Exception as exc:
+                res = exc
+            done_count += 1
+            if on_done is not None:
+                try:
+                    on_done(done_count, total)
+                except Exception:
+                    pass
+            return res
+
+        rows = await asyncio.gather(*(load_direct(pid) for pid in ids))
         return {pid: row if isinstance(row, list) else empty
                 for pid, row in zip(ids, rows)}
     histories = _nhl_run_working_map()
-    # Histories are written straight to disk, so 6 concurrent loads speed the
-    # slate while keeping peak memory well below unbounded fan-out.
-    limit = asyncio.Semaphore(6)
+    # Histories are written straight to disk, so 16 concurrent loads speed the
+    # slate while staying safely under NHL API rate limits.
+    limit = asyncio.Semaphore(16)
 
     async def load_one(pid):
+        nonlocal done_count
         async with limit:
             try:
                 rows = await loader(pid)
@@ -470,6 +486,12 @@ async def _nhl_load_history_map(player_ids, loader, preserve_unavailable=False):
             # Complete histories remain intact, but completed coroutine
             # results retain only None, not thousands of parsed dictionaries.
             histories[pid] = rows if isinstance(rows, list) else empty
+            done_count += 1
+            if on_done is not None:
+                try:
+                    on_done(done_count, total)
+                except Exception:
+                    pass
 
     tasks = [asyncio.create_task(load_one(pid)) for pid in ids]
     try:
@@ -8167,9 +8189,21 @@ async def run_picks(
         }
 
     # Fetch NHL API game logs for all players concurrently
+    _log_ids = list(dict.fromkeys(p["pid"] for p in pool))
+    _log_stage = f"Fetching game logs for {len(_log_ids)} players..."
+
+    def _on_log_done(done_n, total_n):
+        _nhl_pipeline_progress({
+            "stage": _log_stage,
+            "done": done_n,
+            "total": total_n,
+            "pct": 35 + 33 * (done_n / max(total_n, 1)),
+        })
+
     logs_map = await _nhl_load_history_map(
-        dict.fromkeys(p["pid"] for p in pool),
-        lambda pid: _nhl_player_logs(pid, sem_nhl))
+        _log_ids,
+        lambda pid: _nhl_player_logs(pid, sem_nhl),
+        on_done=_on_log_done)
 
     if d_mode:
         if simulate:
@@ -8684,10 +8718,20 @@ async def run_picks(
         "stage": "Loading current-season Hot/Cold history...",
         "done": 0, "total": len(pool), "pct": 98})
     form_ids = list(dict.fromkeys(p["pid"] for p in pool))
+
+    def _on_form_done(done_n, total_n):
+        _nhl_pipeline_progress({
+            "stage": "Loading current-season Hot/Cold history...",
+            "done": done_n,
+            "total": total_n,
+            "pct": 98,
+        })
+
     form_current = await _nhl_load_history_map(
         form_ids,
         lambda pid: _nhl_player_logs(pid, sem_nhl, season, only_season=True),
-        preserve_unavailable=True)
+        preserve_unavailable=True,
+        on_done=_on_form_done)
     form_logs = _nhl_run_working_map()
     for pid in logs_map:
         form_logs[pid] = logs_map[pid]
