@@ -3931,9 +3931,10 @@ async def get_shot_lines(
             _oc.get("quote_provenance_version") != 4
             or not _nhl_odds_cache_has_books(_oc)
         )
+        cached_live_blocked = live_odds_date and ("blocked" not in _oc)
         if (not cached_live_alternates and not cached_live_goals_ou
                 and not cached_live_books and not cached_live_pp
-                and not cached_live_saves
+                and not cached_live_saves and not cached_live_blocked
                 and not (not live_odds_date and not cached_lines)):
             _NHL_STANDARD_PP_LINES[target_date] = _oc.get("pp", {})
             _NHL_BLOCKED_SHOT_LINES[target_date] = _oc.get("blocked", {})
@@ -4012,13 +4013,13 @@ async def get_shot_lines(
                 # loader's supported genuine keys without merging them into
                 # standard board inputs.
                 async def _fetch_ev_odds(ev):
-                    r2, ra, rg = await asyncio.gather(
+                    r2, ra, rg, rb = await asyncio.gather(
                         c.get(
                             f"{ODDS_API}/sports/{sport_key}/events/{ev['id']}/odds",
                             params={"apiKey": api_key, "regions": "us,us2,ca",
                                     "markets": ("player_shots_on_goal,player_points,"
                                                 "player_assists,player_total_saves,"
-                                                "player_goals,player_power_play_points,player_blocked_shots"),
+                                                "player_goals,player_power_play_points"),
                                     "oddsFormat": "american"}),
                         c.get(
                             f"{ODDS_API}/sports/{sport_key}/events/{ev['id']}/odds",
@@ -4029,6 +4030,11 @@ async def get_shot_lines(
                             f"{ODDS_API}/sports/{sport_key}/events/{ev['id']}/odds",
                             params={"apiKey": api_key, "regions": "us,us2,ca",
                                     "markets": "player_goal_scorer_anytime",
+                                    "oddsFormat": "american"}),
+                        c.get(
+                            f"{ODDS_API}/sports/{sport_key}/events/{ev['id']}/odds",
+                            params={"apiKey": api_key, "regions": "us,us2,ca",
+                                    "markets": "player_blocked_shots",
                                     "oddsFormat": "american"}),
                         return_exceptions=True,
                     )
@@ -4042,7 +4048,6 @@ async def get_shot_lines(
                             "player_total_saves":   sv_lines,
                             "player_goals":         goal_ou_lines,
                             "player_power_play_points": pp_lines,
-                            "player_blocked_shots":     blk_lines,
                         }
                         # Collect every book's quote first, then choose each
                         # player's line from all books (not whichever book
@@ -4168,6 +4173,36 @@ async def get_shot_lines(
                                     {"book": b, "over": q.get("Over"), "under": q.get("Under")}
                                     for b, q in sorted(sl["books"].items())]}
                                     for ln, sl in sorted(by_line.items()) if sl["books"]]}
+                    if isinstance(rb, httpx.Response) and rb.status_code == 200:
+                        for book in _nhl_ok_books(rb.json().get("bookmakers", [])):
+                            bname = _nhl_book_label(book)
+                            for mkt in book.get("markets", []):
+                                if mkt.get("key") != "player_blocked_shots":
+                                    continue
+                                for oc in mkt.get("outcomes", []):
+                                    nm = oc.get("name")
+                                    if nm not in ("Over", "Under"):
+                                        continue
+                                    player = oc.get("description", "").strip()
+                                    try:
+                                        line = float(oc.get("point") or 0)
+                                        price = int(round(float(oc.get("price"))))
+                                    except (TypeError, ValueError):
+                                        continue
+                                    if not player or line <= 0 or price < -1000 or (-100 < price < 100):
+                                        continue
+                                    rec = blk_lines.setdefault(player, {"line": line, "odds": "", "under_odds": "", "odds_book": "", "under_book": ""})
+                                    if abs(float(rec["line"]) - line) > 1e-6:
+                                        continue
+                                    pstr = f"+{price}" if price > 0 else str(price)
+                                    if nm == "Over":
+                                        prev = _nhl_c_valid_price(rec["odds"])
+                                        if prev is None or price > prev:
+                                            rec["odds"], rec["odds_book"] = pstr, bname
+                                    else:
+                                        prev = _nhl_c_valid_price(rec["under_odds"])
+                                        if prev is None or price > prev:
+                                            rec["under_odds"], rec["under_book"] = pstr, bname
                     if isinstance(ra, httpx.Response) and ra.status_code == 200:
                         for book in _nhl_ok_books(ra.json().get("bookmakers", [])):
                             for mkt in book.get("markets", []):
@@ -8808,7 +8843,8 @@ async def run_picks(
                 target_date, season, games, pool,
                 picks, pts_all, goal_all, shot_unders, pts_unders,
                 schedule_context, goalie_projection_ctx,
-                opponent_sf_map, _c_ga_map, streak_top_units)
+                opponent_sf_map, _c_ga_map, streak_top_units,
+                goalie_map=goalie_map, c_env=c_env)
         except Exception:
             logger.exception("NHL System C specials build failed")
             c_specials = {"cBlockedOver": [], "cBlockedUnder": [], "cTiredOver": [], "cShutdownUnder": []}
@@ -11697,7 +11733,8 @@ async function askNhlCSpecialCoach(kind){
         return _frankPosOk(p);
       });
       if(!rows.length){
-        html+='<div class="frank-ai-empty">No qualifying '+_frankEsc(def.title)+' plays on tonight&#39;s System C slate'+(game?' for this game':'')+'.</div>';
+        var noBlk=(kind==='blocked_over'||kind==='blocked_under')&&spec.meta&&spec.meta.blkLines===0;
+        html+='<div class="frank-ai-empty">'+(noBlk?'No sportsbook posted player_blocked_shots lines on tonight&#39;s NHL slate.':'No qualifying '+_frankEsc(def.title)+' plays on tonight&#39;s System C slate'+(game?' for this game':'')+'.')+'</div>';
       }else{
         var th='padding:7px 6px;text-align:center';
         html+='<div class="sec">'+_frankEsc(def.title)+' · Top '+rows.length+' · System C</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#94a3b8;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em"><th style="'+th+'">#</th><th style="padding:7px 6px;text-align:left">Player</th><th style="padding:7px 6px;text-align:left">Play</th><th style="'+th+'">Odds</th><th style="'+th+'">C Prob</th></tr></thead><tbody>';
@@ -16748,6 +16785,7 @@ async def _nhl_c_build_specials(
     shot_unders: list, pts_unders: list,
     schedule_context: dict, goalie_projection_ctx: list,
     opponent_sf_map: dict, ga_map: dict, streak_top_units: dict,
+    goalie_map: dict = None, c_env: dict = None,
 ) -> dict:
     """Build the 3 System-C-only Edge Coach categories (4 presets total)."""
     # 1. Blocked Shots (Over & Under)
@@ -16800,7 +16838,22 @@ async def _nhl_c_build_specials(
     blk_under.sort(key=lambda r: (-r["cScore"], r["proj"]))
 
     # 2. Backup Goalie / Tired-Team Target Overs (Shots, Points, Goals)
-    # Identify opposing teams on B2B (rest == 1) or starting a sub-.900 / backup goalie.
+    # On live runs schedule_context is empty, so fetch yesterday's NHL schedule for B2B teams.
+    b2b_teams = {t for t, sc in (schedule_context or {}).items() if isinstance(sc, dict) and sc.get("rest") == 1}
+    if not b2b_teams:
+        try:
+            yday = (date.fromisoformat(target_date) - timedelta(days=1)).isoformat()
+            async with httpx.AsyncClient(follow_redirects=True, timeout=15) as c:
+                yd = await _fetch(f"{NHL_API}/schedule/{yday}", c)
+            for day in (yd or {}).get("gameWeek", []):
+                if day.get("date") == yday:
+                    for yg in day.get("games", []):
+                        for side_k in ("homeTeam", "awayTeam"):
+                            ab = (yg.get(side_k) or {}).get("abbrev", "")
+                            if ab:
+                                b2b_teams.add(ab)
+        except Exception as exc:
+            logger.warning("NHL System C B2B schedule fetch failed: %s", exc)
     opp_goalie = {}
     for gctx in goalie_projection_ctx or []:
         t = gctx.get("team")
@@ -16811,16 +16864,15 @@ async def _nhl_c_build_specials(
         for team in (g.get("homeTeam"), g.get("awayTeam")):
             if not team:
                 continue
-            sc = (schedule_context or {}).get(team) or {}
-            is_b2b = (sc.get("rest") == 1)
+            is_b2b = team in b2b_teams
             gc = opp_goalie.get(team) or {}
-            sv = gc.get("savePct") or gc.get("seasonSavePct")
+            sv = gc.get("savePct") or gc.get("seasonSavePct") or (goalie_map or {}).get(team)
             try:
                 sv_f = float(sv) if sv is not None else None
             except Exception:
                 sv_f = None
-            is_weak_g = (sv_f is not None and sv_f < 0.900)
-            g_status = str(gc.get("status") or gc.get("role") or "").lower()
+            is_weak_g = (sv_f is not None and sv_f < 0.905)
+            g_status = str(gc.get("starterStatus") or gc.get("status") or gc.get("role") or "").lower()
             is_backup = ("backup" in g_status) or is_weak_g
             if is_b2b or is_backup:
                 tags = []
@@ -16878,8 +16930,13 @@ async def _nhl_c_build_specials(
             break
 
     # 3. Home Shutdown Fade (Road Star Unders vs Top-10 Home Defense)
+    eff_ga = dict(ga_map or {})
+    if not eff_ga and isinstance(c_env, dict):
+        for t, td in (c_env.get("teams") or {}).items():
+            if isinstance(td, dict) and td.get("gaPG"):
+                eff_ga[t] = float(td["gaPG"])
     ga_ranked = sorted(
-        [(t, float(v)) for t, v in (ga_map or {}).items() if v is not None and float(v) > 0],
+        [(t, float(v)) for t, v in eff_ga.items() if v is not None and float(v) > 0],
         key=lambda kv: kv[1],
     )
     top10_def = {t: (i + 1, round(ga, 2)) for i, (t, ga) in enumerate(ga_ranked[:10])}
@@ -16894,10 +16951,11 @@ async def _nhl_c_build_specials(
             def_info = top10_def.get(opp)
             if not def_info:
                 continue
-            pid = p.get("pid")
+            pid = p.get("pid") or p.get("id")
             unit = (streak_top_units or {}).get(pid) or (streak_top_units or {}).get(str(pid))
-            toi_min = float(p.get("avgToi") or p.get("toiMin") or 0)
-            if not unit and toi_min < 16.0:
+            toi_sec = float(p.get("toiAvgSec") or 0)
+            toi_min = (toi_sec / 60.0) if toi_sec > 0 else float(p.get("avgToi") or p.get("toiMin") or 0)
+            if not unit and toi_min < 15.0:
                 continue
             odds = _nhl_c_valid_price(p.get("realUnderOdds"))
             line = p.get("realLine")
@@ -16931,11 +16989,15 @@ async def _nhl_c_build_specials(
         if len(shutdown_top) >= 10:
             break
 
+    print(f"[SystemC Specials] blk_lines={len(blk_lines)} blkO={len(blk_over[:10])} blkU={len(blk_under[:10])} "
+          f"b2b={len(b2b_teams)} tired_teams={len(tired_teams)} tiredO={len(tired_top)} "
+          f"top10_def={len(top10_def)} shutdownU={len(shutdown_top)}")
     return {
         "cBlockedOver": blk_over[:10],
         "cBlockedUnder": blk_under[:10],
         "cTiredOver": tired_top,
         "cShutdownUnder": shutdown_top,
+        "meta": {"blkLines": len(blk_lines), "b2bTeams": sorted(b2b_teams), "tiredTeams": sorted(tired_teams.keys())},
     }
 
 
