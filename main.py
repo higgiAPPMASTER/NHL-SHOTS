@@ -31761,11 +31761,15 @@ def _dmp_am(dec: float):
 
 
 def _dmp_build(mode: str = "1") -> dict:
-    from datetime import timezone as _tz
+    from datetime import date as _dmp_date, datetime as _dmp_dt, timezone as _tz
     mode = "2" if str(mode) == "2" else "1"
     today = _t3_today()
-    dow = _dw_today_dow()
-    now_utc = datetime.now(_tz.utc)
+    _DMP_DOWS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    try:
+        dow = _DMP_DOWS[_dmp_date.fromisoformat(today).weekday()]
+    except Exception:
+        dow = ""
+    now_utc = _dmp_dt.now(_tz.utc)
     with _DW_LOCK:
         ent = _DW_CACHE.get(today)
         if ent and _t3_time.time() - ent[0] < 90:
@@ -31869,7 +31873,12 @@ def _dmp_build(mode: str = "1") -> dict:
 
 @app.get("/api/daily-master-plan")
 async def api_daily_master_plan(mode: str = "1"):
-    return JSONResponse(await asyncio.to_thread(_dmp_build, mode), headers={"Cache-Control": "no-store"})
+    import asyncio as _dmp_aio
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        return _JR(await _dmp_aio.to_thread(_dmp_build, mode), headers={"Cache-Control": "no-store"})
+    except Exception as _exc:
+        return _JR({"error": str(_exc)}, status_code=500, headers={"Cache-Control": "no-store"})
 
 
 _DMP_UI = r"""
