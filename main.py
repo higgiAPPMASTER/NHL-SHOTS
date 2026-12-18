@@ -31643,6 +31643,137 @@ def _dmp_sig(tickets: list) -> str:
     return _dj.dumps(slim, sort_keys=True)
 
 
+_DMP_DOW_FULL = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_DMP_DOW_SHORT = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_DMP_DOW_CACHE = {}
+_DMP_DOW_TTL = 300
+
+
+def _dmp_ord(n: int) -> str:
+    if 10 <= (n % 100) <= 20:
+        return f"{n}th"
+    return f"{n}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th') }"
+
+
+def _dmp_item_dow_stats(item: dict, today_wd: int, idx: dict):
+    """Per-weekday rank, Win %, and ROI % for one Daily Master Plan item
+    using the compact Top 30 index (fast and low-RAM on 512 MB hosts)."""
+    if not idx or today_wd is None or not (0 <= today_wd <= 6):
+        return None
+    from datetime import date as _d_date
+    dates, idents, lines = idx.get("dates") or [], idx.get("idents") or [], idx.get("lines") or []
+    idx_keys = idx.get("keys") or {}
+    # Decode only this item's 1-2 keys per date (no full-board scan).
+    by_date = {}
+    for k in (item.get("keys") or []):
+        arr = idx_keys.get(k)
+        if not arr:
+            continue
+        i, end = 0, len(arr)
+        while i < end:
+            d_i, m = int(arr[i]), int(arr[i + 1])
+            i += 2
+            d_str = dates[d_i]
+            rows = by_date.setdefault(d_str, [])
+            for j in range(i, i + 4 * m, 4):
+                o = arr[j + 2]
+                rows.append({"_c": 1, "_cid": idents[int(arr[j])], "line": lines[int(arr[j + 1])],
+                             "odds": o if o else None, "result": _R30_RES_NAME[int(arr[j + 3])]})
+            i += 4 * m
+    if not by_date:
+        return None
+    sz = int((item.get("legs") or [2])[0])
+    sr = 2 if int(item.get("start") or 0) == 1 else 1
+    by_wd = {w: [0, 0, 0.0] for w in range(7)}  # [wins, losses, net]
+    for d_str, rows in by_date.items():
+        try:
+            wd = _d_date.fromisoformat(d_str).weekday()
+        except Exception:
+            continue
+        if len(item.get("keys") or []) > 1:
+            seen_c, ded = set(), []
+            for r in rows:
+                cid = r.get("_cid")
+                if cid in seen_c:
+                    continue
+                seen_c.add(cid)
+                ded.append(r)
+            rows = ded
+        for pos, plays in _r30_tickets(rows, sz, False, sr):
+            t = _r30_ticket(plays, d_str, pos)
+            if not t:
+                continue
+            res = t.get("result")
+            if res == "WIN":
+                by_wd[wd][0] += 1
+                by_wd[wd][2] += float(t.get("net") or 0.0)
+            elif res == "LOSS":
+                by_wd[wd][1] += 1
+                by_wd[wd][2] += float(t.get("net") or 0.0)
+    ranked = []
+    for wd in range(7):
+        w, l, net = by_wd[wd]
+        dec = w + l
+        if dec <= 0:
+            continue
+        wp = round(w / dec * 100.0, 1)
+        roi = round(net / (dec * _T3_STAKE) * 100.0, 1)
+        ranked.append({"wd": wd, "day": _DMP_DOW_FULL[wd], "short": _DMP_DOW_SHORT[wd],
+                       "wins": w, "losses": l, "decided": dec, "win_pct": wp, "roi": roi})
+    if not ranked:
+        return None
+    ranked.sort(key=lambda x: (-x["roi"], -x["win_pct"], -x["wins"], x["wd"]))
+    total_days = len(ranked)
+    for r_i, entry in enumerate(ranked, 1):
+        entry["rank"] = r_i
+        entry["rank_label"] = f"{_dmp_ord(r_i)} best day"
+    cur = next((e for e in ranked if e["wd"] == today_wd), None)
+    all_summary = " | ".join(
+        f"{_dmp_ord(e['rank'])} {e['short']}: {e['win_pct']:.1f}% ({'+' if e['roi'] >= 0 else ''}{e['roi']:.1f}%, {e['wins']}-{e['losses']})"
+        for e in ranked
+    )
+    if cur is None:
+        return {"day": _DMP_DOW_FULL[today_wd], "short": _DMP_DOW_SHORT[today_wd],
+                "has_data": False, "total_days": total_days, "legs": sz, "all_summary": all_summary}
+    return {
+        "day": cur["day"], "short": cur["short"], "has_data": True,
+        "rank": cur["rank"], "total_days": total_days, "rank_label": cur["rank_label"],
+        "win_pct": cur["win_pct"], "roi": cur["roi"], "wins": cur["wins"], "losses": cur["losses"],
+        "legs": sz, "all_summary": all_summary,
+    }
+
+
+def _dmp_dow_map(mode: str, today_str: str) -> dict:
+    from datetime import date as _d_date
+    try:
+        today_wd = _d_date.fromisoformat(today_str).weekday()
+    except Exception:
+        return {}
+    ck = (mode, today_str)
+    now = _t3_time.time()
+    hit = _DMP_DOW_CACHE.get(ck)
+    if hit and now - hit[0] < _DMP_DOW_TTL:
+        return hit[1]
+    try:
+        idx = _r30_idx_get()
+    except Exception:
+        idx = None
+    if not idx:
+        return {}
+    out = {}
+    for item in _DMP_PLAN:
+        if item["mode"] != mode:
+            continue
+        k = (item["sec"], item["name"], int(item.get("start") or 0))
+        st = _dmp_item_dow_stats(item, today_wd, idx)
+        if st:
+            out[k] = st
+    if len(_DMP_DOW_CACHE) > 8:
+        _DMP_DOW_CACHE.clear()
+    _DMP_DOW_CACHE[ck] = (now, out)
+    return out
+
+
 def _dmp_build(mode: str = "1", capture: bool = True) -> dict:
     from datetime import date as _dmp_date, datetime as _dmp_dt, timezone as _tz
     mode = "2" if str(mode) == "2" else "1"
@@ -31680,6 +31811,7 @@ def _dmp_build(mode: str = "1", capture: bool = True) -> dict:
     seen_save_ids = set()
     ready_count = 0
     total_slots = 0
+    dow_map = _dmp_dow_map(mode, today)
 
     for item in _DMP_PLAN:
         if item["mode"] != mode:
@@ -31779,6 +31911,7 @@ def _dmp_build(mode: str = "1", capture: bool = True) -> dict:
             "note": item["note"],
             "best": item["best"],
             "worst": item["worst"],
+            "today_dow": dow_map.get((item["sec"], item["name"], start_i)),
             "start_rank": start_i + 1,
             "tickets": tickets,
         })
@@ -32004,8 +32137,15 @@ _DMP_UI = r"""
     (d.sections||[]).forEach(function(sec){
       h+='<div class="t3-size"><div class="t3-size-h"><b>'+esc(sec.title)+'</b></div>';
       (sec.items||[]).forEach(function(it){
-        var dayBadge='';
-        if(day&&it.best&&day.toLowerCase().indexOf(it.best.toLowerCase())===0){
+        var dayBadge='',td=it.today_dow;
+        if(td&&td.has_data){
+          var roiS=(Number(td.roi)>=0?'+':'')+Number(td.roi).toFixed(1)+'%';
+          var wpS=Number(td.win_pct).toFixed(1)+'%';
+          var bCls=(td.rank===1)?'dmp-best':((td.rank===td.total_days&&td.total_days>=2&&Number(td.roi)<0)?'dmp-worst':'dmp-neu');
+          dayBadge='<span class="dmp-badge '+bCls+'" title="'+esc(td.all_summary||'')+'">'+esc(td.day)+' &middot; '+esc(td.rank_label)+' &middot; Win% '+esc(wpS)+' &middot; ROI '+esc(roiS)+'</span>';
+        }else if(td&&!td.has_data){
+          dayBadge='<span class="dmp-badge dmp-neu" title="'+esc(td.all_summary||'')+'">'+esc(td.day)+' &middot; No history yet &middot; Best: '+esc(it.best)+'</span>';
+        }else if(day&&it.best&&day.toLowerCase().indexOf(it.best.toLowerCase())===0){
           dayBadge='<span class="dmp-badge dmp-best">BEST DAY ('+esc(it.best)+')</span>';
         }else if(day&&it.worst&&day.toLowerCase().indexOf(it.worst.toLowerCase())===0){
           dayBadge='<span class="dmp-badge dmp-worst">WORST DAY ('+esc(it.worst)+') &mdash; Caution</span>';
