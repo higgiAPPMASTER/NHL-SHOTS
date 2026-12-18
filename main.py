@@ -30111,6 +30111,36 @@ def _dw_today_dow() -> str:
     return str(_dwd.fromisoformat(_t3_today()).weekday())
 
 
+_DW_MAX_JUICE = -250   # skip legs shorter than -250 (-300..-1000 heavy juice)
+_DW_MIN_SAMPLE = 5     # prioritize weekday categories with 5+ settled bets
+
+
+def _dw_wilson(wins: int, total: int, z: float = 1.645) -> float:
+    """One-sided Wilson lower bound so proven records (e.g. 14-2) beat 2-0 flukes."""
+    if total <= 0:
+        return -1.0
+    p = wins / total
+    z2 = z * z
+    denom = 1.0 + z2 / total
+    center = p + z2 / (2.0 * total)
+    margin = z * ((p * (1.0 - p) + z2 / (4.0 * total)) / total) ** 0.5
+    return (center - margin) / denom
+
+
+def _dw_rank_key(c: dict):
+    w = int(c.get("wins") or 0)
+    l = int(c.get("losses") or 0)
+    d = w + l
+    wr = (w / d) if d else -1.0
+    has_min = 1 if d >= _DW_MIN_SAMPLE else 0
+    return (-has_min, -_dw_wilson(w, d), -wr, -w, c.get("rank") or 999)
+
+
+def _dw_odds_ok(raw) -> bool:
+    o = _t3_odds(raw)
+    return o is not None and o >= _DW_MAX_JUICE
+
+
 def _dw_core(dow: str, slate: str = "", sizes=None, sysg: str = "", per: int = _DW_PER_SIZE, mode: str = "top") -> dict:
     """[(category, legs, win-%-rank)] Top N by Win % per size for that weekday (no minimum)."""
     rep = _r30_build(False, "", dow, slate)
@@ -30129,10 +30159,7 @@ def _dw_core(dow: str, slate: str = "", sizes=None, sysg: str = "", per: int = _
                 if (c.get("last") or "") > through:
                     through = c.get("last") or ""
 
-            def _wr(c):
-                d = (c.get("wins") or 0) + (c.get("losses") or 0)
-                return c["wins"] / d if d else -1
-            cats.sort(key=lambda c: (-_wr(c), -(c.get("wins") or 0), c.get("rank") or 999))
+            cats.sort(key=_dw_rank_key)
             for i, c in enumerate(cats[:per], 1):
                 core.append((c, n, i))
     return {"core": core, "through": through, "ts": rep.get("ts")}
@@ -30200,9 +30227,9 @@ def _dw_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
         else:
             sr_c = int(c.get("start_rank") or (2 if mode == "top2" else 1))
             _off = 1 if sr_c == 2 else 0
-            priced = [p for p in top if _t3_odds(p.get("odds")) is not None]
+            priced = [p for p in top if _dw_odds_ok(p.get("odds"))]
             if not priced:
-                note = "No play in this category has a sportsbook price today."
+                note = "No play in this category meets the -250 max juice cap today."
             elif n == 1:
                 _fresh = [p for p in priced[_off:] if _t3_name(p.get("name")) not in used]
                 if not _fresh and _off > 0:
@@ -30595,10 +30622,7 @@ def _tpp_ranked(dow: str, slate: str = "", sysg: str = "", mode: str = "top") ->
         if (c.get("last") or "") > through:
             through = c.get("last") or ""
 
-    def _wr(c):
-        d = (c.get("wins") or 0) + (c.get("losses") or 0)
-        return (c.get("wins") or 0) / d if d else -1
-    cats.sort(key=lambda c: (-_wr(c), -(c.get("wins") or 0), c.get("rank") or 999))
+    cats.sort(key=_dw_rank_key)
     return {"ranked": cats, "through": through}
 
 
@@ -30676,7 +30700,7 @@ def _tpp_build(capture: bool = True, dow: str = "", slate: str = "", system: str
             continue
         sr_c = int(c.get("start_rank") or (2 if mode == "top2" else 1))
         _off = 1 if sr_c == 2 else 0
-        _elig = [p for p in _t3_top(rows) if _t3_odds(p.get("odds")) is not None and not _t3_started(p, now_utc)]
+        _elig = [p for p in _t3_top(rows) if _dw_odds_ok(p.get("odds")) and not _t3_started(p, now_utc)]
         pick = None
         for p in _elig[_off:]:
             if _t3_name(p.get("name")) in used:
