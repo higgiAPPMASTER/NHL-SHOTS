@@ -31735,3 +31735,275 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')window.close
 
 HTML = HTML.replace('onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>', 'onclick="_nhlNavGo(openBankProtocol)">&#127974; Building Bank Protocol</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openNewBankTest)">&#129514; New Banking Test Protocol</button>', 1)
 HTML = HTML.replace("</body>", _NBTP_UI + "</body>", 1)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# DAILY MASTER PLAN (Top-Right Records & Tools Overlay — Auto-Populates Today's Picks)
+# ═══════════════════════════════════════════════════════════════════════════════
+_DMP_PLAN = [{"mode": "1", "sec": "1A. Steady Win-% (2-Leg & 3-Leg)", "name": "Double Cold Shots (Hot / Cold)", "tag": "Steady Win-%", "start": 0, "legs": [2, 3], "keys": ["System A␟Hot / Cold␟Double Cold Shots␟Unders␟A"], "note": "2L 51.6% (+42.6%) · 3L 26.3% (+11.0%)", "best": "Thu", "worst": "Wed"}, {"mode": "1", "sec": "1A. Steady Win-% (2-Leg & 3-Leg)", "name": "Safest Bets Top 10 (Edge Coach)", "tag": "Steady Win-%", "start": 0, "legs": [2, 3], "keys": ["System A␟Edge Coach␟Safest Bets Top 10␟Unders␟A", "System A␟Edge Coach␟Safest Bets Top 10␟Overs␟A"], "note": "2L 53.3% (+18.4%) · 3L 42.9% (+50.8%)", "best": "Tue", "worst": "Fri"}, {"mode": "1", "sec": "1B. Max-ROI (2-Leg & 3-Leg)", "name": "Safest Bets Top 10 (Edge Coach)", "tag": "Max-ROI", "start": 0, "legs": [2, 3], "keys": ["System A␟Edge Coach␟Safest Bets Top 10␟Unders␟A", "System A␟Edge Coach␟Safest Bets Top 10␟Overs␟A"], "note": "2L 53.3% (+18.4%) · 3L 42.9% (+50.8%)", "best": "Tue", "worst": "Fri"}, {"mode": "1", "sec": "1B. Max-ROI (2-Leg & 3-Leg)", "name": "Double Cold Shots UNDER (Edge Coach)", "tag": "Max-ROI", "start": 0, "legs": [2, 3], "keys": ["System A␟Edge Coach␟Double Cold Shots UNDER · Top 10␟Unders␟A"], "note": "2L 50.8% (+42.9%) · 3L 27.1% (+16.6%)", "best": "Thu", "worst": "Wed"}, {"mode": "1", "sec": "1C. Top 4-Leg (1 Best Win % + 1 Top ROI)", "name": "Cold PP Points UNDER · Top 10 (Edge Coach)", "tag": "4-Leg Best Win %", "start": 0, "legs": [4], "keys": ["System A␟Edge Coach␟Cold PP Points UNDER · Top 10␟Unders␟A"], "note": "4L 56.9% (+18.8% · LS 3)", "best": "Tue", "worst": "Fri"}, {"mode": "1", "sec": "1C. Top 4-Leg (1 Best Win % + 1 Top ROI)", "name": "Assists OVER · Top 10 (Edge Coach)", "tag": "4-Leg Top ROI", "start": 0, "legs": [4], "keys": ["System A␟Edge Coach␟Assists OVER · Top 10␟Overs␟A"], "note": "4L 8.1% (+48.6% · High Variance)", "best": "Tue", "worst": "Wed"}, {"mode": "2", "sec": "2A. Best Win % (Start at #2 · 10%+ Legs)", "name": "Double Hot Points (Hot / Cold)", "tag": "Best Win %", "start": 1, "legs": [2, 3], "keys": ["System A␟Hot / Cold␟Double Hot Points␟Overs␟A"], "note": "2L 52.5% (+33.0%) · 3L 29.7% (+28.6%)", "best": "Mon", "worst": "Sat"}, {"mode": "2", "sec": "2A. Best Win % (Start at #2 · 10%+ Legs)", "name": "Points UNDER · Top 10 (Edge Coach)", "tag": "2-Leg Only (10%+)", "start": 1, "legs": [2], "keys": ["System A␟Edge Coach␟Points UNDER · Top 10␟Unders␟A"], "note": "2L 61.1% (+29.8% · LS 3)", "best": "Thu", "worst": "Wed"}, {"mode": "2", "sec": "2B. Top ROI (Start at #2 · 10%+ Legs)", "name": "Top 3 (Edge Coach)", "tag": "2-Leg Only (10%+)", "start": 1, "legs": [2], "keys": ["System A␟Edge Coach␟Top 3␟Unders␟A", "System A␟Edge Coach␟Top 3␟Overs␟A"], "note": "2L 19.6% (+105.2%)", "best": "Tue", "worst": "Sat"}, {"mode": "2", "sec": "2B. Top ROI (Start at #2 · 10%+ Legs)", "name": "Best Unders (Edge Coach)", "tag": "3-Leg Only (10%+)", "start": 1, "legs": [3], "keys": ["System A␟Edge Coach␟Best Unders␟Unders␟A"], "note": "3L 28.6% (+35.1%)", "best": "Thu", "worst": "Wed"}, {"mode": "2", "sec": "2C. Top 4-Leg (Start at #2 · Legs #2–#5)", "name": "Cold PP Points UNDER · Top 10 (Edge Coach)", "tag": "4-Leg Best Win %", "start": 1, "legs": [4], "keys": ["System A␟Edge Coach␟Cold PP Points UNDER · Top 10␟Unders␟A"], "note": "4L 56.9% (+13.5% · LS 3)", "best": "Tue", "worst": "Fri"}, {"mode": "2", "sec": "2C. Top 4-Leg (Start at #2 · Legs #2–#5)", "name": "Assists Over (Main Top 10)", "tag": "4-Leg Top ROI", "start": 1, "legs": [4], "keys": ["System A␟Main Top 10␟Assists Over␟Overs␟A"], "note": "4L 10.3% (+84.9% · High Variance)", "best": "Tue", "worst": "Mon"}]
+_DMP_MODEL_LABEL = 'NHL System A'
+
+
+def _dmp_dec(odds):
+    try:
+        o = int(round(float(odds)))
+    except Exception:
+        return None
+    if o == 0 or o < -1000:
+        return None
+    return (1.0 + o / 100.0) if o > 0 else (1.0 + 100.0 / abs(o))
+
+
+def _dmp_am(dec: float):
+    if not dec or dec <= 1.0:
+        return None
+    return int(round((dec - 1.0) * 100.0)) if dec >= 2.0 else int(round(-100.0 / (dec - 1.0)))
+
+
+def _dmp_build(mode: str = "1") -> dict:
+    from datetime import timezone as _tz
+    mode = "2" if str(mode) == "2" else "1"
+    today = _t3_today()
+    dow = _dw_today_dow()
+    now_utc = datetime.now(_tz.utc)
+    with _DW_LOCK:
+        ent = _DW_CACHE.get(today)
+        if ent and _t3_time.time() - ent[0] < 90:
+            tb = ent[1]
+        else:
+            tb = _t3_today_boards(today)
+            _DW_CACHE.clear()
+            _DW_CACHE[today] = (_t3_time.time(), tb)
+
+    sections = []
+    sec_map = {}
+    ready_count = 0
+    total_slots = 0
+
+    for item in _DMP_PLAN:
+        if item["mode"] != mode:
+            continue
+        raw = []
+        for k in item["keys"]:
+            rows = tb.get(k) or []
+            if rows:
+                raw.extend(rows)
+        # Sort by exact board rank/index (ascending rank 1, 2, 3...)
+        raw.sort(key=lambda r: (
+            float(r["_rank"]) if isinstance(r.get("_rank"), (int, float)) else 999.0,
+            int(r.get("_i") or 0),
+        ))
+        elig = []
+        seen = set()
+        for r in raw:
+            dec = _dmp_dec(r.get("odds"))
+            if dec is None:
+                continue
+            nm_key = _t3_name(r.get("name"))
+            if not nm_key or nm_key in seen:
+                continue
+            seen.add(nm_key)
+            elig.append({
+                "name": r.get("name") or "",
+                "team": r.get("team") or "",
+                "opp": r.get("opp") or "",
+                "market": r.get("market") or "",
+                "line": r.get("line"),
+                "side": r.get("_side") or "",
+                "odds": int(round(float(r.get("odds")))),
+                "dec": dec,
+                "book": r.get("book") or "",
+                "started": bool(_t3_started(r, now_utc)),
+            })
+
+        start_i = int(item.get("start") or 0)
+        tickets = []
+        for sz in item["legs"]:
+            total_slots += 1
+            picked = elig[start_i:start_i + sz]
+            if len(picked) == sz:
+                ready_count += 1
+                comb_dec = 1.0
+                for lg in picked:
+                    comb_dec *= lg["dec"]
+                tickets.append({
+                    "legs_n": sz,
+                    "ready": True,
+                    "parlay_odds": _dmp_am(comb_dec),
+                    "dec": round(comb_dec, 4),
+                    "legs": [dict(lg, board_rank=start_i + idx + 1) for idx, lg in enumerate(picked)],
+                })
+            else:
+                tickets.append({
+                    "legs_n": sz,
+                    "ready": False,
+                    "available": max(0, len(elig) - start_i),
+                    "legs": [],
+                })
+
+        sec_name = item["sec"]
+        if sec_name not in sec_map:
+            sec_obj = {"title": sec_name, "items": []}
+            sec_map[sec_name] = sec_obj
+            sections.append(sec_obj)
+        sec_map[sec_name]["items"].append({
+            "name": item["name"],
+            "tag": item["tag"],
+            "note": item["note"],
+            "best": item["best"],
+            "worst": item["worst"],
+            "start_rank": start_i + 1,
+            "tickets": tickets,
+        })
+
+    return {
+        "date": today,
+        "dow": dow,
+        "mode": mode,
+        "model": _DMP_MODEL_LABEL,
+        "ready_tickets": ready_count,
+        "total_slots": total_slots,
+        "sections": sections,
+    }
+
+
+@app.get("/api/daily-master-plan")
+async def api_daily_master_plan(mode: str = "1"):
+    return JSONResponse(await asyncio.to_thread(_dmp_build, mode), headers={"Cache-Control": "no-store"})
+
+
+_DMP_UI = r"""
+<style>
+#dmpOv{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
+#dmpOv.open{display:block}
+#dmpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.dmp-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:700;letter-spacing:.03em;margin-left:6px}
+.dmp-best{background:#052e16;color:#4ade80;border:1px solid #166534}
+.dmp-worst{background:#450a0a;color:#f87171;border:1px solid #991b1b}
+.dmp-neu{background:#1e293b;color:#cbd5e1;border:1px solid #334155}
+.dmp-tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:.68rem;font-weight:700;background:#172554;color:#93c5fd;margin-left:6px}
+.dmp-tkt{background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-top:8px}
+.dmp-tkt-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:.82rem}
+.dmp-tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+.dmp-tbl th,.dmp-tbl td{padding:5px 6px;border-top:1px solid #1e293b;text-align:left}
+.dmp-tbl th{color:#94a3b8;font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;border-top:none}
+.dmp-started{color:#facc15;font-size:.68rem;font-weight:700;margin-left:5px}
+@media(max-width:640px){#dmpOv{padding:8px 4px}}
+</style>
+<div id="dmpOv" role="dialog" aria-modal="true" aria-labelledby="dmpTitle" onclick="if(event.target===this)closeDailyMasterPlan()">
+  <div id="dmpPanel">
+    <div class="t3-h">
+      <span id="dmpTitle">&#128203; Daily Master Plan (NHL)</span>
+      <button type="button" class="t3-tab" onclick="dmpRefresh()">Refresh</button>
+      <button type="button" class="t3-x" onclick="closeDailyMasterPlan()" aria-label="Close">&times;</button>
+    </div>
+    <div class="t3-tabs" role="tablist">
+      <button type="button" class="t3-tab on" id="dmpMode1" role="tab" onclick="dmpSetMode('1')">Start at #1 (Plays #1&ndash;#4)</button>
+      <button type="button" class="t3-tab" id="dmpMode2" role="tab" onclick="dmpSetMode('2')">Start at #2 (Plays #2&ndash;#5)</button>
+      <label style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:.78rem;color:#94a3b8">Stake $
+        <input id="dmpStake" data-sport="nhl" type="number" min="1" step="1" value="25" inputmode="decimal" oninput="dmpStakeChange()" style="width:82px;background:#0f172a;border:1px solid #334155;border-radius:7px;color:#fff;padding:4px 8px;font-size:.82rem">
+      </label>
+    </div>
+    <div id="dmpBody" style="padding:14px 16px 18px"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var S={mode:'1',last:null};
+  var KEY='dmp_stake_nhl';
+  function el(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function stake(){var i=el('dmpStake');var v=i?parseFloat(i.value):25;return isFinite(v)&&v>0?v:25;}
+  function money(v){return '$'+Number(v||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function fmtOdds(o){if(o==null)return '-';var n=Number(o);return n>0?'+'+n:String(n);}
+  try{var sv=localStorage.getItem(KEY);if(sv&&el('dmpStake'))el('dmpStake').value=sv;}catch(e){}
+
+  function render(d){
+    var st=stake();
+    var day=d.dow||'';
+    var h='<div class="tpp-kpis">'
+      +'<div class="tpp-kpi"><span>Date</span><b>'+esc(d.date)+'</b></div>'
+      +'<div class="tpp-kpi"><span>Day</span><b>'+esc(day)+'</b></div>'
+      +'<div class="tpp-kpi"><span>Model</span><b>'+esc(d.model)+'</b></div>'
+      +'<div class="tpp-kpi"><span>Ready Tickets</span><b>'+d.ready_tickets+' / '+d.total_slots+'</b></div>'
+      +'<div class="tpp-kpi"><span>Stake / Ticket</span><b>'+money(st)+'</b></div>'
+      +'<div class="tpp-kpi"><span>Total if All Bet</span><b>'+money(st*d.ready_tickets)+'</b></div>'
+      +'</div>';
+
+    (d.sections||[]).forEach(function(sec){
+      h+='<div class="t3-size"><div class="t3-size-h"><b>'+esc(sec.title)+'</b></div>';
+      (sec.items||[]).forEach(function(it){
+        var dayBadge='';
+        if(day&&it.best&&day.toLowerCase().indexOf(it.best.toLowerCase())===0){
+          dayBadge='<span class="dmp-badge dmp-best">BEST DAY ('+esc(it.best)+')</span>';
+        }else if(day&&it.worst&&day.toLowerCase().indexOf(it.worst.toLowerCase())===0){
+          dayBadge='<span class="dmp-badge dmp-worst">WORST DAY ('+esc(it.worst)+') &mdash; Caution</span>';
+        }else{
+          dayBadge='<span class="dmp-badge dmp-neu">Best: '+esc(it.best)+' &middot; Worst: '+esc(it.worst)+'</span>';
+        }
+        h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">'+esc(it.name)+'<span class="dmp-tag">'+esc(it.tag)+'</span>'+dayBadge+'</span></div>'
+          +'<div class="t3-hist">'+esc(it.note)+' &middot; Starts at board rank #'+it.start_rank+'</div>';
+
+        (it.tickets||[]).forEach(function(t){
+          if(!t.ready){
+            h+='<div class="dmp-tkt"><div class="dmp-tkt-h"><b>'+t.legs_n+'-Leg Parlay</b><span style="color:#94a3b8">No qualifying '+t.legs_n+'-Leg ticket today ('+t.available+' priced plays available from #'+it.start_rank+')</span></div></div>';
+            return;
+          }
+          var pays=st*(Number(t.dec)||1);
+          var prof=pays-st;
+          h+='<div class="dmp-tkt"><div class="dmp-tkt-h"><b>'+t.legs_n+'-Leg Parlay</b>'
+            +'<span>Odds <b style="color:#4ade80">'+esc(fmtOdds(t.parlay_odds))+'</b> &middot; Pays <b>'+money(pays)+'</b> (<span style="color:#4ade80">+'+money(prof)+'</span>)</span></div>'
+            +'<table class="dmp-tbl"><thead><tr><th>#</th><th>Player</th><th>Matchup</th><th>Pick</th><th>Odds</th><th>Book</th></tr></thead><tbody>';
+          (t.legs||[]).forEach(function(lg){
+            var sideTxt=lg.side?(lg.side+' '):'';
+            var lineTxt=(lg.line!=null&&lg.line!=='')?(String(lg.line)+' '):'';
+            var mu=(lg.team||'')+(lg.opp?(' vs '+lg.opp):'');
+            h+='<tr><td>#'+lg.board_rank+'</td><td><b>'+esc(lg.name)+'</b>'+(lg.started?'<span class="dmp-started">STARTED</span>':'')+'</td>'
+              +'<td>'+esc(mu)+'</td><td>'+esc(sideTxt+lineTxt+(lg.market||''))+'</td>'
+              +'<td><b>'+esc(fmtOdds(lg.odds))+'</b></td><td style="color:#94a3b8">'+esc(lg.book||'-')+'</td></tr>';
+          });
+          h+='</tbody></table></div>';
+        });
+        h+='</div>';
+      });
+      h+='</div>';
+    });
+    return h;
+  }
+
+  function load(){
+    var b=el('dmpBody');
+    if(!b)return;
+    b.innerHTML='<div style="padding:28px;text-align:center;color:#94a3b8">Loading today&rsquo;s Daily Master Plan picks...</div>';
+    fetch('/api/daily-master-plan?mode='+encodeURIComponent(S.mode),{cache:'no-store'})
+      .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+      .then(function(d){S.last=d;b.innerHTML=render(d);})
+      .catch(function(err){b.innerHTML='<div style="padding:24px;color:#f87171">Could not load Daily Master Plan: '+esc(err.message||err)+' <button type="button" class="t3-tab" onclick="dmpRefresh()">Retry</button></div>';});
+  }
+
+  window.dmpSetMode=function(m){
+    S.mode=m==='2'?'2':'1';
+    if(el('dmpMode1'))el('dmpMode1').classList.toggle('on',S.mode==='1');
+    if(el('dmpMode2'))el('dmpMode2').classList.toggle('on',S.mode==='2');
+    load();
+  };
+  window.dmpRefresh=function(){load();};
+  window.dmpStakeChange=function(){
+    try{localStorage.setItem(KEY,String(stake()));}catch(e){}
+    if(S.last&&el('dmpBody'))el('dmpBody').innerHTML=render(S.last);
+  };
+  window.openDailyMasterPlan=function(){
+    var ov=el('dmpOv');if(!ov)return;
+    ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';
+    load();
+  };
+  window.closeDailyMasterPlan=function(){
+    var ov=el('dmpOv');if(ov)ov.classList.remove('open');
+    document.body.style.overflow='';
+  };
+})();
+</script>
+"""
+
+HTML = HTML.replace('onclick="_nhlNavGo(openTopPicksParlays)">&#127775; Top Picks Parlays</button>', 'onclick="_nhlNavGo(openTopPicksParlays)">&#127775; Top Picks Parlays</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#34d399" onclick="_nhlNavGo(openDailyMasterPlan)">&#128203; Daily Master Plan</button>', 1)
+HTML = HTML.replace("</body>", _DMP_UI + "</body>", 1)
