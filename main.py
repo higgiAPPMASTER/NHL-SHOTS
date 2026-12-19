@@ -24875,6 +24875,14 @@ def _t3_odds(v):
     return x
 
 
+_T3_TICKET_MAX_JUICE = -650  # skip legs shorter than -650 when building new tickets
+
+
+def _t3_ticket_odds_ok(v) -> bool:
+    o = _t3_odds(v)
+    return o is not None and o >= _T3_TICKET_MAX_JUICE
+
+
 def _t3_dec(o):
     return 1 + (o / 100 if o > 0 else 100 / -o)
 
@@ -25394,7 +25402,7 @@ def _t3_select(ranked: list, today: dict, n: int, now_utc, start_rank: int = 1) 
             rows = today.get(k)
             if rows:
                 avail = [p for p in _t3_top(rows)
-                         if _t3_odds(p.get("odds")) is not None and not _t3_started(p, now_utc)]
+                         if _t3_ticket_odds_ok(p.get("odds")) and not _t3_started(p, now_utc)]
                 pr = avail[off:off + n]
                 used_key = k
                 break
@@ -25430,7 +25438,7 @@ def _t3_select_full(ranked: list, today: dict, n: int, now_utc) -> list:
                 groups, used_key = _t3_groups(rows, n, True), k
                 break
         tickets = [(s, pr) for s, pr in groups
-                   if len(pr) == n and all(_t3_odds(p.get("odds")) is not None and not _t3_started(p, now_utc)
+                   if len(pr) == n and all(_t3_ticket_odds_ok(p.get("odds")) and not _t3_started(p, now_utc)
                                            for p in pr)]
         if not tickets:
             continue
@@ -26827,7 +26835,7 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
         if not top:
             note = "No plays in this category today."
         elif n == 1:
-            _pr1 = [p for p in top if _t3_odds(p.get("odds")) is not None]
+            _pr1 = [p for p in top if _t3_ticket_odds_ok(p.get("odds"))]
             _fresh = [p for p in _pr1[_off:] if _t3_name(p.get("name")) not in used]
             if not _fresh and _off > 0:
                 _fresh = [p for p in _pr1 if _t3_name(p.get("name")) not in used]
@@ -26836,7 +26844,7 @@ def _bp_build(capture: bool = True, dow: str = "", slate: str = "", system: str 
                 note = ("All priced plays in this category are already bet as singles today."
                         if _pr1 else "Not enough priced plays in this category today.")
         else:
-            _prn = [p for p in top if _t3_odds(p.get("odds")) is not None]
+            _prn = [p for p in top if _t3_ticket_odds_ok(p.get("odds"))]
             if len(_prn) < _off + n:
                 note = f"Only {len(_prn)} priced play{'s' if len(_prn) != 1 else ''} today; this ticket needs picks #{_off + 1}-#{_off + n}. Skip today."
             else:
@@ -31448,7 +31456,7 @@ def _nbtp_build(capture: bool = True, system: str = '', mode: str = 'mix') -> di
                 if not top:
                     continue
                 _off = 1 if c["start_rank"] == 2 else 0
-                _pr = [p for p in top if _t3_odds(p.get("odds")) is not None and not _t3_started(_t3_leg_out(p, now_utc), now_utc)]
+                _pr = [p for p in top if _t3_ticket_odds_ok(p.get("odds")) and not _t3_started(_t3_leg_out(p, now_utc), now_utc)]
                 legs = []
                 if n == 1:
                     _fresh = [p for p in _pr[_off:] if _t3_name(p.get("name")) not in used_players]
