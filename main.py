@@ -26266,16 +26266,24 @@ window.MPA_BANK=(function(){
       '</div>';
   }
   function recordStrip(opts){
-    var id=opts.id,bank=getBank(id,500),st=Number(opts.stake)||getFlat(id,opts.flatDef||25);
+    var id=opts.id,bank=getBank(id,500),sm=getSizing(id),fl=getFlat(id,opts.flatDef||25);
     var w=Number(opts.w)||0,l=Number(opts.l)||0,pe=Number(opts.pe)||0;
     var bet=Number(opts.bet)||0,ret=Number(opts.ret)||0,net=Number(opts.net)||0;
-    var pendBet=pe*st,dec=w+l,wp=dec?((w/dec)*100).toFixed(1)+'%':'0.0%';
-    var roi=opts.roi!=null?Number(opts.roi):(dec&&st?(net/(dec*st))*100:null);
+    var pendBet=opts.pendBet!=null?Number(opts.pendBet):(pe*fl);
+    var dec=w+l,wp=dec?((w/dec)*100).toFixed(1)+'%':'0.0%';
+    var decBet=opts.decBet!=null?Number(opts.decBet):(bet-pendBet);
+    var roi=opts.roi!=null?Number(opts.roi):(decBet>0?(net/decBet)*100:null);
     var tb=bank+net,bCls=tb>=bank?'t3-pos':'t3-neg',nCls=net>=0?'t3-pos':'t3-neg';
     var rCls=roi==null?'':(roi>=0?'t3-pos':'t3-neg');
     return '<div class="t3-bank-bar">'+
       '<div class="t3-bank-field"><label>Starting Bank ($)</label><input type="number" min="0" step="50" value="'+esc(bank)+'" onchange="window.MPA_BANK.setBank(&#39;'+esc(id)+'&#39;,this)"></div>'+
-      '<div class="t3-bank-field"><label>Amount Wagered / Ticket ($)</label><input type="number" min="1" step="5" value="'+esc(st)+'" onchange="window.MPA_BANK.setFlat(&#39;'+esc(id)+'&#39;,this,&#39;'+esc(opts.inputId||'')+'&#39;)"></div>'+
+      '<div class="t3-bank-field"><label>Bet Sizing</label><div style="display:flex;gap:6px">'+
+        '<button type="button" class="t3-tab'+(sm==='barbell'?' on':'')+'" onclick="window.MPA_BANK.setSizing(&#39;'+esc(id)+'&#39;,&#39;barbell&#39;)">Pro Barbell (% of Bank)</button>'+
+        '<button type="button" class="t3-tab'+(sm==='flat'?' on':'')+'" onclick="window.MPA_BANK.setSizing(&#39;'+esc(id)+'&#39;,&#39;flat&#39;)">Flat Stake ($)</button>'+
+      '</div></div>'+
+      (sm==='flat'
+        ? '<div class="t3-bank-field"><label>Flat Bet / Ticket ($)</label><input type="number" min="1" step="5" value="'+esc(fl)+'" onchange="window.MPA_BANK.setFlat(&#39;'+esc(id)+'&#39;,this,&#39;'+esc(opts.inputId||'')+'&#39;)"></div>'
+        : '<div class="t3-bank-field"><label>Barbell Stakes (1L / 2L / 3L / 4L / 5L)</label><div style="font-size:12px;font-weight:800;color:#cbd5e1;padding:7px 2px">'+barbellStr(bank)+'</div></div>')+
       '</div>'+
       '<div class="t3-kpi-grid">'+
       '<div class="t3-kpi"><div class="t3-kpi-l">Tracked Bank</div><div class="t3-kpi-v '+bCls+'">'+money(tb)+'</div><div class="t3-kpi-s">Start '+money(bank)+'</div></div>'+
@@ -26376,7 +26384,7 @@ function t3TodayBankStrip(d){
 function t3ScaledView(d,tab){
   T3_LAST={data:d,tab:tab,mode:T3.mode,month:T3.month,dow:T3.dow,slate:T3.slate};
   var baseStake=Number(d.stake||500);
-  var useBarbell=(tab==='today'&&t3SizingMode()==='barbell');
+  var useBarbell=(t3SizingMode()==='barbell');
   function stakeFor(legs){return useBarbell?t3BarbellStake(legs):t3Stake();}
   function ratioFor(legs){return stakeFor(legs)/baseStake;}
   function scaleNode(v,k,r){
@@ -26409,16 +26417,13 @@ function t3Totals(sizes,defaultStake){
   return t;
 }
 function t3TotalBar(t,label){
-  var startBank=t3StartBank(),curStake=t3Stake();
+  var startBank=t3StartBank();
   var trackedBank=startBank+t.net;
   var decided=t.wins+t.losses;
   var winPctStr=decided?((t.wins/decided)*100).toFixed(1)+'%':'0.0%';
   var roiVal=t.decidedBet>0?((t.net/t.decidedBet)*100):null;
   var bankCls=trackedBank>=startBank?'t3-pos':'t3-neg';
-  return '<div class="t3-bank-bar">'+
-    '<div class="t3-bank-field"><label for="t3StartBankIn">Starting Bank ($)</label><input id="t3StartBankIn" type="number" min="0" step="50" value="'+esc(startBank)+'" onchange="t3BankChange(this)"></div>'+
-    '<div class="t3-bank-field"><label for="t3WagerIn">Amount Wagered / Ticket ($)</label><input id="t3WagerIn" type="number" min="1" step="5" value="'+esc(curStake)+'" onchange="t3WagerChange(this)"></div>'+
-    '</div>'+
+  return t3BankControls()+
     '<div class="t3-kpi-grid">'+
     '<div class="t3-kpi"><div class="t3-kpi-l">Tracked Bank</div><div class="t3-kpi-v '+bankCls+'">'+money(trackedBank)+'</div><div class="t3-kpi-s">Start '+money(startBank)+'</div></div>'+
     '<div class="t3-kpi"><div class="t3-kpi-l">W-L (Pending)</div><div class="t3-kpi-v">'+t.wins+'-'+t.losses+(t.pendCnt?' ('+t.pendCnt+' pend)':'')+'</div></div>'+
@@ -31126,11 +31131,12 @@ function renderToday(d){
   });
   return h;
 }
-function tnet(t,st){if(t.result==='WIN')return st*((Number(t.dec)||1)-1);if(t.result==='LOSS')return -st;return 0;}
+function tstake(t,st){return window.MPA_BANK.stakeFor('tpp',t.legs_n||1,st);}
+function tnet(t,st){var ts=tstake(t,st);if(t.result==='WIN')return ts*((Number(t.dec)||1)-1);if(t.result==='LOSS')return -ts;return 0;}
 function tally(list,st){
-  var s={w:0,l:0,p:0,pe:0,bet:0,ret:0,net:0};
-  list.forEach(function(t){s.bet+=st;if(t.result==='WIN'){s.w++;var nn=tnet(t,st);s.net+=nn;s.ret+=st+nn;}else if(t.result==='LOSS'){s.l++;s.net-=st;}else if(t.result==='PUSH'){s.p++;s.ret+=st;}else{s.pe++;}});
-  s.roi=(s.w+s.l)?s.net/((s.w+s.l)*st)*100:null;return s;
+  var s={w:0,l:0,p:0,pe:0,bet:0,decBet:0,pendBet:0,ret:0,net:0};
+  list.forEach(function(t){var ts=tstake(t,st);s.bet+=ts;if(t.result==='WIN'){s.w++;s.decBet+=ts;var nn=tnet(t,st);s.net+=nn;s.ret+=ts+nn;}else if(t.result==='LOSS'){s.l++;s.decBet+=ts;s.net-=ts;}else if(t.result==='PUSH'){s.p++;s.ret+=ts;}else{s.pe++;s.pendBet+=ts;}});
+  s.roi=s.decBet>0?(s.net/s.decBet)*100:null;return s;
 }
 function row(label,s){return '<tr><td>'+label+'</td><td>'+s.w+'-'+s.l+(s.p?'-'+s.p:'')+'</td><td><b>'+wpct(s.w,s.l)+'</b></td><td>'+s.pe+'</td><td>'+money(s.bet)+'</td><td>'+money(s.ret)+'</td><td class="'+cls(s.net)+'">'+smoney(s.net)+'</td><td class="'+(s.roi==null?'':cls(s.roi))+'">'+(s.roi==null?'-':(s.roi>=0?'+':'')+s.roi.toFixed(1)+'%')+'</td></tr>';}
 function renderRecord(d){
@@ -31139,7 +31145,7 @@ function renderRecord(d){
   var tot=tally(all,st);
   window.MPA_BANK.register('tpp',paint);
   var h='<p class="t3-note">Every saved Top Picks Parlays ticket, graded leg-by-leg from each single\'s own category results. '+money(st)+' per ticket. A ticket wins only if every leg wins; a pushed or void leg drops out; pending tickets do not count. Separate from every other record.</p>';
-  h+=window.MPA_BANK.recordStrip({id:'tpp',stake:st,w:tot.w,l:tot.l,pe:tot.pe,bet:tot.bet,ret:tot.ret,net:tot.net,roi:tot.roi,flatDef:st,inputId:'tppStake'});
+  h+=window.MPA_BANK.recordStrip({id:'tpp',stake:st,w:tot.w,l:tot.l,pe:tot.pe,bet:tot.bet,decBet:tot.decBet,pendBet:tot.pendBet,ret:tot.ret,net:tot.net,roi:tot.roi,flatDef:st,inputId:'tppStake'});
   h+='<div style="overflow-x:auto"><table class="t3-tbl"><thead><tr><th>Size</th><th>W-L</th><th>Win %</th><th>Pending</th><th>Total Bet</th><th>Total Return</th><th>Net</th><th>ROI</th></tr></thead><tbody>'+
     [1,2,3,4,5].map(function(n){return row(sizeName(n),tally(by[n]||[],st));}).join('')+row('<b>All</b>',tot)+'</tbody></table></div>';
   if(!(d.days||[]).length){h+='<div class="t3-empty">No Top Picks Parlays tickets saved yet. Tracking starts from the first run after this update.</div>';return h;}
@@ -31149,7 +31155,7 @@ function renderRecord(d){
     day.tickets.forEach(function(t){
       var nn=tnet(t,st);
       h+='<div class="t3-par"><div class="t3-cat"><span class="t3-cat-n">'+sizeOne(t.legs_n)+' &middot; '+catName(t)+'</span><span><span class="t3-res t3-'+esc(t.result)+'">'+esc(t.result)+'</span> '+(t.result==='WIN'||t.result==='LOSS'?'<span class="'+cls(nn)+'">'+smoney(nn)+'</span>':'')+'</span></div>'+
-        legsTable(t.legs,true,t.legs_n>1)+'<div class="t3-tot"><span>'+(t.legs_n===1?'Odds':'Parlay odds')+' <b>'+esc(odds(t.parlay_odds))+'</b></span><span>Bet <b>'+money(st)+'</b></span><span>Return <b>'+(t.result==='PENDING'?'Pending':money(t.result==='LOSS'?0:st+nn))+'</b></span></div></div>';
+        legsTable(t.legs,true,t.legs_n>1)+'<div class="t3-tot"><span>'+(t.legs_n===1?'Odds':'Parlay odds')+' <b>'+esc(odds(t.parlay_odds))+'</b></span><span>Bet <b>'+money(tstake(t,st))+'</b></span><span>Return <b>'+(t.result==='PENDING'?'Pending':money(t.result==='LOSS'?0:tstake(t,st)+nn))+'</b></span></div></div>';
     });
     h+='</details>';
   });
@@ -32450,15 +32456,17 @@ _DMP_UI = r"""
     return h;
   }
 
+  function dstake(t,st){return window.MPA_BANK.stakeFor('dmp',t.legs_n||1,st);}
   function tally(list,st){
-    var s={w:0,l:0,p:0,pe:0,bet:0,ret:0,net:0};
+    var s={w:0,l:0,p:0,pe:0,bet:0,decBet:0,pendBet:0,ret:0,net:0};
     list.forEach(function(t){
-      if(t.result==='WIN'){s.w++;s.bet+=st;var nn=st*((Number(t.dec)||1)-1);s.net+=nn;s.ret+=st+nn;}
-      else if(t.result==='LOSS'){s.l++;s.bet+=st;s.net-=st;}
-      else if(t.result==='PUSH'){s.p++;}
-      else{s.pe++;}
+      var ts=dstake(t,st);
+      if(t.result==='WIN'){s.w++;s.bet+=ts;s.decBet+=ts;var nn=ts*((Number(t.dec)||1)-1);s.net+=nn;s.ret+=ts+nn;}
+      else if(t.result==='LOSS'){s.l++;s.bet+=ts;s.decBet+=ts;s.net-=ts;}
+      else if(t.result==='PUSH'){s.p++;s.bet+=ts;s.ret+=ts;}
+      else{s.pe++;s.bet+=ts;s.pendBet+=ts;}
     });
-    s.roi=(s.w+s.l)?s.net/((s.w+s.l)*st)*100:null;
+    s.roi=s.decBet>0?(s.net/s.decBet)*100:null;
     return s;
   }
 
@@ -32469,7 +32477,7 @@ _DMP_UI = r"""
     var tot=tally(all,st);
     window.MPA_BANK.register('dmp',paint);
     var h='<p class="t3-note">Separate Track Record for <b>Start at #'+esc(d.mode)+'</b> ('+esc(d.model)+'). Pregame snapshots lock automatically when games start; pending tickets do not count toward Win %, Net, or ROI.</p>'
-      +window.MPA_BANK.recordStrip({id:'dmp',stake:st,w:tot.w,l:tot.l,pe:tot.pe,bet:tot.bet+(tot.pe*st),ret:tot.ret,net:tot.net,roi:tot.roi,flatDef:st,inputId:'dmpStake'});
+      +window.MPA_BANK.recordStrip({id:'dmp',stake:st,w:tot.w,l:tot.l,pe:tot.pe,bet:tot.bet,decBet:tot.decBet,pendBet:tot.pendBet,ret:tot.ret,net:tot.net,roi:tot.roi,flatDef:st,inputId:'dmpStake'});
 
     if(!all.length){
       return h+'<div class="t3-empty">No saved Start at #'+esc(d.mode)+' tickets yet. Open Today&rsquo;s Picks once picks are live to save today&rsquo;s pregame snapshot, then click Get Results after games finish.</div>';
@@ -32506,7 +32514,7 @@ _DMP_UI = r"""
       var ds=tally(day.tickets||[],st);
       h+='<div class="t3-size"><div class="t3-size-h"><b>'+esc(day.date)+(day.dow?' ('+esc(day.dow)+')':'')+'</b><span>'+ds.w+'-'+ds.l+' &middot; <span class="'+cls(ds.net)+'">'+smoney(ds.net)+'</span></span></div>';
       (day.tickets||[]).forEach(function(t){
-        var net=t.result==='WIN'?st*((Number(t.dec)||1)-1):(t.result==='LOSS'?-st:0);
+        var _ts=dstake(t,st),net=t.result==='WIN'?_ts*((Number(t.dec)||1)-1):(t.result==='LOSS'?-_ts:0);
         h+='<div class="dmp-tkt"><div class="dmp-tkt-h"><b>'+esc(t.name)+' &middot; '+t.legs_n+'-Leg</b>'
           +'<span>Odds <b>'+esc(fmtOdds(t.parlay_odds))+'</b> &middot; <span class="dmp-res-'+esc(t.result)+'">'+esc(t.result)+'</span>'+(t.result==='WIN'||t.result==='LOSS'?' (<span class="'+cls(net)+'">'+smoney(net)+'</span>)':'')+'</span></div>'
           +'<table class="dmp-tbl"><thead><tr><th>#</th><th>Player</th><th>Pick</th><th>Odds</th><th>Actual</th><th>Result</th></tr></thead><tbody>';
