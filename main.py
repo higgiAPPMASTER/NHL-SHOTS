@@ -3146,6 +3146,217 @@ def _nhl_d_published_rosters(rosters: dict, published: Dict[str, Dict]) -> dict:
     return eligible
 
 
+def _nhl_build_linemates_double_up(
+    games: List[Dict],
+    skater_rosters: Dict[str, List[Dict]],
+    pp_rosters: Optional[Dict[str, List[Dict]]],
+    published_lines: Optional[Dict[str, Dict]],
+    pp_units: Optional[Dict[str, Dict]],
+    logs_map: Dict,
+    pts_lines_map: Dict,
+    season: str,
+    target_date: str,
+) -> Tuple[List[Dict], str]:
+    """Build Top 10 'Linemates Double Up Points' 2-leg Points O 0.5 parlay pairs.
+
+    Pairs two healthy teammates sharing a published even-strength top forward
+    line (F Line 1 or F Line 2) and/or PP1, using exact same-game co-hits
+    (both players played and both recorded 1+ point) across the current season,
+    last 5 shared games, and last 5 shared games vs today's opponent.
+    """
+    season_start = f"{str(season)[:4]}-09-01" if season and len(str(season)) >= 4 else "2020-09-01"
+    team_ctx = {}
+    for g in games or []:
+        ht, at = g.get("homeTeam"), g.get("awayTeam")
+        if ht and at:
+            team_ctx[ht] = {"opponent": at, "homeRoad": "H", "startTime": g.get("startTime", ""), "gameType": g.get("gameType")}
+            team_ctx[at] = {"opponent": ht, "homeRoad": "R", "startTime": g.get("startTime", ""), "gameType": g.get("gameType")}
+
+    def _valid_over_odds(raw_odds):
+        if raw_odds in (None, ""):
+            return None
+        try:
+            o = int(round(float(str(raw_odds).replace("+", "").strip())))
+        except (TypeError, ValueError):
+            return None
+        if o >= 100 or -1000 <= o <= -100:
+            return o
+        return None
+
+    def _to_dec(o: int) -> float:
+        return (1.0 + o / 100.0) if o > 0 else (1.0 + 100.0 / abs(o))
+
+    def _to_amer(d: float) -> int:
+        if d <= 1.0:
+            return -1000
+        return int(round((d - 1.0) * 100.0)) if d >= 2.0 else int(round(-100.0 / (d - 1.0)))
+
+    def _fmt_odds(o: Optional[int]) -> str:
+        if o is None:
+            return ""
+        return f"+{o}" if o > 0 else str(o)
+
+    def _player_pts_quote(name: str) -> Tuple[Optional[int], str]:
+        for odds_name, sb_info in (pts_lines_map or {}).items():
+            if not isinstance(sb_info, dict):
+                continue
+            try:
+                ln = float(sb_info.get("line"))
+            except (TypeError, ValueError):
+                continue
+            if abs(ln - 0.5) > 1e-6:
+                continue
+            if _match_odds_name(odds_name, [{"name": name}]):
+                o = _valid_over_odds(sb_info.get("odds"))
+                bk = _nhl_side_book(sb_info, "OVER") if o is not None else ""
+                return o, bk
+        return None, ""
+
+    candidates = []
+    any_units = False
+    for team, ctx in team_ctx.items():
+        opp = ctx["opponent"]
+        hr = ctx["homeRoad"]
+        # Combine skater_rosters and pp_rosters for this team, deduped by id.
+        roster_by_id = {}
+        for src in (skater_rosters or {}, pp_rosters or {}):
+            for p in src.get(team) or []:
+                pid = p.get("id")
+                if pid is not None and pid not in roster_by_id:
+                    roster_by_id[pid] = p
+        ev_map = (published_lines or {}).get(team) or {}
+        pp_map = (pp_units or {}).get(team) or {}
+        unit_members = {"F Line 1": [], "F Line 2": [], "PP1": []}
+        player_units = {}
+        for pid, p in roster_by_id.items():
+            nk = _nhl_starter_name_key(p.get("name"))
+            if not nk:
+                continue
+            ev_info = ev_map.get(nk) or {}
+            ev_unit = ev_info.get("unit") or p.get("systemDUnit") or ""
+            pp_info = pp_map.get(nk) or {}
+            pp_unit = pp_info.get("ppUnit") or ""
+            u_list = []
+            if ev_unit in ("F Line 1", "F Line 2"):
+                unit_members[ev_unit].append(p)
+                u_list.append(ev_unit)
+            if pp_unit == "PP1":
+                unit_members["PP1"].append(p)
+                u_list.append("PP1")
+            if u_list:
+                player_units[pid] = u_list
+                any_units = True
+
+        # Pre-index pre-game logs for players in any qualifying unit.
+        log_idx = {}
+        quote_idx = {}
+        for pid in player_units:
+            p = roster_by_id[pid]
+            pre = _nhl_pre_game_logs(logs_map.get(pid, []), target_date)
+            by_date = {}
+            for g in pre:
+                dt = g.get("date") or ""
+                if not dt or dt in by_date:
+                    continue
+                by_date[dt] = (int(g.get("points") or 0), str(g.get("opponent") or "").upper())
+            log_idx[pid] = by_date
+            quote_idx[pid] = _player_pts_quote(p.get("name", ""))
+
+        # Enumerate unique pairs sharing at least one unit (F Line 1, F Line 2, or PP1).
+        seen_pairs = set()
+        pids_sorted = sorted(player_units.keys())
+        for i in range(len(pids_sorted)):
+            pid1 = pids_sorted[i]
+            u1 = set(player_units[pid1])
+            for j in range(i + 1, len(pids_sorted)):
+                pid2 = pids_sorted[j]
+                shared = [u for u in ("F Line 1", "F Line 2", "PP1") if u in u1 and u in player_units[pid2]]
+                if not shared:
+                    continue
+                pair_key = (pid1, pid2)
+                if pair_key in seen_pairs:
+                    continue
+                seen_pairs.add(pair_key)
+                l1, l2 = log_idx[pid1], log_idx[pid2]
+                shared_dates = sorted(set(l1.keys()) & set(l2.keys()), reverse=True)
+                if len(shared_dates) < 3:
+                    continue
+                # Current season shared games
+                season_dates = [dt for dt in shared_dates if dt >= season_start]
+                season_total = len(season_dates)
+                season_hits = sum(1 for dt in season_dates if l1[dt][0] >= 1 and l2[dt][0] >= 1)
+                season_rate = round(season_hits / season_total * 100.0, 1) if season_total else 0.0
+                # Last 5 shared games (current season first, fallback overall)
+                l5_dates = (season_dates if len(season_dates) >= 3 else shared_dates)[:5]
+                l5_total = len(l5_dates)
+                l5_hits = sum(1 for dt in l5_dates if l1[dt][0] >= 1 and l2[dt][0] >= 1)
+                l5_rate = round(l5_hits / l5_total * 100.0, 1) if l5_total else 0.0
+                # Last 5 shared games vs today's opponent (across all available seasons)
+                opp_u = opp.upper()
+                vs_dates = [dt for dt in shared_dates if l1[dt][1] == opp_u][:5]
+                vs_total = len(vs_dates)
+                vs_hits = sum(1 for dt in vs_dates if l1[dt][0] >= 1 and l2[dt][0] >= 1)
+                vs_rate = round(vs_hits / vs_total * 100.0, 1) if vs_total else None
+
+                # Qualification: hot last 5 together (60%+ / 3+ of 5) OR strong vs today's team (60%+ in 2+ meetings)
+                hot_l5 = l5_total >= 3 and l5_rate >= 60.0 and l5_hits >= 2
+                hot_vs = vs_total >= 2 and (vs_rate or 0.0) >= 60.0 and season_hits >= 3
+                if not (hot_l5 or hot_vs):
+                    continue
+
+                p1, p2 = roster_by_id[pid1], roster_by_id[pid2]
+                o1, bk1 = quote_idx[pid1]
+                o2, bk2 = quote_idx[pid2]
+                parlay_odds = None
+                parlay_book = ""
+                if o1 is not None and o2 is not None:
+                    parlay_odds = _to_amer(_to_dec(o1) * _to_dec(o2))
+                    parlay_book = bk1 if bk1 == bk2 else " / ".join(x for x in (bk1, bk2) if x)
+                # Blend L5 + vs-opp (or season if no meetings) + season co-hit rate
+                vs_component = vs_rate if (vs_rate is not None and vs_total >= 2) else season_rate
+                combo_score = round(0.40 * l5_rate + 0.35 * vs_component + 0.25 * season_rate, 1)
+                # Small display badge priority: F Line 1 + PP1 > F Line 1 > F Line 2 > PP1
+                unit_badge = " · ".join(shared)
+                candidates.append({
+                    "pid1": pid1, "name1": p1.get("name", ""), "pos1": p1.get("position", ""),
+                    "odds1": _fmt_odds(o1), "book1": bk1,
+                    "pid2": pid2, "name2": p2.get("name", ""), "pos2": p2.get("position", ""),
+                    "odds2": _fmt_odds(o2), "book2": bk2,
+                    "team": team, "opponent": opp, "homeRoad": hr,
+                    "gameStart": ctx["startTime"], "unitBadge": unit_badge,
+                    "seasonHits": season_hits, "seasonTotal": season_total, "seasonRate": season_rate,
+                    "l5Hits": l5_hits, "l5Total": l5_total, "l5Rate": l5_rate,
+                    "vsHits": vs_hits, "vsTotal": vs_total, "vsRate": vs_rate,
+                    "parlayOdds": parlay_odds, "parlayOddsStr": _fmt_odds(parlay_odds),
+                    "parlayBook": parlay_book, "comboScore": combo_score,
+                    "line": 0.5, "side": "OVER", "market": "Points",
+                })
+
+    if not any_units:
+        return [], "Published F1/F2 and PP1 line combinations were unavailable for today's slate."
+
+    candidates.sort(
+        key=lambda c: (
+            c["comboScore"],
+            1 if c["parlayOdds"] is not None else 0,
+            c["seasonHits"],
+            c["l5Hits"],
+            c["vsHits"],
+        ),
+        reverse=True,
+    )
+    selected, used_pids = [], set()
+    for c in candidates:
+        if c["pid1"] in used_pids or c["pid2"] in used_pids:
+            continue
+        used_pids.add(c["pid1"])
+        used_pids.add(c["pid2"])
+        selected.append(c)
+        if len(selected) >= 10:
+            break
+    return selected, ""
+
+
 def _nhl_d_eligible_rosters(rosters: dict, logs_map: dict,
                             target_date: str) -> dict:
     """Historical-replay-only pregame proxy for D (archived lines unavailable).
@@ -8505,15 +8716,16 @@ async def run_picks(
     # Points Under 1.5 streak preset uses System D's top-line rule in every
     # system: published F1/F2 + D1/D2 live; deployment proxy in replays.
     streak_top_units, streak_top_note = {}, ""
+    published_ev_lines = {}
     try:
         if d_mode:
             top_rosters = skater_rosters
         elif simulate:
             top_rosters = _nhl_d_eligible_rosters(skater_rosters, logs_map, target_date)
         else:
-            published = await asyncio.wait_for(
+            published_ev_lines = await asyncio.wait_for(
                 _nhl_d_published_lines(games, target_date), timeout=45)
-            top_rosters = _nhl_d_published_rosters(skater_rosters, published)
+            top_rosters = _nhl_d_published_rosters(skater_rosters, published_ev_lines)
         for team_players in (top_rosters or {}).values():
             for player in team_players:
                 if player.get("id") is not None:
@@ -8533,6 +8745,12 @@ async def run_picks(
         pp_units=pp_units, pp_rosters=pp_rosters, extra_markets=(pm_bundle := {}),
         streak_top_units=streak_top_units, c_env=c_env)
     pm_all, pm_unders = pm_bundle.get("pmPicks", []), pm_bundle.get("pmUnders", [])
+    linemates_double_up, linemates_note = (
+        ([], "Linemates Double Up Points uses live published line combinations.")
+        if simulate else _nhl_build_linemates_double_up(
+            games, skater_rosters, pp_rosters, published_ev_lines, pp_units,
+            logs_map, pts_lines_map, season, target_date)
+    )
     _progress = _nhl_pipeline_progress({"stage": "Analyzing goalie saves...", "done": len(pool), "total": len(pool), "pct": 98})
     goalie_lookup_profiles = []
     goalie_starter_audit = {}
@@ -8955,6 +9173,8 @@ async def run_picks(
                           else _nhl_priced_only(pm_bundle.get("streakPtsU15", []), "UNDER")),
         "streakPtsU15Scope": "top_lines",
         "streakPtsU15Note": streak_top_note,
+        "linematesDoubleUp": linemates_double_up,
+        "linematesDoubleUpNote": linemates_note,
         "playerProfiles": player_profiles,
         "hotColdVersion": 1,
         "hotColdPlayers": hot_cold_players,
@@ -10121,7 +10341,7 @@ function _nhlTogglePastDates(force){
       </div>
     </div>
     <div class="frank-tabs" role="tablist" aria-label="Edge Coach presets">
-      <button type="button" class="frank-tab on" data-tab="edge" role="tab" aria-selected="true" onclick="_frankTab(this)">&#11088; Edge Picks <i>10</i></button>
+      <button type="button" class="frank-tab on" data-tab="edge" role="tab" aria-selected="true" onclick="_frankTab(this)">&#11088; Edge Picks <i>11</i></button>
       <button type="button" class="frank-tab" data-tab="markets" role="tab" aria-selected="false" onclick="_frankTab(this)">&#128202; Markets <i>16</i></button>
       <button type="button" class="frank-tab" data-tab="hot" role="tab" aria-selected="false" onclick="_frankTab(this)">&#128293; Hot <i>7</i></button>
       <button type="button" class="frank-tab" data-tab="dhot" role="tab" aria-selected="false" onclick="_frankTab(this)">&#128293;&#128293; Double Hot <i>7</i></button>
@@ -10130,7 +10350,7 @@ function _nhlTogglePastDates(force){
       <button type="button" class="frank-tab" data-tab="funnel" role="tab" aria-selected="false" onclick="_frankTab(this)">&#127919; Funnel <i>12</i></button>
     </div>
     <div class="frank-panes">
-      <div class="frank-pane" data-pane="edge" role="tabpanel"><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 highest positive edge plays at any eligible odds')" data-label="Coach Edge · Top 10" style="--c:#a78bfa"><b class="ncx-t">Coach Edge · Top 10</b><small>Biggest app-vs-book probability gap</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show me the top 10 safest bets')" data-label="Safest Bets · Top 10" style="--c:#38bdf8"><b class="ncx-t">Safest Bets · Top 10</b><small>Highest implied win chance first</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show me the top 10 safest over bets')" data-label="Safest Bets Over · Top 10" style="--c:#38bdf8"><b class="ncx-t">Safest Bets Over · Top 10</b><small>Highest implied win chance Overs</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show me the top 10 safest under bets')" data-label="Safest Bets Under · Top 10" style="--c:#60a5fa"><b class="ncx-t">Safest Bets Under · Top 10</b><small>Highest implied win chance Unders</small></button><button class="frank-ai-preset ncx-preset frank-alt" id="nhlAltCoachBtn" onclick="askNhlAltCoach()" data-label="Best Alt-Line Hit Rate · Top 10" style="--c:#f59e0b"><b class="ncx-t">Best Alt-Line Hit Rate · Top 10</b><small>Genuine alternate-line ladders</small></button><button class="frank-ai-preset ncx-preset frank-alt" id="nhlAltCoachOverBtn" onclick="askNhlAltCoach('OVER')" data-label="Best Alt-Line Hit Rate Over · Top 10" style="--c:#f59e0b"><b class="ncx-t">Best Alt-Line Hit Rate Over · Top 10</b><small>Genuine alternate-line Overs</small></button><button class="frank-ai-preset ncx-preset frank-alt" id="nhlAltCoachUnderBtn" onclick="askNhlAltCoach('UNDER')" data-label="Best Alt-Line Hit Rate Under · Top 10" style="--c:#fb923c"><b class="ncx-t">Best Alt-Line Hit Rate Under · Top 10</b><small>Genuine alternate-line Unders</small></button><button class="frank-ai-preset ncx-preset frank-alt" id="nhlBaoBtn" onclick="askNhlBestAltOver()" data-label="Best Alt Over · Top 10" style="--c:#ef4444"><b class="ncx-t">Best Alt Over · Top 10</b><small>High risk · higher Shots/Points lines he clears vs this team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('What are the top 3 positive edge plays?')" data-label="Top 3 Plays" style="--c:#22c55e"><b class="ncx-t">Top 3 Plays</b><small>The three strongest edges</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('What are the top 3 positive edge over plays?')" data-label="Top 3 Overs" style="--c:#22c55e"><b class="ncx-t">Top 3 Overs</b><small>Three strongest positive-edge Overs</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('What are the top 3 positive edge under plays?')" data-label="Top 3 Unders" style="--c:#f87171"><b class="ncx-t">Top 3 Unders</b><small>Three strongest positive-edge Unders</small></button><button class="frank-ai-preset ncx-preset frank-game" onclick="askFrankPreset(&#39;Show the best positive edge play for each game and each team&#39;)" data-label="Best Play Each Game &amp; Team" style="--c:#f97316"><b class="ncx-t">Best Play Each Game &amp; Team</b><small>Top play per game and per team</small></button><button class="frank-ai-preset ncx-preset frank-game" onclick="askFrankPreset(&#39;Show the best positive edge over play for each game and each team&#39;)" data-label="Best Over Each Game &amp; Team" style="--c:#f97316"><b class="ncx-t">Best Over Each Game &amp; Team</b><small>Top Over per game and per team</small></button><button class="frank-ai-preset ncx-preset frank-game" onclick="askFrankPreset(&#39;Show the best positive edge under play for each game and each team&#39;)" data-label="Best Under Each Game &amp; Team" style="--c:#fb7185"><b class="ncx-t">Best Under Each Game &amp; Team</b><small>Top Under per game and per team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge over plays')" data-label="Best Overs · Top 10" style="--c:#4ade80"><b class="ncx-t">Best Overs · Top 10</b><small>Strongest positive-edge Overs</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge under plays')" data-label="Best Unders · Top 10" style="--c:#f87171"><b class="ncx-t">Best Unders · Top 10</b><small>Strongest positive-edge Unders</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlStreakCoach('shots')" data-label="Shots Over 1.5 Streak · Top 10" style="--c:#fb923c"><b class="ncx-t">Shots Over 1.5 Streak · Top 10</b><small>2+ shots · L10 &amp; L10 vs team 70%+</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlStreakCoach('points')" data-label="Points Under 1.5 · Top 10" style="--c:#60a5fa"><b class="ncx-t">Points Under 1.5 · Top 10</b><small>0&ndash;1 points · L10 &amp; L10 vs team 70%+</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlCSpecialCoach('tired_over')" data-label="Backup Goalie / Tired-Team Overs · C Only" style="--c:#f59e0b"><b class="ncx-t">Backup Goalie / Tired-Team · C Only</b><small>System C only · Shots/Points/Goals Overs vs B2B or backup goalie</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlCSpecialCoach('shutdown_under')" data-label="Home Shutdown Fade · C Only" style="--c:#38bdf8"><b class="ncx-t">Home Shutdown Fade · C Only</b><small>System C only · Road top-line Unders at Top-10 home defenses</small></button></div></div>
+      <div class="frank-pane" data-pane="edge" role="tabpanel"><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 highest positive edge plays at any eligible odds')" data-label="Coach Edge · Top 10" style="--c:#a78bfa"><b class="ncx-t">Coach Edge · Top 10</b><small>Biggest app-vs-book probability gap</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show me the top 10 safest bets')" data-label="Safest Bets · Top 10" style="--c:#38bdf8"><b class="ncx-t">Safest Bets · Top 10</b><small>Highest implied win chance first</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show me the top 10 safest over bets')" data-label="Safest Bets Over · Top 10" style="--c:#38bdf8"><b class="ncx-t">Safest Bets Over · Top 10</b><small>Highest implied win chance Overs</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show me the top 10 safest under bets')" data-label="Safest Bets Under · Top 10" style="--c:#60a5fa"><b class="ncx-t">Safest Bets Under · Top 10</b><small>Highest implied win chance Unders</small></button><button class="frank-ai-preset ncx-preset frank-alt" id="nhlAltCoachBtn" onclick="askNhlAltCoach()" data-label="Best Alt-Line Hit Rate · Top 10" style="--c:#f59e0b"><b class="ncx-t">Best Alt-Line Hit Rate · Top 10</b><small>Genuine alternate-line ladders</small></button><button class="frank-ai-preset ncx-preset frank-alt" id="nhlAltCoachOverBtn" onclick="askNhlAltCoach('OVER')" data-label="Best Alt-Line Hit Rate Over · Top 10" style="--c:#f59e0b"><b class="ncx-t">Best Alt-Line Hit Rate Over · Top 10</b><small>Genuine alternate-line Overs</small></button><button class="frank-ai-preset ncx-preset frank-alt" id="nhlAltCoachUnderBtn" onclick="askNhlAltCoach('UNDER')" data-label="Best Alt-Line Hit Rate Under · Top 10" style="--c:#fb923c"><b class="ncx-t">Best Alt-Line Hit Rate Under · Top 10</b><small>Genuine alternate-line Unders</small></button><button class="frank-ai-preset ncx-preset frank-alt" id="nhlBaoBtn" onclick="askNhlBestAltOver()" data-label="Best Alt Over · Top 10" style="--c:#ef4444"><b class="ncx-t">Best Alt Over · Top 10</b><small>High risk · higher Shots/Points lines he clears vs this team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('What are the top 3 positive edge plays?')" data-label="Top 3 Plays" style="--c:#22c55e"><b class="ncx-t">Top 3 Plays</b><small>The three strongest edges</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('What are the top 3 positive edge over plays?')" data-label="Top 3 Overs" style="--c:#22c55e"><b class="ncx-t">Top 3 Overs</b><small>Three strongest positive-edge Overs</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('What are the top 3 positive edge under plays?')" data-label="Top 3 Unders" style="--c:#f87171"><b class="ncx-t">Top 3 Unders</b><small>Three strongest positive-edge Unders</small></button><button class="frank-ai-preset ncx-preset frank-game" onclick="askFrankPreset(&#39;Show the best positive edge play for each game and each team&#39;)" data-label="Best Play Each Game &amp; Team" style="--c:#f97316"><b class="ncx-t">Best Play Each Game &amp; Team</b><small>Top play per game and per team</small></button><button class="frank-ai-preset ncx-preset frank-game" onclick="askFrankPreset(&#39;Show the best positive edge over play for each game and each team&#39;)" data-label="Best Over Each Game &amp; Team" style="--c:#f97316"><b class="ncx-t">Best Over Each Game &amp; Team</b><small>Top Over per game and per team</small></button><button class="frank-ai-preset ncx-preset frank-game" onclick="askFrankPreset(&#39;Show the best positive edge under play for each game and each team&#39;)" data-label="Best Under Each Game &amp; Team" style="--c:#fb7185"><b class="ncx-t">Best Under Each Game &amp; Team</b><small>Top Under per game and per team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge over plays')" data-label="Best Overs · Top 10" style="--c:#4ade80"><b class="ncx-t">Best Overs · Top 10</b><small>Strongest positive-edge Overs</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge under plays')" data-label="Best Unders · Top 10" style="--c:#f87171"><b class="ncx-t">Best Unders · Top 10</b><small>Strongest positive-edge Unders</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlStreakCoach('shots')" data-label="Shots Over 1.5 Streak · Top 10" style="--c:#fb923c"><b class="ncx-t">Shots Over 1.5 Streak · Top 10</b><small>2+ shots · L10 &amp; L10 vs team 70%+</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlStreakCoach('points')" data-label="Points Under 1.5 · Top 10" style="--c:#60a5fa"><b class="ncx-t">Points Under 1.5 · Top 10</b><small>0&ndash;1 points · L10 &amp; L10 vs team 70%+</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlCSpecialCoach('tired_over')" data-label="Backup Goalie / Tired-Team Overs · C Only" style="--c:#f59e0b"><b class="ncx-t">Backup Goalie / Tired-Team · C Only</b><small>System C only · Shots/Points/Goals Overs vs B2B or backup goalie</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlCSpecialCoach('shutdown_under')" data-label="Home Shutdown Fade · C Only" style="--c:#38bdf8"><b class="ncx-t">Home Shutdown Fade · C Only</b><small>System C only · Road top-line Unders at Top-10 home defenses</small></button><button class="frank-ai-preset ncx-preset" onclick="askNhlLinematesCoach()" data-label="Linemates Double Up Points · Top 10" style="--c:#10b981"><b class="ncx-t">Linemates Double Up Points · Top 10</b><small>2-leg Points O 0.5 parlay · hot same-line combos (L5, vs team &amp; season)</small></button></div></div>
       <div class="frank-pane" data-pane="markets" role="tabpanel" hidden><div class="frank-mk-grid"><div class="frank-mk"><div class="frank-mk-t">Shots on Goal</div><div class="frank-mk-b"><button class="frank-ai-preset frank-ov" onclick="askFrankPreset('Show the top 10 positive edge shots over props')" data-label="Shots Overs · Top 10">Over · Top 10</button><button class="frank-ai-preset frank-un" onclick="askFrankPreset('Show the top 10 positive edge shots under props')" data-label="Shots Unders · Top 10">Under · Top 10</button></div></div><div class="frank-mk"><div class="frank-mk-t">Points</div><div class="frank-mk-b"><button class="frank-ai-preset frank-ov" onclick="askFrankPreset('Show the top 10 positive edge points over props')" data-label="Points Overs · Top 10">Over · Top 10</button><button class="frank-ai-preset frank-un" onclick="askFrankPreset('Show the top 10 positive edge points under props')" data-label="Points Unders · Top 10">Under · Top 10</button></div></div><div class="frank-mk"><div class="frank-mk-t">Power Play Points</div><div class="frank-mk-b"><button class="frank-ai-preset frank-ov" onclick="askFrankPreset('Show the top 10 positive edge power play points over props')" data-label="PP Points Overs · Top 10">Over · Top 10</button><button class="frank-ai-preset frank-un" onclick="askFrankPreset('Show the top 10 positive edge power play points under props')" data-label="PP Points Unders · Top 10">Under · Top 10</button></div></div><div class="frank-mk"><div class="frank-mk-t">Plus/Minus</div><div class="frank-mk-b"><button class="frank-ai-preset frank-ov" onclick="askFrankPlusMinusPreset('OVER')" title="Model-only while genuine Plus/Minus odds are unavailable" data-label="Plus/Minus Overs · Top 10">Over · Top 10</button><button class="frank-ai-preset frank-un" onclick="askFrankPlusMinusPreset('UNDER')" title="Model-only while genuine Plus/Minus odds are unavailable" data-label="Plus/Minus Unders · Top 10">Under · Top 10</button></div></div><div class="frank-mk"><div class="frank-mk-t">Assists</div><div class="frank-mk-b"><button class="frank-ai-preset frank-ov" onclick="askFrankPreset('Show the top 10 positive edge assists over props')" data-label="Assists Overs · Top 10">Over · Top 10</button><button class="frank-ai-preset frank-un" onclick="askFrankPreset('Show the top 10 positive edge assists under props')" data-label="Assists Unders · Top 10">Under · Top 10</button></div></div><div class="frank-mk"><div class="frank-mk-t">Goals</div><div class="frank-mk-b"><button class="frank-ai-preset frank-ov" onclick="askFrankPreset('Show the top 10 positive edge goals over props')" data-label="Goals Overs · Top 10">Over · Top 10</button><button class="frank-ai-preset frank-un" onclick="askFrankPreset('Show the top 10 positive edge goals under props')" data-label="Goals Unders · Top 10">Under · Top 10</button></div></div><div class="frank-mk"><div class="frank-mk-t">Goalie Saves</div><div class="frank-mk-b"><button class="frank-ai-preset frank-ov" onclick="askFrankPreset('Show the top 10 positive edge goalie saves over props')" data-label="Saves Overs · Top 10">Over · Top 10</button><button class="frank-ai-preset frank-un" onclick="askFrankPreset('Show the top 10 positive edge goalie saves under props')" data-label="Saves Unders · Top 10">Under · Top 10</button></div></div><div class="frank-mk"><div class="frank-mk-t">Goalie 2.0 (L5 SF/SA + GF/GA)</div><div class="frank-mk-b"><button class="frank-ai-preset frank-ov" onclick="askFrankPreset(&#39;Show the top 10 positive edge goalie 2.0 over props&#39;)" data-label="Goalie 2.0 OVER · Top 10">Over · Top 10</button><button class="frank-ai-preset frank-un" onclick="askFrankPreset(&#39;Show the top 10 positive edge goalie 2.0 under props&#39;)" data-label="Goalie 2.0 UNDER · Top 10">Under · Top 10</button></div></div></div></div>
       <div class="frank-pane" data-pane="hot" role="tabpanel" hidden><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot shots over props')" data-label="Hot Shots · Top 10" style="--c:#f97316"><b class="ncx-t">Shots · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot points over props')" data-label="Hot Points · Top 10" style="--c:#f97316"><b class="ncx-t">Points · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot goals over props')" data-label="Hot Goals · Top 10" style="--c:#f97316"><b class="ncx-t">Goals · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot assists over props')" data-label="Hot Assists · Top 10" style="--c:#f97316"><b class="ncx-t">Assists · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot pp points over props')" data-label="Hot PP Points · Top 10" style="--c:#f97316"><b class="ncx-t">PP Points · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot plus/minus over props')" data-label="Hot Plus/Minus · Top 10" style="--c:#f97316"><b class="ncx-t">Plus/Minus · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot saves over props')" data-label="Hot Saves · Top 10" style="--c:#f97316"><b class="ncx-t">Saves · Top 10</b><small>Overs from players on a heater</small></button></div></div>
       <div class="frank-pane" data-pane="dhot" role="tabpanel" hidden><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot shots over props')" data-label="Double Hot Shots · Top 10" style="--c:#ef4444"><b class="ncx-t">Shots · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot points over props')" data-label="Double Hot Points · Top 10" style="--c:#ef4444"><b class="ncx-t">Points · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot goals over props')" data-label="Double Hot Goals · Top 10" style="--c:#ef4444"><b class="ncx-t">Goals · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot assists over props')" data-label="Double Hot Assists · Top 10" style="--c:#ef4444"><b class="ncx-t">Assists · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot pp points over props')" data-label="Double Hot PP Points · Top 10" style="--c:#ef4444"><b class="ncx-t">PP Points · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot plus/minus over props')" data-label="Double Hot Plus/Minus · Top 10" style="--c:#ef4444"><b class="ncx-t">Plus/Minus · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge double hot saves over props')" data-label="Double Hot Saves · Top 10" style="--c:#ef4444"><b class="ncx-t">Saves · Top 10</b><small>Hot last 5 + 70%+ Over in 3+ of last 5 vs team</small></button></div></div>
@@ -11785,6 +12005,53 @@ async function askNhlCSpecialCoach(kind){
     window.__FRANK_LAST_ROWS__=[];
     _frankCommit(html);
   }catch(error){_frankCommit('<div class="frank-ai-empty">'+_frankEsc(error.message||'Could not load the System C board.')+'</div>');}
+}
+
+async function askNhlLinematesCoach(){
+  window.__NHL_ALT_COACH_ACTIVE__=false;
+  var system=window.IS_ADMIN?(window.NHL_FRANK_SYSTEM||'A'):'A';
+  var question='Linemates Double Up Points · Top 10';
+  var input=document.getElementById('frankAiInput');if(input)input.value=question;
+  try{
+    if(!_frankRawForSystem(system))await _frankEnsureSystemBoard(system);
+    var raw=_frankRawForSystem(system)||window.__NHL_RAW__||{};
+    var pairs=raw.linematesDoubleUp;
+    var html='<div class="frank-ai-question">'+_frankEsc(question)+'</div><div class="frank-ai-summary"><b>2-Leg Same-Line Points Parlay (1+ Point each)</b> · '+_frankEsc(_frankSystemLabel(system))+'. Pairs two healthy teammates on the same published <b>F Line 1, F Line 2, or PP1</b> unit who both hit 1+ point in the same game (60%+ in their last 5 shared games, or 60%+ in 2+ shared games vs today&#39;s opponent). Ranked by combined L5 + vs-opponent + season co-hit rate; no player repeated. Tracked in its own Edge Coach record (wins only when both players record 1+ point).</div>';
+    if(!Array.isArray(pairs)){
+      html+='<div class="frank-ai-empty">This saved board predates Linemates Double Up Points. Run picks once to build and track it.</div>';
+    }else{
+      var gameEl=document.getElementById('frankAiGame'),game=gameEl?gameEl.value:'';
+      var rows=pairs.filter(function(c){
+        if(game&&_nhlParlayGameKey(c.team,c.opponent)!==game)return false;
+        return true;
+      });
+      if(!rows.length){
+        html+='<div class="frank-ai-empty">'+(raw.linematesDoubleUpNote&&!game?_frankEsc(raw.linematesDoubleUpNote):'No qualifying hot linemate combos on tonight&#39;s slate'+(game?' for this game':'')+'.')+'</div>';
+      }else{
+        var th='padding:7px 6px;text-align:center';
+        html+='<div class="sec">Linemates Double Up Points · Top '+rows.length+' (2-Leg Points O 0.5 Parlays)</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#94a3b8;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em"><th style="'+th+'">#</th><th style="padding:7px 6px;text-align:left">Linemates (2-Leg Parlay)</th><th style="'+th+'">Season Together</th><th style="'+th+'">Last 5</th><th style="'+th+'">L5 vs Opp</th><th style="'+th+'">2-Leg Odds</th></tr></thead><tbody>';
+        rows.forEach(function(c,i){
+          var p1Link=(typeof mpaPlBtn==='function'?mpaPlBtn({name:c.name1,team:c.team}):'<b style="color:#fff">'+_frankEsc(c.name1)+'</b>')+(c.odds1?' <small style="color:#94a3b8">('+_frankEsc(c.odds1)+')</small>':'');
+          var p2Link=(typeof mpaPlBtn==='function'?mpaPlBtn({name:c.name2,team:c.team}):'<b style="color:#fff">'+_frankEsc(c.name2)+'</b>')+(c.odds2?' <small style="color:#94a3b8">('+_frankEsc(c.odds2)+')</small>':'');
+          var seasonTxt=c.seasonTotal?('<b>'+c.seasonHits+'/'+c.seasonTotal+'</b><br><small style="color:#34d399">'+c.seasonRate+'%</small>'):'—';
+          var l5Txt=c.l5Total?('<b>'+c.l5Hits+'/'+c.l5Total+'</b><br><small style="color:'+(c.l5Rate>=60?'#34d399':'#94a3b8')+'">'+c.l5Rate+'%</small>'):'—';
+          var vsTxt=c.vsTotal?('<b>'+c.vsHits+'/'+c.vsTotal+'</b><br><small style="color:'+((c.vsRate||0)>=60?'#fbbf24':'#94a3b8')+'">'+c.vsRate+'%</small>'):'<small style="color:#64748b">No shared</small>';
+          var oddsTxt=c.parlayOddsStr?('<b style="color:#34d399">'+_frankEsc(c.parlayOddsStr)+'</b><br><small style="color:#64748b">'+_frankEsc(c.parlayBook||'')+'</small>'):'<small style="color:#64748b">Model only</small>';
+          html+='<tr style="border-top:1px solid rgba(148,163,184,.15)">'
+            +'<td style="'+th+';color:#94a3b8">'+(i+1)+'</td>'
+            +'<td style="padding:7px 6px">'+p1Link+' <span style="color:#10b981;font-weight:800">+</span> '+p2Link
+            +'<br><small style="color:#94a3b8">'+_frankEsc(c.team)+' '+(c.homeRoad==='H'?'vs':'@')+' '+_frankEsc(c.opponent)+' · <span style="color:#10b981;font-weight:700">'+_frankEsc(c.unitBadge)+'</span> · Both 1+ Pt</small></td>'
+            +'<td style="'+th+'">'+seasonTxt+'</td>'
+            +'<td style="'+th+'">'+l5Txt+'</td>'
+            +'<td style="'+th+'">'+vsTxt+'</td>'
+            +'<td style="'+th+'">'+oddsTxt+'</td></tr>';
+        });
+        html+='</tbody></table></div>';
+      }
+    }
+    window.__FRANK_LAST_ROWS__=[];
+    _frankCommit(html);
+  }catch(error){_frankCommit('<div class="frank-ai-empty">'+_frankEsc(error.message||'Could not load Linemates Double Up Points.')+'</div>');}
 }
 
 async function askNhlStreakCoach(kind){
@@ -16961,6 +17228,7 @@ _NHL_COACH_PRESET_LABELS = [
       for side in ("OVER", "UNDER")],
     *[f"{label} {side} · Top 10" for _, label, _, _, side, _ in _NHL_FORM_SPECS],
     *[spec[0] for spec in _NHL_STREAK_SPECS],
+    "Linemates Double Up Points · Top 10",
     *[f"{label} {side} · Top 10" for _, label, _, _, side, _ in _NHL_FUNNEL_SPECS],
 ]
 # Market presets were Top 5 (except Plus/Minus) before 2026-11-16. Saved
@@ -17613,6 +17881,45 @@ def _nhl_coach_board_groups(board: dict) -> dict:
                 if len(rows) >= 10:
                     break
             groups[label] = rows
+    # Linemates Double Up Points (2-leg Points O 0.5 parlay of same-line teammates)
+    lm_rows = []
+    for pair in (board.get("linematesDoubleUp") or [])[:10]:
+        if not isinstance(pair, dict):
+            continue
+        team = pair.get("team")
+        game = games.get(team) or {}
+        pid1, pid2 = pair.get("pid1"), pair.get("pid2")
+        name1, name2 = pair.get("name1") or "", pair.get("name2") or ""
+        if (not pid1 or not pid2 or not name1 or not name2
+                or game.get("gameType") not in (2, 3)
+                or not _nhl_gp_is_pre_game({"startTime": game.get("startTime")})):
+            continue
+        p_odds = pair.get("parlayOdds")
+        implied = _nhl_alt_implied(p_odds) if p_odds not in (None, "") else None
+        priced = implied is not None
+        model = float(pair.get("comboScore") or 0)
+        lm_rows.append({
+            "name": f"{name1} + {name2}",
+            "pid": f"{pid1}+{pid2}",
+            "pid1": pid1, "pid2": pid2,
+            "name1": name1, "name2": name2,
+            "team": team, "opponent": pair.get("opponent"),
+            "category": "Linemates Double Up Points",
+            "stat_key": "LINEMATES_POINTS",
+            "side": "OVER", "line": 0.5,
+            "odds": float(p_odds) if priced else None,
+            "book": pair.get("parlayBook") or "" if priced else "",
+            "score": model, "app_probability": model / 100.0,
+            "implied_probability": implied / 100.0 if priced else None,
+            "coach_edge": (model - implied) if priced else None,
+            "rank": len(lm_rows) + 1, "is_overflow": False,
+            "game_start": game.get("startTime"), "result": "PENDING",
+            "actual": None, "profit": None,
+            "pricing_status": "priced_app_pick" if priced else "unpriced_model",
+            "coach_model_only": not priced,
+            "unitBadge": pair.get("unitBadge") or "",
+        })
+    groups["Linemates Double Up Points · Top 10"] = lm_rows
     return groups
 
 
@@ -17977,6 +18284,27 @@ def _nhl_coach_date_results(date_str: str, rows: list, cache: dict) -> dict:
     for p in rows:
         result = {"result": "PENDING", "actual": None, "profit": None}
         game = by_team.get(p.get("team"))
+        if p.get("stat_key") == "LINEMATES_POINTS":
+            pid1, pid2 = p.get("pid1"), p.get("pid2")
+            if game and game.get("gameState") in ("OFF", "FINAL") and pid1 and pid2:
+                players = context["boxes"].get(str(game["gameId"]))
+                pl1 = (players or {}).get((p.get("team"), str(pid1)))
+                pl2 = (players or {}).get((p.get("team"), str(pid2)))
+                dnp1 = (players is not None and (pl1 is None or str(pl1.get("toi", "")).strip() in ("0:00", "00:00")))
+                dnp2 = (players is not None and (pl2 is None or str(pl2.get("toi", "")).strip() in ("0:00", "00:00")))
+                if dnp1 or dnp2:
+                    if mature:
+                        result.update(result="VOID", profit=0.0 if p.get("odds") is not None else None)
+                elif pl1 is not None and pl2 is not None:
+                    pts1 = _nhl_grade_pick_stat(pl1, "POINTS")
+                    pts2 = _nhl_grade_pick_stat(pl2, "POINTS")
+                    if pts1 is not None and pts2 is not None:
+                        outcome = "WIN" if (pts1 >= 1 and pts2 >= 1) else "LOSS"
+                        profit = (round(_nhl_american_profit(p["odds"], _NHL_TRK_STAKE, outcome), 2)
+                                  if p.get("odds") not in (None, "", "0", 0) else None)
+                        result.update(result=outcome, actual=f"{int(pts1)}+{int(pts2)} pts", profit=profit)
+            results[_nhl_coach_identity(p)] = result
+            continue
         if game and game.get("gameState") in ("OFF", "FINAL") and p.get("pid"):
             players = context["boxes"].get(str(game["gameId"]))
             player = (players or {}).get((p.get("team"), str(p["pid"])))
