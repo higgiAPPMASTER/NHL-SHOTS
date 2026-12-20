@@ -25968,6 +25968,10 @@ def _t3_build(capture: bool = True, full: bool = False, month: str = "", win: bo
                         ranked = [dict(c, start_rank=2) for c in ((_o1_fb_hist["_sr2_win"].get(n) or {}).get(g) or [])]
                     else:
                         ranked = (_o1_fb_hist["ranked_win"].get(n) or {}).get(g) or []
+                if only1:
+                    _r10 = [c for c in ranked if float(c.get("roi") or 0) >= 10.0]
+                    if _r10:
+                        ranked = _r10
                 picks = (_t3_select_full(ranked, tb, n, now_utc) if full
                          else _t3_select(ranked, tb, n, now_utc, start_rank, limit=1 if only1 else None))
             sizes_out[sk] = picks
@@ -26937,7 +26941,7 @@ function rankBadge(d,h){
 }
 function renderWinToday(d){
   var _isO1=(d.mode==='only1'||d.mode==='only1_2');
-  var h=t3TodayBankStrip(d)+(_isO1?'<p class="t3-note">Only #1&#39;s ('+esc(dowName(d.dow))+'): ONLY the #1 category with the highest Win % (positive ROI, ties broken by ROI) for each ticket size (1 through 5 legs) &mdash; 5 total plays per day'+(d.mode==='only1_2'?' (Start at #2)':'')+'. Bet sizes: '+window.MPA_BANK.desc('t3')+'. Saved pregame and frozen once a game starts. Own record.</p>':'<p class="t3-note">Top 3 Categories by Win %: for singles and each parlay size (2-5 legs), the 3 categories with a positive ROI whose tickets have won most often in this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player; ties broken by ROI). Only categories with '+esc(d.min_parlays)+'+ graded tickets qualify; Overs and Unders never mixed. Today\'s ticket = each category\'s top priced plays that have not started. No play repeats inside the same size. Bet sizes: '+window.MPA_BANK.desc('t3')+'. Saved pregame and frozen once a game starts. Own record.</p>');
+  var h=t3TodayBankStrip(d)+(_isO1?'<p class="t3-note">Only #1&#39;s ('+esc(dowName(d.dow))+'): ONLY the #1 category with the highest Win % (10%+ ROI minimum, ties broken by ROI) for each ticket size (1 through 5 legs) &mdash; 5 total plays per day'+(d.mode==='only1_2'?' (Start at #2)':'')+'. Bet sizes: '+window.MPA_BANK.desc('t3')+'. Saved pregame and frozen once a game starts. Own record.</p>':'<p class="t3-note">Top 3 Categories by Win %: for singles and each parlay size (2-5 legs), the 3 categories with a positive ROI whose tickets have won most often in this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player; ties broken by ROI). Only categories with '+esc(d.min_parlays)+'+ graded tickets qualify; Overs and Unders never mixed. Today\'s ticket = each category\'s top priced plays that have not started. No play repeats inside the same size. Bet sizes: '+window.MPA_BANK.desc('t3')+'. Saved pregame and frozen once a game starts. Own record.</p>');
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
     g.sizes.forEach(function(sz){
