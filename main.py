@@ -26732,7 +26732,35 @@ function t3ScaledView(d,tab){
     }
     return (k==='stake'||k==='net'||k==='payout')&&typeof v==='number'?v*r:v;
   }
-  return scaleNode(d,'',stakeFor(1)/baseStake);
+  var scaled=scaleNode(d,'',stakeFor(1)/baseStake);
+  if(window.MPA_BANK.sweetSpot()){
+    (scaled.groups||[]).forEach(function(g){
+      if(tab==='today'){
+        (g.sizes||[]).forEach(function(sz){
+          if(Array.isArray(sz.picks))sz.picks=sz.picks.filter(window.MPA_BANK.ticketOk);
+        });
+      }else{
+        var by={};
+        (g.sizes||[]).forEach(function(s){by[String(s.legs)]={w:0,l:0,pu:0,pe:0,net:0,st:s._stake||stakeFor(s.legs)};});
+        g.days=(g.days||[]).map(function(day){
+          var ps=(day.parlays||[]).filter(window.MPA_BANK.ticketOk);
+          ps.forEach(function(x){
+            var b=by[String(x.legs_n)];if(!b)return;
+            if(x.result==='WIN')b.w++;else if(x.result==='LOSS')b.l++;else if(x.result==='PUSH')b.pu++;else b.pe++;
+            if(x.net!=null)b.net+=Number(x.net)||0;
+          });
+          return Object.assign({},day,{parlays:ps});
+        }).filter(function(day){return day.parlays.length>0;});
+        (g.sizes||[]).forEach(function(s){
+          var b=by[String(s.legs)];if(!b)return;
+          s.wins=b.w;s.losses=b.l;s.pushes=b.pu;s.pending=b.pe;s.net=b.net;
+          var decBet=(b.w+b.l)*(b.st||stakeFor(s.legs));
+          s.roi=decBet>0?(b.net/decBet*100):null;
+        });
+      }
+    });
+  }
+  return scaled;
 }
 function t3Totals(sizes,defaultStake){
   var t={bet:0,decidedBet:0,returned:0,pending:0,net:0,wins:0,losses:0,pushes:0,pendCnt:0};
