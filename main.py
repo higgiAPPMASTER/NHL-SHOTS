@@ -14231,6 +14231,23 @@ function openNhlPlayerSummary(p, freshRecords, errorText){
   var focusLabel=p._coachFocus&&p._coachFocus.label;
   var cardOrder=focusLabel&&categories.indexOf(focusLabel)>0
     ?[focusLabel].concat(categories.filter(function(c){return c!==focusLabel;})):categories;
+  var _topCat=focusLabel||(p.mkt&&records[p.mkt]?p.mkt:cardOrder[0]);
+  var _topRec=(records&&records[_topCat])||p;
+  var _topAvgHtml='';
+  if(_topRec&&_topRec.seasonStatAvg!=null){
+    var _da=_topRec.dowStatAvg,_sa=_topRec.seasonStatAvg,_dg=_topRec.dowStatGp||0,_sg=_topRec.seasonStatGp||'';
+    var _dl=_topRec.dowLabel||'Today';
+    var _dc=_da!=null?(Number(_da)>Number(_sa)?'#4ade80':Number(_da)<Number(_sa)?'#f87171':'#fbbf24'):'#94a3b8';
+    _topAvgHtml='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px">'
+      +'<div style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:9px 11px">'
+      +'<div style="color:#94a3b8;font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em">Season '+_nhlSafe(_topCat)+' Avg ('+_nhlSafe(_sg)+'g)</div>'
+      +'<div style="color:#fff;font-size:1.15rem;font-weight:900;margin-top:2px">'+_nhlSafe(_sa)+'</div></div>'
+      +'<div style="background:#0b1220;border:1px solid #f59e0b;border-radius:10px;padding:9px 11px">'
+      +'<div style="color:#fbbf24;font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em">'+_nhlSafe(_dl)+' '+_nhlSafe(_topCat)+' Avg ('+_nhlSafe(_dg)+'g)</div>'
+      +'<div style="color:'+_dc+';font-size:1.15rem;font-weight:900;margin-top:2px">'+(_da!=null?_nhlSafe(_da):'—')+'</div></div></div>';
+  }else if(!freshRecords&&!errorText){
+    _topAvgHtml='<div style="margin:0 0 10px;padding:8px 11px;border:1px dashed #334155;border-radius:10px;color:#94a3b8;font-size:.74rem">Loading Season &amp; Weekday '+_nhlSafe(_topCat)+' averages...</div>';
+  }
   var cards=cardOrder.map(function(label){
     if((label==='Goalie Saves')!==isGoalie)
       return '<article class="lad-market"><h4>'+label+'</h4><div class="lad-unavailable">Not applicable to this position.</div></article>';
@@ -14246,6 +14263,7 @@ function openNhlPlayerSummary(p, freshRecords, errorText){
     +'<div class="lad-profile"><div class="hs-wrap"><span class="hs-ini">'+_nhlSafe(_initials(p.name))+'</span><img class="hs-img" src="'+_nhlSafe(head)+'" onerror="this.style.display=\\'none\\'"/></div><div><h3>'+_nhlSafe(p.name)+'</h3><div class="lad-profile-team">'+_nhlSafe(p.team||'')+' vs '+_nhlSafe(opponent)+' · '+(p.homeRoad==='H'?'HOME':'AWAY')+'</div></div></div>'
     +'<div style="font-size:.68rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-bottom:8px">'+(isGoalie?'Goalie saves history':'Category history')+' vs '+_nhlSafe(opponent)+'</div>'
     +'<div style="color:#94a3b8;font-size:.65rem;margin-bottom:8px">'+(freshRecords?'Full pregame game-log history':errorText?_nhlSafe(errorText):'Loading full game-log history…')+'</div>'
+    +_topAvgHtml
     +hlNote
     +'<div id="nhl-player-all-lines"></div>'
     +'<div id="nhl-player-season-context"></div>'
