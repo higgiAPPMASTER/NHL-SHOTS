@@ -32436,6 +32436,98 @@ def _dmp_item_dow_stats(item: dict, today_wd: int, idx: dict):
     }
 
 
+
+def _dmp_live_plan(mode: str) -> list:
+    """Auto-upgrade Daily Master Plan slots from the saved Top 30 ROI report
+    whenever another category overtakes in Win % or ROI (falls back to _DMP_PLAN)."""
+    mode = "2" if str(mode) == "2" else "1"
+    fallback = [it for it in _DMP_PLAN if it.get("mode") == mode]
+    try:
+        rep = _r30_build(False)
+    except Exception:
+        rep = None
+    rmode = "top2" if mode == "2" else "top"
+    reps = ((rep or {}).get("reports") or {}).get(rmode) or {}
+    if not reps:
+        return fallback
+
+    def _pool(sz: int) -> list:
+        seen, rows = set(), []
+        for g in reps.get(str(sz)) or []:
+            for c in g.get("categories") or []:
+                keys = list(c.get("keys") or [])
+                if not keys:
+                    continue
+                pk = keys[0]
+                if pk in seen:
+                    continue
+                seen.add(pk)
+                w = int(c.get("wins") or 0)
+                l = int(c.get("losses") or 0)
+                dec = w + l
+                wp = round(w / dec * 100.0, 1) if dec else 0.0
+                roi = float(c.get("roi") or 0.0)
+                rows.append({"c": c, "pk": pk, "keys": keys, "w": w, "l": l, "wp": wp, "roi": roi})
+        return rows
+
+    p2 = _pool(2)
+    p3 = {r["pk"]: r for r in _pool(3)}
+    p4 = _pool(4)
+    if not p2 and not p4:
+        return fallback
+
+    def _label(c: dict) -> str:
+        bd = str(c.get("board") or "").strip()
+        sd = str(c.get("side") or "").strip()
+        sec = str(c.get("section") or "").strip()
+        if sd and sd.lower() not in bd.lower():
+            bd = f"{bd} {sd}".strip()
+        return f"{bd} ({sec})" if sec else bd
+
+    def _fmt_pct(v: float) -> str:
+        return f"{'+' if v >= 0 else ''}{v:.1f}%"
+
+    start = 1 if mode == "2" else 0
+    sec_a = "1A. Steady Win-% (2-Leg & 3-Leg)" if mode == "1" else "2A. Best Win % (Start at #2 · 2-Leg & 3-Leg)"
+    sec_b = "1B. Max-ROI (2-Leg & 3-Leg)" if mode == "1" else "2B. Top ROI (Start at #2 · Steady Bank)"
+    sec_c = "1C. Top 4-Leg (Steady Bank-Builders)" if mode == "1" else "2C. Top 4-Leg (Start at #2 · Legs #2–#5)"
+    tag_a = "Steady Win-%" if mode == "1" else "Best Win %"
+    tag_b = "Max-ROI" if mode == "1" else "Top ROI"
+
+    out, used2 = [], set()
+    win2 = sorted([r for r in p2 if r["roi"] > 0], key=lambda r: (-r["wp"], -r["roi"], -r["w"]))
+    for r in win2[:2]:
+        used2.add(r["pk"])
+        r3 = p3.get(r["pk"])
+        note = f"2L {r['wp']:.1f}% ({_fmt_pct(r['roi'])})" + (f" · 3L {r3['wp']:.1f}% ({_fmt_pct(r3['roi'])})" if r3 else "")
+        out.append({"mode": mode, "sec": sec_a, "name": _label(r["c"]), "tag": tag_a,
+                    "start": start, "legs": [2, 3], "keys": r["keys"], "note": note, "best": "", "worst": ""})
+
+    roi2 = sorted([r for r in p2 if r["pk"] not in used2], key=lambda r: (-r["roi"], -r["wp"], -r["w"]))
+    for r in roi2[:2]:
+        used2.add(r["pk"])
+        r3 = p3.get(r["pk"])
+        note = f"2L {r['wp']:.1f}% ({_fmt_pct(r['roi'])})" + (f" · 3L {r3['wp']:.1f}% ({_fmt_pct(r3['roi'])})" if r3 else "")
+        out.append({"mode": mode, "sec": sec_b, "name": _label(r["c"]), "tag": tag_b,
+                    "start": start, "legs": [2, 3], "keys": r["keys"], "note": note, "best": "", "worst": ""})
+
+    used4 = set()
+    win4 = sorted([r for r in p4 if r["roi"] > 0], key=lambda r: (-r["wp"], -r["roi"], -r["w"]))
+    if win4:
+        r = win4[0]
+        used4.add(r["pk"])
+        out.append({"mode": mode, "sec": sec_c, "name": _label(r["c"]), "tag": "4-Leg Best Win %",
+                    "start": start, "legs": [4], "keys": r["keys"],
+                    "note": f"4L {r['wp']:.1f}% ({_fmt_pct(r['roi'])})", "best": "", "worst": ""})
+    roi4 = sorted([r for r in p4 if r["pk"] not in used4], key=lambda r: (-r["roi"], -r["wp"], -r["w"]))
+    if roi4:
+        r = roi4[0]
+        out.append({"mode": mode, "sec": sec_c, "name": _label(r["c"]), "tag": "4-Leg Top ROI",
+                    "start": start, "legs": [4], "keys": r["keys"],
+                    "note": f"4L {r['wp']:.1f}% ({_fmt_pct(r['roi'])})", "best": "", "worst": ""})
+
+    return out if out else fallback
+
 def _dmp_dow_map(mode: str, today_str: str) -> dict:
     from datetime import date as _d_date
     try:
@@ -32454,9 +32546,7 @@ def _dmp_dow_map(mode: str, today_str: str) -> dict:
     if not idx:
         return {}
     out = {}
-    for item in _DMP_PLAN:
-        if item["mode"] != mode:
-            continue
+    for item in _dmp_live_plan(mode):
         k = (item["sec"], item["name"], int(item.get("start") or 0))
         st = _dmp_item_dow_stats(item, today_wd, idx)
         if st:
@@ -32506,9 +32596,7 @@ def _dmp_build(mode: str = "1", capture: bool = True) -> dict:
     total_slots = 0
     dow_map = _dmp_dow_map(mode, today)
 
-    for item in _DMP_PLAN:
-        if item["mode"] != mode:
-            continue
+    for item in _dmp_live_plan(mode):
         raw = []
         for k in item["keys"]:
             for r in (tb.get(k) or []):
