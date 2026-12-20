@@ -27524,7 +27524,7 @@ _BP_UI = r"""
       <div id="bpOut"><div class="bp-empty">Loading...</div></div>
       <details class="bp-rules"><summary>Plan rules</summary>
         <ul>
-          <li><b>Stakes</b> are a share of Monday's bank: singles 1%, 2-leg 0.5%, 3, 4 and 5-leg 0.25% (minimum $1). Monday's bank is set automatically each Monday from your tracked bank.</li>
+          <li><b>Stakes</b> are a share of Monday's bank: singles 1.5%, 2-leg 1%, 3-leg 0.5%, 4-leg 0.4%, 5-leg 0.25% (minimum $1). Monday's bank is set automatically each Monday from your tracked bank.</li>
           <li><b>Half stakes for the first 2 weeks.</b> Go to full stakes only if the core list is in profit on fresh bets after those 2 weeks.</li>
           <li><b>Daily cap: 15% of the bank</b> across every sport you bet that night. If a night goes over, drop the 5-leg, then the 4-leg tickets.</li>
           <li><b>Brakes:</b> down 20% from Monday's bank = half stakes for the rest of the week. Bank under $350 = stop and review before betting again.</li>
@@ -27546,7 +27546,7 @@ _BP_UI = r"""
 <script>
 (function(){
 var SPORT='NHL',KEY='bp_'+SPORT.toLowerCase()+'_',DATA=null,BUSY=false;
-var PCT={1:1,2:0.5,3:0.25,4:0.25,5:0.25},LEGN={1:'Singles',2:'2-Leg Parlays',3:'3-Leg Parlays',4:'4-Leg Parlays',5:'5-Leg Parlays'};
+var PCT={1:1.5,2:1,3:0.5,4:0.4,5:0.25},LEGN={1:'Singles',2:'2-Leg Parlays',3:'3-Leg Parlays',4:'4-Leg Parlays',5:'5-Leg Parlays'};
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function money(v){var n=Number(v)||0;return (n<0?'-$':'$')+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
 function odds(v){if(v==null||v==='')return '-';var n=Number(v);return n>0?'+'+n:String(n);}
@@ -30438,23 +30438,23 @@ window.closeCpWhy=function(){var ov=el('cpWhyOv');if(ov)ov.classList.remove('ope
 function renderToday(){
   var box=el('cpToday'),d=TODAY;if(!d)return;
   WHY_LIST=[];
-  window.MPA_BANK.register('cp',cpRepaint);var bank=window.MPA_BANK.bank(),stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(bank*2)/100),open=d.plays.filter(function(p){return !p.started;});
-  box.innerHTML='<p class="cp-note">Rule for '+esc(d.sport)+': '+esc(ruleTxt(d.rule))+'. Each play is a single at 2% of your bank. Click any player name to see why they made this board. Never bet a play twice.</p>'+
-    window.MPA_BANK.panel({id:'cp',pct:{1:0.02}})+
+  window.MPA_BANK.register('cp',cpRepaint);var bank=window.MPA_BANK.bank(),stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(bank*1.5)/100),open=d.plays.filter(function(p){return !p.started;});
+  box.innerHTML='<p class="cp-note">Rule for '+esc(d.sport)+': '+esc(ruleTxt(d.rule))+'. Each play is a single at 1.5% of your bank. Click any player name to see why they made this board. Never bet a play twice.</p>'+
+    window.MPA_BANK.panel({id:'cp',pct:{1:0.015}})+
     '<div class="cp-sum"><div class="cp-kpi"><span>Date</span><b>'+esc(d.date)+'</b></div><div class="cp-kpi"><span>Plays today</span><b>'+d.plays.length+'</b></div><div class="cp-kpi"><span>Not started</span><b>'+open.length+'</b></div><div class="cp-kpi"><span>Bet per play ('+(window.MPA_BANK.whatIf()?'what-if':'2%')+')</span><b>$'+stake.toFixed(2)+'</b></div><div class="cp-kpi"><span>Total if all bet</span><b>$'+(stake*open.length).toFixed(2)+'</b></div></div>'+
     (d.plays.length?'<table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Bet</th></tr></thead><tbody>'+d.plays.map(function(p){return playRow(p,stake,false,{date:d.date,rule:d.rule,graded:false});}).join('')+'</tbody></table>':'<p class="cp-empty">No play meets the consensus rule today. That is normal on small slates; skip the day.</p>');
 }
 function renderRec(){
   var box=el('cpRec'),d=REC;if(!d)return;
   WHY_LIST=[];
-  window.MPA_BANK.register('cp',cpRepaint);var _b0=window.MPA_BANK.bank(),stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(_b0*2)/100),scope=get('scope','track'),days=d.days.filter(function(x){return scope==='all'||x.date>=d.start;});
+  window.MPA_BANK.register('cp',cpRepaint);var _b0=window.MPA_BANK.bank(),stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(_b0*1.5)/100),scope=get('scope','track'),days=d.days.filter(function(x){return scope==='all'||x.date>=d.start;});
   var earlier=d.days.filter(function(x){return x.date<d.start;});
   var w=0,l=0,p=0,pe=0,st=0,pl=0,bank=_b0,low=_b0,hi=_b0;
-  days.slice().reverse().forEach(function(x){var s=Math.max(1,Math.round(bank*2)/100),dp=0;x.plays.forEach(function(q){if(q.result==='WIN'){w++;st+=stake;pl+=stake*(dec(q.odds)-1);dp+=s*(dec(q.odds)-1);}else if(q.result==='LOSS'){l++;st+=stake;pl-=stake;dp-=s;}else if(q.result==='PUSH'){p++;}else{pe++;}});bank+=dp;low=Math.min(low,bank);hi=Math.max(hi,bank);});
+  days.slice().reverse().forEach(function(x){var s=Math.max(1,Math.round(bank*1.5)/100),dp=0;x.plays.forEach(function(q){if(q.result==='WIN'){w++;st+=stake;pl+=stake*(dec(q.odds)-1);dp+=s*(dec(q.odds)-1);}else if(q.result==='LOSS'){l++;st+=stake;pl-=stake;dp-=s;}else if(q.result==='PUSH'){p++;}else{pe++;}});bank+=dp;low=Math.min(low,bank);hi=Math.max(hi,bank);});
   var roi=st?pl/st*100:null;
   var warns=(d.grading&&d.grading.warnings&&d.grading.warnings.length)?('<div class="cp-warn"><span>'+esc(d.grading.warnings.join(' '))+'</span></div>'):'';
   var scopeHint=(scope==='track'&&earlier.length)?('<div class="cp-warn"><span>'+earlier.length+' earlier saved days (latest: '+esc(earlier[0].date)+') are hidden by Tracking only (from '+esc(d.start)+').</span><button type="button" class="cp-btn pri" onclick="cpScope(\'all\')">Show all saved days</button></div>'):'';
-  box.innerHTML=window.MPA_BANK.panel({id:'cp',pct:{1:0.02}})+'<p class="cp-note">Every play that met the rule ('+esc(ruleTxt(d.rule))+'), graded from the same plays in their own categories. Click any player name to see why they made this board. Paper tracking starts '+esc(d.start)+'.</p>'+
+  box.innerHTML=window.MPA_BANK.panel({id:'cp',pct:{1:0.015}})+'<p class="cp-note">Every play that met the rule ('+esc(ruleTxt(d.rule))+'), graded from the same plays in their own categories. Click any player name to see why they made this board. Paper tracking starts '+esc(d.start)+'.</p>'+
     warns+scopeHint+
     '<div class="cp-ctl"><label>Show<select id="cpScope" onchange="cpScope(this.value)"><option value="track"'+(scope==='track'?' selected':'')+'>Tracking only (from '+esc(d.start)+')</option><option value="all"'+(scope==='all'?' selected':'')+'>All saved days (includes test period)</option></select></label><label style="display:none">Flat bet per play ($)<input type="number" id="cpStake" min="1" step="1" value="'+esc(stake)+'" oninput="cpStakeChange()"></label><button type="button" class="cp-btn pri" id="cpGetResBtn" onclick="cpGetResults()"'+(GETTING?' disabled':'')+'>'+(GETTING?'Getting results...':'Get Results')+'</button></div>'+
     '<div class="cp-sum"><div class="cp-kpi"><span>Plays graded</span><b>'+(w+l)+'</b></div><div class="cp-kpi"><span>Won-Lost-Push</span><b>'+w+'-'+l+'-'+p+'</b></div><div class="cp-kpi"><span>Win %</span><b>'+(w+l?Math.round(w/(w+l)*1000)/10+'%':'-')+'</b></div><div class="cp-kpi"><span>Total bet</span><b>$'+st.toFixed(2)+'</b></div><div class="cp-kpi"><span>Profit</span><b class="'+cls(pl)+'">'+money(pl)+'</b></div><div class="cp-kpi"><span>ROI</span><b class="'+cls(pl)+'">'+(roi==null?'-':(roi>=0?'+':'')+roi.toFixed(1)+'%')+'</b></div><div class="cp-kpi"><span>Pending</span><b>'+pe+'</b></div><div class="cp-kpi"><span>Your bank at 2% (from $'+_b0.toFixed(2)+')</span><b class="'+cls(bank-_b0)+'">$'+bank.toFixed(2)+'</b></div><div class="cp-kpi"><span>Bank low / high</span><b>$'+low.toFixed(0)+' / $'+hi.toFixed(0)+'</b></div></div>'+
@@ -31564,7 +31564,7 @@ HTML = HTML.replace("</body>", _TPP_UI + "</body>", 1)
 # Isolated pregame-saved record (__new_bank_test__), never alters any existing board or record.
 _NBTP_SNAP_CAT = "__new_bank_test__"
 _NBTP_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-_NBTP_PCT = {1: 0.01, 2: 0.005, 3: 0.0025, 4: 0.0015, 5: 0.001}
+_NBTP_PCT = {1: 0.015, 2: 0.01, 3: 0.005, 4: 0.004, 5: 0.0025}
 _NBTP_CACHE: dict = {}
 _NBTP_LOCK = _t3_th.Lock()
 
@@ -32090,12 +32090,12 @@ _NBTP_UI = r"""
 (function(){
 var S={tab:'today',mode:'mix',data:null,rec:null,seq:0,busy:false};
 var KEY='mpa_nbtp_NHL_';
-var PCT={1:0.01,2:0.005,3:0.0025,4:0.0015,5:0.001};
+var PCT={1:0.015,2:0.01,3:0.005,4:0.004,5:0.0025};
 function el(i){return document.getElementById(i);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function bankAmt(){return window.MPA_BANK.bank();}
 function isHalf(){return !!(el('nbtpHalf')&&el('nbtpHalf').checked);}
-function stakeFor(n,b){var _wf=window.MPA_BANK.whatIf();if(_wf)return _wf;var mult=isHalf()?0.5:1.0;return Math.max(1,Math.round(b*(PCT[n]||0.001)*mult*100)/100);}
+function stakeFor(n,b){var _wf=window.MPA_BANK.whatIf();if(_wf)return _wf;var mult=isHalf()?0.5:1.0;return Math.max(1,Math.round(b*(PCT[n]||0.0025)*mult*100)/100);}
 function money(v){v=Number(v)||0;return (v<0?'-$':'$')+Math.abs(v).toFixed(2);}
 function smoney(v){v=Number(v)||0;return (v>0?'+$':v<0?'-$':'$')+Math.abs(v).toFixed(2);}
 function cls(v){return v>0?'nbtp-pos':v<0?'nbtp-neg':'';}
