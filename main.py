@@ -2886,6 +2886,34 @@ def _nhl_current_season_logs(logs: List[Dict], target_date: str) -> List[Dict]:
             if season_start <= str(g.get("date") or "")[:10] < season_end]
 
 
+
+def _nhl_dow_season_stats(logs: List[Dict], stat_key: str, target_date: str) -> Dict:
+    """Current-season overall avg + today's day-of-week avg (display-only)."""
+    all_g = _nhl_current_season_logs(logs, target_date)
+    vals = []
+    for g in all_g:
+        v = g.get(stat_key)
+        if v is None:
+            continue
+        try:
+            vals.append((str(g.get("date") or "")[:10], float(v)))
+        except (TypeError, ValueError):
+            continue
+    if not vals:
+        return {}
+    s_avg = round(sum(v for _, v in vals) / len(vals), 2)
+    out = {"seasonStatAvg": s_avg, "seasonStatGp": len(vals)}
+    try:
+        wd = date.fromisoformat(str(target_date)[:10]).weekday()
+        day_lbl = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[wd]
+        dw_vals = [v for d, v in vals if len(d) == 10 and date.fromisoformat(d).weekday() == wd]
+        out["dowLabel"] = day_lbl
+        out["dowStatGp"] = len(dw_vals)
+        out["dowStatAvg"] = round(sum(dw_vals) / len(dw_vals), 2) if dw_vals else None
+    except (TypeError, ValueError):
+        pass
+    return out
+
 def _nhl_last5_venue_stats(logs: List[Dict], target_date: str, home_road: str) -> dict:
     """Current-season display sample: last five same-venue games, any opponent."""
     goalie = any(isinstance(g.get("last5DisplayStats"), dict)
@@ -5880,6 +5908,7 @@ def _nhl_history_profile(player: Dict, full_logs: List[Dict],
         "glog": [{"d": g.get("date"), "v": g.get(stat_key)}
                  for g in display if g.get(stat_key) is not None],
         "last5VenueStats": _nhl_last5_venue_stats(full_logs, target_date, hr),
+        **_nhl_dow_season_stats(full_logs, stat_key, target_date),
     }
 
 
@@ -6504,6 +6533,7 @@ async def get_pts_picks(
                 "mkt": mkt_label,
                 "dispLine": line,
                 "avg": avg3, "avgA": avg2,
+                **_nhl_dow_season_stats(full_logs, stat_key, target_date),
                 "rateA": r2, "hitsA": h2, "totA": len(c_logs),
                 "rateB": r3, "hitsB": h3, "totB": len(r_logs),
                 "dispScore": score,
@@ -7163,6 +7193,7 @@ async def get_saves_picks(
             "lineSource": line_source,
             "mkt": "Goalie Saves", "dispLine": base_line,
             "avg": avg3, "avgA": avg2,
+            **_nhl_dow_season_stats(logs, "saves", target_date),
             "rateA": r2, "hitsA": h2, "totA": len(c_logs),
             "rateB": r3, "hitsB": h3, "totB": len(r_logs),
             "dispScore": score,
@@ -8721,6 +8752,7 @@ async def run_picks(
             "mkt": "Shots on Goal",
             "dispLine": line,
             "avg": avg3, "avgA": avg2,
+            **_nhl_dow_season_stats(logs, "shots", target_date),
             "rateA": r2, "hitsA": h2, "totA": t2,
             "rateB": r3, "hitsB": h3, "totB": t3,
             "dispScore": score,
@@ -13956,6 +13988,7 @@ function nhlCard(p,i){
         <div class="pc-stat"><div class="k">L10 ${p.savedSnapshot&&!p.homeRoad?'H/A':ha?'Home':'Away'}</div><div class="v">${_rateHtml(p.rateB,p.hitsB,p.totB)}</div></div>
          <div class="pc-stat"><div class="k">Avg vs ${p.opponent||'opponent'}</div><div class="v gold">${p.totA?p.avgA:'—'}</div></div>
          <div class="pc-stat"><div class="k">L10 Avg</div><div class="v gold">${p.avg==null?'—':p.avg}</div></div>
+         ${p.seasonStatAvg!=null?`<div class="pc-stat"><div class="k">Season (${p.seasonStatGp||''}g)</div><div class="v">${p.seasonStatAvg}</div></div><div class="pc-stat"><div class="k">${p.dowLabel||'Today'} (${p.dowStatGp||0}g)</div><div class="v" style="color:${p.dowStatAvg!=null?(Number(p.dowStatAvg)>Number(p.seasonStatAvg)?'#4ade80':Number(p.dowStatAvg)<Number(p.seasonStatAvg)?'#f87171':'#fbbf24'):'#94a3b8'}">${p.dowStatAvg!=null?p.dowStatAvg:'—'}</div></div>`:''}
      </div>
      ${p.cModelNote?`<div style="margin:6px 0 2px;padding:5px 8px;border-radius:8px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28);color:#bae6fd;font-size:.70rem;font-weight:700;line-height:1.35">C v2 · ${p.cModelNote}</div>`:''}
      <div class="pc-why"><span class="why-k">Why qualifies</span>${_nhlQualText(p)}</div>
@@ -14008,6 +14041,7 @@ function nhlUnderCard(p,i){
         <div class="pc-stat"><div class="k">Under vs ${p.opponent||'opponent'}</div><div class="v">${voHtml}</div></div>
         <div class="pc-stat"><div class="k">Under L10 ${p.savedSnapshot&&!p.homeRoad?'H/A':ha?'Home':'Away'}</div><div class="v">${anHtml}</div></div>
          <div class="pc-stat"><div class="k">Avg</div><div class="v gold">${p.avg==null?'—':p.avg}</div></div>
+         ${p.seasonStatAvg!=null?`<div class="pc-stat"><div class="k">Season (${p.seasonStatGp||''}g)</div><div class="v">${p.seasonStatAvg}</div></div><div class="pc-stat"><div class="k">${p.dowLabel||'Today'} (${p.dowStatGp||0}g)</div><div class="v" style="color:${p.dowStatAvg!=null?(Number(p.dowStatAvg)<Number(p.seasonStatAvg)?'#4ade80':Number(p.dowStatAvg)>Number(p.seasonStatAvg)?'#f87171':'#fbbf24'):'#94a3b8'}">${p.dowStatAvg!=null?p.dowStatAvg:'—'}</div></div>`:''}
        <div class="pc-stat"><div class="k">Basis</div><div class="v">${p.underBasis||'—'}</div></div>
      </div>
      ${p.cModelNote?`<div style="margin:6px 0 2px;padding:5px 8px;border-radius:8px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28);color:#bae6fd;font-size:.70rem;font-weight:700;line-height:1.35">C v2 · ${p.cModelNote}</div>`:''}
@@ -14118,6 +14152,7 @@ function _nhlMarketCard(label,record,opponent,focus){
     +_nhlMarketStat('Vs avg',record.totA?record.avgA:'—','hl-vs')
     +_nhlMarketStat('L10 '+(record.homeRoad==='H'?'home':'away')+' only',recent,'hl-venue')
     +_nhlMarketStat('L10 avg',record.totB?record.avg:'—')
+    +(record.seasonStatAvg!=null?_nhlMarketStat('Season avg'+(record.seasonStatGp?' ('+record.seasonStatGp+'g)':''),record.seasonStatAvg)+_nhlMarketStat((record.dowLabel||'Today')+' avg ('+(record.dowStatGp||0)+'g)',record.dowStatAvg!=null?'<span style="color:'+(Number(record.dowStatAvg)>Number(record.seasonStatAvg)?'#4ade80':Number(record.dowStatAvg)<Number(record.seasonStatAvg)?'#f87171':'#fbbf24')+'">'+record.dowStatAvg+'</span>':'—'):'')
     +'</div><div class="lad-market-games">'+games+'</div>'
     +'<div style="color:#6b7280;font-size:.62rem;margin-top:7px">Recent values'+(hasLine?' · green = over line · under L10 '+under:' · no sportsbook line to grade against')+'</div></article>';
 }
@@ -25969,9 +26004,28 @@ def _t3_build(capture: bool = True, full: bool = False, month: str = "", win: bo
                     else:
                         ranked = (_o1_fb_hist["ranked_win"].get(n) or {}).get(g) or []
                 if only1:
-                    _r10 = [c for c in ranked if float(c.get("roi") or 0) >= 10.0]
+                    _r3 = [c for c in ranked if int(c.get("parlays") or 0) >= 3]
+                    _r10 = [c for c in _r3 if float(c.get("roi") or 0) >= 10.0]
                     if _r10:
                         ranked = _r10
+                    elif _r3:
+                        ranked = _r3
+                    elif _o1_eff_dow:
+                        if _o1_fb_hist is None:
+                            _o1_fb_hist = _t3_history(month=month, dow="", slate=slate)
+                        if start_rank == 2:
+                            if "_sr2_win" not in _o1_fb_hist:
+                                _b2f = _roi_filter_boards(_rc_boards(), month, "", slate)
+                                _o1_fb_hist["_sr2_win"] = {nn: _t3_rank(_b2f, nn, False, True, _roi_min_tickets(month, ""), start_rank=2) for nn in _T3W_SIZES}
+                            _fb = [dict(c, start_rank=2) for c in ((_o1_fb_hist["_sr2_win"].get(n) or {}).get(g) or [])]
+                        else:
+                            _fb = (_o1_fb_hist["ranked_win"].get(n) or {}).get(g) or []
+                        _fb10 = [c for c in _fb if float(c.get("roi") or 0) >= 10.0]
+                        ranked = _fb10 or _fb or ranked
+                    else:
+                        _r10_any = [c for c in ranked if float(c.get("roi") or 0) >= 10.0]
+                        if _r10_any:
+                            ranked = _r10_any
                 picks = (_t3_select_full(ranked, tb, n, now_utc) if full
                          else _t3_select(ranked, tb, n, now_utc, start_rank, limit=1 if only1 else None))
             sizes_out[sk] = picks
@@ -26941,7 +26995,7 @@ function rankBadge(d,h){
 }
 function renderWinToday(d){
   var _isO1=(d.mode==='only1'||d.mode==='only1_2');
-  var h=t3TodayBankStrip(d)+(_isO1?'<p class="t3-note">Only #1&#39;s ('+esc(dowName(d.dow))+'): ONLY the #1 category with the highest Win % (10%+ ROI minimum, ties broken by ROI) for each ticket size (1 through 5 legs) &mdash; 5 total plays per day'+(d.mode==='only1_2'?' (Start at #2)':'')+'. Bet sizes: '+window.MPA_BANK.desc('t3')+'. Saved pregame and frozen once a game starts. Own record.</p>':'<p class="t3-note">Top 3 Categories by Win %: for singles and each parlay size (2-5 legs), the 3 categories with a positive ROI whose tickets have won most often in this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player; ties broken by ROI). Only categories with '+esc(d.min_parlays)+'+ graded tickets qualify; Overs and Unders never mixed. Today\'s ticket = each category\'s top priced plays that have not started. No play repeats inside the same size. Bet sizes: '+window.MPA_BANK.desc('t3')+'. Saved pregame and frozen once a game starts. Own record.</p>');
+  var h=t3TodayBankStrip(d)+(_isO1?'<p class="t3-note">Only #1&#39;s ('+esc(dowName(d.dow))+'): ONLY the #1 category with the highest Win % (3+ weekday tickets, 10%+ ROI minimum, ties broken by ROI) for each ticket size (1 through 5 legs) &mdash; 5 total plays per day'+(d.mode==='only1_2'?' (Start at #2)':'')+'. Bet sizes: '+window.MPA_BANK.desc('t3')+'. Saved pregame and frozen once a game starts. Own record.</p>':'<p class="t3-note">Top 3 Categories by Win %: for singles and each parlay size (2-5 legs), the 3 categories with a positive ROI whose tickets have won most often in this app\'s own graded records (each day the category\'s top priced plays in its Top 10, one play per player; ties broken by ROI). Only categories with '+esc(d.min_parlays)+'+ graded tickets qualify; Overs and Unders never mixed. Today\'s ticket = each category\'s top priced plays that have not started. No play repeats inside the same size. Bet sizes: '+window.MPA_BANK.desc('t3')+'. Saved pregame and frozen once a game starts. Own record.</p>');
   (d.groups||[]).forEach(function(g){
     if((d.groups||[]).length>1)h+='<div class="t3-group">'+esc(g.label)+'</div>';
     g.sizes.forEach(function(sz){
