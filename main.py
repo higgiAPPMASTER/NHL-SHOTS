@@ -3196,6 +3196,61 @@ def _nhl_build_linemates_double_up(
             return ""
         return f"+{o}" if o > 0 else str(o)
 
+    alt_half_map: Dict[str, Tuple[int, str]] = {}
+    for _cfname in (f"nhl_lineup_v5_us_ca_odds_{target_date}.json",
+                    f"nhl_coach_alt_books_v1_odds_{target_date}.json"):
+        _cpath = _CACHE_DIR / _cfname
+        try:
+            if not _cpath.exists():
+                continue
+            _cdata = json.loads(_cpath.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        _half = _cdata.get("pts_half") or {}
+        if isinstance(_half, dict):
+            for _pname, _pinfo in _half.items():
+                if not isinstance(_pinfo, dict):
+                    continue
+                _vo = _valid_over_odds(_pinfo.get("odds"))
+                if _vo is None:
+                    continue
+                _vbk = _nhl_side_book(_pinfo, "OVER")
+                _prev = alt_half_map.get(_pname)
+                if _prev is None or _vo > _prev[0]:
+                    alt_half_map[_pname] = (_vo, _vbk)
+        _aladder = (_cdata.get("alternates") or {}).get("player_points_alternate") or {}
+        if isinstance(_aladder, dict):
+            for _rec in _aladder.values():
+                if not isinstance(_rec, dict):
+                    continue
+                try:
+                    _rln = float(_rec.get("line"))
+                except (TypeError, ValueError):
+                    continue
+                if abs(_rln - 0.5) > 1e-6:
+                    continue
+                _pname = str(_rec.get("player") or "").strip()
+                if not _pname:
+                    continue
+                if isinstance(_rec.get("quotes"), list):
+                    for _qt in _rec["quotes"]:
+                        if not isinstance(_qt, dict) or str(_qt.get("side") or "").upper() != "OVER":
+                            continue
+                        _vo = _valid_over_odds(_qt.get("odds"))
+                        if _vo is None:
+                            continue
+                        _vbk = str(_qt.get("book") or "").strip()
+                        _prev = alt_half_map.get(_pname)
+                        if _prev is None or _vo > _prev[0]:
+                            alt_half_map[_pname] = (_vo, _vbk)
+                else:
+                    _vo = _valid_over_odds(_rec.get("odds"))
+                    if _vo is not None:
+                        _vbk = _nhl_side_book(_rec, "OVER")
+                        _prev = alt_half_map.get(_pname)
+                        if _prev is None or _vo > _prev[0]:
+                            alt_half_map[_pname] = (_vo, _vbk)
+
     def _player_pts_quote(name: str) -> Tuple[Optional[int], str]:
         for odds_name, sb_info in (pts_lines_map or {}).items():
             if not isinstance(sb_info, dict):
@@ -3209,7 +3264,11 @@ def _nhl_build_linemates_double_up(
             if _match_odds_name(odds_name, [{"name": name}]):
                 o = _valid_over_odds(sb_info.get("odds"))
                 bk = _nhl_side_book(sb_info, "OVER") if o is not None else ""
-                return o, bk
+                if o is not None:
+                    return o, bk
+        for odds_name, (ao, abk) in alt_half_map.items():
+            if _match_odds_name(odds_name, [{"name": name}]):
+                return ao, abk
         return None, ""
 
     candidates = []
