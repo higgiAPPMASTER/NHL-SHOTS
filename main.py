@@ -33350,7 +33350,13 @@ async def api_daily_master_plan(mode: str = "1"):
     import asyncio as _dmp_aio
     from fastapi.responses import JSONResponse as _JR
     try:
-        return _JR(await _dmp_aio.to_thread(_dmp_build, mode, True), headers={"Cache-Control": "no-store"})
+        _res = await _dmp_aio.to_thread(_dmp_build, mode, True)
+        _sib = "1" if str(mode) == "2" else "2"
+        try:
+            __import__("threading").Thread(target=_dmp_build, args=(_sib, True), daemon=True).start()
+        except Exception:
+            pass
+        return _JR(_res, headers={"Cache-Control": "no-store"})
     except Exception as _exc:
         return _JR({"error": str(_exc)}, status_code=500, headers={"Cache-Control": "no-store"})
 
@@ -33629,3 +33635,50 @@ _DMP_UI = r"""
 
 HTML = HTML.replace('onclick="_nhlNavGo(openTopPicksParlays)">&#127775; Top Picks Parlays</button>', 'onclick="_nhlNavGo(openTopPicksParlays)">&#127775; Top Picks Parlays</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#34d399" onclick="_nhlNavGo(openDailyMasterPlan)">&#128203; Daily Master Plan</button>', 1)
 HTML = HTML.replace("</body>", _DMP_UI + "</body>", 1)
+
+# ─── Auto-capture Daily Master Plan (#1 & #2), Edge Angles, and Line Gaps ────
+_EXTRA_CAP_LOCK = __import__("threading").Lock()
+_EXTRA_CAP_STATE = {"last": 0.0, "running": False}
+
+def _extra_capture_bg():
+    import threading as _eth, time as _etm
+    with _EXTRA_CAP_LOCK:
+        _EXTRA_CAP_STATE["last"] = _etm.time()
+        if _EXTRA_CAP_STATE["running"]:
+            return
+        _EXTRA_CAP_STATE["running"] = True
+
+    def _go():
+        try:
+            end = _etm.time() + 1800
+            while _etm.time() < end and (
+                    globals().get("_CRON_BUSY_NHL") or _etm.time() - _EXTRA_CAP_STATE["last"] < 90):
+                _etm.sleep(10)
+            for _m in ("1", "2"):
+                try:
+                    _dmp_build(_m, True)
+                except Exception as _exc:
+                    print(f"[dmp] auto-capture mode={_m} failed: {_exc}")
+            for _sys in ("A", "B", "C", "D"):
+                try:
+                    _ea_build_fade(True, _sys)
+                except Exception as _exc:
+                    print(f"[ea] auto-capture fade sys={_sys} failed: {_exc}")
+                try:
+                    _ea_build_stacks(True, _sys)
+                except Exception as _exc:
+                    print(f"[ea] auto-capture stacks sys={_sys} failed: {_exc}")
+        finally:
+            with _EXTRA_CAP_LOCK:
+                _EXTRA_CAP_STATE["running"] = False
+
+    _eth.Thread(target=_go, daemon=True, name="nhl-extra-cap").start()
+
+
+_extra_t3_capture_orig = _t3_capture_bg
+def _t3_capture_bg():
+    _extra_t3_capture_orig()
+    try:
+        _extra_capture_bg()
+    except Exception as _exc:
+        print(f"[extra-cap] capture not scheduled: {_exc}")
