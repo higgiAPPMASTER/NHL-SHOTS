@@ -34017,6 +34017,7 @@ def _slg_eval_ticket(cat_meta: dict, rows: list, size: int, day_quotes: dict):
         leg_worst.append((bmap[w_sl][0], bmap[w_sl][2]))
 
     book_scores = []
+    missing_books = []
     for sl in _SLG_CA_SLUGS:
         lbl = _SLG_CA_LABELS.get(sl, sl)
         present = 0
@@ -34055,100 +34056,121 @@ def _slg_eval_ticket(cat_meta: dict, rows: list, size: int, day_quotes: dict):
                 "line": ln,
                 "odds": f"+{o}" if o > 0 else str(o),
                 "odds_num": o,
-                "gap": gap,
-                "worse_others": worse_others[:3],
+                "book": lbl,
+                "book_slug": sl,
+                "line_gap": gap,
+                "worse_vs": ", ".join(worse_others[:3]),
                 "gk": _t3_gkey(r),
             })
-        if present < size:
-            continue
-        comb = _slg_comb_odds(odds_list)
-        if comb is None:
-            continue
-        book_scores.append({
-            "slug": sl, "book": lbl, "present": present,
-            "total_gap": total_gap, "comb_odds": comb,
-            "comb_odds_str": f"+{comb}" if comb > 0 else str(comb),
-            "dec": round(_slg_dec_mult(comb), 4),
-            "legs": legs_out,
-        })
+        if present == size:
+            comb = _slg_comb_odds(odds_list)
+            if comb is None:
+                continue
+            dec_m = 1.0
+            for o in odds_list:
+                dec_m *= _slg_dec_mult(o)
+            book_scores.append({
+                "slug": sl, "book": lbl, "present": present,
+                "total_gap": total_gap, "comb_odds": comb,
+                "comb_odds_str": f"+{comb}" if comb > 0 else str(comb),
+                "dec_mult": round(dec_m, 4),
+                "legs": legs_out,
+            })
+        elif present > 0:
+            missing_books.append({"book": lbl, "present": present, "missing": size - present})
 
     if not book_scores:
         return None
 
-    book_scores.sort(key=lambda b: (-b["total_gap"], -b["dec"]))
+    book_scores.sort(key=lambda b: (-b["total_gap"], -b["dec_mult"], b["book"]))
     best = book_scores[0]
-    others = [{
-        "book": b["book"], "comb_odds_str": b["comb_odds_str"],
-        "total_gap": b["total_gap"],
-    } for b in book_scores[1:5]]
     exclusive = len(book_scores) == 1
-    if exclusive:
-        why = f"Only {best['book']} posts all {size} leg{'s' if size != 1 else ''}"
-    elif best["total_gap"] > 0:
-        why = f"{best['book']} gives +{best['total_gap']:g} better line gap ({best['comb_odds_str']})"
-    else:
-        why = f"{best['book']} posts the best combined odds ({best['comb_odds_str']}) at the same line"
-
+    comps = []
+    for b in book_scores:
+        comps.append({
+            "book": b["book"], "odds": b["comb_odds_str"],
+            "gap": b["total_gap"], "winner": b["slug"] == best["slug"],
+            "status": "full",
+        })
+    for mb in sorted(missing_books, key=lambda x: x["missing"])[:4]:
+        comps.append({
+            "book": mb["book"], "odds": "", "gap": 0.0, "winner": False,
+            "status": f"missing {mb['missing']}",
+        })
     return {
         "key": cat_meta["key"],
         "category": cat_meta["cat"],
         "section": cat_meta["sec"],
-        "side_lbl": cat_meta["side_lbl"],
-        "hist_wins": cat_meta["wins"],
-        "hist_losses": cat_meta["losses"],
-        "hist_win_pct": cat_meta["win_pct"],
-        "hist_roi": cat_meta["roi"],
+        "side": cat_meta["side_lbl"],
+        "cat_wins": cat_meta["wins"],
+        "cat_losses": cat_meta["losses"],
+        "cat_win_pct": cat_meta["win_pct"],
+        "cat_roi": cat_meta["roi"],
         "size": size,
         "best_book": best["book"],
-        "best_slug": best["slug"],
+        "best_book_slug": best["slug"],
         "comb_odds": best["comb_odds"],
         "comb_odds_str": best["comb_odds_str"],
-        "dec": best["dec"],
+        "dec_mult": best["dec_mult"],
         "total_gap": best["total_gap"],
         "exclusive": exclusive,
-        "why": why,
         "legs": best["legs"],
-        "other_books": others,
+        "comparisons": comps,
     }
 
 
-def _slg_biggest_gaps(day_quotes: dict) -> list:
+def _slg_biggest_gaps(tb: dict, day_quotes: dict) -> list:
+    seen = set()
     gaps = []
-    for k, bmap in (day_quotes or {}).items():
-        if not isinstance(bmap, dict) or len(bmap) < 2 or "|" not in k:
-            continue
-        pl, st = k.split("|", 1)
-        items = []
-        for sl in _SLG_CA_SLUGS:
-            q = bmap.get(sl)
-            if not isinstance(q, (list, tuple)) or len(q) < 3:
+    for key, rows in (tb or {}).items():
+        parts = key.split("␟")
+        cat_lbl = f"{parts[2]} ({parts[1]})" if len(parts) > 2 else key
+        for r in (rows or [])[:10]:
+            pl = _t3_name(r.get("name") or r.get("player") or "")
+            st = _slg_norm_stat(r.get("market") or r.get("stat") or r.get("category") or "")
+            side = str(r.get("_side") or r.get("side") or "").upper()
+            if not pl or not st or side not in ("OVER", "UNDER"):
                 continue
-            try:
-                ln = float(q[0])
-            except Exception:
+            sig = (pl, st, side)
+            if sig in seen:
                 continue
-            ov = _slg_parse_odds(q[1])
-            un = _slg_parse_odds(q[2])
-            if ov is None and un is None:
+            seen.add(sig)
+            bmap = _slg_leg_quotes(r, day_quotes)
+            if len(bmap) < 2:
                 continue
-            items.append((sl, _SLG_CA_LABELS.get(sl, sl), ln, ov, un))
-        if len(items) < 2:
-            continue
-        lo = min(items, key=lambda x: x[2])
-        hi = max(items, key=lambda x: x[2])
-        diff = round(hi[2] - lo[2], 2)
-        if diff < 0.5:
-            continue
-        gaps.append({
-            "player": pl.title(), "stat": st.replace("_", " ").upper(),
-            "gap": diff,
-            "best_over_book": lo[1], "best_over_line": lo[2],
-            "best_over_odds": (f"+{lo[3]}" if lo[3] > 0 else str(lo[3])) if lo[3] is not None else "",
-            "best_under_book": hi[1], "best_under_line": hi[2],
-            "best_under_odds": (f"+{hi[4]}" if hi[4] > 0 else str(hi[4])) if hi[4] is not None else "",
-            "books_count": len(items),
-        })
-    gaps.sort(key=lambda x: (-x["gap"], -x["books_count"]))
+            if side == "UNDER":
+                best_sl = max(bmap.keys(), key=lambda s: (bmap[s][0], _slg_dec_mult(bmap[s][1])))
+                worst_sl = min(bmap.keys(), key=lambda s: bmap[s][0])
+                gap = round(bmap[best_sl][0] - bmap[worst_sl][0], 2)
+            else:
+                best_sl = min(bmap.keys(), key=lambda s: (bmap[s][0], -_slg_dec_mult(bmap[s][1])))
+                worst_sl = max(bmap.keys(), key=lambda s: bmap[s][0])
+                gap = round(bmap[worst_sl][0] - bmap[best_sl][0], 2)
+            if gap < 0.5:
+                continue
+            bln, bo, blbl = bmap[best_sl]
+            wln, wo, wlbl = bmap[worst_sl]
+            all_b = []
+            for sl, (ln, o, lbl) in sorted(bmap.items(), key=lambda kv: (-kv[1][0] if side == "UNDER" else kv[1][0], -_slg_dec_mult(kv[1][1]))):
+                all_b.append(f"{lbl} {'U' if side == 'UNDER' else 'O'} {ln:g} ({'+' if o > 0 else ''}{o})")
+            gaps.append({
+                "player": r.get("name") or r.get("player") or "",
+                "team": r.get("team") or "",
+                "opp": r.get("opp") or "",
+                "stat": st,
+                "category": r.get("market") or r.get("category") or st,
+                "side": side,
+                "gap": gap,
+                "best_book": blbl,
+                "best_line": bln,
+                "best_odds": f"+{bo}" if bo > 0 else str(bo),
+                "worst_book": wlbl,
+                "worst_line": wln,
+                "worst_odds": f"+{wo}" if wo > 0 else str(wo),
+                "source_cat": cat_lbl,
+                "all_books": " · ".join(all_b),
+            })
+    gaps.sort(key=lambda x: (-x["gap"], x["player"]))
     return gaps[:30]
 
 
@@ -34185,7 +34207,7 @@ def _slg_build(scope: str = "dow", sort_by: str = "roi", capture: bool = True, r
             ev = _slg_eval_ticket(cm, rows, sz, day_quotes)
             if not ev:
                 continue
-            leg_sig = tuple(sorted((_t3_name(lg.get("player") or ""), str(lg.get("stat") or ""), str(lg.get("side") or "")) for lg in (ev.get("legs") or [])))
+            leg_sig = tuple(sorted((_t3_name(lg.get("player") or ""), _slg_norm_stat(lg.get("stat") or lg.get("category") or ""), str(lg.get("side") or "")) for lg in (ev.get("legs") or [])))
             if leg_sig in used_sigs:
                 continue
             used_cats.add(cname)
@@ -34208,7 +34230,7 @@ def _slg_build(scope: str = "dow", sort_by: str = "roi", capture: bool = True, r
 
     out = {
         "date": today, "dow": dow_name, "scope": scope, "sort_by": sort_by,
-        "groups": groups, "biggest_gaps": _slg_biggest_gaps(day_quotes),
+        "groups": groups, "biggest_gaps": _slg_biggest_gaps(tb, day_quotes),
         "quotes_count": len(day_quotes),
     }
     _SLG_CACHE[ck] = (now, out)
