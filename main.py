@@ -7763,7 +7763,7 @@ def _nhl_sc_eval_line(player, team, opponent, home_road, logs, date_str,
     l10_n = len(l10)
     l10_h = sum(1 for v in l10 if v > line_f)
     s_avg = round(sum(vals) / sn, 2)
-    imp = round(_nhl_implied_prob(odds_i) * 100.0, 1) if odds_i else 0.0
+    imp = round(((-odds_i / (-odds_i + 100.0)) if odds_i < 0 else (100.0 / (odds_i + 100.0))) * 100.0, 1) if odds_i else 0.0
     rate_pct = round(s_rate * 100.0, 1)
     edge = round(rate_pct - imp, 1)
     return {
