@@ -7514,7 +7514,7 @@ async def _nhl_alt_scan_scoped(date_str, system, shared_games=None, progress=Non
 
 
 def _nhl_alt_coach_cache_get(date_key: str, system: str):
-    version = 10
+    version = 11
     path = _CACHE_DIR / f"nhl_alt_coach_v{version}_{system}_{date_key}.json"
     try:
         if path.exists() and time.time() - path.stat().st_mtime < _NHL_ALT_COACH_TTL:
@@ -7528,7 +7528,7 @@ def _nhl_alt_coach_cache_get(date_key: str, system: str):
 
 def _nhl_alt_coach_cache_set(date_key: str, system: str, payload: dict) -> None:
     try:
-        version = 10
+        version = 11
         (_CACHE_DIR / f"nhl_alt_coach_v{version}_{system}_{date_key}.json").write_text(
             json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     except Exception as exc:
@@ -12492,38 +12492,51 @@ function _nhlBaoTable(rows,start){
 var _NHL_SC_CTRL=null;
 async function askNhlSeasonConsistency(){
   var btn=document.getElementById('nhlScBtn'),answer=document.getElementById('frankAiAnswer'),title='Season Consistency 70%+ · Top 10';
-  var setBtn=function(lbl){if(btn)btn.innerHTML='<b class="ncx-t">'+lbl+'</b><small>70%+ full-season Overs · -200 max · 1 per player</small>';};
+  var setBtn=function(t){if(btn)(btn.querySelector('.ncx-t')||btn).textContent=t;};
   if(_NHL_SC_CTRL){
-    _NHL_SC_CTRL.abort();_NHL_SC_CTRL=null;setBtn('&#127919; Season Consistency 70%+ · Top 10');
+    _NHL_SC_CTRL.abort();_NHL_SC_CTRL=null;setBtn('🎯 Season Consistency 70%+ · Top 10');
     if(answer){answer.style.display='block';answer.innerHTML='<div class="frank-ai-summary">Season Consistency scan cancelled. Click again to retry.</div>';}
     return;
   }
   window.__NHL_ALT_COACH_ACTIVE__=false;
-  var selected=_frankSelectedDate(),system=_frankActiveSystem(),market=_frankCategory(),game=_frankGame();
-  if(_frankSide()==='UNDER'){
+  var categoryEl=document.getElementById('frankAiCategory'),market=categoryEl?categoryEl.value:'';
+  if((window.NHL_FRANK_SIDE||'')==='UNDER'){
     _frankCommit('<div class="frank-ai-summary">Season Consistency 70%+ is Overs only. Choose All sides or Over.</div>');return;
   }
+  var gameEl=document.getElementById('frankAiGame'),game=gameEl?gameEl.value:'';
+  var gameLabel=gameEl&&gameEl.selectedIndex>=0?gameEl.options[gameEl.selectedIndex].text:'All games';
   var controller=new AbortController();_NHL_SC_CTRL=controller;setBtn('Cancel Season Consistency scan');
-  _frankCommit('<div class="frank-ai-summary">Scanning standard &amp; alternate OVER lines (-200 max) against full current-season game logs&#8230;</div>');
+  if(answer){answer.style.display='block';answer.innerHTML='<div class="frank-ai-summary">Scanning standard &amp; alternate OVER lines (-200 max) against full current-season game logs&#8230; Click again to cancel.</div>';}
   try{
-    var url='/api/nhl/coach-alternates?poll=true&mode=season_consistency&date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&market='+encodeURIComponent(market)+'&game='+encodeURIComponent(game)+_nhlAdminQuery();
-    var data=null;
+    var token=localStorage.getItem('__mpa_token')||'',dateEl=document.getElementById('datePicker');
+    var selected=(dateEl&&dateEl.value)||new Date().toISOString().slice(0,10);
+    var system=window.IS_ADMIN?(window.NHL_FRANK_SYSTEM||'A'):'A';
+    var admin=new URLSearchParams(location.search).get('admin')||'';
+    var url='/api/nhl/coach-alternates?poll=true&mode=season_consistency&date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&market='+encodeURIComponent(market)+'&game='+encodeURIComponent(game)+'&token='+encodeURIComponent(token)+'&admin='+encodeURIComponent(admin);
+    var data,scanId='',retries=0,started=Date.now();
     while(true){
-      var res=await fetch(url,{headers:_nhlAuthHeaders(),signal:controller.signal});
-      data=await res.json();
-      if(res.status===202&&data&&data.pending){
-        _frankCommit('<div class="frank-ai-summary">'+_frankEsc(data.stage||'Scanning NHL season consistency…')+'</div>');
-        await new Promise(function(r){setTimeout(r,2000);});
-        continue;
+      if(controller.signal.aborted)throw new DOMException('Cancelled','AbortError');
+      if(Date.now()-started>600000)throw new Error('The scan reached its 10-minute wait limit. Click again to reuse completed source data.');
+      try{
+        var res=await fetch(url+'&scan_id='+encodeURIComponent(scanId),{signal:controller.signal,cache:'no-store'});
+        data=await res.json();
+        if(!res.ok||data.error)throw new Error(data.detail||data.error||('HTTP '+res.status));
+        retries=0;
+      }catch(err){
+        if(controller.signal.aborted)throw err;
+        if((err instanceof TypeError||err instanceof SyntaxError)&&retries++<2){await new Promise(function(r){setTimeout(r,2000);});continue;}
+        throw err;
       }
-      if(!res.ok||data.error)throw new Error((data&&(data.detail||data.error))||('HTTP '+res.status));
-      break;
+      if(data.status!=='RUNNING')break;
+      scanId=data.scanId||'';
+      if(answer)answer.innerHTML='<div class="frank-ai-summary">'+_frankEsc(data.stage||'Scanning Season Consistency')+(data.total?' · '+Number(data.done||0)+' / '+Number(data.total)+' histories':'')+' · '+Number(data.elapsed_seconds||0)+' seconds. Click again to cancel.</div>';
+      await new Promise(function(r){setTimeout(r,1500);});
     }
-    var rows=Array.isArray(data.picks)?data.picks:[];
-    var html='<div class="frank-ai-question">'+_frankEsc(title)+'</div>'
+    var rows=(Array.isArray(data.picks)?data.picks:[]).filter(function(p){return typeof _frankPosOk==='function'?_frankPosOk(p):true;});
+    var html='<div class="frank-ai-question">'+_frankEsc(title)+' · '+_frankEsc(gameLabel)+' · '+_frankEsc(_frankSystemLabel(system))+'</div>'
       +'<div class="frank-ai-summary">Players clearing one specific OVER line in <b>70%+ of their games this full season</b> (10+ skater games / 8+ goalie starts), priced <b>-200 or better</b> (standard + alternate lines, 1 best category per player).'+(data.captureStatus?' <span style="color:#34d399">'+_frankEsc(data.captureStatus)+'</span>':'')+'</div>';
     if(!rows.length){
-      html+='<div class="frank-ai-summary">No qualifying 70%+ Season Consistency Over plays priced -200 or better found for this filter on '+_frankEsc(selected)+'.</div>';
+      html+='<div class="frank-ai-empty">No qualifying 70%+ Season Consistency Over plays priced -200 or better found for this filter on '+_frankEsc(selected)+'.</div>';
     }else{
       html+=rows.map(function(p,i){
         var oddsStr=p.odds!=null?(p.odds>0?'+'+p.odds:String(p.odds)):'--';
@@ -12547,7 +12560,7 @@ async function askNhlSeasonConsistency(){
     _frankCommit('<div class="frank-ai-summary" style="color:#f87171">'+_frankEsc(msg)+'</div>');
   }finally{
     if(_NHL_SC_CTRL===controller)_NHL_SC_CTRL=null;
-    setBtn('&#127919; Season Consistency 70%+ · Top 10');
+    setBtn('🎯 Season Consistency 70%+ · Top 10');
   }
 }
 async function askNhlBestAltOver(){
