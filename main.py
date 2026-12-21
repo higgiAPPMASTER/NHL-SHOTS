@@ -9942,12 +9942,11 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
       <div class="nhl-menu-list" id="nhlNavMenu" role="menu">
         <div class="nhl-menu-head" role="presentation" style="color:#7dd3fc">&#127954; Boards</div>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(function(){_nhlPanOpen('locks');})">🔒 80–100% Locks</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(function(){_nhlPanOpen('gp');})">🔮 Game Predictor</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#ea580c" onclick="_nhlNavGo(function(){_nhlPanOpen('hc');})">🔥 Hot and Cold Players</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){_nhlPanOpen('funnel');})">🎯 Funnels: Shots, Saves, Goals, Assists &amp; Points</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#e11d48" onclick="_nhlNavGo(function(){_nhlPanOpen('streaks');})">🔥 Streaks vs Opponent (Home/Away)</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#be123c" onclick="_nhlNavGo(function(){_nhlPanOpen('top30');})">🏒 Top 30 PPG vs Team</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#9f1239" onclick="_nhlNavGo(function(){_nhlPanOpen('outside');})">🏒 Outside Top 30 PPG vs Team</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#be123c" onclick="_nhlNavGo(function(){_nhlPanOpen('top30');})">🏒 Top 30 League Leaders PPG Lifetime vs Team</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#9f1239" onclick="_nhlNavGo(function(){_nhlPanOpen('outside');})">🏒 Outside Top 30 League Leaders PPG Lifetime vs Team</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#2563eb" onclick="_nhlNavGo(function(){_nhlPanOpen('team');})">📊 Team Rankings</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#dc2626" onclick="_nhlNavGo(function(){_nhlPanOpen('pphot');nhlPpHotMount();})">⚡ Hot Power Play Teams</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>
@@ -9962,21 +9961,20 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#7c3aed" onclick="_nhlNavGo(openNhlCoachRecord)">🧠 Edge Coach Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#7c3aed" onclick="_nhlNavGo(openNhlDayReport)">📅 By Day / Category</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#ea580c" onclick="_nhlNavGo(openNhlHotColdRecord)">🔥 Hot / Cold Record</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(openNhlShotFunnelRecord)">🎯 Shots Funnel Record</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(openNhlSavesFunnelRecord)">🧤 Saves Funnel Record</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){openNhlShotFunnelRecord(&#39;shots&#39;);})">🎯 Funnel Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(openNhlGoalie2Record)">🥅 Goalie 2.0 Record</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){openNhlShotFunnelRecord(&#39;goals&#39;);})">🥅 Goals Funnel Record</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){openNhlShotFunnelRecord(&#39;assists&#39;);})">🍎 Assists Funnel Record</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){openNhlShotFunnelRecord(&#39;points&#39;);})">⭐ Points Funnel Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#e11d48" onclick="_nhlNavGo(openNhlStreakRecord)">🔥 Streaks Record</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#be123c" onclick="_nhlNavGo(function(){openNhlTop30Record('top30');})">🏒 Top 30 Record</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#9f1239" onclick="_nhlNavGo(function(){openNhlTop30Record('outside');})">🏒 Outside Top 30 Record</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#be123c" onclick="_nhlNavGo(function(){openNhlTop30Record('top30');})">🏒 Top 30 League Leaders PPG Record</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#9f1239" onclick="_nhlNavGo(function(){openNhlTop30Record('outside');})">🏒 Outside Top 30 League Leaders PPG Record</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#06b6d4" onclick="_nhlNavGo(function(){openEdgeAngle('stacks','Correlated Stacks (Same-Team 2-Leg)','record');})">🔗 Correlated Stacks Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#1d4ed8" onclick="_nhlNavGo(toggleNhlHistoricalAnalysis)">📚 Historical Analysis</button>
         <div class="nhl-menu-head tools" role="presentation">&#128736;&#65039; Tools</div>
         <button type="button" role="menuitem" class="nhl-menu-item admin-only" style="--c:#d97706" onclick="_nhlNavGo(openNhlParlay)">🎰 Auto Parlay Builder</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#7c3aed" onclick="_nhlNavGo(openFrankParlay)">🧠 Edge Coach Parlay Builder</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(openNhlGameSim)">🎲 10K Game Simulator</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#06b6d4" onclick="_nhlNavGo(function(){openEdgeAngle('stacks','Correlated Stacks (Same-Team 2-Leg)');})">🔗 Correlated Stacks</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(openNhlMyBets)">💰 My Bets</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(function(){_nhlPanOpen('gp');})">🔮 Game Predictor</button>
       </div>
     </div>
   </div>
@@ -13446,6 +13444,7 @@ function openNhlShotFunnelRecord(kind){
   m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:900px;width:100%;padding:18px;color:#e2e8f0">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">'+(vol?'&#129349; Goalie 2.0':sc?sc.icon+' '+sc.label:sv?'&#129508; Saves Funnel':'&#127919; Shots Funnel')+' &#8212; Track Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlSfRecLoad(true)">Get Results</button> <button type="button" class="hc-btn" style="background:#7f1d1d;border-color:#f87171;color:#fff" onclick="document.getElementById(&quot;nhlSfRecModal&quot;).style.display=&quot;none&quot;">&#10005; Close</button></div></div>'
+    +(vol?'':'<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px" role="tablist" aria-label="Funnel Record Category">'+[['shots','&#127919; Shots'],['saves','&#129508; Saves'],['goals','&#129349; Goals'],['assists','&#127822; Assists'],['points','&#11088; Points']].map(function(o){return '<button type="button" class="hc-btn" aria-pressed="'+(_nhlSfKind===o[0])+'" onclick="openNhlShotFunnelRecord(&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>')
     +'<div class="hc-note" style="margin-bottom:10px">'+(vol?'Separate record: Top 10 Goalie 2.0 Over (Last 5 Overall 70% SF/SA + 30% GF/GA projected saves 1.5+ above a genuine priced line) + Top 10 Goalie 2.0 Under (projected saves 1.5+ below), saved before puck drop on each official run; ranks 11&#8211;20 count in the Overflow record only.':'Separate record: Top 10 '+recWord+' Over Funnel + Top 10 '+recWord+' Under Funnel, saved before puck drop on each official run.')+' Profit uses only the saved sportsbook price ($100 per play); unpriced plays count W/L only. Not counted in any other record.</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">'
     +'<div class="hc-grp" role="group" aria-label="Side"><span>Side</span>'+[['ALL','Both'],['OVER','Over'],['UNDER','Under']].map(function(o){return '<button type="button" class="hc-btn" data-sfside="'+o[0]+'" aria-pressed="'+(_nhlSfSide===o[0])+'" onclick="_nhlSfSet(&quot;side&quot;,&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>'
@@ -13541,7 +13540,7 @@ function _nhlTop30Section(raw){
       }else body+='<div class="hc-note">'+(data.unavailable?'No qualifiers found in the available histories.':'No Top 30 player with a team game today averages at least 1.00 career PPG against that opponent.')+'</div>';
     }
   }
-  return '<section id="nhl-section-top30" class="hc-section"><h2 style="font-size:1rem;color:#f8fafc;margin:0 0 8px">Top 30 Point Per Game vrs Team</h2>'
+  return '<section id="nhl-section-top30" class="hc-section"><h2 style="font-size:1rem;color:#f8fafc;margin:0 0 8px">Top 30 League Leaders PPG Lifetime vs Team</h2>'
     +'<div class="hc-note">This season’s Top 30 by total points → today’s opponent → career regular-season average of at least 1.00 PPG. Home and away combined. No edge gate or Top 10 cap.</div>'
     +body+'</section>';
 }
@@ -13583,7 +13582,7 @@ function _nhlTop30OthersSection(raw){
     body+=rows.length?'<div class="hc-grid">'+rows.map(_nhlTop30Card).join('')+'</div>'
       :'<div class="hc-note">'+(all.length?'No players with this badge.':'No other skater with a team game today averages at least 1.00 career PPG against that opponent over 2+ games.')+'</div>';
   }
-  return '<section id="nhl-section-top30-others" class="hc-section"><h2 style="font-size:1rem;color:#f8fafc;margin:0 0 8px">Point Per Game vrs Team · Outside Top 30</h2>'
+  return '<section id="nhl-section-top30-others" class="hc-section"><h2 style="font-size:1rem;color:#f8fafc;margin:0 0 8px">Outside Top 30 League Leaders PPG Lifetime vs Team</h2>'
     +'<div class="hc-note">Every other rostered skater whose team plays today (not in this season’s NHL Top 30) with a career regular-season average of at least 1.00 PPG vs today’s opponent in at least 2 career games against them. Home and away combined. Sorted by career points vs the opponent. Hot / Cold badges use the same Last 5 point rule as the Top 30 list. Every player is tracked as Points 1+ in its own Outside Top 30 record (separate from Top 30), with Home/Away and Hot/Cold results. <button type="button" class="hc-btn" onclick="openNhlTop30Record(&quot;outside&quot;)">Outside Top 30 Record</button></div>'
     +body+'</section>';
 }
@@ -13615,7 +13614,7 @@ function _nhlTop30SetStake(input){
   localStorage.setItem('nhl_top30_stake',String(Math.round(n*100)/100));
   _nhlTop30RecRender();
 }
-function _nhlTop30RecName(){return _nhlTop30RecList==='outside'?'Outside Top 30':'Top 30';}
+function _nhlTop30RecName(){return _nhlTop30RecList==='outside'?'Outside Top 30 League Leaders PPG':'Top 30 League Leaders PPG';}
 function _nhlTop30SetList(v){
   _nhlTop30RecList=v==='outside'?'outside':'top30';
   openNhlTop30Record(_nhlTop30RecList);
@@ -13648,7 +13647,7 @@ function openNhlTop30Record(list){
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">🏒 '+_nhlTop30RecName()+' PPG vs Team — Track Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlTop30RecLoad(true)">Get Results</button> <button type="button" class="hc-btn" onclick="document.getElementById(&quot;nhlTop30RecModal&quot;).style.display=&quot;none&quot;">Close</button></div></div>'
     +'<div class="hc-ctl" style="margin-bottom:8px"><div class="hc-grp" role="group" aria-label="List"><span>List</span>'
-    +[['top30','Top 30'],['outside','Outside Top 30']].map(function(o){return '<button type="button" class="hc-btn" aria-pressed="'+(_nhlTop30RecList===o[0])+'" onclick="_nhlTop30SetList(&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div></div>'
+    +[['top30','Top 30 League Leaders PPG'],['outside','Outside Top 30 League Leaders PPG']].map(function(o){return '<button type="button" class="hc-btn" aria-pressed="'+(_nhlTop30RecList===o[0])+'" onclick="_nhlTop30SetList(&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div></div>'
     +'<div class="hc-note" style="margin-bottom:10px">Separate record'+(_nhlTop30RecList==='outside'?' for every Outside Top 30 qualifier (never combined with Top 30)':'')+'. Each qualifier is tracked as Points 1+ (Over 0.5), saved before puck drop. Profit and ROI use only a genuine Points Over 0.5 sportsbook price from before puck drop (any odds), found in any saved pick, board, Coach list or odds cache for that date, including the 0.5 alternate rung when a star&#39;s main line is 1.5. Past plays without a saved price were filled from archived sportsbook odds 15 minutes before puck drop; plays no book priced count W/L only. Not counted in any other record.</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">'
     +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">PERIOD <select id="nhlTop30Period" onchange="_nhlTop30SetPeriod()" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff">'
@@ -27267,6 +27266,86 @@ def _ea_build_fade(capture: bool = True, system: str = "") -> dict:
             "desc": "Finds players where sportsbooks hang heavy public Over juice (giving -105 to +180 on the Under) while our model shows 60%+ Under hit probability. 100% real book prices, 1 play per player, pregame-locked.",
             "stake": _T3_STAKE, "tickets": tickets, "locked_n": len(locked_tks)}
 
+def _ea_build_stacks(capture: bool = True, system: str = "") -> dict:
+    """NHL Same-Team Correlated 2-Leg Parlays: Playmaker (Assists/PP/Points Over) + Teammate Scorer/Shooter (Goals/Shots/Points Over)."""
+    from datetime import timezone as _tz
+    now_utc = datetime.now(_tz.utc)
+    today = _t3_today()
+    cat = _ea_cat_name(_EA_STACK_CAT, system)
+    existing = _t3_snap_read(today, cat) or {}
+    locked_tks = [dict(t, locked=True) for t in (existing.get("tickets") or []) if t.get("locked") or any(_t3_started(l, now_utc) for l in (t.get("legs") or []))]
+    locked_teams = {(t.get("team") or "").upper() for t in locked_tks if t.get("team")}
+    tb = _t3_today_boards(today) or {}
+    playmakers, scorers = {}, {}
+    for k, grp, sec, brd, side_grp, p in _ea_filter_sys(tb, system):
+        if str(p.get("_side") or p.get("side") or "").upper() != "OVER":
+            continue
+        if _t3_started(p, now_utc):
+            continue
+        o = _t3_odds(p.get("odds"))
+        if o is None or o < -1000 or o > 600:
+            continue
+        mp = _ea_model_pct(p)
+        if mp is None or mp < 60.0:
+            continue
+        tm = str(p.get("team") or "").upper()
+        nm = str(p.get("name") or "")
+        if not tm or not nm or tm in locked_teams:
+            continue
+        mk = str(p.get("market") or p.get("stat_key") or "").lower()
+        leg = _t3_leg_out(p, now_utc)
+        leg["key"] = k
+        is_ast = ("assist" in mk or "power" in mk or mk in ("ast", "a", "ppp", "pp"))
+        is_pts = ("point" in mk or mk in ("pts", "p")) and not is_ast
+        is_sc = ("goal" in mk or "shot" in mk or mk in ("g", "sog", "shots"))
+        if is_ast or is_pts:
+            prio = 2 if is_ast else 1
+            cur = playmakers.setdefault(tm, {}).get(nm.lower())
+            if cur is None or (prio, mp) > (cur[0], cur[1]):
+                playmakers[tm][nm.lower()] = (prio, mp, o, leg)
+        if is_sc or is_pts:
+            prio_s = 2 if is_sc else 1
+            cur_s = scorers.setdefault(tm, {}).get(nm.lower())
+            if cur_s is None or (prio_s, mp) > (cur_s[0], cur_s[1]):
+                scorers[tm][nm.lower()] = (prio_s, mp, o, leg)
+    cands = []
+    for tm, pms in playmakers.items():
+        scs = scorers.get(tm) or {}
+        best = None
+        for pnm, (pr1, mp1, o1, l1) in pms.items():
+            for snm, (pr2, mp2, o2, l2) in scs.items():
+                if pnm == snm:
+                    continue
+                comb = (mp1 / 100.0) * (mp2 / 100.0)
+                dec = _t3_dec(o1) * _t3_dec(o2)
+                am = int(round((dec - 1.0) * 100.0)) if dec >= 2.0 else int(round(-100.0 / max(dec - 1.0, 0.01)))
+                ev = (comb * dec - 1.0) * 100.0
+                score = (pr1 + pr2) * 5.0 + comb * 100.0 + ev * 0.5
+                if best is None or score > best[0]:
+                    best = (score, {
+                        "team": tm,
+                        "key": l1["key"],
+                        "keys": [l1["key"], l2["key"]],
+                        "legs": [l1, l2],
+                        "side": "Overs",
+                        "parlay_odds": am,
+                        "dec": round(dec, 4),
+                        "payout": round(_T3_STAKE * (dec - 1.0), 2),
+                        "locked": False,
+                        "tag": f"{tm} Correlated Stack · {l1['name']} ({l1['market']}) + {l2['name']} ({l2['market']}) · Est {comb*100:.0f}%",
+                    })
+        if best:
+            cands.append(best)
+    cands.sort(key=lambda x: x[0], reverse=True)
+    fresh = [x[1] for x in cands[:max(0, 10 - len(locked_tks))]]
+    tickets = locked_tks + fresh
+    if capture and tickets:
+        _t3_upsert([{"app": _T3_APP, "date": today, "category": cat, "side": "ALL",
+                      "detail": {"date": today, "kind": "stacks", "tickets": tickets}}])
+    return {"date": today, "kind": "stacks", "title": "Correlated Stacks (Same-Team 2-Leg)",
+            "desc": "Same-team 2-leg parlays pairing an NHL Playmaker (Assists / PP / Points Over) with a Teammate Scorer or Shooter (Goals / Shots / Points Over), both 60%+ model probability. 1 stack per team, pregame-locked.",
+            "stake": _T3_STAKE, "tickets": tickets, "locked_n": len(locked_tks)}
+
 def _ea_record(kind: str, system: str = "") -> dict:
     base = _EA_FADE_CAT if kind == "fade" else (_EA_STACK_CAT if kind == "stacks" else _EA_REST_CAT)
     cat = _ea_cat_name(base, system)
@@ -27329,6 +27408,8 @@ def _ea_api_routes(app_obj):
     async def ea_today(kind: str, system: str = ""):
         if kind == "fade":
             return await _run(_ea_build_fade, True, system)
+        if kind == "stacks":
+            return await _run(_ea_build_stacks, True, system)
         
         
         raise HTTPException(status_code=404, detail="Unknown angle")
@@ -27443,11 +27524,11 @@ function load(){
   fetch(url,{credentials:'include',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){EA.data=d;paint();})
     .catch(function(){if(body)body.innerHTML='<div class="ea-card" style="color:#f87171">Could not load data.</div>';});
 }
-window.openEdgeAngle=function(kind,title){
-  EA.kind=kind;EA.tab='today';
+window.openEdgeAngle=function(kind,title,tab){
+  EA.kind=kind;EA.tab=(tab==='record'?'record':'today');
   var t=document.getElementById('eaTitle');if(t)t.textContent=title||kind;
-  document.getElementById('eaTabToday').classList.add('on');
-  document.getElementById('eaTabRec').classList.remove('on');
+  document.getElementById('eaTabToday').classList.toggle('on',EA.tab==='today');
+  document.getElementById('eaTabRec').classList.toggle('on',EA.tab==='record');
   var ov=document.getElementById('eaOv');if(ov){ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';}
   load();
 };
@@ -30033,7 +30114,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('r30Ov')
 </script>
 """
 
-HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<div class="nhl-menu-head systems" role="presentation">&#128176; Strategy &amp; Bank Systems</div>\n    <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openSlateSplits)">Big vs Small Nights ROI</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
+HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<div class="nhl-menu-head systems" role="presentation">&#128176; Strategy &amp; Bank Systems</div>\n    <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
 HTML = HTML.replace("</body>", _R30_UI + "</body>", 1)
 HTML = HTML.replace("</body>", _RC_UI + "</body>", 1)
 _PLC_UI = r"""
