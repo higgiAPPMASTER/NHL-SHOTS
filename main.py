@@ -9949,10 +9949,10 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#9f1239" onclick="_nhlNavGo(function(){_nhlPanOpen('outside');})">🏒 Outside Top 30 League Leaders PPG Lifetime vs Team</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#dc2626" onclick="_nhlNavGo(function(){_nhlPanOpen('pphot');nhlPpHotMount();})">⚡ Hot Power Play Teams</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#06b6d4" onclick="_nhlNavGo(function(){openEdgeAngle('stacks','Correlated Stacks (Same-Team 2-Leg)');})">🔗 Correlated Stacks</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#ef4444" onclick="_nhlNavGo(function(){openEdgeAngle('fade','Fade the Public (Juiced-Over Traps)');})">&#128293; Fade the Public</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#22c55e" onclick="_nhlNavGo(openT3Win)">&#127919; Top 3 Categories by Win %</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openOnly1)">&#129351; Only #1&#39;s</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#ef4444" onclick="_nhlNavGo(function(){openEdgeAngle('fade','Fade the Public (Juiced-Over Traps)');})">&#128293; Fade the Public</button>
         <div class="nhl-menu-head records" role="presentation">&#128202; Records</div>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(openNhlGPRecord)">🔮 GP Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(openNhlSimRecord)">🎲 Sim Record</button>
