@@ -11964,11 +11964,27 @@ function _frankRender(question,rows,totalPriced,mode){
     return;
   }
   var table=rows.map(function(p,i){
-    var sys=window.IS_ADMIN?'<span class="frank-ai-system-tag" style="color:#fb923c">'+_frankEsc(p.poolTag||((p.system||'A')+' T10'))+'</span>':'';
-    return '<tr><td>'+(i+1)+'</td><td><button type="button" class="frank-ai-player-link" onclick="_frankOpenPlayer('+i+')" title="View full player stats">'+_frankEsc(p.player)+'</button>'+sys+'<br><span style="color:#64748b">'+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+'</span>'+_nhlInjuryBadge(p)+'</td>'
-      +'<td>'+_frankEsc(p.market)+'<br><b style="color:'+(p.side==='OVER'?'#4ade80':'#f87171')+'">'+p.side+' '+p.line+'</b></td>'
-      +'<td>'+_frankOdds(p.odds)+(p.odds!=null?_nhlBookBadge(p):'')+'</td><td>'+_frankPct(p.probabilityUnavailable?null:p.appProb)+'</td><td>'+_frankPct(p.implied)+'</td>'
-      +'<td class="frank-ai-edge" style="color:'+(mode==='board'||p.isAlternate?'#93c5fd':p.edge>=0?'#4ade80':'#f87171')+'!important">'+(mode==='board'||p.isAlternate?i+1:_frankSigned(p.edge)+' pts')+'</td></tr>';
+    var isUnder=p.side==='UNDER', accent=isUnder?'#f87171':'#10b981', playClr=isUnder?'#f87171':'#34d399';
+    var bdg=p.isAlternate
+      ?'<span style="background:#7c3aed;color:#fff;padding:1px 6px;border-radius:4px;font-size:.66rem;font-weight:800;margin-left:6px">ALT</span>'
+      :'<span style="background:#0f766e;color:#fff;padding:1px 6px;border-radius:4px;font-size:.66rem;font-weight:800;margin-left:6px">STD</span>';
+    var sys=window.IS_ADMIN?'<span style="background:#7c2d12;color:#fdba74;padding:1px 6px;border-radius:4px;font-size:.64rem;font-weight:800;margin-left:4px">'+_frankEsc(p.poolTag||((p.system||'A')+' T10'))+'</span>':'';
+    var bookTxt=p.book?_frankEsc(p.book):'';
+    var stats=[];
+    stats.push('<span>App Prob: <b style="color:'+accent+'">'+_frankPct(p.probabilityUnavailable?null:p.appProb)+'</b></span>');
+    stats.push('<span>Implied: <b>'+_frankPct(p.implied)+'</b></span>');
+    if(mode==='board'){
+      stats.push('<span>Board Rank: <b style="color:#93c5fd">#'+(i+1)+'</b></span>');
+    }else if(p.edge!=null&&isFinite(Number(p.edge))){
+      stats.push('<span>Edge: <b style="color:'+(Number(p.edge)>=0?'#4ade80':'#f87171')+'">'+_frankSigned(p.edge)+'%</b></span>');
+    }
+    return '<div onclick="_frankOpenPlayer('+i+')" style="cursor:pointer;border-left:3px solid '+accent+';padding:11px 14px;margin:8px 0;background:#0f172a;border-radius:8px;border-top:1px solid #1e293b;border-right:1px solid #1e293b;border-bottom:1px solid #1e293b">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+      +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:#f8fafc">#'+(i+1)+' '+_frankEsc(p.player)+'</b> <span style="color:#94a3b8;font-size:.82rem">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+')</span>'+bdg+sys+(_nhlInjuryBadge(p)||'')+'</div>'
+      +'<div style="font-weight:800;color:'+playClr+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+' &middot; '+_frankOdds(p.odds)+(bookTxt?' <span style="color:#94a3b8;font-size:.75rem;font-weight:600">'+bookTxt+'</span>':'')+'</div>'
+      +'</div>'
+      +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#cbd5e1">'+stats.join('')+'</div>'
+      +'</div>';
   }).join('');
   window.__FRANK_LAST_ROWS__=rows.slice();
   var summary=window.__NHL_ALT_COACH_ACTIVE__
@@ -11980,9 +11996,8 @@ function _frankRender(question,rows,totalPriced,mode){
     :'I checked '+totalPriced+' priced props from the loaded '+(window.IS_ADMIN?_frankSystemLabel(window.NHL_FRANK_SYSTEM||'A')+' ':'')+'board and ranked the matching positive-edge plays. Probability edge is shown in percentage points, not traditional expected ROI.';
     if(window.__NHL_ALT_COACH_ACTIVE__&&window.__NHL_ALT_COACH_SOURCE_SUMMARY__)
       summary+='<br/><br/>'+_frankEsc(window.__NHL_ALT_COACH_SOURCE_SUMMARY__);
-    _frankCommit('<div>'+q+'<div class="frank-ai-summary">'+summary+'</div>'
-    +'<div class="frank-ai-table-wrap"><table class="frank-ai-table"><thead><tr><th>#</th><th>Player</th><th>Play</th><th>Odds</th><th>App Prob</th><th>Implied</th><th>'+(mode==='board'?'App Board Rank':window.__NHL_ALT_COACH_ACTIVE__?'Hit Rate Rank':'Coach Edge')+'</th></tr></thead><tbody>'+table+'</tbody></table></div>'
-    +'<div style="color:#94a3b8;font-size:.68rem;margin-top:8px">Tap a player name to open their full player card.</div></div>');
+    _frankCommit('<div>'+q+'<div class="frank-ai-summary">'+summary+'</div>'+table
+    +'<div style="color:#94a3b8;font-size:.68rem;margin-top:8px">Tap any card to open the full player card.</div></div>');
 }
 async function generateFrankSelected(){
   var button=document.getElementById('frankGeneratePicks');
@@ -12471,24 +12486,26 @@ async function askNhlAltCoach(forceSide){
 }
 var _NHL_BAO_CTRL=null;
 function _nhlBaoTable(rows,start){
-  var th='padding:7px 6px;text-align:center';
   var rc=function(r){r=Number(r);return r>=80?'#4ade80':r>=70?'#86efac':'#fbbf24';};
-  var h='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#94a3b8;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em">'
-    +'<th style="'+th+'">#</th><th style="padding:7px 6px;text-align:left">Player</th><th style="'+th+'">Book line</th><th style="'+th+'">Alt Over</th><th style="'+th+'">Odds</th><th style="'+th+'">vs team</th><th style="'+th+'">Last 10</th><th style="'+th+'">App / Book</th></tr></thead><tbody>';
-  rows.forEach(function(p,i){
+  return rows.map(function(p,i){
     var odds=Number(p.odds),oddsTxt=(odds>0?'+':'')+odds;
     var vals=(p.vsValues||[]).map(function(g){return _frankEsc(g.value);}).join(', ');
     var edge=Number(p.edge||0);
-    h+='<tr style="border-top:1px solid rgba(148,163,184,.15)"><td style="'+th+';color:#94a3b8">'+(start+i)+'</td>'
-      +'<td style="padding:7px 6px"><b>'+_frankEsc(p.player)+'</b>'+(_nhlInjuryBadge(p)||'')+'<br><small style="color:#94a3b8">'+_frankEsc(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent)+(vals?' · vs '+_frankEsc(p.opponent)+': '+vals:'')+'</small></td>'
-      +'<td style="'+th+';color:#94a3b8">O '+_frankEsc(p.standardLine)+'</td>'
-      +'<td style="'+th+'"><b style="color:#f87171">O '+_frankEsc(p.line)+'</b></td>'
-      +'<td style="'+th+'"><b>'+_frankEsc(oddsTxt)+'</b><br><small style="color:#94a3b8">'+_frankEsc(p.book||'')+'</small></td>'
-      +'<td style="'+th+'"><b style="color:'+rc(p.vsRate)+'">'+_frankEsc(p.vsHits)+'/'+_frankEsc(p.vsTotal)+'</b><br><small style="color:#94a3b8">'+_frankEsc(p.vsRate)+'% · avg '+_frankEsc(p.vsAvg)+'</small></td>'
-      +'<td style="'+th+'">'+_frankEsc(p.l10Hits)+'/'+_frankEsc(p.l10Total)+'<br><small style="color:#94a3b8">avg '+_frankEsc(p.l10Avg)+'</small></td>'
-      +'<td style="'+th+'">'+_frankEsc(p.appProb)+'% / '+_frankEsc(p.implied)+'%<br><small style="color:'+(edge>0?'#4ade80':'#f87171')+'">'+(edge>0?'+':'')+_frankEsc(edge)+' edge</small></td></tr>';
-  });
-  return h+'</tbody></table></div>';
+    return '<div style="border-left:3px solid #10b981;padding:11px 14px;margin:8px 0;background:#0f172a;border-radius:8px;border-top:1px solid #1e293b;border-right:1px solid #1e293b;border-bottom:1px solid #1e293b">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+      +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:#f8fafc">#'+(start+i)+' '+_frankEsc(p.player)+'</b> <span style="color:#94a3b8;font-size:.82rem">('+_frankEsc(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent)+')</span><span style="background:#7c3aed;color:#fff;padding:1px 6px;border-radius:4px;font-size:.66rem;font-weight:800;margin-left:6px">ALT</span>'+(_nhlInjuryBadge(p)||'')+'</div>'
+      +'<div style="font-weight:800;color:#34d399">OVER '+_frankEsc(String(p.line))+' '+_frankEsc(p.market||'')+' &middot; '+_frankEsc(oddsTxt)+(p.book?' <span style="color:#94a3b8;font-size:.75rem;font-weight:600">'+_frankEsc(p.book)+'</span>':'')+'</div>'
+      +'</div>'
+      +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#cbd5e1">'
+      +'<span>Book Line: <b>O '+_frankEsc(String(p.standardLine))+'</b></span>'
+      +'<span>vs '+_frankEsc(p.opponent)+': <b style="color:'+rc(p.vsRate)+'">'+_frankEsc(String(p.vsHits))+'/'+_frankEsc(String(p.vsTotal))+' ('+_frankEsc(String(p.vsRate))+'%, avg '+_frankEsc(String(p.vsAvg))+')</b></span>'
+      +'<span>L10: <b>'+_frankEsc(String(p.l10Hits))+'/'+_frankEsc(String(p.l10Total))+' (avg '+_frankEsc(String(p.l10Avg))+')</b></span>'
+      +'<span>App / Book: <b>'+_frankEsc(String(p.appProb))+'% / '+_frankEsc(String(p.implied))+'%</b></span>'
+      +'<span>Edge: <b style="color:'+(edge>=0?'#4ade80':'#f87171')+'">'+(edge>=0?'+':'')+_frankEsc(String(edge))+'%</b></span>'
+      +'</div>'
+      +(vals?'<div style="margin-top:4px;font-size:.7rem;color:#64748b">vs '+_frankEsc(p.opponent)+' log: '+vals+'</div>':'')
+      +'</div>';
+  }).join('');
 }
 var _NHL_SC_CTRL=null;
 async function askNhlSeasonConsistency(){
