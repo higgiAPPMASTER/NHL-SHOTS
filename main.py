@@ -9575,6 +9575,17 @@ async def run_picks(
         _result["captureStatus"] = (
             "OFFICIAL_CAPTURE" if _nhl_save_picks_snapshot(target_date, _result)
             else "CAPTURE_FAILED")
+        if not historical_date:
+            async def _auto_sc_bg(_ds=target_date):
+                try:
+                    _p = await _nhl_alt_scan_scoped(_ds, "A")
+                    await _nhl_sc_response(_p, _ds, "A", "", "")
+                except Exception:
+                    pass
+            try:
+                asyncio.create_task(_auto_sc_bg())
+            except Exception:
+                pass
         if defer_coach_capture:
             _result["coachCaptureStatus"] = "DEFERRED"
         else:
@@ -12530,7 +12541,7 @@ function renderNhlLivePlays(side){
   var bar='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 10px">'+tabs.map(function(it){
     var on=_nhlLiveSide===it[0];
     return '<button type="button" onclick="renderNhlLivePlays(&#39;'+it[0]+'&#39;)" style="padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid '+(on?'#06b6d4':'#334155')+';background:'+(on?'#06b6d4':'#0f172a')+';color:'+(on?'#04131c':'#cbd5e1')+'">'+it[1]+'</button>';
-  }).join('')+'<button type="button" onclick="askNhlLivePlays()" style="margin-left:auto;padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #10b981;background:#064e3b;color:#6ee7b7">&#8635; Refresh Live Now</button></div>';
+  }).join('')+'<button type="button" onclick="openNhlLivePlaysRecord()" style="margin-left:auto;padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #f59e0b;background:#451a03;color:#fde68a">&#128202; Live Plays Record</button><button type="button" onclick="askNhlLivePlays()" style="padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #10b981;background:#064e3b;color:#6ee7b7">&#8635; Refresh Live Now</button></div>';
   var gCount=Number(_nhlLiveMeta.liveGames||0);
   var html='<div class="frank-ai-question">&#9889; Best Live NHL Plays Now ('+gCount+' live game'+(gCount===1?'':'s')+')</div>'
     +'<div class="frank-ai-summary">Combines live NHL box scores (current stat, period/clock, live TOI), your app&#39;s pregame probabilities, and fresh live in-game odds. <b>100% isolated</b> — never modifies your pregame picks or records.</div>'+bar;
@@ -12559,6 +12570,48 @@ function renderNhlLivePlays(side){
   _frankCommit(html);
   try{answer.scrollIntoView({behavior:'smooth',block:'nearest'});}catch(e){}
 }
+
+async function openNhlLivePlaysRecord(){
+  var box=document.getElementById('frankAiAnswer');if(!box)return;
+  box.style.display='block';
+  box.innerHTML='<div style="padding:12px;color:#cbd5e1;font-size:.84rem">&#128202; Loading &amp; grading NHL Live Plays Record&#8230;</div>';
+  try{
+    var res=await fetch('/api/nhl/live-plays-record?token='+encodeURIComponent(localStorage.getItem('__mpa_token')||'')+'&admin='+encodeURIComponent(new URLSearchParams(location.search).get('admin')||''),{cache:'no-store'});
+    var txt=await res.text(),data={};try{data=JSON.parse(txt);}catch(_e){throw new Error(txt.slice(0,160)||('HTTP '+res.status));}
+    if(!res.ok)throw new Error((data&&data.detail)||('HTTP '+res.status));
+    var sm=data.summary||{},days=data.days||[];
+    var pClr=(sm.profit||0)>=0?'#4ade80':'#f87171';
+    var html='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">'
+      +'<b style="color:#f8fafc;font-size:1rem">&#128202; NHL Live Plays Record (Auto-Tracked)</b>'
+      +'<button type="button" onclick="askNhlLivePlays()" style="padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #06b6d4;background:#083344;color:#67e8f9">&#8592; Back to Live Plays</button></div>'
+      +'<div style="display:flex;gap:14px;flex-wrap:wrap;padding:10px 12px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;margin-bottom:12px;font-size:.82rem;color:#cbd5e1">'
+      +'<span>Record: <b style="color:#f8fafc">'+(sm.wins||0)+'-'+(sm.losses||0)+((sm.pushes||0)?'-'+sm.pushes:'')+'</b> ('+(sm.winPct||0)+'%)</span>'
+      +'<span>Pending: <b style="color:#fbbf24">'+(sm.pending||0)+'</b></span>'
+      +'<span>Profit ($100): <b style="color:'+pClr+'">'+((sm.profit||0)>=0?'+':'')+'$'+Number(sm.profit||0).toFixed(0)+'</b></span>'
+      +'<span>ROI: <b style="color:'+pClr+'">'+((sm.roi||0)>=0?'+':'')+(sm.roi||0)+'%</b></span>'
+      +'<span>Overs: <b>'+(sm.overWins||0)+'-'+(sm.overLosses||0)+'</b> &middot; Unders: <b>'+(sm.underWins||0)+'-'+(sm.underLosses||0)+'</b></span>'
+      +'</div>';
+    if(!days.length){
+      html+='<div style="color:#94a3b8;font-size:.82rem">No live plays saved yet. Plays auto-save every 10 minutes during live games (and whenever you press Gather Best Live Plays Now).</div>';
+    }else{
+      html+=days.map(function(d){
+        return '<div style="margin:10px 0 6px;font-weight:800;color:#38bdf8;font-size:.82rem">'+_frankEsc(d.date)+'</div>'+(d.picks||[]).map(function(p){
+          var rs=String(p.result||'PENDING').toUpperCase();
+          var rc=rs==='WIN'?'#4ade80':(rs==='LOSS'?'#f87171':(rs==='PUSH'?'#94a3b8':'#fbbf24'));
+          var accent=p.side==='UNDER'?'#f87171':'#10b981';
+          var oddsStr=p.odds!=null?(Number(p.odds)>0?'+'+p.odds:String(p.odds)):'--';
+          return '<div style="border-left:3px solid '+accent+';padding:8px 12px;margin:6px 0;background:#0f172a;border-radius:6px;border-top:1px solid #1e293b;border-right:1px solid #1e293b;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:.8rem">'
+            +'<div><b style="color:#f8fafc">'+_frankEsc(p.player)+'</b> <span style="color:#94a3b8">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+' &middot; '+_frankEsc(p.clock||'')+')</span> &middot; <b style="color:'+accent+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+'</b> '+_frankEsc(oddsStr)+'</div>'
+            +'<div>'+(p.actual!=null?'Final: <b>'+_frankEsc(String(p.actual))+'</b> &middot; ':'')+'<b style="color:'+rc+'">'+rs+'</b></div></div>';
+        }).join('');
+      }).join('');
+    }
+    _frankCommit(html);
+  }catch(e){
+    box.innerHTML='<div style="padding:12px;color:#f87171">'+_frankEsc((e&&e.message)||String(e))+'</div>';
+  }
+}
+
 async function askNhlLivePlays(){
   var btn=document.getElementById('nhlLivePlaysBtn'),answer=document.getElementById('frankAiAnswer');
   if(btn){btn.disabled=true;btn.textContent='⚡ Scanning Live NHL…';}
@@ -23488,11 +23541,256 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         best_per_player[nm] = row
 
     ranked = sorted(best_per_player.values(), key=lambda x: (x["liveEdge"], x["liveProb"]), reverse=True)
+    if ranked:
+        await asyncio.to_thread(_nhl_live_save_plays, ds, ranked[:10])
     return JSONResponse({
         "plays": ranked[:20],
         "liveGames": len(live_games),
         "message": "" if ranked else f"Checked {len(live_games)} live NHL game(s) — no positive live-edge props posted right now.",
     })
+
+
+async def _nhl_live_plays_auto_tick(ds: str):
+    """Auto-poller tick: skips immediately if 0 NHL games are live."""
+    async with httpx.AsyncClient(timeout=12, follow_redirects=True) as c:
+        r = await c.get(f"https://api-web.nhle.com/v1/score/{ds}")
+        if r.status_code != 200:
+            return
+        if not any(str(g.get("gameState") or "").upper() in ("LIVE", "CRIT") for g in (r.json().get("games") or [])):
+            return
+    class _FakeReq:
+        headers = {}
+    await api_nhl_live_plays(_FakeReq(), date_str=ds, system="A", admin=os.environ.get("INTERNAL_API_TOKEN", ""))
+
+# ─── Dedicated Isolated Live Plays Record + Auto-Capture (NHL) ───────────
+_nhl_LIVE_LEDGER_APP = "nhl_live_plays"
+_nhl_LIVE_LEDGER_CAT = "live_plays_record"
+
+
+def _nhl_live_sb_cfg():
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not url or not key:
+        return None, None
+    return url, {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"}
+
+
+def _nhl_live_save_plays(ds: str, plays: list) -> int:
+    """Persist Top 10 live plays to dedicated Supabase mpa_track_ledger row
+    (app='nhl_live_plays', category='live_plays_record', side='ALL'). Deduplicates by
+    (player, market, side, line) so earlier live snapshots stay frozen."""
+    if not plays:
+        return 0
+    url, hdrs = _nhl_live_sb_cfg()
+    if not url:
+        return 0
+    def _k(r):
+        p_norm = re.sub(r"[^a-z0-9]", "", str(r.get("player") or "").lower())
+        return (p_norm, str(r.get("market") or ""), str(r.get("side") or "").upper(), str(r.get("line") or ""))
+    existing = []
+    try:
+        r = httpx.get(f"{url}/rest/v1/mpa_track_ledger",
+                      params={"app": f"eq.{_nhl_LIVE_LEDGER_APP}", "date": f"eq.{ds}",
+                              "category": f"eq.{_nhl_LIVE_LEDGER_CAT}", "side": "eq.ALL", "select": "picks"},
+                      headers=hdrs, timeout=12)
+        if r.status_code == 200 and r.json():
+            raw_p = r.json()[0].get("picks")
+            if isinstance(raw_p, str):
+                raw_p = json.loads(raw_p)
+            if isinstance(raw_p, list):
+                existing = raw_p
+    except Exception:
+        pass
+    seen = {_k(x) for x in existing if isinstance(x, dict)}
+    added = 0
+    for row in plays[:10]:
+        if not isinstance(row, dict):
+            continue
+        rk = _k(row)
+        if rk in seen:
+            continue
+        seen.add(rk)
+        existing.append({**row, "date": ds, "result": "PENDING", "actual": None, "profit": 0.0})
+        added += 1
+    if added == 0:
+        return 0
+    try:
+        payload = [{"app": _nhl_LIVE_LEDGER_APP, "date": ds, "category": _nhl_LIVE_LEDGER_CAT,
+                     "side": "ALL", "picks": existing}]
+        httpx.post(f"{url}/rest/v1/mpa_track_ledger?on_conflict=app,date,category,side",
+                   headers=hdrs, json=payload, timeout=15)
+    except Exception:
+        return 0
+    return added
+
+
+async def _nhl_live_fetch_final_stats(ds: str) -> dict:
+    """Fetch final NHL player stats for date ds -> {norm_name: {shots, points, goals, assists, saves}}."""
+    out = {}
+    def _ln(x): return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", "", str(x or "").lower())).strip()
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
+        r = await c.get(f"https://api-web.nhle.com/v1/score/{ds}")
+        if r.status_code != 200:
+            return out
+        fids = [g["id"] for g in (r.json().get("games") or []) if g.get("id") and str(g.get("gameState") or "").upper() in ("OFF", "FINAL")]
+        if not fids:
+            return out
+        resps = await asyncio.gather(*[c.get(f"https://api-web.nhle.com/v1/gamecenter/{gid}/boxscore") for gid in fids], return_exceptions=True)
+        for br in resps:
+            if isinstance(br, Exception) or br.status_code != 200:
+                continue
+            pbg = (br.json() or {}).get("playerByGameStats") or {}
+            for side_k in ("homeTeam", "awayTeam"):
+                grp = pbg.get(side_k) or {}
+                for bkt in ("forwards", "defense"):
+                    for pl in (grp.get(bkt) or []):
+                        nm = _ln((pl.get("name") or {}).get("default") or "")
+                        if nm:
+                            out[nm] = {"Shots on Goal": float(pl.get("sog") or 0), "Points": float(pl.get("points") or 0),
+                                       "Goals": float(pl.get("goals") or 0), "Assists": float(pl.get("assists") or 0)}
+                for gl in (grp.get("goalies") or []):
+                    nm = _ln((gl.get("name") or {}).get("default") or "")
+                    sv = str(gl.get("saveShotsAgainst") or "0/0").split("/")[0]
+                    try: sv_f = float(sv)
+                    except ValueError: sv_f = 0.0
+                    if nm:
+                        out[nm] = {"Goalie Saves": sv_f}
+    return out
+
+
+@app.get("/api/nhl/live-plays-record")
+async def api_nhl_live_plays_record(request: Request, token: str = "", admin: str = ""):
+    """Return dedicated Live Plays Record (auto-grades pending plays against final box scores)."""
+    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    direct_admin = bool(admin) and admin == os.environ.get("INTERNAL_API_TOKEN", "__none__")
+    if not (_verify_hub_token(tok) or direct_admin):
+        raise HTTPException(status_code=401, detail="Subscription required — please log in via moneypicksarena.com")
+    url, hdrs = _nhl_live_sb_cfg()
+    if not url:
+        return JSONResponse({"days": [], "summary": {"wins": 0, "losses": 0, "pushes": 0, "pending": 0, "winPct": 0.0, "profit": 0.0, "roi": 0.0}})
+    rows = []
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.get(f"{url}/rest/v1/mpa_track_ledger",
+                            params={"app": f"eq.{_nhl_LIVE_LEDGER_APP}",
+                                    "category": f"eq.{_nhl_LIVE_LEDGER_CAT}",
+                                    "side": "eq.ALL", "select": "date,picks", "order": "date.desc", "limit": "90"},
+                            headers=hdrs)
+            if r.status_code == 200:
+                rows = r.json() or []
+    except Exception:
+        rows = []
+
+    def _pnorm(x):
+        return re.sub(r"[^a-z0-9]", "", str(x or "").lower()) if "nhl" == "nfl" else re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", "", str(x or "").lower())).strip()
+
+    days_out = []
+    wins = losses = pushes = pending = 0
+    over_w = over_l = under_w = under_l = 0
+    profit = 0.0
+    for rec in rows:
+        ds = str(rec.get("date") or "")[:10]
+        picks = rec.get("picks")
+        if isinstance(picks, str):
+            try: picks = json.loads(picks)
+            except Exception: picks = []
+        if not isinstance(picks, list):
+            continue
+        has_pending = any(str(p.get("result") or "PENDING").upper() == "PENDING" for p in picks if isinstance(p, dict))
+        changed = False
+        if has_pending and ds:
+            try:
+                fstats = await _nhl_live_fetch_final_stats(ds)
+            except Exception:
+                fstats = {}
+            if fstats:
+                for p in picks:
+                    if not isinstance(p, dict) or str(p.get("result") or "PENDING").upper() != "PENDING":
+                        continue
+                    nm = _pnorm(p.get("player"))
+                    st_row = fstats.get(nm)
+                    if not st_row and "nhl" == "nhl":
+                        parts = nm.split()
+                        if len(parts) >= 2:
+                            st_row = fstats.get(f"{parts[0][0]} {parts[-1]}")
+                    mkt = str(p.get("market") or "")
+                    if not st_row or mkt not in st_row:
+                        continue
+                    actual = float(st_row[mkt])
+                    try: ln = float(p.get("line"))
+                    except (TypeError, ValueError): continue
+                    sd = str(p.get("side") or "").upper()
+                    if actual == ln:
+                        res_s, prof = "PUSH", 0.0
+                    elif (sd == "OVER" and actual > ln) or (sd == "UNDER" and actual < ln):
+                        res_s = "WIN"
+                        try: oi = int(round(float(p.get("odds"))))
+                        except (TypeError, ValueError): oi = -110
+                        prof = round((100.0 * oi / 100.0) if oi > 0 else (100.0 * 100.0 / abs(oi)), 2)
+                    else:
+                        res_s, prof = "LOSS", -100.0
+                    p["result"], p["actual"], p["profit"] = res_s, (int(actual) if actual.is_integer() else round(actual, 1)), prof
+                    changed = True
+                if changed:
+                    try:
+                        await asyncio.to_thread(
+                            lambda: httpx.post(f"{url}/rest/v1/mpa_track_ledger?on_conflict=app,date,category,side",
+                                               headers=hdrs, json=[{"app": _nhl_LIVE_LEDGER_APP, "date": ds,
+                                                                     "category": _nhl_LIVE_LEDGER_CAT, "side": "ALL", "picks": picks}], timeout=12)
+                        )
+                    except Exception:
+                        pass
+        for p in picks:
+            if not isinstance(p, dict): continue
+            rs = str(p.get("result") or "PENDING").upper()
+            sd = str(p.get("side") or "").upper()
+            if rs == "WIN":
+                wins += 1; profit += float(p.get("profit") or 0)
+                if sd == "OVER": over_w += 1
+                else: under_w += 1
+            elif rs == "LOSS":
+                losses += 1; profit += float(p.get("profit") or -100.0)
+                if sd == "OVER": over_l += 1
+                else: under_l += 1
+            elif rs == "PUSH":
+                pushes += 1
+            else:
+                pending += 1
+        days_out.append({"date": ds, "picks": picks})
+
+    decided = wins + losses
+    win_pct = round(100.0 * wins / decided, 1) if decided else 0.0
+    roi = round(100.0 * profit / (decided * 100.0), 1) if decided else 0.0
+    return JSONResponse({
+        "days": days_out,
+        "summary": {
+            "wins": wins, "losses": losses, "pushes": pushes, "pending": pending,
+            "winPct": win_pct, "profit": round(profit, 2), "roi": roi,
+            "overWins": over_w, "overLosses": over_l, "underWins": under_w, "underLosses": under_l,
+        },
+    })
+
+
+async def _nhl_live_plays_auto_loop():
+    """Lightweight 10-minute background poller: checks free live scoreboard first
+    (0 Odds API credits when no games are live) and auto-saves Top 10 live plays."""
+    await asyncio.sleep(45)
+    while True:
+        try:
+            ds = _nhl_record_today()
+            await _nhl_live_plays_auto_tick(ds)
+        except Exception:
+            pass
+        await asyncio.sleep(600)
+
+
+@app.on_event("startup")
+async def _start_nhl_live_plays_auto_loop():
+    try:
+        asyncio.create_task(_nhl_live_plays_auto_loop())
+    except Exception:
+        pass
+
 
 
 @app.get("/api/nhl/coach-alternates")
