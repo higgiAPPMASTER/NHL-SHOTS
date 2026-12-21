@@ -28626,19 +28626,30 @@ def _r30_report(boards, n, full, min_n=None, start_rank=1, want_all=False):
             out.append({"label": group, "qualified": len(qualified),
                         "below_minimum": len(below), "categories": qualified + below})
             continue
-        ranked = qualified if no_lim else qualified[:30]
-        for rank, entry in enumerate(ranked, 1):
+        for rank, entry in enumerate(qualified, 1):
             entry["rank"] = rank
-            # Cache only daily totals for the drill-down, not a second copy of
-            # every leg/signature across all ten ranking views.
-            daily = {}
-            for ticket in entry.pop("tickets_detail"):
-                daily.setdefault(ticket["date"], []).append(ticket)
-            entry["daily"] = [dict(date=d, **_r30_summary(daily[d]))
-                              for d in sorted(daily, reverse=True)]
+        win_sorted = sorted(
+            qualified,
+            key=lambda c: (-(c["wins"] / c["decided"] if c["decided"] else 0.0),
+                           -c["wins"], -(c["roi"] if c["roi"] is not None else -1e9), c["rank"]),
+        )
+        for wr, entry in enumerate(win_sorted, 1):
+            entry["win_rank"] = wr
+        ranked = qualified if no_lim else qualified[:30]
+        ranked_win = win_sorted if no_lim else win_sorted[:30]
+        keep_ids = {id(e) for e in ranked} | {id(e) for e in ranked_win}
+        for entry in qualified:
+            if id(entry) in keep_ids:
+                daily = {}
+                for ticket in entry.pop("tickets_detail", []):
+                    daily.setdefault(ticket["date"], []).append(ticket)
+                entry["daily"] = [dict(date=d, **_r30_summary(daily[d]))
+                                  for d in sorted(daily, reverse=True)]
+            else:
+                entry.pop("tickets_detail", None)
         out.append({"label": group, "qualified": len(qualified),
                     "below_minimum": sum(c["decided"] < g_min for c in entries),
-                    "categories": ranked})
+                    "categories": ranked, "categories_win": ranked_win})
     return out
 
 
@@ -29991,17 +30002,30 @@ function render(d){
   monthButtons('r30Months',d.months,MONTH,r30Month,DOW,r30Dow,d.slates,SLATE,r30Slate);
   var counts={1:'10 singles',2:'five 2-leg tickets: 1–2, 3–4, 5–6, 7–8, 9–10',3:'three 3-leg tickets: 1–3, 4–6, 7–9',4:'two 4-leg tickets: 1–4, 5–8',5:'two 5-leg tickets: 1–5, 6–10'};
   var h='<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':d.mode==='mix'?'Mix (#1 / #2) compares #1 vs #2 for each category in this filter and shows whichever has the higher ROI (one row per category, badged #1 or #2).':d.mode==='top2'?'Start at #2 skips #1 and uses '+(d.size===1?'the #2 priced pick':'picks #2 to #'+(d.size+1)+' priced picks')+' from the category’s Top 10 each day, one ticket per category.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+(d.min_tickets===0?'No minimum or cap for System C: every category is shown as it builds.':(d.month||d.dow)?'No minimum for a selected month or day of week: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
-  h+='<p class="r30-note">Ranking is ROI, not total profit. $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click any category to see every day it was bet: date, players, odds, result and profit.</p>';
+  h+='<p class="r30-note">'+(R30SORT==='win'?'Ranking is Win % across all qualified categories.':'Ranking is ROI, not total profit.')+' $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click any category to see every day it was bet: date, players, odds, result and profit.</p>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   h+='<div id="r30Detail"></div>';
+  var _needWinLoad=false;
   (d.groups||[]).forEach(function(g,gi){
-    h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3><p class="r30-note">'+(g.label==='System C'?g.qualified+' categories · showing all '+g.categories.length+' (no limits as System C builds).':g.qualified+' qualified categories · '+g.below_minimum+' below the minimum · showing '+g.categories.length+' of up to 30. ')+(g.label==='NEW model'?'Includes saved historical replay where no live NEW-model record exists; kept separate from OLD.':'')+'</p>';
-    if(!g.categories.length){h+='<p class="r30-note">No categories have enough decided tickets for this ranking yet.</p>';return;}
+    var _src='roi',_list=g.categories||[];
+    if(R30SORT==='win'){
+      if(Array.isArray(g.categories_win)&&g.categories_win.length){_src='win';_list=g.categories_win;}
+      else if(FIND&&FIND.sig===findSig()){
+        var _fg=(FIND.groups||[]).filter(function(x){return x.label===g.label;})[0];
+        if(_fg&&Array.isArray(_fg.categories)){
+          var _wq=_fg.categories.filter(function(c){return c.rank!=null;}).slice();
+          _wq.sort(function(a,b){return (r30WinRate(b)-r30WinRate(a))||(b.wins-a.wins)||(b.roi-a.roi)||(a.rank-b.rank);});
+          g._win_fallback=(g.label==='System C'?_wq:_wq.slice(0,30));_src='fb';_list=g._win_fallback;
+        }
+      }else{_needWinLoad=true;_list=(g.categories||[]).slice().sort(function(a,b){return (r30WinRate(b)-r30WinRate(a))||(b.wins-a.wins)||(a.rank-b.rank);});g._win_fallback=_list;_src='fb';}
+    }
+    h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3><p class="r30-note">'+(g.label==='System C'?g.qualified+' categories · showing all '+_list.length+' (no limits as System C builds).':g.qualified+' qualified categories · '+g.below_minimum+' below the minimum · showing '+_list.length+' of up to 30'+(R30SORT==='win'?' (Top 30 by Win %'+(_needWinLoad?' · loading full list…':'')+')':'')+'. ')+(g.label==='NEW model'?'Includes saved historical replay where no live NEW-model record exists; kept separate from OLD.':'')+'</p>';
+    if(!_list.length){h+='<p class="r30-note">No categories have enough decided tickets for this ranking yet.</p>';return;}
     h+='<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank',true)+'</thead><tbody>';
-    var order=g.categories.map(function(c,ci){return [c,ci];});if(R30SORT==='win')order.sort(function(a,b){return (r30WinRate(b[0])-r30WinRate(a[0]))||(b[0].wins-a[0].wins)||(a[0].rank-b[0].rank);});
-    order.forEach(function(x,oi){var c=x[0],ci=x[1];h+='<tr><td>'+(R30SORT==='win'?(oi+1)+'<small>ROI #'+c.rank+'</small>':c.rank)+'</td><td><button type="button" class="r30-category" data-r30-group="'+gi+'" data-r30-cat="'+ci+'">'+esc(c.board)+r30MixBadge(d.mode,c.start_rank,d.size)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+' · '+c.decided+' decided'+(c.skipped?' · '+c.skipped+' unpriced groups skipped':'')+'</small></td>'+summaryCells(c)+'</tr>';});
+    _list.forEach(function(c,ci){h+='<tr><td>'+(R30SORT==='win'?(ci+1)+'<small>ROI #'+c.rank+'</small>':c.rank)+'</td><td><button type="button" class="r30-category" data-r30-group="'+gi+'" data-r30-cat="'+ci+'" data-r30-src="'+_src+'">'+esc(c.board)+r30MixBadge(d.mode,c.start_rank,d.size)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+' · '+c.decided+' decided'+(c.skipped?' · '+c.skipped+' unpriced groups skipped':'')+'</small></td>'+summaryCells(c)+'</tr>';});
     h+='</tbody></table></div>';
   });
+  if(_needWinLoad&&typeof r30FindLoad==='function')r30FindLoad();
   el('r30Body').innerHTML=h;
 }
 var VIEW='rank',SPSORT='roi|',SPMIN='0',SPSHOW='all',SPNIGHT='';
@@ -30067,8 +30091,9 @@ function renderSplits(d){
     h+='<h3>'+esc(g.label)+' · '+(d.size===1?'Singles':d.size+' Legs')+'</h3>';
     var rows=g.categories.map(function(c,ci){return [c,ci,c.buckets[SPNIGHT]];}).filter(function(x){return x[2]&&x[2].roi!=null&&(x[2].decided||0)>=spMin();});
     rows.sort(function(a,b){return (b[2].roi-a[2].roi)||(b[2].decided-a[2].decided);});
-    var qual=rows.length;rows=rows.slice(0,30);rows.forEach(function(x,i){x[3]=i+1;});
-    if(R30SORT==='win')rows.sort(function(a,b){return (r30WinRate(b[2])-r30WinRate(a[2]))||(b[2].wins-a[2].wins)||(a[3]-b[3]);});
+    var qual=rows.length;rows.forEach(function(x,i){x[3]=i+1;});
+    if(R30SORT==='win')rows.sort(function(a,b){return (r30WinRate(b[2])-r30WinRate(a[2]))||(b[2].wins-a[2].wins)||(b[2].roi-a[2].roi)||(a[3]-b[3]);});
+    rows=rows.slice(0,30);
     h+='<p class="r30-note">'+esc(ntl)+' · '+qual+' categories with decided tickets · showing '+rows.length+' of up to 30.</p>';
     if(!rows.length){h+='<p class="r30-note">No categories have decided tickets for this '+nt+' yet.</p>';return;}
     h+='<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank',true)+'</thead><tbody>';
@@ -30081,7 +30106,7 @@ function renderSplits(d){
 window.r30Amount=function(){if(!el('r30Stake').checkValidity())return;try{localStorage.setItem(STAKE_KEY,String(amount()));}catch(e){}findRender();if(LAST){if(VIEW==='splits'){renderSplits(LAST);return;}render(LAST);if(FOCUS)showDetail(FOCUS);}};
 function showDetail(d){var h='<div class="r30-detail"><button type="button" onclick="r30CloseDetail()">Close daily breakdown</button><h3>'+esc(d.category.board)+' · '+esc(d.category.side)+'</h3><div class="r30-scroll"><table class="r30-table"><thead>'+headers('Date')+'</thead><tbody>';d.days.forEach(function(day){h+='<tr><td>'+esc(day.date)+'</td><td>'+day.tickets+' ticket'+(day.tickets===1?'':'s')+'</td>'+summaryCells(day)+'</tr>';});el('r30Detail').innerHTML=h+'</tbody></table></div></div>';}
 window.r30CloseDetail=function(){FOCUS=null;el('r30Detail').innerHTML='';};
-el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];var _spst=(sc.buckets||{})[sk];openRoiCat({keys:sc.keys,size:SIZE,method:(MODE==='mix'?(_spst&&_spst.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');findFill();findRender();if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:(MODE==='mix'?(c.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
+el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];var _spst=(sc.buckets||{})[sk];openRoiCat({keys:sc.keys,size:SIZE,method:(MODE==='mix'?(_spst&&_spst.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');findFill();findRender();if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var _gObj=LAST.groups[Number(b.dataset.r30Group)],_src=b.dataset.r30Src||'roi';var _arr=_src==='win'?(_gObj.categories_win||_gObj.categories):(_src==='fb'?(_gObj._win_fallback||_gObj.categories):_gObj.categories);var c=_arr&&_arr[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:(MODE==='mix'?(c.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 var FIND=null,FINDKEY='',FINDSEQ=0,FINDPEND='';
 function findSig(){return [MODE,SIZE,MONTH,DOW,SLATE,(typeof window.mpaSystem==='function'?window.mpaSystem():'')].join('|');}
 function findUrl(){return '/api/top30-roi/lookup?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE);}
@@ -30127,7 +30152,7 @@ window.r30FindLoad=function(force){
   req(findUrl()).then(function(d){
     if(id!==FINDSEQ)return;FINDPEND='';d.sig=sig;d.items=[];
     (d.groups||[]).forEach(function(g){var q=g.categories.filter(function(c){return c.rank!=null;}).slice();q.sort(function(a,b){return (r30WinRate(b)-r30WinRate(a))||(b.wins-a.wins)||(a.rank-b.rank);});q.forEach(function(c,k){c._wr=k+1;});g.categories.forEach(function(c){c._g=g;d.items.push(c);});});
-    FIND=d;el('r30FindMsg').textContent='';findFill();findRender();
+    FIND=d;el('r30FindMsg').textContent='';findFill();findRender();if(R30SORT==='win'&&LAST&&VIEW!=='splits')render(LAST);
   }).catch(function(e){if(id!==FINDSEQ)return;FINDPEND='';el('r30FindMsg').textContent=e.message;findFill();});
 };
 function findAfter(force){if(FIND||FINDKEY||FINDPEND)r30FindLoad(!!force);}
