@@ -9949,6 +9949,7 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#9f1239" onclick="_nhlNavGo(function(){_nhlPanOpen('outside');})">🏒 Outside Top 30 League Leaders PPG Lifetime vs Team</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#2563eb" onclick="_nhlNavGo(function(){_nhlPanOpen('team');})">📊 Team Rankings</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#dc2626" onclick="_nhlNavGo(function(){_nhlPanOpen('pphot');nhlPpHotMount();})">⚡ Hot Power Play Teams</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#06b6d4" onclick="_nhlNavGo(function(){openEdgeAngle('stacks','Correlated Stacks (Same-Team 2-Leg)');})">🔗 Correlated Stacks</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#22c55e" onclick="_nhlNavGo(openT3Win)">&#127919; Top 3 Categories by Win %</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(openOnly1)">&#129351; Only #1&#39;s</button>
@@ -9972,7 +9973,6 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
         <button type="button" role="menuitem" class="nhl-menu-item admin-only" style="--c:#d97706" onclick="_nhlNavGo(openNhlParlay)">🎰 Auto Parlay Builder</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#7c3aed" onclick="_nhlNavGo(openFrankParlay)">🧠 Edge Coach Parlay Builder</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(openNhlGameSim)">🎲 10K Game Simulator</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#06b6d4" onclick="_nhlNavGo(function(){openEdgeAngle('stacks','Correlated Stacks (Same-Team 2-Leg)');})">🔗 Correlated Stacks</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(openNhlMyBets)">💰 My Bets</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(function(){_nhlPanOpen('gp');})">🔮 Game Predictor</button>
       </div>
