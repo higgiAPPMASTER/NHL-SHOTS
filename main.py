@@ -10635,7 +10635,7 @@ function _nhlTogglePastDates(force){
 
   <div class="nhl-parlay-ov" id="nhlParlayOv" onclick="if(event.target===this)closeNhlParlay()">
   <div class="card" id="parlayCard" style="text-align:center;max-width:600px;margin:20px auto 0">
-    <button type="button" class="nhl-parlay-x" aria-label="Close" onclick="closeNhlParlay()">&#10005;</button>
+    <button type="button" class="nhl-parlay-x" style="width:auto;height:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" aria-label="Close" onclick="closeNhlParlay()">&#10005; Close</button>
     <h2 style="font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;color:#fff;margin-bottom:6px">🎰 Auto Parlay Builder <span style="font-size:.7rem;color:#777;font-family:sans-serif">admin only</span></h2>
     <p style="font-size:.74rem;color:#888;margin-bottom:14px">Best available legs from today&#39;s selected categories — priced odds combined</p>
     <div style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap">
@@ -12041,7 +12041,7 @@ function _nhlStreakOpen(key){
   };
   var head='https://assets.nhle.com/mugs/nhl/'+(window.__NHL_SEASON__||'20252026')+'/'+(p.team||'')+'/'+(p.pid||'')+'.png';
   var html='<div class="lad-modal" onclick="event.stopPropagation()">'
-    +'<button class="lad-close" onclick="closeNhlLadder()">&#10005;</button>'
+    +'<button class="lad-close" style="width:auto;height:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" onclick="closeNhlLadder()" aria-label="Close">&#10005; Close</button>'
     +'<div class="lad-profile"><div class="hs-wrap"><span class="hs-ini">'+_frankEsc(_initials(p.name))+'</span><img class="hs-img" src="'+_frankEsc(head)+'" onerror="this.style.display=&#39;none&#39;"/></div><div><h3>'+_frankEsc(p.name)+(p.topUnit?' <small style="color:#60a5fa;border:1px solid rgba(96,165,250,.4);border-radius:4px;padding:0 5px;font-size:.62rem">'+_frankEsc(p.topUnit)+'</small>':'')+'</h3><div class="lad-profile-team">'+_frankEsc(p.team||'')+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent||'')+' &middot; '+_frankEsc(def.title)+' ('+_frankEsc(def.hit)+')</div></div></div>'
     +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0">'
       +tile('Last 10',_frankEsc(p.l10Hits)+'/'+_frankEsc(p.l10Total),_frankEsc(p.l10Rate)+'% &middot; avg '+_frankEsc(p.l10Avg))
@@ -14275,7 +14275,7 @@ function openNhlPlayerSummary(p, freshRecords, errorText){
     +'<span>Highlighted stats are vs today&#39;s opponent'+(venueWord?' and from '+venueWord.toLowerCase()+' games only (today&#39;s venue)':'')+'.</span></div>';
   var head='https://assets.nhle.com/mugs/nhl/'+(window.__NHL_SEASON__||'20252026')+'/'+(p.team||'')+'/'+(p.pid||'')+'.png';
   var html='<div class="lad-modal" onclick="event.stopPropagation()">'
-    +'<button class="lad-close" onclick="closeNhlLadder()">✕</button>'
+    +'<button class="lad-close" style="width:auto;height:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" onclick="closeNhlLadder()" aria-label="Close">&#10005; Close</button>'
     +'<div class="lad-profile"><div class="hs-wrap"><span class="hs-ini">'+_nhlSafe(_initials(p.name))+'</span><img class="hs-img" src="'+_nhlSafe(head)+'" onerror="this.style.display=\\'none\\'"/></div><div><h3>'+_nhlSafe(p.name)+'</h3><div class="lad-profile-team">'+_nhlSafe(p.team||'')+' vs '+_nhlSafe(opponent)+' · '+(p.homeRoad==='H'?'HOME':'AWAY')+'</div></div></div>'
     +'<div style="font-size:.68rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-bottom:8px">'+(isGoalie?'Goalie saves history':'Category history')+' vs '+_nhlSafe(opponent)+'</div>'
     +'<div style="color:#94a3b8;font-size:.65rem;margin-bottom:8px">'+(freshRecords?'Full pregame game-log history':errorText?_nhlSafe(errorText):'Loading full game-log history…')+'</div>'
@@ -30168,7 +30168,7 @@ function fallback(i){
   if(i.r&&i.r!=='PENDING')rows.push(['Result',i.r+(i.a!=null?' (actual '+i.a+')':'')]);
   var ov=document.createElement('div');ov.id='mpaPlOv';
   ov.onclick=function(ev){if(ev.target===ov)closeFb();};
-  ov.innerHTML='<div class="box"><div class="hd"><div><b>'+e(i.n)+'</b><small>'+e(i.t)+(i.o?' vs '+e(i.o):'')+'</small></div><button type="button" class="x" onclick="mpaPlClose()">&times;</button></div>'
+  ov.innerHTML='<div class="box"><div class="hd"><div><b>'+e(i.n)+'</b><small>'+e(i.t)+(i.o?' vs '+e(i.o):'')+'</small></div><button type="button" class="x" style="width:auto;height:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" onclick="mpaPlClose()" aria-label="Close">&#10005; Close</button></div>'
     +'<div class="bd">'+rows.map(function(r){return '<div class="rw"><span>'+e(r[0])+'</span><b>'+e(r[1])+'</b></div>';}).join('')
     +'<div class="nt">This player is not on the board currently loaded in the app. Load or run that date to open the full player card.</div></div></div>';
   document.body.appendChild(ov);
@@ -33409,7 +33409,7 @@ _DMP_UI = r"""
       <span id="dmpTitle">&#128203; Daily Master Plan (NHL)</span>
       <button type="button" class="t3-tab" id="dmpGetResultsBtn" onclick="dmpGetResults()">Get Results</button>
       <button type="button" class="t3-tab" onclick="dmpRefresh()">Refresh</button>
-      <button type="button" class="t3-x" onclick="closeDailyMasterPlan()" aria-label="Close">&times;</button>
+      <button type="button" class="t3-x mpa-close-btn" style="margin-left:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" onclick="closeDailyMasterPlan()" aria-label="Close">&#10005; Close</button>
     </div>
     <div class="t3-tabs" role="tablist" style="flex-wrap:wrap;gap:6px">
       <button type="button" class="t3-tab on" id="dmpMode1" role="tab" onclick="dmpSetMode('1')">Start at #1 (Plays #1&ndash;#4)</button>
