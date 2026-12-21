@@ -7514,7 +7514,7 @@ async def _nhl_alt_scan_scoped(date_str, system, shared_games=None, progress=Non
 
 
 def _nhl_alt_coach_cache_get(date_key: str, system: str):
-    version = 11
+    version = 12
     path = _CACHE_DIR / f"nhl_alt_coach_v{version}_{system}_{date_key}.json"
     try:
         if path.exists() and time.time() - path.stat().st_mtime < _NHL_ALT_COACH_TTL:
@@ -7528,7 +7528,7 @@ def _nhl_alt_coach_cache_get(date_key: str, system: str):
 
 def _nhl_alt_coach_cache_set(date_key: str, system: str, payload: dict) -> None:
     try:
-        version = 11
+        version = 12
         (_CACHE_DIR / f"nhl_alt_coach_v{version}_{system}_{date_key}.json").write_text(
             json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     except Exception as exc:
@@ -7715,8 +7715,8 @@ _NHL_SC_STD_SPECS = (
     ("lines", "shots", "Shots on Goal"),
     ("pts", "points", "Points"),
     ("ast", "assists", "Assists"),
-    ("gls", "goals", "Goals"),
-    ("saves", "saves", "Goalie Saves"),
+    ("goals", "goals", "Goals"),
+    ("sv", "saves", "Goalie Saves"),
 )
 
 
@@ -8033,9 +8033,10 @@ async def _build_nhl_alt_coach(
                     rows.extend(_nhl_alt_coach_exact_rows(
                         player, team, opponent, home_road, logs, "saves", "Goalie Saves",
                         rec, system, date_str))
-        # Season Consistency 70%+ (Overs, -200 max): scan raw alt ladders + standard lines
+        # Season Consistency 70%+ (Overs, -200 max): pregame games only (never live in-game lines)
+        _sc_pregame = any(_nhl_gp_is_pre_game({"startTime": g.get("startTime")}) for g in player_games)
         _sc_min_g = 8 if kind == "goalie" else 10
-        for _amkt, (_ask, _albl) in _NHL_SC_ALT_MARKETS.items():
+        for _amkt, (_ask, _albl) in (_NHL_SC_ALT_MARKETS.items() if _sc_pregame else ()): 
             if (kind == "goalie") != (_ask == "saves"):
                 continue
             for _rec in (raw_alternates.get(_amkt) or {}).values():
@@ -8052,7 +8053,7 @@ async def _build_nhl_alt_coach(
                     True, _sc_min_g)
                 if _sc_row:
                     sc_rows.append(_sc_row)
-        for _ckey, _ssk, _slbl in _NHL_SC_STD_SPECS:
+        for _ckey, _ssk, _slbl in (_NHL_SC_STD_SPECS if _sc_pregame else ()): 
             if (kind == "goalie") != (_ssk == "saves"):
                 continue
             _sbook = _sc_std_cache.get(_ckey) or {}
@@ -8069,7 +8070,7 @@ async def _build_nhl_alt_coach(
                 _sc_row = _nhl_sc_eval_line(
                     player, team, opponent, home_road, logs, date_str,
                     _ssk, _slbl, _srec.get("line"), _ov_odds,
-                    _srec.get("over_book") or _srec.get("book") or "", False, _sc_min_g)
+                    _nhl_side_book(_srec, "OVER") or _srec.get("odds_book") or _srec.get("over_book") or _srec.get("book") or "", False, _sc_min_g)
                 if _sc_row:
                     sc_rows.append(_sc_row)
     best = {}
@@ -23061,11 +23062,14 @@ async def _nhl_sc_response(payload, date_str, system, market, game):
     """Season Consistency 70%+ answer: filtered list for display, unfiltered Top 10 tracked."""
     if payload.get("error"):
         return {"error": payload["error"], "picks": []}
-    rows = _nhl_sc_select(payload.get("seasonConsistencyCandidates"),
-                          game=game, market=market, limit=10)
+    games = payload.get("games") or await get_today_games(date_str)
+    pregame_teams = {t for g in (games or []) if _nhl_gp_is_pre_game({"startTime": g.get("startTime")})
+                     for t in (g.get("homeTeam"), g.get("awayTeam")) if t}
+    sc_cands = [r for r in (payload.get("seasonConsistencyCandidates") or [])
+                if not pregame_teams or r.get("team") in pregame_teams]
+    rows = _nhl_sc_select(sc_cands, game=game, market=market, limit=10)
     out = {"date": date_str, "system": system, "picks": rows,
            "rules": {"minRate": 70, "maxJuice": -200, "minSkaterGames": 10, "minGoalieStarts": 8}}
-    games = payload.get("games") or await get_today_games(date_str)
     if not games:
         out["captureStatus"] = "Cannot verify game starts; Season Consistency plays were not saved."
     elif any(g.get("gameType") == 1 for g in games):
