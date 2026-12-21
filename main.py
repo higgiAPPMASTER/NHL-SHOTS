@@ -31056,7 +31056,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(el('cpWh
 </script>
 """
 
-HTML = HTML.replace('>⚡ Hot Power Play Teams</button>', '>⚡ Hot Power Play Teams</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#a78bfa" onclick="_nhlNavGo(openConsensus)">&#129309; Consensus Plays</button>', 1)
+HTML = HTML.replace('>&#128293; Fade the Public</button>', '>&#128293; Fade the Public</button>' + '\n        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#a78bfa" onclick="_nhlNavGo(openConsensus)">&#129309; Consensus Plays</button>', 1)
 HTML = HTML.replace("</body>", _CP_UI + "</body>", 1)
 
 # ─── Player popup: All Lines (standard sportsbook lines only, display-only) ──
