@@ -10364,14 +10364,14 @@ body.is-admin .frank-ai-systems{display:flex!important}
       </div>
       <div id="nhlLiveSystemStatus" role="status" style="color:#93c5fd;font-size:.7rem;margin-top:7px">A is the public default. Run A+B+C+D to load the other boards.</div>
     </div>
-    <div id="nhlPositionFilters" style="display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;margin:14px auto 0">
+    <div id="nhlPositionFilters" style="display:none!important" hidden>
       <span style="color:#94a3b8;font-size:.7rem;font-weight:900;letter-spacing:.06em">SHOW</span>
       <button type="button" id="nhlPosAll" onclick="_nhlSetPositionFilter('ALL')" style="background:#1d4ed8;color:#fff;border:1px solid #60a5fa;border-radius:8px;padding:7px 12px;font-size:.74rem;font-weight:900;cursor:pointer">ALL</button>
       <button type="button" id="nhlPosF" onclick="_nhlSetPositionFilter('F')" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:7px 12px;font-size:.74rem;font-weight:900;cursor:pointer">FORWARDS</button>
       <button type="button" id="nhlPosD" onclick="_nhlSetPositionFilter('D')" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:7px 12px;font-size:.74rem;font-weight:900;cursor:pointer">DEFENSEMEN</button>
       <span style="color:#64748b;font-size:.67rem">display only · does not run the model</span>
     </div>
-    <div id="nhlReplayChoices" style="display:none;margin:14px auto 0">
+    <div id="nhlReplayChoices" style="display:none!important" hidden>
       <button type="button" id="nhlPastToggle" aria-expanded="false" onclick="_nhlTogglePastDates()" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 16px;font-size:.78rem;font-weight:900;cursor:pointer">📅 Past dates ▾</button>
       <div id="nhlPastBody" style="display:none;margin-top:12px">
       <div style="color:#fbbf24;font-size:.72rem;font-weight:900;margin-bottom:8px">HISTORICAL REPLAY · CHOOSE A SYSTEM</div>
@@ -10788,7 +10788,7 @@ document.addEventListener('DOMContentLoaded',checkStatus);
   if(t){localStorage.setItem(KEY,t);window.history.replaceState({},'',window.location.pathname);}
   if(!localStorage.getItem(KEY)){window.location.href='https://moneypicksarena.com';}
 })();
-function _applyAdmin(){function show(){document.body&&document.body.classList.add('is-admin');var h=document.getElementById('nhlReplayChoices');if(h)h.style.display='block';var run=document.getElementById('nhlRunAllBtn');if(run)run.style.display='inline-block';var grf=document.getElementById('nhlGoalieRefreshBtn');if(grf)grf.style.display='inline-block';_nhlPaintReplayChoice();_nhlLiveSystemVisibility();}if(window.IS_ADMIN){show();}else{var _wt=localStorage.getItem('__mpa_token')||'';if(_wt){fetch('/api/whoami?token='+encodeURIComponent(_wt)).then(function(r){return r.json();}).then(function(d){if(d&&d.is_admin){window.IS_ADMIN=true;show();}}).catch(function(){});}}}
+function _applyAdmin(){function show(){document.body&&document.body.classList.add('is-admin');var run=document.getElementById('nhlRunAllBtn');if(run)run.style.display='inline-block';var grf=document.getElementById('nhlGoalieRefreshBtn');if(grf)grf.style.display='inline-block';_nhlPaintReplayChoice();_nhlLiveSystemVisibility();}if(window.IS_ADMIN){show();}else{var _wt=localStorage.getItem('__mpa_token')||'';if(_wt){fetch('/api/whoami?token='+encodeURIComponent(_wt)).then(function(r){return r.json();}).then(function(d){if(d&&d.is_admin){window.IS_ADMIN=true;show();}}).catch(function(){});}}}
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',_applyAdmin);}else{_applyAdmin();}
 
 // ===== Admin Auto Parlay Builder (NHL) =====
