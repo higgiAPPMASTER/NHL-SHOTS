@@ -4370,6 +4370,7 @@ async def get_shot_lines(
                     e for e in r.json()
                     if e.get("commence_time", "")[:10] in (target_date, tomorrow)
                     and _odds_event_matches_slate(e, games)
+                    and (not live_odds_date or _nhl_gp_is_pre_game({"startTime": e.get("commence_time")}))
                 ]
                 print(f"[OddsAPI] {sport_key}: {len(events)} games for {target_date}")
                 if not events:
@@ -11671,10 +11672,21 @@ function _frankAllProps(includeUnpriced){
     defs.push([form.key,form.side,false]);
     defs.push([form.key+'Rest',form.side,true]);
   });
+  var startedTeams={},nowMs=Date.now(),isLiveBoard=!raw.isHistoricalReplay&&!raw.historicalReplay;
+  if(isLiveBoard&&Array.isArray(raw.games)){
+    raw.games.forEach(function(g){
+      var st=g&&g.startTime?Date.parse(g.startTime):NaN;
+      if(isFinite(st)&&st<=nowMs){
+        if(g.homeTeam)startedTeams[String(g.homeTeam).toUpperCase()]=true;
+        if(g.awayTeam)startedTeams[String(g.awayTeam).toUpperCase()]=true;
+      }
+    });
+  }
   var seen={},out=[];
   defs.forEach(function(def){
     (raw[def[0]]||[]).forEach(function(p){
       if(!p||!p.name||_nhlInjuryBlocked(p))return;
+      if(startedTeams[String(p.team||'').toUpperCase()])return;
       var side=def[1],isOverflow=!!def[2],market=p.formCategory||p.mkt||'Player Prop';
       var line=p.realLine;
       var odds=side==='UNDER'?p.realUnderOdds:p.realOdds;
