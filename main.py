@@ -27454,6 +27454,8 @@ _EA_UI = r"""
 .ea-body{padding:14px 18px 22px}
 .ea-note{color:#94a3b8;font-size:.82rem;margin:0 0 12px;line-height:1.45}
 .ea-card{background:#111827;border:1px solid #1f2a44;border-radius:10px;padding:11px 13px;margin-bottom:10px}
+.ea-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
+.ea-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;color:#e2e8f0;display:flex;justify-content:space-between;gap:8px}
 .ea-hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .ea-tag{font-size:.75rem;color:#fbbf24;font-weight:700}
 .ea-kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
@@ -27522,13 +27524,15 @@ function paint(){
       +'<div class="ea-kpi"><span>ROI</span><b class="'+nc+'">'+(dec?((d.roi>0?'+':'')+d.roi+'%'):'—')+'</b></div></div>';
     if(!(d.days||[]).length){body.innerHTML=h+'<div class="ea-card" style="color:#94a3b8;text-align:center">No saved pregame plays yet. Open Today&#39;s Plays on a game day to start tracking.</div>';return;}
     (d.days||[]).forEach(function(day){
-      h+='<div style="font-weight:800;color:#93c5fd;margin:10px 0 6px;font-size:.86rem">'+esc(day.date)+'</div>';
+      var dw=0,dl=0,dn=0;(day.tickets||[]).forEach(function(t){if(t.result==='WIN')dw++;else if(t.result==='LOSS')dl++;if(t.net!=null)dn+=Number(t.net)||0;});
+      h+='<details class="ea-day"><summary><span>'+esc(day.date)+'</span><span>'+dw+'-'+dl+' &middot; <span style="color:'+(dn>=0?'#4ade80':'#f87171')+'">'+money(dn)+'</span></span></summary><div style="padding:6px 10px 8px">';
       (day.tickets||[]).forEach(function(t){
         h+='<div class="ea-card"><div class="ea-hdr"><b>'+esc(t.board||t.section||'Play')+'</b>'
           +'<span class="ea-res ea-'+esc(t.result||'PENDING')+'">'+esc(t.result||'PENDING')+(t.net!=null?' ('+money(t.net)+')':'')+'</span></div>'
           +(t.tag?'<div class="ea-tag" style="margin-bottom:6px">'+esc(t.tag)+'</div>':'')
           +legsTbl(t.legs,true)+'</div>';
       });
+      h+='</div></details>';
     });
     body.innerHTML=h;
   }
@@ -33554,7 +33558,7 @@ _DMP_UI = r"""
     // Day-by-Day Tickets
     _days.forEach(function(day){
       var ds=tally(day.tickets||[],st);
-      h+='<div class="t3-size"><div class="t3-size-h"><b>'+esc(day.date)+(day.dow?' ('+esc(day.dow)+')':'')+'</b><span>'+ds.w+'-'+ds.l+' &middot; <span class="'+cls(ds.net)+'">'+smoney(ds.net)+'</span></span></div>';
+      h+='<details class="t3-day"><summary><span>'+esc(day.date)+(day.dow?' ('+esc(day.dow)+')':'')+'</span><span>'+ds.w+'-'+ds.l+' &middot; <span class="'+cls(ds.net)+'">'+smoney(ds.net)+'</span></span></summary><div style="padding:6px 12px 10px">';
       (day.tickets||[]).forEach(function(t){
         var _ts=dstake(t,st),net=t.result==='WIN'?_ts*((Number(t.dec)||1)-1):(t.result==='LOSS'?-_ts:0);
         h+='<div class="dmp-tkt"><div class="dmp-tkt-h"><b>'+esc(t.name)+' &middot; '+t.legs_n+'-Leg</b>'
@@ -33567,7 +33571,7 @@ _DMP_UI = r"""
         });
         h+='</tbody></table></div>';
       });
-      h+='</div>';
+      h+='</div></details>';
     });
     return h;
   }
