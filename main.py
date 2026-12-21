@@ -26834,8 +26834,8 @@ window.MPA_BANK=(function(){
   function clearWhatIf(){WHATIF=null;notify();}
   function sweetSpot(){return SWEET;}
   function toggleSweetSpot(){SWEET=!SWEET;notify();}
-  function legOk(o){if(!SWEET)return true;var n=Number(String(o==null?'':o).replace('+',''));return isFinite(n)&&n>=-150&&n<=120;}
-  function ticketOk(t){if(!SWEET)return true;var lgs=(t&&t.legs)||[];return lgs.length>0&&lgs.every(function(l){return legOk(l&&l.odds);});}
+  function legOk(o){if(!SWEET)return true;if(o==null||o==='')return false;var n=Number(String(o).trim().replace('+',''));return isFinite(n)&&n!==0&&n>=-150&&n<=120;}
+  function ticketOk(t){if(!SWEET)return true;var lgs=(t&&t.legs)||[];if(lgs.length>0)return lgs.every(function(l){return legOk(l&&(l.odds!=null&&l.odds!==''?l.odds:l.odds_num));});return t&&t.odds!=null?legOk(t.odds):false;}
   function filterTickets(list){var a=list||[];return SWEET?a.filter(ticketOk):a;}
   function filterDays(days){var a=days||[];if(!SWEET)return a;return a.map(function(d){return Object.assign({},d,{tickets:filterTickets(d.tickets)});}).filter(function(d){return d.tickets.length>0;});}
   function panel(o){
@@ -27192,7 +27192,7 @@ def _ea_implied(o):
     return (-o / (-o + 100.0) * 100.0) if o < 0 else (100.0 / (o + 100.0) * 100.0)
 
 def _ea_model_pct(p):
-    for k in ("_tp", "_pct", "_hp", "_sp"):
+    for k in ("_tp", "_sc", "_pct", "_hp", "_sp"):
         v = p.get(k)
         if v is not None and v != "":
             try:
@@ -27339,6 +27339,8 @@ def _ea_build_stacks(capture: bool = True, system: str = "") -> dict:
                 comb = (mp1 / 100.0) * (mp2 / 100.0)
                 dec = _t3_dec(o1) * _t3_dec(o2)
                 am = int(round((dec - 1.0) * 100.0)) if dec >= 2.0 else int(round(-100.0 / max(dec - 1.0, 0.01)))
+                if am < -150:
+                    continue
                 ev = (comb * dec - 1.0) * 100.0
                 score = (pr1 + pr2) * 5.0 + comb * 100.0 + ev * 0.5
                 if best is None or score > best[0]:
