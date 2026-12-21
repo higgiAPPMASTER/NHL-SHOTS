@@ -30081,18 +30081,31 @@ function renderSplits(d){
 window.r30Amount=function(){if(!el('r30Stake').checkValidity())return;try{localStorage.setItem(STAKE_KEY,String(amount()));}catch(e){}findRender();if(LAST){if(VIEW==='splits'){renderSplits(LAST);return;}render(LAST);if(FOCUS)showDetail(FOCUS);}};
 function showDetail(d){var h='<div class="r30-detail"><button type="button" onclick="r30CloseDetail()">Close daily breakdown</button><h3>'+esc(d.category.board)+' · '+esc(d.category.side)+'</h3><div class="r30-scroll"><table class="r30-table"><thead>'+headers('Date')+'</thead><tbody>';d.days.forEach(function(day){h+='<tr><td>'+esc(day.date)+'</td><td>'+day.tickets+' ticket'+(day.tickets===1?'':'s')+'</td>'+summaryCells(day)+'</tr>';});el('r30Detail').innerHTML=h+'</tbody></table></div></div>';}
 window.r30CloseDetail=function(){FOCUS=null;el('r30Detail').innerHTML='';};
-el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];var _spst=(sc.buckets||{})[sk];openRoiCat({keys:sc.keys,size:SIZE,method:(MODE==='mix'?(_spst&&_spst.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:(MODE==='mix'?(c.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
+el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];var _spst=(sc.buckets||{})[sk];openRoiCat({keys:sc.keys,size:SIZE,method:(MODE==='mix'?(_spst&&_spst.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');findFill();findRender();if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var c=LAST.groups[Number(b.dataset.r30Group)].categories[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:(MODE==='mix'?(c.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 var FIND=null,FINDKEY='',FINDSEQ=0,FINDPEND='';
 function findSig(){return [MODE,SIZE,MONTH,DOW,SLATE,(typeof window.mpaSystem==='function'?window.mpaSystem():'')].join('|');}
 function findUrl(){return '/api/top30-roi/lookup?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE);}
 function findName(c){return c.board+' · '+c.side+(c.system?' · System '+c.system:'')+' · '+c.section;}
 function findFill(){
   var s=el('r30FindSel');if(!s)return;
-  var q=String(el('r30FindQ').value||'').toLowerCase().split(' ').filter(Boolean),shown=0,cur='',multi=FIND&&(FIND.groups||[]).length>1,body='';
-  if(FIND)FIND.items.forEach(function(c,i){
-    var t=findName(c).toLowerCase();if(q.some(function(w){return t.indexOf(w)<0;}))return;shown++;
+  var q=String(el('r30FindQ').value||'').toLowerCase().split(' ').filter(Boolean),shown=0,cur='',multi=FIND&&(FIND.groups||[]).length>1,body='',byWin=(R30SORT==='win');
+  var ord=FIND?FIND.items.map(function(c,i){return {c:c,i:i};}):[];
+  if(byWin){
+    var gOrd={};(FIND.groups||[]).forEach(function(g,gi){gOrd[g.label]=gi;});
+    ord.sort(function(a,b){
+      var ga=gOrd[a.c._g.label]||0,gb=gOrd[b.c._g.label]||0;if(ga!==gb)return ga-gb;
+      var aq=a.c._wr!=null?0:1,bq=b.c._wr!=null?0:1;if(aq!==bq)return aq-bq;
+      if(aq===0)return a.c._wr-b.c._wr;
+      return (r30WinRate(b.c)-r30WinRate(a.c))||(b.c.wins-a.c.wins)||(a.i-b.i);
+    });
+  }
+  ord.forEach(function(x){
+    var c=x.c,i=x.i,t=findName(c).toLowerCase();if(q.some(function(w){return t.indexOf(w)<0;}))return;shown++;
     if(multi&&cur!==c._g.label){if(cur)body+='</optgroup>';cur=c._g.label;body+='<optgroup label="'+esc(cur)+'">';}
-    body+='<option value="'+i+'"'+(FINDKEY&&c.keys&&c.keys.indexOf(FINDKEY)>=0?' selected':'')+'>'+(c.rank!=null?'#'+c.rank:'Unranked')+' · '+esc(findName(c))+' · ROI '+pct(c.roi)+'</option>';});
+    var wp=c.decided?(r30WinRate(c)*100).toFixed(1)+'%':'—';
+    var rkLbl=byWin?(c._wr!=null?'#'+c._wr:'Unranked'):(c.rank!=null?'#'+c.rank:'Unranked');
+    var metLbl=byWin?('Win % '+wp+' · ROI '+pct(c.roi)):('ROI '+pct(c.roi)+' · Win % '+wp);
+    body+='<option value="'+i+'"'+(FINDKEY&&c.keys&&c.keys.indexOf(FINDKEY)>=0?' selected':'')+'>'+rkLbl+' · '+esc(findName(c))+' · '+metLbl+'</option>';});
   if(cur)body+='</optgroup>';
   s.innerHTML='<option value="">'+(FIND?(q.length?shown+' matching of '+FIND.items.length:FIND.items.length+' categories')+' · choose one':(FINDPEND?'Loading every category…':'Click to load every category'))+'</option>'+body;
 }
@@ -30101,9 +30114,10 @@ function findRender(){
   if(!FINDKEY||!FIND||FIND.sig!==findSig()){o.innerHTML='';return;}
   var i=-1;FIND.items.some(function(c,j){if(c.keys&&c.keys.indexOf(FINDKEY)>=0){i=j;return true;}return false;});
   if(i<0){o.innerHTML='<div class="r30-detail"><button type="button" onclick="r30FindClear()">Close</button> <span class="r30-note">This category has no saved tickets for this method, size and period.</span></div>';return;}
-  var c=FIND.items[i],g=c._g;
-  var head=c.rank!=null?'ROI rank #'+c.rank+' of '+g.qualified+' qualified · Win % rank #'+c._wr+' · '+(c.rank<=30?'In the Top 30':'Outside the Top 30'):'Not ranked: '+c.decided+' decided ticket'+(c.decided===1?'':'s')+'; this view needs at least '+FIND.min_tickets+'.';
-  o.innerHTML='<div class="r30-detail"><button type="button" onclick="r30FindClear()">Close</button> <b>'+esc(head)+'</b>'+((FIND.groups||[]).length>1?' · '+esc(g.label):'')+'<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank')+'</thead><tbody><tr><td>'+(c.rank!=null?c.rank:'—')+'</td><td><button type="button" class="r30-category" data-r30-find="'+i+'">'+esc(c.board)+r30MixBadge(FIND.mode,c.start_rank,FIND.size)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+' · '+c.decided+' decided'+(c.skipped?' · '+c.skipped+' unpriced groups skipped':'')+'</small></td>'+summaryCells(c)+'</tr></tbody></table></div><p class="r30-note">Click the category name to see every day it was bet: date, players, odds, result and profit.</p></div>';
+  var c=FIND.items[i],g=c._g,byWin=(R30SORT==='win');
+  var head=c.rank!=null?(byWin?('Win % rank #'+c._wr+' of '+g.qualified+' qualified · ROI rank #'+c.rank+' · '+(c._wr<=30?'In the Top 30':'Outside the Top 30')):('ROI rank #'+c.rank+' of '+g.qualified+' qualified · Win % rank #'+c._wr+' · '+(c.rank<=30?'In the Top 30':'Outside the Top 30'))):'Not ranked: '+c.decided+' decided ticket'+(c.decided===1?'':'s')+'; this view needs at least '+FIND.min_tickets+'.';
+  var rkCell=c.rank!=null?(byWin?(c._wr+'<small>ROI #'+c.rank+'</small>'):c.rank):'—';
+  o.innerHTML='<div class="r30-detail"><button type="button" onclick="r30FindClear()">Close</button> <b>'+esc(head)+'</b>'+((FIND.groups||[]).length>1?' · '+esc(g.label):'')+'<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank')+'</thead><tbody><tr><td>'+rkCell+'</td><td><button type="button" class="r30-category" data-r30-find="'+i+'">'+esc(c.board)+r30MixBadge(FIND.mode,c.start_rank,FIND.size)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+' · '+c.decided+' decided'+(c.skipped?' · '+c.skipped+' unpriced groups skipped':'')+'</small></td>'+summaryCells(c)+'</tr></tbody></table></div><p class="r30-note">Click the category name to see every day it was bet: date, players, odds, result and profit.</p></div>';
 }
 window.r30FindLoad=function(force){
   if(VIEW!=='rank')return;var sig=findSig();
