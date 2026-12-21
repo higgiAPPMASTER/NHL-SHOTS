@@ -4414,6 +4414,10 @@ async def get_shot_lines(
                         # Collect every book's quote first, then choose each
                         # player's line from all books (not whichever book
                         # answered first). Prices stay tied to that exact line.
+                        try:
+                            _slg_record_book_quotes(r2.json().get("bookmakers", []))
+                        except Exception:
+                            pass
                         cand = {}
                         for book in _nhl_ok_books(r2.json().get("bookmakers", [])):
                             for mkt in book.get("markets", []):
@@ -33672,6 +33676,12 @@ def _extra_capture_bg():
                     _ea_build_stacks(True, _sys)
                 except Exception as _exc:
                     print(f"[ea] auto-capture stacks sys={_sys} failed: {_exc}")
+            for _sc in ("dow", "all"):
+                for _sb in ("roi", "win"):
+                    try:
+                        _slg_build(_sc, _sb, True)
+                    except Exception as _exc:
+                        print(f"[slg] auto-capture {_sc}/{_sb} failed: {_exc}")
         finally:
             with _EXTRA_CAP_LOCK:
                 _EXTRA_CAP_STATE["running"] = False
@@ -33686,3 +33696,915 @@ def _t3_capture_bg():
         _extra_capture_bg()
     except Exception as _exc:
         print(f"[extra-cap] capture not scheduled: {_exc}")
+
+# =============================================================================
+# SPORTSBOOK LINE GAPS (NHL) — Top 3 per ticket size (1-5 legs) across all
+# Canadian sportsbooks, picking the book with the best line gaps + best odds
+# (or exclusive full-ticket coverage). Separate forward-only Track Record.
+# =============================================================================
+_SLG_SNAP_CATS = {
+    ("dow", "roi"): "__slg_snap_dow__", ("all", "roi"): "__slg_snap_all__",
+    ("dow", "win"): "__slg_snap_dow_win__", ("all", "win"): "__slg_snap_all_win__",
+}
+_SLG_DOW_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_SLG_CACHE = {}
+_SLG_TTL = 180
+_SLG_BQ_LOCK = __import__("threading").Lock()
+_SLG_BQ_MEM = {}
+
+_SLG_CA_SLUGS = (
+    "bet99", "thescore", "bet365", "draftkings", "fanduel",
+    "betmgm", "caesars", "betrivers", "ballybet",
+)
+_SLG_CA_LABELS = {
+    "bet99": "Bet99", "thescore": "theScore Bet", "bet365": "bet365",
+    "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM",
+    "caesars": "Caesars", "betrivers": "BetRivers", "ballybet": "Bally Bet",
+}
+
+
+def _slg_book_slug(raw) -> str:
+    k = re.sub(r"[^a-z0-9]+", "", str(raw or "").lower())
+    if not k:
+        return ""
+    if "bet99" in k:
+        return "bet99"
+    if "thescore" in k or "espnbet" in k or "scorebet" in k:
+        return "thescore"
+    if "bet365" in k:
+        return "bet365"
+    if "draftking" in k:
+        return "draftkings"
+    if "fanduel" in k:
+        return "fanduel"
+    if "betmgm" in k:
+        return "betmgm"
+    if "caesar" in k or "williamhill" in k:
+        return "caesars"
+    if "betriver" in k:
+        return "betrivers"
+    if "bally" in k:
+        return "ballybet"
+    return ""
+
+
+def _slg_norm_stat(raw) -> str:
+    t = re.sub(r"[^a-z0-9+]+", " ", str(raw or "").lower()).strip()
+    if not t:
+        return ""
+    if "save" in t or "goalie" in t:
+        return "saves"
+    if "power play" in t or t in ("pp", "ppp", "pp points", "pp pts") or "pp point" in t:
+        return "pp"
+    if "shot" in t or t == "sog":
+        return "shots"
+    if "assist" in t or t == "ast":
+        return "assists"
+    if "goal" in t:
+        return "goals"
+    if "point" in t or t == "pts":
+        return "points"
+    return ""
+
+
+def _slg_parse_odds(val):
+    if val is None or val == "":
+        return None
+    try:
+        o = int(round(float(str(val).strip().replace("+", ""))))
+    except Exception:
+        return None
+    if o == 0 or (-100 < o < 100) or o < -1000:
+        return None
+    return o
+
+
+def _slg_dec_mult(o: int) -> float:
+    return (1.0 + o / 100.0) if o > 0 else (1.0 + 100.0 / abs(o))
+
+
+def _slg_comb_odds(odds_list: list):
+    if not odds_list:
+        return None
+    dec = 1.0
+    for o in odds_list:
+        dec *= _slg_dec_mult(o)
+    if dec <= 1.0001:
+        return None
+    if dec >= 2.0:
+        return int(round((dec - 1.0) * 100.0))
+    return -int(round(100.0 / (dec - 1.0)))
+
+
+def _slg_read_book_quotes(date_str: str) -> dict:
+    mem = _SLG_BQ_MEM.get(date_str)
+    if isinstance(mem, dict) and mem:
+        return mem
+    rows = _t3_read({
+        "app": f"eq.{_T3_APP}", "date": f"eq.{date_str}",
+        "category": "eq.__book_quotes__", "side": "eq.ALL",
+        "select": "detail", "limit": "1",
+    }) or []
+    detail = (rows[0].get("detail") if rows else None) or {}
+    packed = detail.get("bq_gz") if isinstance(detail, dict) else None
+    if not packed:
+        return {}
+    try:
+        import base64, gzip
+        doc = json.loads(gzip.decompress(base64.b64decode(packed)).decode("utf-8"))
+        q = doc.get("quotes") if isinstance(doc, dict) else None
+        if isinstance(q, dict):
+            _SLG_BQ_MEM[date_str] = q
+            return q
+    except Exception as exc:
+        print(f"[slg-bq] read error {date_str}: {exc}")
+    return {}
+
+
+def _slg_save_book_quotes(date_str: str, quotes: dict) -> None:
+    if not quotes:
+        return
+    try:
+        with _SLG_BQ_LOCK:
+            old = _slg_read_book_quotes(date_str) or {}
+            merged = {k: dict(v) for k, v in old.items() if isinstance(v, dict)}
+            for k, v in quotes.items():
+                if isinstance(v, dict):
+                    merged.setdefault(k, {}).update(v)
+            _SLG_BQ_MEM[date_str] = merged
+            import base64, gzip
+            raw = json.dumps({"date": date_str, "quotes": merged}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            packed = base64.b64encode(gzip.compress(raw, compresslevel=6)).decode("ascii")
+            _t3_upsert([{
+                "app": _T3_APP, "date": date_str, "category": "__book_quotes__",
+                "side": "ALL", "wins": 0, "losses": 0, "locked": False,
+                "detail": {"bq_gz": packed, "count": len(merged)},
+            }])
+    except Exception as exc:
+        print(f"[slg-bq] save error {date_str}: {exc}")
+
+
+def _slg_record_book_quotes(bookmakers) -> None:
+    """Capture genuine per-book standard lines from Odds API bookmakers payload."""
+    if not isinstance(bookmakers, list) or not bookmakers:
+        return
+    batch = {}
+    for bm in bookmakers:
+        if not isinstance(bm, dict):
+            continue
+        sl = _slg_book_slug(bm.get("key") or bm.get("title") or "")
+        if sl not in _SLG_CA_SLUGS:
+            continue
+        for mkt in (bm.get("markets") or []):
+            mkey = str(mkt.get("key") or "")
+            if "_alternate" in mkey:
+                continue
+            st = _slg_norm_stat(mkey)
+            if not st:
+                continue
+            per_player = {}
+            for oc in (mkt.get("outcomes") or []):
+                side = str(oc.get("name") or "").strip().lower()
+                pl = _t3_name(oc.get("description") or "")
+                if not pl:
+                    continue
+                pt = oc.get("point")
+                if pt is None:
+                    if st in ("anytime_td", "goals") and side == "yes":
+                        pt = 0.5
+                        side = "over"
+                    else:
+                        continue
+                try:
+                    ln = float(pt)
+                except Exception:
+                    continue
+                o = _slg_parse_odds(oc.get("price"))
+                if o is None:
+                    continue
+                if side not in ("over", "under"):
+                    continue
+                cur = per_player.setdefault(pl, [ln, "", ""])
+                if abs(cur[0] - ln) > 0.01:
+                    continue
+                if side == "over":
+                    cur[1] = o
+                else:
+                    cur[2] = o
+            for pl, tup in per_player.items():
+                if tup[1] != "" or tup[2] != "":
+                    batch.setdefault(f"{pl}|{st}", {})[sl] = tup
+    if batch:
+        _slg_save_book_quotes(_t3_today(), batch)
+
+
+def _slg_leg_quotes(row: dict, day_quotes: dict) -> dict:
+    out = {}
+    side = str(row.get("_side") or row.get("side") or "").upper()
+    if side not in ("OVER", "UNDER"):
+        return out
+    pl = _t3_name(row.get("name") or row.get("player") or "")
+    st = _slg_norm_stat(row.get("market") or row.get("stat") or row.get("category") or "")
+    if pl and st and day_quotes:
+        entry = day_quotes.get(f"{pl}|{st}")
+        if isinstance(entry, dict):
+            for sl in _SLG_CA_SLUGS:
+                q = entry.get(sl)
+                if not isinstance(q, (list, tuple)) or len(q) < 3:
+                    continue
+                try:
+                    ln = float(q[0])
+                except Exception:
+                    continue
+                o = _slg_parse_odds(q[1] if side == "OVER" else q[2])
+                if o is not None:
+                    out[sl] = (ln, o, _SLG_CA_LABELS.get(sl, sl))
+    if not out:
+        sl = _slg_book_slug(row.get("book") or "")
+        o = _slg_parse_odds(row.get("odds"))
+        try:
+            ln = float(row.get("line"))
+        except Exception:
+            ln = None
+        if sl in _SLG_CA_SLUGS and o is not None and ln is not None:
+            out[sl] = (ln, o, _SLG_CA_LABELS.get(sl, sl))
+    return out
+
+
+def _slg_top3_cats(scope: str, today_str: str, sort_by: str = "roi") -> dict:
+    from datetime import date as _d_date
+    idx = _r30_idx_get()
+    if not idx:
+        return {sz: [] for sz in (1, 2, 3, 4, 5)}
+    dow_code = ""
+    if scope == "dow":
+        try:
+            dow_code = str(_d_date.fromisoformat(today_str).weekday())
+        except Exception:
+            dow_code = ""
+    boards = _r30_idx_boards(idx, month="", dow=dow_code, slate="")
+    min_n = 3 if scope == "dow" else _T3_MIN_PARLAYS
+    out = {}
+    for sz in (1, 2, 3, 4, 5):
+        ranked = []
+        for key, days in boards.items():
+            w = l = 0
+            net = 0.0
+            for d in sorted(days):
+                for pos, plays in _r30_tickets(days[d], sz, False, 1):
+                    t = _r30_ticket(plays, d, pos)
+                    if not t:
+                        continue
+                    res = t.get("result")
+                    if res == "WIN":
+                        w += 1
+                        net += float(t.get("net") or 0.0)
+                    elif res == "LOSS":
+                        l += 1
+                        net += float(t.get("net") or 0.0)
+            dec = w + l
+            if dec < min_n:
+                continue
+            roi = round(net / (dec * _T3_STAKE) * 100.0, 1)
+            wp = round(w / dec * 100.0, 1)
+            if roi <= 0:
+                continue
+            parts = key.split("␟")
+            sec = parts[1] if len(parts) > 1 else ""
+            cat = parts[2] if len(parts) > 2 else key
+            side_lbl = parts[3] if len(parts) > 3 else ""
+            ranked.append({
+                "key": key, "sec": sec, "cat": cat, "side_lbl": side_lbl,
+                "wins": w, "losses": l, "win_pct": wp, "roi": roi,
+            })
+        if sort_by == "win":
+            ranked.sort(key=lambda x: (-x["win_pct"], -x["roi"], -x["wins"]))
+        else:
+            ranked.sort(key=lambda x: (-x["roi"], -x["win_pct"], -x["wins"]))
+        out[sz] = ranked[:12]
+    return out
+
+
+def _slg_eval_ticket(cat_meta: dict, rows: list, size: int, day_quotes: dict):
+    if not rows:
+        return None
+    top_rows = []
+    seen = set()
+    for r in rows:
+        nm = _t3_name(r.get("name") or r.get("player") or "")
+        if not nm or nm in seen:
+            continue
+        seen.add(nm)
+        top_rows.append(r)
+        if len(top_rows) >= size:
+            break
+    if len(top_rows) < size:
+        return None
+
+    leg_books = [_slg_leg_quotes(r, day_quotes) for r in top_rows]
+    leg_worst = []
+    for r, bmap in zip(top_rows, leg_books):
+        side = str(r.get("_side") or r.get("side") or "").upper()
+        if not bmap:
+            leg_worst.append((None, ""))
+            continue
+        if side == "UNDER":
+            w_sl = min(bmap.keys(), key=lambda s: bmap[s][0])
+        else:
+            w_sl = max(bmap.keys(), key=lambda s: bmap[s][0])
+        leg_worst.append((bmap[w_sl][0], bmap[w_sl][2]))
+
+    book_scores = []
+    for sl in _SLG_CA_SLUGS:
+        lbl = _SLG_CA_LABELS.get(sl, sl)
+        present = 0
+        total_gap = 0.0
+        odds_list = []
+        legs_out = []
+        for idx_l, (r, bmap) in enumerate(zip(top_rows, leg_books)):
+            q = bmap.get(sl)
+            if not q:
+                continue
+            present += 1
+            ln, o, _ = q
+            side = str(r.get("_side") or r.get("side") or "").upper()
+            w_ln, _ = leg_worst[idx_l]
+            gap = round(((ln - w_ln) if side == "UNDER" else (w_ln - ln)), 2) if w_ln is not None else 0.0
+            if gap < 0:
+                gap = 0.0
+            total_gap = round(total_gap + gap, 2)
+            odds_list.append(o)
+            worse_others = []
+            for osl, (oln, _, olbl) in bmap.items():
+                if osl == sl:
+                    continue
+                d_g = round(((ln - oln) if side == "UNDER" else (oln - ln)), 2)
+                if d_g > 0.01:
+                    worse_others.append(f"{olbl} {'U' if side == 'UNDER' else 'O'} {oln:g}")
+            legs_out.append({
+                "rank": idx_l + 1,
+                "player": r.get("name") or r.get("player") or "",
+                "team": r.get("team") or "",
+                "opp": r.get("opp") or "",
+                "matchup": f"{r.get('team') or ''} vs {r.get('opp') or ''}".strip(),
+                "stat": r.get("market") or r.get("stat") or r.get("category") or "",
+                "category": r.get("category") or r.get("market") or "",
+                "side": side,
+                "line": ln,
+                "odds": f"+{o}" if o > 0 else str(o),
+                "odds_num": o,
+                "gap": gap,
+                "worse_others": worse_others[:3],
+                "gk": _t3_gkey(r),
+            })
+        if present < size:
+            continue
+        comb = _slg_comb_odds(odds_list)
+        if comb is None:
+            continue
+        book_scores.append({
+            "slug": sl, "book": lbl, "present": present,
+            "total_gap": total_gap, "comb_odds": comb,
+            "comb_odds_str": f"+{comb}" if comb > 0 else str(comb),
+            "dec": round(_slg_dec_mult(comb), 4),
+            "legs": legs_out,
+        })
+
+    if not book_scores:
+        return None
+
+    book_scores.sort(key=lambda b: (-b["total_gap"], -b["dec"]))
+    best = book_scores[0]
+    others = [{
+        "book": b["book"], "comb_odds_str": b["comb_odds_str"],
+        "total_gap": b["total_gap"],
+    } for b in book_scores[1:5]]
+    exclusive = len(book_scores) == 1
+    if exclusive:
+        why = f"Only {best['book']} posts all {size} leg{'s' if size != 1 else ''}"
+    elif best["total_gap"] > 0:
+        why = f"{best['book']} gives +{best['total_gap']:g} better line gap ({best['comb_odds_str']})"
+    else:
+        why = f"{best['book']} posts the best combined odds ({best['comb_odds_str']}) at the same line"
+
+    return {
+        "key": cat_meta["key"],
+        "category": cat_meta["cat"],
+        "section": cat_meta["sec"],
+        "side_lbl": cat_meta["side_lbl"],
+        "hist_wins": cat_meta["wins"],
+        "hist_losses": cat_meta["losses"],
+        "hist_win_pct": cat_meta["win_pct"],
+        "hist_roi": cat_meta["roi"],
+        "size": size,
+        "best_book": best["book"],
+        "best_slug": best["slug"],
+        "comb_odds": best["comb_odds"],
+        "comb_odds_str": best["comb_odds_str"],
+        "dec": best["dec"],
+        "total_gap": best["total_gap"],
+        "exclusive": exclusive,
+        "why": why,
+        "legs": best["legs"],
+        "other_books": others,
+    }
+
+
+def _slg_biggest_gaps(day_quotes: dict) -> list:
+    gaps = []
+    for k, bmap in (day_quotes or {}).items():
+        if not isinstance(bmap, dict) or len(bmap) < 2 or "|" not in k:
+            continue
+        pl, st = k.split("|", 1)
+        items = []
+        for sl in _SLG_CA_SLUGS:
+            q = bmap.get(sl)
+            if not isinstance(q, (list, tuple)) or len(q) < 3:
+                continue
+            try:
+                ln = float(q[0])
+            except Exception:
+                continue
+            ov = _slg_parse_odds(q[1])
+            un = _slg_parse_odds(q[2])
+            if ov is None and un is None:
+                continue
+            items.append((sl, _SLG_CA_LABELS.get(sl, sl), ln, ov, un))
+        if len(items) < 2:
+            continue
+        lo = min(items, key=lambda x: x[2])
+        hi = max(items, key=lambda x: x[2])
+        diff = round(hi[2] - lo[2], 2)
+        if diff < 0.5:
+            continue
+        gaps.append({
+            "player": pl.title(), "stat": st.replace("_", " ").upper(),
+            "gap": diff,
+            "best_over_book": lo[1], "best_over_line": lo[2],
+            "best_over_odds": (f"+{lo[3]}" if lo[3] > 0 else str(lo[3])) if lo[3] is not None else "",
+            "best_under_book": hi[1], "best_under_line": hi[2],
+            "best_under_odds": (f"+{hi[4]}" if hi[4] > 0 else str(hi[4])) if hi[4] is not None else "",
+            "books_count": len(items),
+        })
+    gaps.sort(key=lambda x: (-x["gap"], -x["books_count"]))
+    return gaps[:30]
+
+
+def _slg_build(scope: str = "dow", sort_by: str = "roi", capture: bool = True, refresh: bool = False) -> dict:
+    from datetime import date as _d_date, datetime as _dt, timezone as _tz
+    scope = "all" if str(scope).lower() == "all" else "dow"
+    sort_by = "win" if str(sort_by).lower() == "win" else "roi"
+    today = _t3_today()
+    dow_name = _SLG_DOW_NAMES[_d_date.fromisoformat(today).weekday()]
+    ck = (scope, sort_by, today)
+    now = _t3_time.time()
+    if not refresh and not capture:
+        hit = _SLG_CACHE.get(ck)
+        if hit and now - hit[0] < _SLG_TTL:
+            return hit[1]
+
+    tb = _t3_today_boards(today) or {}
+    day_quotes = _slg_read_book_quotes(today) or {}
+    top_by_size = _slg_top3_cats(scope, today, sort_by)
+
+    groups = []
+    flat_save = []
+    for sz in (1, 2, 3, 4, 5):
+        tickets = []
+        used_cats = set()
+        used_sigs = set()
+        for cm in top_by_size.get(sz) or []:
+            if len(tickets) >= 3:
+                break
+            cname = re.sub(r"\s+", " ", str(cm.get("cat") or "").strip().lower())
+            if cname in used_cats:
+                continue
+            rows = tb.get(cm["key"]) or []
+            ev = _slg_eval_ticket(cm, rows, sz, day_quotes)
+            if not ev:
+                continue
+            leg_sig = tuple(sorted((_t3_name(lg.get("player") or ""), str(lg.get("stat") or ""), str(lg.get("side") or "")) for lg in (ev.get("legs") or [])))
+            if leg_sig in used_sigs:
+                continue
+            used_cats.add(cname)
+            used_sigs.add(leg_sig)
+            ev["rank"] = len(tickets) + 1
+            tickets.append(ev)
+            flat_save.append(ev)
+        groups.append({"size": sz, "label": "Single" if sz == 1 else f"{sz}-Leg", "tickets": tickets})
+
+    if capture and flat_save:
+        snap_cat = _SLG_SNAP_CATS[(scope, sort_by)]
+        try:
+            _t3_upsert([{
+                "app": _T3_APP, "date": today, "category": snap_cat, "side": "ALL",
+                "wins": 0, "losses": 0, "locked": False,
+                "detail": {"sport": "nhl", "scope": scope, "sort_by": sort_by, "dow": dow_name, "tickets": flat_save, "updated_at": _dt.now(_tz.utc).isoformat()},
+            }])
+        except Exception as exc:
+            print(f"[slg] save error {scope}/{sort_by}: {exc}")
+
+    out = {
+        "date": today, "dow": dow_name, "scope": scope, "sort_by": sort_by,
+        "groups": groups, "biggest_gaps": _slg_biggest_gaps(day_quotes),
+        "quotes_count": len(day_quotes),
+    }
+    _SLG_CACHE[ck] = (now, out)
+    return out
+
+
+def _slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False) -> dict:
+    scope = "all" if str(scope).lower() == "all" else "dow"
+    sort_by = "win" if str(sort_by).lower() == "win" else "roi"
+    snap_cat = _SLG_SNAP_CATS[(scope, sort_by)]
+    rows = _t3_read({
+        "app": f"eq.{_T3_APP}", "category": f"eq.{snap_cat}", "side": "eq.ALL",
+        "select": "date,detail,locked", "order": "date.desc", "limit": "120",
+    }) or []
+    hist_res = (_t3_history() or {}).get("results") or {}
+    days_out = []
+    totals = {"wins": 0, "losses": 0, "pushes": 0, "pending": 0, "net": 0.0}
+    by_size = {sz: {"size": sz, "wins": 0, "losses": 0, "pushes": 0, "pending": 0, "net": 0.0} for sz in (1, 2, 3, 4, 5)}
+    by_book = {}
+
+    for r in rows:
+        d = r.get("date") or ""
+        det = r.get("detail") or {}
+        tickets = [t for t in (det.get("tickets") or []) if isinstance(t, dict)]
+        day_w = day_l = day_p = 0
+        changed = False
+        graded_t = []
+        for t in tickets:
+            res = t.get("result")
+            if settle or res not in ("WIN", "LOSS", "PUSH"):
+                day_m = (hist_res.get(t.get("key")) or {}).get(d) or {}
+                leg_res = []
+                dec_mult = 1.0
+                for lg in (t.get("legs") or []):
+                    lr = lg.get("result") or "PENDING"
+                    act = lg.get("actual")
+                    gk = lg.get("gk") or ""
+                    hit = day_m.get(gk) if gk else None
+                    if not hit and day_m:
+                        _pl = _t3_name(lg.get("player") or "")
+                        _sd = str(lg.get("side") or "").upper()
+                        for _k, _v in day_m.items():
+                            if isinstance(_v, dict) and _pl and _pl in str(_k).lower() and (not _sd or _sd in str(_k).upper()):
+                                hit = _v
+                                break
+                    if isinstance(hit, dict):
+                        act = hit.get("actual")
+                        if act is not None and lg.get("line") is not None:
+                            try:
+                                av = float(act)
+                                lv = float(lg.get("line"))
+                                sd = str(lg.get("side") or "").upper()
+                                if av == lv:
+                                    lr = "PUSH"
+                                elif (sd == "UNDER" and av < lv) or (sd == "OVER" and av > lv):
+                                    lr = "WIN"
+                                else:
+                                    lr = "LOSS"
+                            except Exception:
+                                lr = str(hit.get("result") or "PENDING").upper()
+                        else:
+                            lr = str(hit.get("result") or "PENDING").upper()
+                    lg["result"] = lr
+                    if act is not None:
+                        lg["actual"] = act
+                    leg_res.append(lr)
+                    if lr == "WIN" and lg.get("odds_num") is not None:
+                        dec_mult *= _slg_dec_mult(int(lg["odds_num"]))
+                if "LOSS" in leg_res:
+                    res = "LOSS"
+                    net_u = -1.0
+                elif leg_res and all(x in ("WIN", "PUSH") for x in leg_res):
+                    if any(x == "WIN" for x in leg_res):
+                        res = "WIN"
+                        net_u = round(dec_mult - 1.0, 4)
+                    else:
+                        res = "PUSH"
+                        net_u = 0.0
+                else:
+                    res = "PENDING"
+                    net_u = 0.0
+                if res != t.get("result"):
+                    changed = True
+                t["result"] = res
+                t["net_units"] = net_u
+            net_u = float(t.get("net_units") or 0.0)
+            sz = int(t.get("size") or 1)
+            bk = str(t.get("best_book") or "Unknown")
+            bs = by_size.setdefault(sz, {"size": sz, "wins": 0, "losses": 0, "pushes": 0, "pending": 0, "net": 0.0})
+            bb = by_book.setdefault(bk, {"book": bk, "wins": 0, "losses": 0, "net": 0.0})
+            if res == "WIN":
+                day_w += 1; totals["wins"] += 1; totals["net"] += net_u
+                bs["wins"] += 1; bs["net"] += net_u
+                bb["wins"] += 1; bb["net"] += net_u
+            elif res == "LOSS":
+                day_l += 1; totals["losses"] += 1; totals["net"] += net_u
+                bs["losses"] += 1; bs["net"] += net_u
+                bb["losses"] += 1; bb["net"] += net_u
+            elif res == "PUSH":
+                totals["pushes"] += 1; bs["pushes"] += 1
+            else:
+                day_p += 1; totals["pending"] += 1; bs["pending"] += 1
+            graded_t.append(t)
+        if changed:
+            try:
+                all_done = bool(graded_t) and day_p == 0
+                _t3_upsert([{
+                    "app": _T3_APP, "date": d, "category": snap_cat, "side": "ALL",
+                    "wins": day_w, "losses": day_l, "locked": all_done,
+                    "detail": {**det, "tickets": graded_t},
+                }])
+            except Exception as exc:
+                print(f"[slg] record save error {d}: {exc}")
+        days_out.append({
+            "date": d, "dow": det.get("dow") or "", "wins": day_w, "losses": day_l,
+            "pending": day_p, "tickets": graded_t,
+        })
+
+    dec_tot = totals["wins"] + totals["losses"]
+    by_size_list = []
+    for sz in (1, 2, 3, 4, 5):
+        bs = by_size[sz]
+        d_s = bs["wins"] + bs["losses"]
+        by_size_list.append({
+            **bs,
+            "label": "Single" if sz == 1 else f"{sz}-Leg",
+            "win_pct": round(bs["wins"] / d_s * 100.0, 1) if d_s else 0.0,
+            "roi": round(bs["net"] / d_s * 100.0, 1) if d_s else 0.0,
+        })
+    by_book_list = []
+    for bk, bb in by_book.items():
+        d_b = bb["wins"] + bb["losses"]
+        if d_b <= 0:
+            continue
+        by_book_list.append({
+            "book": bk, "wins": bb["wins"], "losses": bb["losses"],
+            "win_pct": round(bb["wins"] / d_b * 100.0, 1),
+            "roi": round(bb["net"] / d_b * 100.0, 1),
+        })
+    by_book_list.sort(key=lambda x: (-x["roi"], -x["win_pct"]))
+
+    return {
+        "scope": scope, "sort_by": sort_by,
+        "wins": totals["wins"], "losses": totals["losses"],
+        "pushes": totals["pushes"], "pending": totals["pending"],
+        "win_pct": round(totals["wins"] / dec_tot * 100.0, 1) if dec_tot else 0.0,
+        "roi": round(totals["net"] / dec_tot * 100.0, 1) if dec_tot else 0.0,
+        "by_size": by_size_list, "by_book": by_book_list, "days": days_out,
+    }
+
+
+@app.get("/api/sportsbook-gaps")
+async def api_slg_today(scope: str = "dow", sort_by: str = "roi", refresh: bool = False):
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        data = await asyncio.to_thread(_slg_build, scope, sort_by, True, refresh)
+        def _slg_sibs(_sc=scope, _sb=sort_by):
+            for _a in ("dow", "all"):
+                for _b in ("roi", "win"):
+                    if _a == _sc and _b == _sb:
+                        continue
+                    try:
+                        _slg_build(_a, _b, True, False)
+                    except Exception:
+                        pass
+        try:
+            __import__("threading").Thread(target=_slg_sibs, daemon=True).start()
+        except Exception:
+            pass
+        return _JR(data, headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        return _JR({"error": str(exc)}, status_code=500)
+
+
+@app.get("/api/sportsbook-gaps/record")
+async def api_slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False):
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        data = await asyncio.to_thread(_slg_record, scope, sort_by, settle)
+        return _JR(data, headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        return _JR({"error": str(exc)}, status_code=500)
+
+
+_SLG_UI = """
+<style>
+#slgOv{position:fixed;inset:0;z-index:10065;display:none;background:rgba(2,6,23,.86);overflow-y:auto;padding:18px 12px 48px}
+#slgOv.open{display:block}
+#slgPanel{max-width:1160px;margin:0 auto;background:#0b1220;border:1px solid #1e293b;border-radius:14px;color:#e2e8f0;box-shadow:0 24px 64px rgba(0,0,0,.6)}
+.slg-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b;background:#0f172a}
+.slg-btn{background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-size:.76rem;font-weight:700;cursor:pointer}
+.slg-btn.on{background:#16a34a;border-color:#22c55e;color:#fff}
+.slg-sec{margin:14px 16px;background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px 14px}
+.slg-day{margin:0 16px 8px;background:#0f172a;border:1px solid #1f2a44;border-radius:10px}
+.slg-day summary{cursor:pointer;padding:10px 14px;font-weight:700;font-size:.84rem;color:#e2e8f0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.slg-rtkt{background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.slg-rtkt-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid rgba(30,41,59,.7);font-size:.82rem;color:#f8fafc}
+.slg-rleg{display:grid;grid-template-columns:minmax(130px,1.4fr) minmax(110px,1.1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(30,41,59,.45);font-size:.78rem}
+.slg-rbadge{display:inline-block;font-weight:800;font-size:.66rem;border-radius:6px;padding:2px 7px}
+.slg-rfoot{text-align:right;font-size:.74rem;color:#94a3b8;padding-top:6px}
+.slg-rfoot b{color:#e2e8f0}
+@media(max-width:680px){.slg-rleg{grid-template-columns:1fr auto}}
+.slg-sec-h{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.slg-tcard{background:#090f1c;border:1px solid #1e293b;border-radius:10px;padding:11px 13px;margin-bottom:10px}
+.slg-th{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.slg-pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.72rem;font-weight:800}
+.slg-bk{background:#14532d;color:#86efac;border:1px solid #22c55e}
+.slg-excl{background:#581c87;color:#e9d5ff;border:1px solid #a855f7}
+.slg-gap{background:#78350f;color:#fde68a;border:1px solid #f59e0b}
+.slg-neu{background:#1e293b;color:#cbd5e1;border:1px solid #334155}
+.slg-tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+.slg-tbl th{text-align:left;color:#94a3b8;font-size:.69rem;text-transform:uppercase;padding:5px 7px;border-bottom:1px solid #1e293b}
+.slg-tbl td{padding:6px 7px;border-bottom:1px solid rgba(30,41,59,.55)}
+.slg-comp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:7px;border-top:1px dashed #1e293b;font-size:.71rem}
+.slg-cchip{padding:2px 8px;border-radius:6px;background:#111c32;border:1px solid #1e293b;color:#94a3b8}
+.slg-cchip.win{background:#052e16;border-color:#22c55e;color:#86efac;font-weight:700}
+</style>
+<div id="slgOv" role="dialog" aria-modal="true" aria-labelledby="slgTitle" onclick="if(event.target===this)closeSportsbookGaps()">
+  <div id="slgPanel">
+    <div class="t3-h">
+      <span id="slgTitle">&#128269; Sportsbook Line Gaps (NBA Canada)</span>
+      <button type="button" class="t3-tab" id="slgGetResBtn" onclick="slgGetResults()">Get Results</button>
+      <button type="button" class="t3-tab" onclick="slgRefresh()">Refresh</button>
+      <button type="button" class="t3-x mpa-close-btn" style="margin-left:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" onclick="closeSportsbookGaps()" aria-label="Close">&#10005; Close</button>
+    </div>
+    <div class="slg-bar">
+      <button type="button" class="slg-btn on" id="slgTabToday" onclick="slgTab('today')">Best Book Top 3 (1-5 Legs)</button>
+      <button type="button" class="slg-btn" id="slgTabGaps" onclick="slgTab('gaps')">Biggest Line Gaps Today</button>
+      <button type="button" class="slg-btn" id="slgTabRec" onclick="slgTab('record')">Track Record</button>
+      <span style="flex:1"></span>
+      <button type="button" class="slg-btn on" id="slgScopeDow" onclick="slgScope('dow')">Today&#39;s Weekday Top 3</button>
+      <button type="button" class="slg-btn" id="slgScopeAll" onclick="slgScope('all')">All-Time Top 3</button>
+      <button type="button" class="slg-btn on" id="slgSortRoi" onclick="slgSort('roi')">By ROI</button>
+      <button type="button" class="slg-btn" id="slgSortWin" onclick="slgSort('win')">By Win %</button>
+      <label style="display:none">Stake $<input id="slgStake" type="number" min="1" step="5" value="25" onchange="slgPaint()" style="width:62px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:.75rem"></label>
+    </div>
+    <div class="slg-bar" id="slgSizeBar">
+      <button type="button" class="slg-btn on" data-slgsz="0" onclick="slgSize(0)">All Sizes</button>
+      <button type="button" class="slg-btn" data-slgsz="1" onclick="slgSize(1)">Singles</button>
+      <button type="button" class="slg-btn" data-slgsz="2" onclick="slgSize(2)">2-Leg</button>
+      <button type="button" class="slg-btn" data-slgsz="3" onclick="slgSize(3)">3-Leg</button>
+      <button type="button" class="slg-btn" data-slgsz="4" onclick="slgSize(4)">4-Leg</button>
+      <button type="button" class="slg-btn" data-slgsz="5" onclick="slgSize(5)">5-Leg</button>
+    </div>
+    <div id="slgBody" style="padding:4px 0 18px"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var S={tab:'today',scope:'dow',sort:'roi',size:0,data:null,rec:null};
+  function el(id){return document.getElementById(id);}
+  function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function stake(){var v=parseFloat((el('slgStake')||{}).value);return (isFinite(v)&&v>0)?v:25;}
+  function syncBtns(){
+    ['Today','Gaps','Rec'].forEach(function(k){var b=el('slgTab'+k);if(b)b.classList.toggle('on',(k==='Today'&&S.tab==='today')||(k==='Gaps'&&S.tab==='gaps')||(k==='Rec'&&S.tab==='record'));});
+    var bd=el('slgScopeDow'),ba=el('slgScopeAll'),br=el('slgSortRoi'),bw=el('slgSortWin');
+    if(bd)bd.classList.toggle('on',S.scope==='dow');
+    if(ba)ba.classList.toggle('on',S.scope==='all');
+    if(br)br.classList.toggle('on',S.sort==='roi');
+    if(bw)bw.classList.toggle('on',S.sort==='win');
+    var sb=el('slgSizeBar');if(sb)sb.style.display=(S.tab==='today')?'flex':'none';
+    document.querySelectorAll('[data-slgsz]').forEach(function(b){b.classList.toggle('on',Number(b.getAttribute('data-slgsz'))===S.size);});
+  }
+  function paintToday(){
+    window.MPA_BANK.register('slg',slgPaint);
+    var d=S.data,b=el('slgBody'),st=stake();
+    if(!d){b.innerHTML='<div style="padding:26px;text-align:center;color:#94a3b8">No data yet.</div>';return;}
+    var tixN=0,riskTot=0;
+    (d.groups||[]).forEach(function(g){if(S.size&&g.size!==S.size)return;var ts=g.tickets||[];tixN+=ts.length;riskTot+=ts.length*window.MPA_BANK.stakeFor('slg',g.size,st);});
+    var dowLabel=((S.scope==='dow')?(d.dow+' Top 3'):'All-Time Top 3')+(S.sort==='win'?' by Win %':' by ROI');
+    var h='<div style="padding:10px 16px 0">'+window.MPA_BANK.todayStrip({id:'slg',date:d.date,tickets:tixN,risk:riskTot,flatDef:st,inputId:'slgStake'})+'</div>';
+    h+='<div style="padding:4px 16px 2px;font-size:.78rem;color:#94a3b8">Comparing all Canadian sportsbooks on <b style="color:#f8fafc">'+esc(d.date)+' ('+esc(d.dow)+')</b> &middot; '+esc(dowLabel)+' &middot; '+esc(d.quotes_count)+' player-stat book quotes loaded. Picks the book with the best line gaps (highest line on Unders, lowest on Overs), full-ticket coverage, and best payout odds.</div>';
+    (d.groups||[]).forEach(function(g){
+      if(S.size&&g.size!==S.size)return;
+      h+='<div class="slg-sec"><div class="slg-sec-h"><b style="font-size:.95rem;color:#f8fafc">'+esc(g.label)+' &mdash; Top '+esc((g.tickets||[]).length)+'</b></div>';
+      if(!(g.tickets||[]).length){
+        h+='<div style="color:#64748b;font-size:.8rem;padding:8px 0">No qualifying '+esc(g.label)+' with full Canadian book coverage today.</div></div>';
+        return;
+      }
+      g.tickets.forEach(function(t){
+        var tst=window.MPA_BANK.stakeFor('slg',g.size,st);
+        var pay=(tst*Number(t.dec_mult||1)).toFixed(2),prof=(tst*(Number(t.dec_mult||1)-1)).toFixed(2);
+        var gapBadge=Number(t.total_gap||0)>0?'<span class="slg-pill slg-gap">+'+Number(t.total_gap).toFixed(1)+' Line Gap</span>':'';
+        var exclBadge=t.exclusive?'<span class="slg-pill slg-excl">ONLY ON '+esc(t.best_book.toUpperCase())+'</span>':'';
+        h+='<div class="slg-tcard"><div class="slg-th"><div><b>#'+t.rank+' '+esc(t.category)+'</b> <span style="color:#94a3b8;font-size:.75rem">('+esc(t.section)+' &middot; '+t.cat_wins+'-'+t.cat_losses+' '+Number(t.cat_win_pct).toFixed(1)+'% &middot; ROI +'+(Number(t.cat_roi).toFixed(1))+'%)</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="slg-pill slg-bk">Best Book: '+esc(t.best_book)+' ('+esc(t.comb_odds_str)+')</span>'+exclBadge+gapBadge+'<span style="font-size:.76rem;color:#86efac;font-weight:700">Bet $'+tst.toFixed(2)+' &middot; Pays $'+pay+' (+$'+prof+')</span></div></div>';
+        h+='<table class="slg-tbl"><thead><tr><th>#</th><th>Player</th><th>Matchup</th><th>Pick</th><th>Odds</th><th>Line Gap vs Other Books</th></tr></thead><tbody>';
+        (t.legs||[]).forEach(function(lg){
+          var gtxt=Number(lg.line_gap||0)>0?('<span style="color:#fde68a;font-weight:700">+'+Number(lg.line_gap).toFixed(1)+' edge</span> <span style="color:#94a3b8">vs '+esc(lg.worse_vs)+'</span>'):'<span style="color:#64748b">Same line</span>';
+          h+='<tr><td>#'+lg.rank+'</td><td><b>'+esc(lg.player)+'</b></td><td style="color:#94a3b8">'+esc(lg.matchup)+'</td><td style="color:'+(lg.side==='OVER'?'#4ade80':'#f87171')+';font-weight:700">'+esc(lg.side)+' '+esc(lg.line)+' '+esc(lg.category)+'</td><td><b>'+esc(lg.odds)+'</b> <span style="color:#64748b;font-size:.7rem">'+esc(lg.book)+'</span></td><td>'+gtxt+'</td></tr>';
+        });
+        h+='</tbody></table><div class="slg-comp">';
+        (t.comparisons||[]).forEach(function(c){
+          var txt=c.status==='full'?(c.book+': '+c.odds+(Number(c.gap||0)>0?' (+'+Number(c.gap).toFixed(1)+' gap)':'')):(c.book+': '+c.status);
+          h+='<span class="slg-cchip'+(c.winner?' win':'')+'">'+esc(txt)+'</span>';
+        });
+        h+='</div></div>';
+      });
+      h+='</div>';
+    });
+    b.innerHTML=h;
+  }
+  function paintGaps(){
+    var d=S.data,b=el('slgBody');
+    var list=(d&&d.biggest_gaps)||[];
+    if(!list.length){b.innerHTML='<div style="padding:26px;text-align:center;color:#94a3b8">No 0.5+ sportsbook line gaps found on today&#39;s boards yet.</div>';return;}
+    var h='<div class="slg-sec"><div class="slg-sec-h"><b style="font-size:.95rem;color:#f8fafc">Top '+list.length+' Biggest Single-Leg Line Gaps Today ('+esc(d.date)+')</b></div><table class="slg-tbl"><thead><tr><th>Player</th><th>Play</th><th>Gap</th><th>Best Book</th><th>Worst Book</th><th>All Canadian Books</th></tr></thead><tbody>';
+    list.forEach(function(g){
+      h+='<tr><td><b>'+esc(g.player)+'</b> <span style="color:#64748b;font-size:.7rem">'+esc(g.team)+' vs '+esc(g.opp)+'</span></td><td style="color:'+(g.side==='OVER'?'#4ade80':'#f87171')+';font-weight:700">'+esc(g.side)+' '+esc(g.category)+'</td><td><span class="slg-pill slg-gap">+'+Number(g.gap).toFixed(1)+'</span></td><td><b style="color:#86efac">'+esc(g.best_book)+'</b> '+esc(g.best_line)+' ('+esc(g.best_odds)+')</td><td style="color:#fca5a5">'+esc(g.worst_book)+' '+esc(g.worst_line)+' ('+esc(g.worst_odds)+')</td><td style="color:#94a3b8;font-size:.7rem">'+esc(g.all_books)+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+    b.innerHTML=h;
+  }
+  function paintRec(){
+    window.MPA_BANK.register('slg',slgPaint);
+    var r=S.rec,b=el('slgBody'),st=stake();
+    if(!r){b.innerHTML='<div style="padding:26px;text-align:center;color:#94a3b8">Loading Track Record...</div>';return;}
+    var w=0,l=0,pu=0,pe=0,betNum=0,decBet=0,pendBet=0,retNum=0,netNum=0;
+    (r.by_size||[]).forEach(function(s){
+      var ss=window.MPA_BANK.stakeFor('slg',s.size,st);
+      var sw=Number(s.wins)||0,sl=Number(s.losses)||0,sp=Number(s.pushes)||0,spe=Number(s.pending)||0;
+      var sn=Number(s.net||0)*ss;
+      w+=sw;l+=sl;pu+=sp;pe+=spe;
+      betNum+=(sw+sl+sp+spe)*ss;decBet+=(sw+sl)*ss;pendBet+=spe*ss;retNum+=(sw+sl+sp)*ss+sn;netNum+=sn;
+    });
+    var totRoi=decBet>0?(netNum/decBet)*100:null;
+    var h='<div style="padding:10px 16px 0">'+window.MPA_BANK.recordStrip({id:'slg',stake:st,w:w,l:l,pe:pe,bet:betNum,decBet:decBet,pendBet:pendBet,ret:retNum,net:netNum,roi:totRoi,flatDef:st,inputId:'slgStake'})+'</div>';
+    h+='<div class="slg-sec"><div class="slg-sec-h"><b style="font-size:.95rem;color:#f8fafc">Sportsbook Line Gaps Track Record ('+(S.scope==='dow'?'Weekday Top 3':'All-Time Top 3')+')</b></div>';
+    h+='<table class="slg-tbl"><thead><tr><th>Size</th><th>Stake</th><th>Record</th><th>Win %</th><th>ROI</th><th>Net</th><th>Pending</th></tr></thead><tbody>';
+    (r.by_size||[]).forEach(function(s){
+      var ss=window.MPA_BANK.stakeFor('slg',s.size,st);
+      h+='<tr><td><b>'+(s.size===1?'Singles':s.size+'-Leg')+'</b></td><td>$'+ss.toFixed(2)+'</td><td>'+s.wins+'-'+s.losses+'</td><td>'+Number(s.win_pct).toFixed(1)+'%</td><td style="color:'+(s.roi>=0?'#4ade80':'#f87171')+';font-weight:700">'+(s.roi>=0?'+':'')+Number(s.roi).toFixed(1)+'%</td><td>$'+(s.net*ss).toFixed(2)+'</td><td>'+s.pending+'</td></tr>';
+    });
+    h+='</tbody></table>';
+    if((r.by_book||[]).length){
+      h+='<div style="margin-top:12px"><b style="font-size:.82rem;color:#cbd5e1">By Winning Sportsbook</b><div class="slg-comp">';
+      r.by_book.forEach(function(bk){
+        h+='<span class="slg-cchip">'+esc(bk.book)+': '+bk.wins+'-'+bk.losses+' ('+Number(bk.win_pct).toFixed(1)+'%, '+(bk.roi>=0?'+':'')+Number(bk.roi).toFixed(1)+'%)</span>';
+      });
+      h+='</div></div>';
+    }
+    h+='</div>';
+    (r.days||[]).forEach(function(dy){
+      var dnet=(dy.tickets||[]).reduce(function(a,tk){return a+(Number(tk.net_units)||0)*window.MPA_BANK.stakeFor('slg',tk.size||1,st);},0);
+      var dnc=dnet>=0?'#4ade80':'#f87171';
+      h+='<details class="slg-day"><summary><span>'+esc(dy.date)+(dy.dow?' ('+esc(dy.dow)+')':'')+'</span><span>'+dy.wins+'-'+dy.losses+(dy.pending?' &middot; '+dy.pending+' pending':'')+' &middot; <span style="color:'+dnc+'">'+(dnet>=0?'+':'-')+'$'+Math.abs(dnet).toFixed(2)+'</span></span></summary><div style="padding:8px 12px 10px">';
+      (dy.tickets||[]).forEach(function(tk){
+        var sz=tk.size||1,tkSt=window.MPA_BANK.stakeFor('slg',sz,st),net=(Number(tk.net_units)||0)*tkSt;
+        var ret=tk.result==='WIN'?(tkSt+net):(tk.result==='PUSH'?tkSt:0);
+        var res=tk.result||'PENDING';
+        var rb=res==='WIN'?'background:#064e3b;color:#6ee7b7':(res==='LOSS'?'background:#7f1d1d;color:#fca5a5':'background:#334155;color:#fde68a');
+        var nc=net>=0?'#4ade80':'#f87171';
+        var szLbl=sz===1?'Single':(sz+'-Leg');
+        h+='<div class="slg-rtkt"><div class="slg-rtkt-h"><span><b>'+szLbl+' &middot; '+esc(tk.category)+'</b> <small style="color:#94a3b8">#'+esc(tk.rank)+' &middot; '+esc(tk.best_book||'')+'</small></span>'
+          +'<span><span class="slg-rbadge" style="'+rb+'">'+esc(res)+'</span>'+(res==='WIN'||res==='LOSS'?' <b style="color:'+nc+'">'+(net>=0?'+':'-')+'$'+Math.abs(net).toFixed(2)+'</b>':'')+'</span></div>';
+        (tk.legs||[]).forEach(function(lg){
+          var lr=lg.result||'PENDING';
+          var lrb=lr==='WIN'?'background:#064e3b;color:#6ee7b7':(lr==='LOSS'?'background:#7f1d1d;color:#fca5a5':'background:#334155;color:#fde68a');
+          var sd=(lg.side||'').toUpperCase()==='UNDER'?'U':'O';
+          var mu=lg.matchup||((lg.team&&lg.opp)?(lg.team+' vs '+lg.opp):(lg.team||''));
+          h+='<div class="slg-rleg"><div><b style="color:#f8fafc">'+esc(lg.player||lg.name||'')+'</b>'+(mu?'<div style="font-size:.7rem;color:#64748b">'+esc(mu)+'</div>':'')+'</div>'
+            +'<div style="color:#e2e8f0">'+esc(lg.stat||lg.category||'')+' <b>'+sd+' '+esc(lg.line!=null?lg.line:'')+'</b></div>'
+            +'<div style="text-align:right"><div style="color:#cbd5e1;font-weight:700">'+esc(lg.odds||'')+'</div><div style="font-size:.68rem;color:#64748b">'+esc(tk.best_book||'')+'</div></div>'
+            +'<div style="text-align:right"><span class="slg-rbadge" style="'+lrb+'">'+esc(lr)+'</span>'+(lg.actual!=null&&lg.actual!==''?'<div style="font-size:.68rem;color:#94a3b8;margin-top:2px">actual '+esc(lg.actual)+'</div>':'')+'</div></div>';
+        });
+        h+='<div class="slg-rfoot">Parlay odds <b>'+esc(tk.comb_odds_str||'')+'</b> &nbsp; Bet <b>$'+tkSt.toFixed(2)+'</b> &nbsp; Return <b>$'+ret.toFixed(2)+'</b></div></div>';
+      });
+      h+='</div></details>';
+    });
+    b.innerHTML=h;
+  }
+  window.slgPaint=function(){syncBtns();if(S.tab==='today')paintToday();else if(S.tab==='gaps')paintGaps();else paintRec();};
+  function load(refresh,settle){
+    var b=el('slgBody');if(!b)return;
+    b.innerHTML='<div style="padding:28px;text-align:center;color:#94a3b8">Loading Sportsbook Line Gaps...</div>';
+    var url=(S.tab==='record')?('/api/sportsbook-gaps/record?scope='+encodeURIComponent(S.scope)+'&sort_by='+encodeURIComponent(S.sort)+(settle?'&settle=1':'')):('/api/sportsbook-gaps?scope='+encodeURIComponent(S.scope)+'&sort_by='+encodeURIComponent(S.sort)+(refresh?'&refresh=1':''));
+    fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(d){
+      if(d&&d.error)throw new Error(d.error);
+      if(S.tab==='record')S.rec=d;else S.data=d;
+      slgPaint();
+    }).catch(function(e){b.innerHTML='<div style="padding:24px;color:#f87171">Could not load Sportsbook Line Gaps: '+esc(e.message||e)+'</div>';});
+  }
+  window.slgTab=function(t){S.tab=t;syncBtns();if((t==='record'&&!S.rec)||(t!=='record'&&!S.data))load(false,false);else slgPaint();};
+  window.slgScope=function(sc){S.scope=sc;S.data=null;S.rec=null;syncBtns();load(false,false);};
+  window.slgSort=function(sb){S.sort=sb;S.data=null;S.rec=null;syncBtns();load(false,false);};
+  window.slgSize=function(sz){S.size=sz;slgPaint();};
+  window.slgRefresh=function(){load(true,false);};
+  window.slgGetResults=function(){S.tab='record';syncBtns();load(false,true);};
+  window.openSportsbookGaps=function(){var ov=el('slgOv');if(!ov)return;ov.classList.add('open');ov.scrollTop=0;document.body.style.overflow='hidden';syncBtns();load(false,false);};
+  window.closeSportsbookGaps=function(){var ov=el('slgOv');if(ov)ov.classList.remove('open');document.body.style.overflow='';};
+})();
+</script>
+"""
+
+
+HTML = HTML.replace(
+    'onclick="_nhlNavGo(openDailyMasterPlan)">&#128203; Daily Master Plan</button>',
+    'onclick="_nhlNavGo(openDailyMasterPlan)">&#128203; Daily Master Plan</button>'
+    + '\n    <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#06b6d4" onclick="_nhlNavGo(openSportsbookGaps)">&#128269; Sportsbook Line Gaps</button>',
+    1,
+)
+HTML = HTML.replace("</body>", _SLG_UI + "</body>", 1)
