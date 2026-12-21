@@ -9931,7 +9931,8 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
 .hc-tbl{width:100%;border-collapse:collapse;font-size:.68rem;margin:6px 0 10px}.hc-tbl th,.hc-tbl td{padding:4px 6px;border-bottom:1px solid #1f2937;text-align:left}.hc-tbl th{color:#9ca3af;font-size:.58rem;text-transform:uppercase}
 
 .ncx-rows{display:flex;flex-direction:column;gap:8px}
-.ncx-prow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#101828;border:1px solid #1e293b;border-left:3px solid var(--c,#38bdf8);border-radius:11px;padding:10px 14px}
+.ncx-prow{display:flex;justify-content:flex-start;align-items:center;gap:18px;flex-wrap:wrap;background:#101828;border:1px solid #1e293b;border-left:3px solid var(--c,#38bdf8);border-radius:11px;padding:10px 14px}
+.ncx-prow-info{min-width:260px}
 .ncx-prow-info b{display:block;font-size:.86rem;color:#f8fafc;line-height:1.25}
 .ncx-prow-info small{display:block;font-size:.72rem;color:#94a3b8;margin-top:2px;line-height:1.3}
 .ncx-pills{display:flex;gap:6px;flex-wrap:wrap}
