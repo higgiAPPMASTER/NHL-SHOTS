@@ -10174,6 +10174,7 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){openNhlShotFunnelRecord(&#39;shots&#39;);})">🎯 Funnel Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(openNhlGoalie2Record)">🥅 Goalie 2.0 Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#e11d48" onclick="_nhlNavGo(openNhlStreakRecord)">🔥 Streaks Record</button>
+          <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#06b6d4" onclick="_nhlNavGo(openNhlLivePlaysRecord)">&#9889; Live Plays Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#be123c" onclick="_nhlNavGo(function(){openNhlTop30Record('top30');})">🏒 Top 30 League Leaders PPG Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#9f1239" onclick="_nhlNavGo(function(){openNhlTop30Record('outside');})">🏒 Outside Top 30 League Leaders PPG Record</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#06b6d4" onclick="_nhlNavGo(function(){openEdgeAngle('stacks','Correlated Stacks (Same-Team 2-Leg)','record');})">🔗 Correlated Stacks Record</button>
@@ -12541,7 +12542,7 @@ function renderNhlLivePlays(side){
   var bar='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 10px">'+tabs.map(function(it){
     var on=_nhlLiveSide===it[0];
     return '<button type="button" onclick="renderNhlLivePlays(&#39;'+it[0]+'&#39;)" style="padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid '+(on?'#06b6d4':'#334155')+';background:'+(on?'#06b6d4':'#0f172a')+';color:'+(on?'#04131c':'#cbd5e1')+'">'+it[1]+'</button>';
-  }).join('')+'<button type="button" onclick="openNhlLivePlaysRecord()" style="margin-left:auto;padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #f59e0b;background:#451a03;color:#fde68a">&#128202; Live Plays Record</button><button type="button" onclick="askNhlLivePlays()" style="padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #10b981;background:#064e3b;color:#6ee7b7">&#8635; Refresh Live Now</button></div>';
+  }).join('')+'<button type="button" onclick="askNhlLivePlays()" style="margin-left:auto;padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #10b981;background:#064e3b;color:#6ee7b7">&#8635; Refresh Live Now</button></div>';
   var gCount=Number(_nhlLiveMeta.liveGames||0);
   var html='<div class="frank-ai-question">&#9889; Best Live NHL Plays Now ('+gCount+' live game'+(gCount===1?'':'s')+')</div>'
     +'<div class="frank-ai-summary">Combines live NHL box scores (current stat, period/clock, live TOI), your app&#39;s pregame probabilities, and fresh live in-game odds. <b>100% isolated</b> — never modifies your pregame picks or records.</div>'+bar;
@@ -12572,19 +12573,26 @@ function renderNhlLivePlays(side){
 }
 
 async function openNhlLivePlaysRecord(){
-  var box=document.getElementById('frankAiAnswer');if(!box)return;
-  box.style.display='block';
-  box.innerHTML='<div style="padding:12px;color:#cbd5e1;font-size:.84rem">&#128202; Loading &amp; grading NHL Live Plays Record&#8230;</div>';
+  var ov=document.getElementById('liveRecModal_nhl');
+  if(!ov){
+    ov=document.createElement('div');ov.id='liveRecModal_nhl';
+    ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.82);display:flex;align-items:flex-start;justify-content:center;padding:28px 14px;overflow-y:auto';
+    ov.onclick=function(ev){if(ev.target===ov)ov.remove();};
+    ov.innerHTML='<div style="width:100%;max-width:860px;background:#0b1220;border:1px solid #1e293b;border-radius:14px;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">'
+      +'<b style="color:#f8fafc;font-size:1.05rem">&#9889; NHL Live Plays Record</b>'
+      +'<button type="button" onclick="document.getElementById(&#39;liveRecModal_nhl&#39;).remove()" style="padding:5px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:800;cursor:pointer">&#10005; Close</button></div>'
+      +'<div id="liveRecBody_nhl" style="color:#cbd5e1;font-size:.84rem">Loading &amp; grading NHL Live Plays Record&#8230;</div></div>';
+    document.body.appendChild(ov);
+  }
+  var body=document.getElementById('liveRecBody_nhl');if(!body)return;
   try{
     var res=await fetch('/api/nhl/live-plays-record?token='+encodeURIComponent(localStorage.getItem('__mpa_token')||'')+'&admin='+encodeURIComponent(new URLSearchParams(location.search).get('admin')||''),{cache:'no-store'});
     var txt=await res.text(),data={};try{data=JSON.parse(txt);}catch(_e){throw new Error(txt.slice(0,160)||('HTTP '+res.status));}
     if(!res.ok)throw new Error((data&&data.detail)||('HTTP '+res.status));
     var sm=data.summary||{},days=data.days||[];
     var pClr=(sm.profit||0)>=0?'#4ade80':'#f87171';
-    var html='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">'
-      +'<b style="color:#f8fafc;font-size:1rem">&#128202; NHL Live Plays Record (Auto-Tracked)</b>'
-      +'<button type="button" onclick="askNhlLivePlays()" style="padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #06b6d4;background:#083344;color:#67e8f9">&#8592; Back to Live Plays</button></div>'
-      +'<div style="display:flex;gap:14px;flex-wrap:wrap;padding:10px 12px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;margin-bottom:12px;font-size:.82rem;color:#cbd5e1">'
+    var html='<div style="display:flex;gap:14px;flex-wrap:wrap;padding:10px 12px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;margin-bottom:12px;font-size:.82rem;color:#cbd5e1">'
       +'<span>Record: <b style="color:#f8fafc">'+(sm.wins||0)+'-'+(sm.losses||0)+((sm.pushes||0)?'-'+sm.pushes:'')+'</b> ('+(sm.winPct||0)+'%)</span>'
       +'<span>Pending: <b style="color:#fbbf24">'+(sm.pending||0)+'</b></span>'
       +'<span>Profit ($100): <b style="color:'+pClr+'">'+((sm.profit||0)>=0?'+':'')+'$'+Number(sm.profit||0).toFixed(0)+'</b></span>'
@@ -12595,7 +12603,7 @@ async function openNhlLivePlaysRecord(){
       html+='<div style="color:#94a3b8;font-size:.82rem">No live plays saved yet. Plays auto-save every 10 minutes during live games (and whenever you press Gather Best Live Plays Now).</div>';
     }else{
       html+=days.map(function(d){
-        return '<div style="margin:10px 0 6px;font-weight:800;color:#38bdf8;font-size:.82rem">'+_frankEsc(d.date)+'</div>'+(d.picks||[]).map(function(p){
+        return '<div style="margin:12px 0 6px;font-weight:800;color:#38bdf8;font-size:.84rem">'+_frankEsc(d.date)+'</div>'+(d.picks||[]).map(function(p){
           var rs=String(p.result||'PENDING').toUpperCase();
           var rc=rs==='WIN'?'#4ade80':(rs==='LOSS'?'#f87171':(rs==='PUSH'?'#94a3b8':'#fbbf24'));
           var accent=p.side==='UNDER'?'#f87171':'#10b981';
@@ -12606,12 +12614,11 @@ async function openNhlLivePlaysRecord(){
         }).join('');
       }).join('');
     }
-    _frankCommit(html);
+    body.innerHTML=html;
   }catch(e){
-    box.innerHTML='<div style="padding:12px;color:#f87171">'+_frankEsc((e&&e.message)||String(e))+'</div>';
+    body.innerHTML='<div style="color:#f87171">'+_frankEsc((e&&e.message)||String(e))+'</div>';
   }
 }
-
 async function askNhlLivePlays(){
   var btn=document.getElementById('nhlLivePlaysBtn'),answer=document.getElementById('frankAiAnswer');
   if(btn){btn.disabled=true;btn.textContent='⚡ Scanning Live NHL…';}
