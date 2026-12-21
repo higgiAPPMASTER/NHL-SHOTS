@@ -30090,7 +30090,7 @@ function findFill(){
   var s=el('r30FindSel');if(!s)return;
   var q=String(el('r30FindQ').value||'').toLowerCase().split(' ').filter(Boolean),shown=0,cur='',multi=FIND&&(FIND.groups||[]).length>1,body='',byWin=(R30SORT==='win');
   var ord=FIND?FIND.items.map(function(c,i){return {c:c,i:i};}):[];
-  if(byWin){
+  if(byWin&&FIND){
     var gOrd={};(FIND.groups||[]).forEach(function(g,gi){gOrd[g.label]=gi;});
     ord.sort(function(a,b){
       var ga=gOrd[a.c._g.label]||0,gb=gOrd[b.c._g.label]||0;if(ga!==gb)return ga-gb;
