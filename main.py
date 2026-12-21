@@ -1996,57 +1996,78 @@ async def nhl_pp_hot_teams(date_str: str, refresh: bool = False):
 @app.get("/api/nhl/player-season-context")
 async def nhl_player_display_context(pid: int, date_str: str, position: str = "F",
                                     game_type: int = 2, refresh: bool = False):
-    """Display-only season TOI/SV%; never borrow model/career log samples."""
+    """Display-only season TOI/SV% via api-web.nhle.com/v1/player/{pid}/landing
+    (NHL.com stats REST now blocks playerId= queries with HTTP 400)."""
     selection = _nhl_display_selection(date_str, game_type)
     if pid <= 0 or position not in ("F", "D", "G"):
         raise HTTPException(status_code=400, detail="Invalid player or position")
-    key = ("player-context", pid, date_str, selection["season"], game_type, position)
+    key = ("player-context-v2", pid, date_str, selection["season"], game_type, position)
     cached = _nhl_display_cached(key)
     if cached is not None and not refresh:
         return JSONResponse(cached)
     goalie = position == "G"
-    group = "goalie" if goalie else "skater"
-    names = ("summary",) if goalie else ("summary", "timeonice")
-    async with httpx.AsyncClient(follow_redirects=True, timeout=15) as client:
-        reports = await asyncio.gather(*(
-            _nhl_display_report(client, group, name, selection, pid) for name in names))
-    if all(rows is None for rows in reports):
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=15) as client:
+            resp = await client.get(f"{NHL_API}/player/{int(pid)}/landing")
+            resp.raise_for_status()
+            landing = resp.json() or {}
+    except Exception:
         raise HTTPException(status_code=502, detail="Current-season player stats unavailable; retry.")
-    # Aggregate report should return the player's single all-team season row.
-    matching = [
-        [row for row in rows or [] if isinstance(row, dict)
-         and str(row.get("playerId")) == str(pid)] for rows in reports
+
+    def _parse_mmss(val):
+        try:
+            parts = str(val or "").split(":")
+            if len(parts) == 2:
+                return int(parts[0]) * 60 + int(parts[1])
+        except Exception:
+            pass
+        return None
+
+    target_sn = int(selection["season"])
+    rows = [
+        r for r in (landing.get("seasonTotals") or [])
+        if isinstance(r, dict)
+        and r.get("season") == target_sn
+        and r.get("gameTypeId") == int(game_type)
+        and str(r.get("leagueAbbrev") or "").upper() == "NHL"
     ]
-    row = matching[0][0] if len(matching[0]) == 1 else {}
-    gp = _nhl_display_number(row.get("gamesPlayed"))
-    payload = {**selection, "gp": int(gp) if gp is not None else (0 if reports[0] == [] else None),
-               "toiAvgSec": None, "ppToiAvgSec": None, "savePct": None,
-               "goalieGames": int(gp) if goalie and gp is not None else None,
-               "unavailable": [name for name, rows in zip(names, reports) if rows is None]}
-    if gp is not None and gp > 0:
+    gp = sum(int(r.get("gamesPlayed") or 0) for r in rows)
+    payload = {
+        **selection, "gp": gp,
+        "toiAvgSec": None, "ppToiAvgSec": None, "savePct": None,
+        "goalieGames": gp if goalie else None,
+        "unavailable": [],
+    }
+    if gp > 0:
         if goalie:
-            payload["savePct"] = _nhl_display_ratio(row.get("saves"), row.get("shotsAgainst"), digits=4)
-            if payload["savePct"] is None:
-                payload["savePct"] = _nhl_display_number(row.get("savePct"))
-            if payload["savePct"] is not None and payload["savePct"] > 1:
-                payload["savePct"] = None
+            sa = sum(float(r.get("shotsAgainst") or 0) for r in rows)
+            ga = sum(float(r.get("goalsAgainst") or 0) for r in rows)
+            sv = max(0.0, sa - ga)
+            wins = sum(int(r.get("wins") or 0) for r in rows)
+            losses = sum(int(r.get("losses") or 0) for r in rows)
+            ot = sum(int(r.get("otLosses") or 0) for r in rows)
+            so = sum(int(r.get("shutouts") or 0) for r in rows)
+            toi_sec = sum((_parse_mmss(r.get("timeOnIce")) or 0) for r in rows)
+            gaa = round(ga * 3600.0 / toi_sec, 2) if toi_sec > 0 else _nhl_display_number(rows[-1].get("goalsAgainstAvg"))
+            payload["savePct"] = round(sv / sa, 4) if sa > 0 else _nhl_display_number(rows[-1].get("savePctg"))
             payload.update({
-                "goalsAgainstAverage": _nhl_display_number(row.get("goalsAgainstAverage")),
-                "wins": _nhl_display_number(row.get("wins")),
-                "losses": _nhl_display_number(row.get("losses")),
-                "otLosses": _nhl_display_number(row.get("otLosses")),
-                "shutouts": _nhl_display_number(row.get("shutouts")),
-                "savesPerGame": _nhl_display_ratio(row.get("saves"), gp),
-                "shotsAgainstPerGame": _nhl_display_ratio(row.get("shotsAgainst"), gp),
+                "goalsAgainstAverage": gaa,
+                "wins": wins, "losses": losses, "otLosses": ot, "shutouts": so,
+                "savesPerGame": round(sv / gp, 1),
+                "shotsAgainstPerGame": round(sa / gp, 1),
             })
         else:
-            toi = matching[1][0] if len(matching[1]) == 1 else {}
-            payload["toiAvgSec"] = _nhl_display_number(toi.get("timeOnIcePerGame"))
-            if payload["toiAvgSec"] is None:
-                payload["toiAvgSec"] = _nhl_display_number(row.get("timeOnIcePerGame"))
-            payload["ppToiAvgSec"] = _nhl_display_number(toi.get("ppTimeOnIcePerGame"))
+            toi_weighted = 0.0
+            toi_gp = 0
+            for r in rows:
+                rgp = int(r.get("gamesPlayed") or 0)
+                sec = _parse_mmss(r.get("avgToi"))
+                if rgp > 0 and sec is not None:
+                    toi_weighted += sec * rgp
+                    toi_gp += rgp
+            if toi_gp > 0:
+                payload["toiAvgSec"] = round(toi_weighted / toi_gp, 1)
     return JSONResponse(_nhl_display_store(key, payload))
-
 
 async def get_team_sa_map(season: str = "20252026") -> Dict[str, float]:
     """Shots Against Per Game - joins /standings (abbrev) + /team/summary (SA/G)."""
