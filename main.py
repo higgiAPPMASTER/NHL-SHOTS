@@ -12568,7 +12568,7 @@ async function askNhlLivePlays(){
     var dateEl=document.getElementById('datePicker'),selected=(dateEl&&dateEl.value)||new Date().toISOString().slice(0,10);
     var system=window.IS_ADMIN?(window.NHL_FRANK_SYSTEM||'A'):'A';
     var res=await fetch('/api/nhl/live-plays?date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&token='+encodeURIComponent(token)+'&admin='+encodeURIComponent(admin),{cache:'no-store'});
-    var data=await res.json();
+    var txt=await res.text(),data={};try{data=JSON.parse(txt);}catch(_pe){throw new Error(txt.slice(0,180)||('HTTP '+res.status));}
     if(!res.ok||data.error)throw new Error((data&&(data.detail||data.error))||('HTTP '+res.status));
     _nhlLiveRowsAll=Array.isArray(data.plays)?data.plays:[];
     _nhlLiveMeta={liveGames:data.liveGames||0,message:data.message||''};
@@ -23284,9 +23284,13 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
         return JSONResponse({"plays": [], "liveGames": 0,
                              "message": "No NHL games are currently live right now. Press this button during a live game or period intermission."})
 
-    board = _cache_get("nhl" if sys_key == "A" else f"nhl_live_board_v1_{sys_key}", ds)
-    if not isinstance(board, dict):
-        board = await asyncio.to_thread(_nhl_valid_live_board, ds, sys_key)
+    board = None
+    try:
+        board = _cache_get("nhl" if sys_key == "A" else f"nhl_live_board_v1_{sys_key}", ds)
+        if not isinstance(board, dict):
+            board = await asyncio.to_thread(_nhl_load_live_board, ds, sys_key)
+    except Exception:
+        board = None
     pregame_map = {}
     if isinstance(board, dict):
         _defs = [
