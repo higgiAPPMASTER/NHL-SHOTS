@@ -23458,16 +23458,20 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
         odds_resps = await asyncio.gather(*[
             c.get(f"{ODDS_API}/sports/icehockey_nhl/events/{ev['id']}/odds",
                   params={"apiKey": api_key, "regions": "us,us2,ca",
-                          "markets": "player_shots_on_goal,player_points,player_assists,player_goals,player_total_saves",
+                          "markets": "player_shots_on_goal,player_points,player_assists,player_goals,player_total_saves,player_shots_on_goal_alternate,player_points_alternate,player_assists_alternate,player_goals_alternate",
                           "oddsFormat": "american"})
             for ev in live_events
         ], return_exceptions=True)
 
     _mkt_map = {
         "player_shots_on_goal": ("shots", "Shots on Goal"),
+        "player_shots_on_goal_alternate": ("shots", "Shots on Goal"),
         "player_points": ("points", "Points"),
+        "player_points_alternate": ("points", "Points"),
         "player_assists": ("assists", "Assists"),
+        "player_assists_alternate": ("assists", "Assists"),
         "player_goals": ("goals", "Goals"),
+        "player_goals_alternate": ("goals", "Goals"),
         "player_total_saves": ("saves", "Goalie Saves"),
     }
     best_per_player = {}
@@ -23476,9 +23480,25 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
             continue
         ev_data = orsp.json() or {}
         _ca_live_books = {"bet99", "bet99_ca_on", "thescore", "thescore_ca_on", "bet365", "bet365_ca_on", "draftkings", "draftkings_ca_on", "fanduel", "fanduel_ca_on", "betmgm", "betmgm_ca_on", "williamhill_us", "caesars", "caesars_ca_on", "betrivers", "betrivers_ca_on", "ballybet", "sportsinteraction", "sportsinteraction_ca_on", "northstarbets", "pointsbet", "pointsbetca", "betway"}
-        for bm in (ev_data.get("bookmakers") or []):
-            if str(bm.get("key") or "").lower() not in _ca_live_books:
-                continue
+        _ca_book_rank = {
+            "bet99_ca_on": 0, "bet99": 0,
+            "draftkings_ca_on": 1, "draftkings": 1,
+            "fanduel_ca_on": 2, "fanduel": 2,
+            "bet365_ca_on": 3, "bet365": 3,
+            "thescore_ca_on": 4, "thescore": 4,
+            "betmgm_ca_on": 5, "betmgm": 5,
+            "williamhill_us": 6, "caesars": 6, "caesars_ca_on": 6,
+            "betrivers_ca_on": 7, "betrivers": 7,
+            "sportsinteraction_ca_on": 8, "sportsinteraction": 8,
+            "pointsbetca": 9, "pointsbet": 9, "ballybet": 10, "northstarbets": 11, "betway": 12,
+        }
+        _bms_sorted = sorted(
+            [b for b in (ev_data.get("bookmakers") or []) if str(b.get("key") or "").lower() in _ca_live_books],
+            key=lambda b: _ca_book_rank.get(str(b.get("key") or "").lower(), 99),
+        )
+        for bm in _bms_sorted:
+            bkey_l = str(bm.get("key") or "").lower()
+            brank = _ca_book_rank.get(bkey_l, 99)
             btitle = bm.get("title") or bm.get("key") or ""
             for mkt in (bm.get("markets") or []):
                 mkey = mkt.get("key") or ""
@@ -23559,8 +23579,11 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         "pregameProb": round(pg_prob, 1), "liveProb": live_prob,
                         "implied": imp, "liveEdge": edge, "spotTag": spot,
                     }
+                    row["_brank"] = brank
                     prev = best_per_player.get(nm)
-                    if prev is None or (row["liveEdge"], row["liveProb"]) > (prev["liveEdge"], prev["liveProb"]):
+                    _is_b99 = 1 if brank == 0 else 0
+                    _prev_b99 = 1 if (prev and prev.get("_brank", 99) == 0) else 0
+                    if prev is None or (_is_b99, row["liveEdge"], row["liveProb"]) > (_prev_b99, prev["liveEdge"], prev["liveProb"]):
                         best_per_player[nm] = row
 
     ranked = sorted(best_per_player.values(), key=lambda x: (x["liveEdge"], x["liveProb"]), reverse=True)
