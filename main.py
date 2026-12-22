@@ -32064,9 +32064,15 @@ _CP_UI = r"""
 <div id="cpOv" role="dialog" aria-modal="true" aria-labelledby="cpTitle" onclick="if(event.target===this)closeConsensus()">
   <div id="cpPanel">
     <div class="cp-bar"><span class="cp-title" id="cpTitle">&#129309; Consensus Plays</span><span><button type="button" class="cp-btn" onclick="cpLoad(true)">Refresh</button> <button type="button" class="cp-btn" onclick="closeConsensus()" aria-label="Close">&#10005; Close</button></span></div>
-    <div class="cp-tabs" role="tablist" aria-label="View">
-      <button type="button" class="cp-tab on" id="cpTabToday" role="tab" onclick="cpTab('today')">Today's Plays</button>
-      <button type="button" class="cp-tab" id="cpTabRec" role="tab" onclick="cpTab('record')">Consensus Record</button>
+    <div class="cp-tabs" role="tablist" aria-label="View" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="cp-tab on" id="cpTabToday" role="tab" onclick="cpTab('today')">Today's Plays</button>
+        <button type="button" class="cp-tab" id="cpTabRec" role="tab" onclick="cpTab('record')">Consensus Record</button>
+      </div>
+      <div role="group" aria-label="Ticket type" style="display:flex;gap:4px;background:#0b1220;padding:3px;border-radius:999px;border:1px solid #1e293b">
+        <button type="button" class="cp-tab on" id="cpModeSingles" onclick="cpMode('singles')" style="padding:4px 12px;font-size:.76rem;border-radius:999px">Singles</button>
+        <button type="button" class="cp-tab" id="cpModeParlay2" onclick="cpMode('parlay2')" style="padding:4px 12px;font-size:.76rem;border-radius:999px">2-Leg Parlays</button>
+      </div>
     </div>
     <div class="cp-body">
       <div id="cpToday"><p class="cp-note">Loading...</p></div>
@@ -32140,32 +32146,137 @@ window.openCpWhy=function(idx){
   var ov=el('cpWhyOv');if(ov){ov.classList.add('open');ov.scrollTop=0;}
 };
 window.closeCpWhy=function(){var ov=el('cpWhyOv');if(ov)ov.classList.remove('open');};
+var MODE=get('mode','singles');
+if(MODE!=='parlay2')MODE='singles';
+function decToAm(d){if(!isFinite(d)||d<=1.0001)return -1000;return d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));}
+function buildTwoLeg(plays){
+  var used={},out=[],list=(plays||[]).slice();
+  for(var i=0;i<list.length;i++){
+    if(used[i])continue;
+    var p1=list[i],n1=String(p1.name||'').toLowerCase().trim(),j=-1;
+    for(var k=i+1;k<list.length;k++){
+      if(used[k])continue;
+      var n2=String(list[k].name||'').toLowerCase().trim();
+      if(n2!==n1){j=k;break;}
+    }
+    if(j<0)continue;
+    used[i]=1;used[j]=1;
+    var p2=list[j];
+    var d1=dec(p1.odds),d2=dec(p2.odds),dd=d1*d2;
+    var r1=String(p1.result||'PENDING').toUpperCase(),r2=String(p2.result||'PENDING').toUpperCase();
+    var res='PENDING',payDec=dd;
+    if(r1==='LOSS'||r2==='LOSS'){res='LOSS';payDec=0;}
+    else if((r1==='WIN'||r1==='PUSH')&&(r2==='WIN'||r2==='PUSH')){
+      if(r1==='PUSH'&&r2==='PUSH'){res='PUSH';payDec=1;}
+      else if(r1==='PUSH'){res='WIN';payDec=d2;}
+      else if(r2==='PUSH'){res='WIN';payDec=d1;}
+      else{res='WIN';payDec=dd;}
+    }
+    out.push({l1:p1,l2:p2,decOdds:dd,payDec:payDec,amOdds:decToAm(dd),result:res,started:Boolean(p1.started||p2.started)});
+  }
+  var leftover=[];
+  for(var m=0;m<list.length;m++){if(!used[m])leftover.push(list[m]);}
+  return {tickets:out,leftover:leftover};
+}
+function legLine(p,graded,meta){
+  var wi=regWhy(p,meta);
+  var resTag=graded?(' <span class="cp-res cp-'+esc(p.result)+'">'+esc(p.result)+'</span>'+(p.actual!=null?' <span class="cp-sub">('+esc(p.actual)+')</span>':'')):'';
+  return '<div style="padding:3px 0">'+mpaPlBtn({name:p.name,team:p.team,opp:p.opp,market:p.market,side:p.side,line:p.line,odds:p.odds,book:p.book,result:p.result,actual:p.actual})+' <button type="button" class="cp-nm-btn" style="font-size:.68rem;opacity:.8" onclick="openCpWhy('+wi+')">Why</button> <span class="cp-sub">'+esc(p.team||'')+(p.opp?' vs '+esc(p.opp):'')+'</span> &middot; <b>'+esc(p.side)+' '+esc(p.line)+' '+esc(p.market)+'</b> <span class="cp-sub">('+am(p.odds)+(p.book?' '+esc(p.book):'')+' &middot; '+esc(p.boards_n)+' boards)</span>'+resTag+'</div>';
+}
+function parlayRow(t,idx,stake,graded,meta){
+  var pl='';
+  if(graded){
+    var v=t.result==='WIN'?stake*(t.payDec-1):(t.result==='LOSS'?-stake:0);
+    pl='<td class="r '+cls(v)+'">'+(t.result==='PENDING'?'-':money(v))+'</td>';
+  }
+  return '<tr><td style="white-space:nowrap;font-weight:700;color:#94a3b8">#'+(idx+1)+'</td>'
+    +'<td>'+legLine(t.l1,graded,meta)+legLine(t.l2,graded,meta)+(t.started&&!graded?'<span class="cp-st">Started</span>':'')+'</td>'
+    +'<td class="r" style="font-weight:800;white-space:nowrap">'+am(t.amOdds)+'</td>'
+    +(graded?'<td class="r"><span class="cp-res cp-'+esc(t.result)+'">'+esc(t.result)+'</span></td>'+pl:'<td class="r">$'+stake.toFixed(2)+'</td>')+'</tr>';
+}
+function syncModeBtns(){
+  var b1=el('cpModeSingles'),b2=el('cpModeParlay2');
+  if(b1)b1.classList.toggle('on',MODE==='singles');
+  if(b2)b2.classList.toggle('on',MODE==='parlay2');
+}
+window.cpMode=function(m){MODE=(m==='parlay2')?'parlay2':'singles';put('mode',MODE);syncModeBtns();cpRepaint();};
 function renderToday(){
+  syncModeBtns();
   var box=el('cpToday'),d=TODAY;if(!d)return;
   WHY_LIST=[];
-  window.MPA_BANK.register('cp',cpRepaint);var bank=window.MPA_BANK.bank(),stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(bank*1.5)/100),open=d.plays.filter(function(p){return !p.started;});
+  window.MPA_BANK.register('cp',cpRepaint);
+  var bank=window.MPA_BANK.bank();
+  var _plays=(d.plays||[]).filter(function(p){return window.MPA_BANK.legOk(p&&p.odds);});
+  if(MODE==='parlay2'){
+    var stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(bank*1.0)/100);
+    var built=buildTwoLeg(_plays),tks=built.tickets,openT=tks.filter(function(t){return !t.started;});
+    var leftNote=built.leftover.length?('<p class="cp-note" style="margin-top:8px">Unpaired leftover single today: '+built.leftover.map(function(x){return esc(x.name)+' ('+esc(x.side)+' '+esc(x.line)+' '+esc(x.market)+')';}).join(', ')+'</p>'):'';
+    box.innerHTML='<p class="cp-note"><b>2-Leg Parlays Mode</b> ('+esc(d.sport)+'): pairs today&#39;s Consensus Plays ('+esc(ruleTxt(d.rule))+') into distinct-player 2-leg parlays in ranked order at 1% of your bank. Click any player name or Why to inspect.</p>'+
+      window.MPA_BANK.panel({id:'cp',pct:{2:0.01}})+
+      '<div class="cp-sum"><div class="cp-kpi"><span>Date</span><b>'+esc(d.date)+'</b></div><div class="cp-kpi"><span>2-Leg Parlays</span><b>'+tks.length+'</b></div><div class="cp-kpi"><span>Not started</span><b>'+openT.length+'</b></div><div class="cp-kpi"><span>Bet per 2-Leg ('+(window.MPA_BANK.whatIf()?'what-if':'1%')+')</span><b>$'+stake.toFixed(2)+'</b></div><div class="cp-kpi"><span>Total if all bet</span><b>$'+(stake*openT.length).toFixed(2)+'</b></div></div>'+
+      (tks.length?('<table class="cp-t"><thead><tr><th>#</th><th>2-Leg Parlay Legs</th><th class="r">Parlay Odds</th><th class="r">Bet</th></tr></thead><tbody>'+tks.map(function(t,i){return parlayRow(t,i,stake,false,{date:d.date,rule:d.rule,graded:false});}).join('')+'</tbody></table>'+leftNote):'<p class="cp-empty">Need at least 2 distinct-player consensus plays today to form a 2-leg parlay.</p>');
+    return;
+  }
+  var stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(bank*1.5)/100),open=_plays.filter(function(p){return !p.started;});
   box.innerHTML='<p class="cp-note">Rule for '+esc(d.sport)+': '+esc(ruleTxt(d.rule))+'. Each play is a single at 1.5% of your bank. Click any player name to see why they made this board. Never bet a play twice.</p>'+
     window.MPA_BANK.panel({id:'cp',pct:{1:0.015}})+
-    '<div class="cp-sum"><div class="cp-kpi"><span>Date</span><b>'+esc(d.date)+'</b></div><div class="cp-kpi"><span>Plays today</span><b>'+d.plays.length+'</b></div><div class="cp-kpi"><span>Not started</span><b>'+open.length+'</b></div><div class="cp-kpi"><span>Bet per play ('+(window.MPA_BANK.whatIf()?'what-if':'2%')+')</span><b>$'+stake.toFixed(2)+'</b></div><div class="cp-kpi"><span>Total if all bet</span><b>$'+(stake*open.length).toFixed(2)+'</b></div></div>'+
-    (d.plays.length?'<table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Bet</th></tr></thead><tbody>'+d.plays.map(function(p){return playRow(p,stake,false,{date:d.date,rule:d.rule,graded:false});}).join('')+'</tbody></table>':'<p class="cp-empty">No play meets the consensus rule today. That is normal on small slates; skip the day.</p>');
+    '<div class="cp-sum"><div class="cp-kpi"><span>Date</span><b>'+esc(d.date)+'</b></div><div class="cp-kpi"><span>Plays today</span><b>'+_plays.length+'</b></div><div class="cp-kpi"><span>Not started</span><b>'+open.length+'</b></div><div class="cp-kpi"><span>Bet per play ('+(window.MPA_BANK.whatIf()?'what-if':'1.5%')+')</span><b>$'+stake.toFixed(2)+'</b></div><div class="cp-kpi"><span>Total if all bet</span><b>$'+(stake*open.length).toFixed(2)+'</b></div></div>'+
+    (_plays.length?'<table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Bet</th></tr></thead><tbody>'+_plays.map(function(p){return playRow(p,stake,false,{date:d.date,rule:d.rule,graded:false});}).join('')+'</tbody></table>':'<p class="cp-empty">'+(window.MPA_BANK.sweetSpot()&&(d.plays||[]).length?'No consensus plays are priced between -150 and +120 today.':'No play meets the consensus rule today. That is normal on small slates; skip the day.')+'</p>');
 }
 function renderRec(){
+  syncModeBtns();
   var box=el('cpRec'),d=REC;if(!d)return;
   WHY_LIST=[];
-  window.MPA_BANK.register('cp',cpRepaint);var _b0=window.MPA_BANK.bank(),stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(_b0*1.5)/100),scope=get('scope','track'),days=d.days.filter(function(x){return scope==='all'||x.date>=d.start;});
+  window.MPA_BANK.register('cp',cpRepaint);
+  var _b0=window.MPA_BANK.bank();
+  var warns=(d.grading&&d.grading.warnings&&d.grading.warnings.length)?('<div class="cp-warn"><span>'+esc(d.grading.warnings.join(' '))+'</span></div>'):'';
+  if(MODE==='parlay2'){
+    var stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(_b0*1.0)/100);
+    var pscope=get('pscope','dec');
+    var decStart='2026-12-01';
+    var days=(d.days||[]).filter(function(x){return pscope==='track'?(x.date>=d.start):(x.date>=decStart);}).map(function(x){
+      var fplays=(x.plays||[]).filter(function(q){return window.MPA_BANK.legOk(q&&q.odds);});
+      var built=buildTwoLeg(fplays);
+      return Object.assign({},x,{plays:fplays,tickets:built.tickets,leftover:built.leftover});
+    }).filter(function(x){return x.tickets.length>0;});
+    var w=0,l=0,p=0,pe=0,st=0,pl=0,bank=_b0,low=_b0,hi=_b0;
+    days.slice().reverse().forEach(function(x){
+      var s=Math.max(1,Math.round(bank*1.0)/100),dp=0;
+      x.tickets.forEach(function(t){
+        if(t.result==='WIN'){w++;st+=stake;pl+=stake*(t.payDec-1);dp+=s*(t.payDec-1);}
+        else if(t.result==='LOSS'){l++;st+=stake;pl-=stake;dp-=s;}
+        else if(t.result==='PUSH'){p++;}
+        else{pe++;}
+      });
+      bank+=dp;low=Math.min(low,bank);hi=Math.max(hi,bank);
+    });
+    var roi=st?pl/st*100:null;
+    box.innerHTML=window.MPA_BANK.panel({id:'cp',pct:{2:0.01}})+
+      '<p class="cp-note"><b>2-Leg Parlays Record (December Backfill from 2026-12-01)</b>: pairs each December day&#39;s saved Consensus single picks into distinct-player 2-leg parlays in ranked order and grades every ticket from the settled leg results.</p>'+
+      warns+
+      '<div class="cp-ctl"><label>Show<select id="cpPScope" onchange="cpPScope(this.value)"><option value="dec"'+(pscope==='dec'?' selected':'')+'>December backfill (from 2026-12-01)</option><option value="track"'+(pscope==='track'?' selected':'')+'>Tracking only (from '+esc(d.start)+')</option></select></label><button type="button" class="cp-btn pri" id="cpGetResBtn" onclick="cpGetResults()"'+(GETTING?' disabled':'')+'>'+(GETTING?'Getting results...':'Get Results')+'</button></div>'+
+      '<div class="cp-sum"><div class="cp-kpi"><span>2-Legs graded</span><b>'+(w+l)+'</b></div><div class="cp-kpi"><span>Won-Lost-Push</span><b>'+w+'-'+l+'-'+p+'</b></div><div class="cp-kpi"><span>Win %</span><b>'+(w+l?Math.round(w/(w+l)*1000)/10+'%':'-')+'</b></div><div class="cp-kpi"><span>Total bet</span><b>$'+st.toFixed(2)+'</b></div><div class="cp-kpi"><span>Profit</span><b class="'+cls(pl)+'">'+money(pl)+'</b></div><div class="cp-kpi"><span>ROI</span><b class="'+cls(pl)+'">'+(roi==null?'-':(roi>=0?'+':'')+roi.toFixed(1)+'%')+'</b></div><div class="cp-kpi"><span>Pending</span><b>'+pe+'</b></div><div class="cp-kpi"><span>Your bank at 1% (from $'+_b0.toFixed(2)+')</span><b class="'+cls(bank-_b0)+'">$'+bank.toFixed(2)+'</b></div><div class="cp-kpi"><span>Bank low / high</span><b>$'+low.toFixed(0)+' / $'+hi.toFixed(0)+'</b></div></div>'+
+      (days.length?days.map(function(x){
+        var dw=0,dl=0,dp=0;
+        x.tickets.forEach(function(t){if(t.result==='WIN'){dw++;dp+=stake*(t.payDec-1);}else if(t.result==='LOSS'){dl++;dp-=stake;}});
+        return '<details class="cp-day"><summary><span>'+esc(x.date)+' &middot; '+x.tickets.length+' 2-leg parlays &middot; '+dw+'-'+dl+'</span><span class="'+cls(dp)+'">'+money(dp)+'</span></summary><table class="cp-t"><thead><tr><th>#</th><th>2-Leg Parlay Legs</th><th class="r">Odds</th><th class="r">Result</th><th class="r">P/L</th></tr></thead><tbody>'+x.tickets.map(function(t,i){return parlayRow(t,i,stake,true,{date:x.date,rule:d.rule,graded:true});}).join('')+'</tbody></table></details>';
+      }).join(''):'<p class="cp-empty">No 2-leg consensus parlays found in December dates yet.</p>');
+    return;
+  }
+  var stake=window.MPA_BANK.whatIf()||Math.max(1,Math.round(_b0*1.5)/100),scope=get('scope','track'),days=d.days.filter(function(x){return scope==='all'||x.date>=d.start;}).map(function(x){return Object.assign({},x,{plays:(x.plays||[]).filter(function(q){return window.MPA_BANK.legOk(q&&q.odds);})});}).filter(function(x){return x.plays.length>0;});
   var earlier=d.days.filter(function(x){return x.date<d.start;});
   var w=0,l=0,p=0,pe=0,st=0,pl=0,bank=_b0,low=_b0,hi=_b0;
   days.slice().reverse().forEach(function(x){var s=Math.max(1,Math.round(bank*1.5)/100),dp=0;x.plays.forEach(function(q){if(q.result==='WIN'){w++;st+=stake;pl+=stake*(dec(q.odds)-1);dp+=s*(dec(q.odds)-1);}else if(q.result==='LOSS'){l++;st+=stake;pl-=stake;dp-=s;}else if(q.result==='PUSH'){p++;}else{pe++;}});bank+=dp;low=Math.min(low,bank);hi=Math.max(hi,bank);});
   var roi=st?pl/st*100:null;
-  var warns=(d.grading&&d.grading.warnings&&d.grading.warnings.length)?('<div class="cp-warn"><span>'+esc(d.grading.warnings.join(' '))+'</span></div>'):'';
-  var scopeHint=(scope==='track'&&earlier.length)?('<div class="cp-warn"><span>'+earlier.length+' earlier saved days (latest: '+esc(earlier[0].date)+') are hidden by Tracking only (from '+esc(d.start)+').</span><button type="button" class="cp-btn pri" onclick="cpScope(\'all\')">Show all saved days</button></div>'):'';
+  var scopeHint=(scope==='track'&&earlier.length)?('<div class="cp-warn"><span>'+earlier.length+' earlier saved days (latest: '+esc(earlier[0].date)+') are hidden by Tracking only (from '+esc(d.start)+').</span><button type="button" class="cp-btn pri" onclick="cpScopeAll()">Show all saved days</button></div>'):'';
   box.innerHTML=window.MPA_BANK.panel({id:'cp',pct:{1:0.015}})+'<p class="cp-note">Every play that met the rule ('+esc(ruleTxt(d.rule))+'), graded from the same plays in their own categories. Click any player name to see why they made this board. Paper tracking starts '+esc(d.start)+'.</p>'+
     warns+scopeHint+
     '<div class="cp-ctl"><label>Show<select id="cpScope" onchange="cpScope(this.value)"><option value="track"'+(scope==='track'?' selected':'')+'>Tracking only (from '+esc(d.start)+')</option><option value="all"'+(scope==='all'?' selected':'')+'>All saved days (includes test period)</option></select></label><label style="display:none">Flat bet per play ($)<input type="number" id="cpStake" min="1" step="1" value="'+esc(stake)+'" oninput="cpStakeChange()"></label><button type="button" class="cp-btn pri" id="cpGetResBtn" onclick="cpGetResults()"'+(GETTING?' disabled':'')+'>'+(GETTING?'Getting results...':'Get Results')+'</button></div>'+
-    '<div class="cp-sum"><div class="cp-kpi"><span>Plays graded</span><b>'+(w+l)+'</b></div><div class="cp-kpi"><span>Won-Lost-Push</span><b>'+w+'-'+l+'-'+p+'</b></div><div class="cp-kpi"><span>Win %</span><b>'+(w+l?Math.round(w/(w+l)*1000)/10+'%':'-')+'</b></div><div class="cp-kpi"><span>Total bet</span><b>$'+st.toFixed(2)+'</b></div><div class="cp-kpi"><span>Profit</span><b class="'+cls(pl)+'">'+money(pl)+'</b></div><div class="cp-kpi"><span>ROI</span><b class="'+cls(pl)+'">'+(roi==null?'-':(roi>=0?'+':'')+roi.toFixed(1)+'%')+'</b></div><div class="cp-kpi"><span>Pending</span><b>'+pe+'</b></div><div class="cp-kpi"><span>Your bank at 2% (from $'+_b0.toFixed(2)+')</span><b class="'+cls(bank-_b0)+'">$'+bank.toFixed(2)+'</b></div><div class="cp-kpi"><span>Bank low / high</span><b>$'+low.toFixed(0)+' / $'+hi.toFixed(0)+'</b></div></div>'+
+    '<div class="cp-sum"><div class="cp-kpi"><span>Plays graded</span><b>'+(w+l)+'</b></div><div class="cp-kpi"><span>Won-Lost-Push</span><b>'+w+'-'+l+'-'+p+'</b></div><div class="cp-kpi"><span>Win %</span><b>'+(w+l?Math.round(w/(w+l)*1000)/10+'%':'-')+'</b></div><div class="cp-kpi"><span>Total bet</span><b>$'+st.toFixed(2)+'</b></div><div class="cp-kpi"><span>Profit</span><b class="'+cls(pl)+'">'+money(pl)+'</b></div><div class="cp-kpi"><span>ROI</span><b class="'+cls(pl)+'">'+(roi==null?'-':(roi>=0?'+':'')+roi.toFixed(1)+'%')+'</b></div><div class="cp-kpi"><span>Pending</span><b>'+pe+'</b></div><div class="cp-kpi"><span>Your bank at 1.5% (from $'+_b0.toFixed(2)+')</span><b class="'+cls(bank-_b0)+'">$'+bank.toFixed(2)+'</b></div><div class="cp-kpi"><span>Bank low / high</span><b>$'+low.toFixed(0)+' / $'+hi.toFixed(0)+'</b></div></div>'+
     (days.length?days.map(function(x){var dw=0,dl=0,dp=0;x.plays.forEach(function(q){if(q.result==='WIN'){dw++;dp+=stake*(dec(q.odds)-1);}else if(q.result==='LOSS'){dl++;dp-=stake;}});
       return '<details class="cp-day"><summary><span>'+esc(x.date)+' &middot; '+x.plays.length+' plays &middot; '+dw+'-'+dl+'</span><span class="'+cls(dp)+'">'+money(dp)+'</span></summary><table class="cp-t"><thead><tr><th>Player</th><th>Play</th><th class="r">Odds</th><th>Agreeing boards</th><th class="r">Result</th><th class="r">P/L</th></tr></thead><tbody>'+x.plays.map(function(q){return playRow(q,stake,true,{date:x.date,rule:d.rule,graded:true});}).join('')+'</tbody></table></details>';}).join(''):'<p class="cp-empty">No graded consensus plays in this range yet. Tracking starts '+esc(d.start)+'; switch to "All saved days" to see earlier days.</p>');
 }
+window.cpPScope=function(v){put('pscope',v);renderRec();};window.cpScopeAll=function(){window.cpScope('all');};
 function cpRepaint(){if(TAB==='today'){if(TODAY)renderToday();}else if(REC)renderRec();}
 window.cpBankChange=function(){put('bank',num('cpBank',500));var v=el('cpBank').value;renderToday();var i=el('cpBank');if(i){i.focus();i.value=v;}};
 window.cpStakeChange=function(){put('stake',num('cpStake',20));var v=el('cpStake').value;renderRec();var i=el('cpStake');if(i){i.focus();i.value=v;}};
