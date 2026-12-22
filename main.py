@@ -12572,7 +12572,7 @@ async function openNhlLivePlaysRecord(){
     ov=document.createElement('div');ov.id='liveRecModal_nhl';
     ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.82);display:flex;align-items:flex-start;justify-content:center;padding:28px 14px;overflow-y:auto';
     ov.onclick=function(ev){if(ev.target===ov)ov.remove();};
-    ov.innerHTML='<div style="width:100%;max-width:860px;background:#0b1220;border:1px solid #1e293b;border-radius:14px;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)">'
+    ov.innerHTML='<div style="width:100%;max-width:980px;background:#0b1220;border:1px solid #1e293b;border-radius:14px;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">'
       +'<b style="color:#f8fafc;font-size:1.05rem">&#9889; NHL Live Plays Record</b>'
       +'<button type="button" onclick="document.getElementById(&#39;liveRecModal_nhl&#39;).remove()" style="padding:5px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:800;cursor:pointer">&#10005; Close</button></div>'
@@ -12597,15 +12597,33 @@ async function openNhlLivePlaysRecord(){
       html+='<div style="color:#94a3b8;font-size:.82rem">No live plays saved yet. Plays auto-save every 10 minutes during live games (and whenever you press Gather Best Live Plays Now).</div>';
     }else{
       html+=days.map(function(d){
-        return '<div style="margin:12px 0 6px;font-weight:800;color:#38bdf8;font-size:.84rem">'+_frankEsc(d.date)+'</div>'+(d.picks||[]).map(function(p){
+        var plist=d.picks||d.detail||d.plays||[];
+        var dw=0,dl=0,dpe=0,dpl=0;
+        plist.forEach(function(p){
+          var rs=String(p.result||'PENDING').toUpperCase();
+          var o=Number(p.odds);
+          if(rs==='WIN'){dw++;dpl+=(o<0?(10000/Math.abs(o)):(o>0?o:100));}
+          else if(rs==='LOSS'){dl++;dpl-=100;}
+          else if(rs!=='PUSH'){dpe++;}
+        });
+        var dClr=dpl>=0?'#4ade80':'#f87171';
+        var rowsHtml=plist.map(function(p){
           var rs=String(p.result||'PENDING').toUpperCase();
           var rc=rs==='WIN'?'#4ade80':(rs==='LOSS'?'#f87171':(rs==='PUSH'?'#94a3b8':'#fbbf24'));
           var accent=p.side==='UNDER'?'#f87171':'#10b981';
           var oddsStr=p.odds!=null?(Number(p.odds)>0?'+'+p.odds:String(p.odds)):'--';
+          var bk=p.book?(' <span style="color:#94a3b8;font-size:.74rem">('+_frankEsc(p.book)+')</span>'):'';
+          var tag=p.spotTag?(' <span style="background:rgba(56,189,248,.14);color:#38bdf8;padding:1px 6px;border-radius:999px;font-size:.7rem;font-weight:700">'+_frankEsc(p.spotTag)+'</span>'):'';
           return '<div style="border-left:3px solid '+accent+';padding:8px 12px;margin:6px 0;background:#0f172a;border-radius:6px;border-top:1px solid #1e293b;border-right:1px solid #1e293b;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:.8rem">'
-            +'<div><b style="color:#f8fafc">'+_frankEsc(p.player)+'</b> <span style="color:#94a3b8">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+' &middot; '+_frankEsc(p.clock||'')+')</span> &middot; <b style="color:'+accent+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+'</b> '+_frankEsc(oddsStr)+'</div>'
-            +'<div>'+(p.actual!=null?'Final: <b>'+_frankEsc(String(p.actual))+'</b> &middot; ':'')+'<b style="color:'+rc+'">'+rs+'</b></div></div>';
+            +'<div><b style="color:#f8fafc">'+_frankEsc(p.player)+'</b> <span style="color:#94a3b8">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+(p.clock?' &middot; '+_frankEsc(p.clock):'')+')</span> &middot; <b style="color:'+accent+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+'</b> '+_frankEsc(oddsStr)+bk+tag+'</div>'
+            +'<div>'+(p.actual!=null?'Final: <b style="color:#f8fafc">'+_frankEsc(String(p.actual))+'</b> &middot; ':'')+'<b style="color:'+rc+'">'+rs+'</b></div></div>';
         }).join('');
+        return '<details style="margin:8px 0;background:#0f172a;border:1px solid #1e293b;border-radius:10px;overflow:hidden">'
+          +'<summary style="cursor:pointer;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:.86rem;color:#38bdf8;list-style:none">'
+          +'<span>&#9662; '+_frankEsc(d.date)+' <span style="color:#94a3b8;font-weight:600;font-size:.78rem">('+plist.length+' plays &middot; click to view)</span></span>'
+          +'<span style="color:#e2e8f0">'+dw+'-'+dl+(dpe?' &middot; '+dpe+' pend':'')+' &middot; <span style="color:'+dClr+'">'+(dpl>=0?'+':'')+'$'+Math.round(dpl)+'</span></span>'
+          +'</summary>'
+          +'<div style="padding:4px 12px 10px;border-top:1px solid #1e293b">'+rowsHtml+'</div></details>';
       }).join('');
     }
     body.innerHTML=html;
