@@ -35544,6 +35544,9 @@ def _slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False) 
                                 lr = str(hit.get("result") or "PENDING").upper()
                         else:
                             lr = str(hit.get("result") or "PENDING").upper()
+                    if lr == "PENDING" and all_fin and d and d < _t3_today():
+                        lr = "PUSH"
+                        act = "DNP"
                     lg["result"] = lr
                     if act is not None:
                         lg["actual"] = act
