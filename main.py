@@ -26807,7 +26807,10 @@ def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str 
             return ent
         if key == "hist" and not force and ent is None:
             saved = _t3_hist_saved_get(today)
-            if saved is not None:
+            if (saved is not None
+                    and saved.get("as_of") == today
+                    and bool(saved.get("results"))
+                    and (_t3_time.time() - float(saved.get("ts") or 0)) < 1800):
                 saved["_loaded"] = _t3_time.time()
                 _T3_CACHE[key] = saved
                 return saved
@@ -28530,27 +28533,50 @@ function paint(){
     });
     body.innerHTML=h;
   }else{
-    var dec=(d.wins||0)+(d.losses||0),wp=dec?((d.wins/dec)*100).toFixed(1)+'%':'—';
-    var nc=(d.net||0)>0?'ea-pos':(d.net||0)<0?'ea-neg':'';
-    var h='<div class="ea-kpi-row">'
-      +'<div class="ea-kpi"><span>Record</span><b>'+(d.wins||0)+'-'+(d.losses||0)+(d.pushes?'-'+d.pushes:'')+'</b></div>'
-      +'<div class="ea-kpi"><span>Win %</span><b>'+wp+'</b></div>'
-      +'<div class="ea-kpi"><span>Pending</span><b>'+(d.pending||0)+'</b></div>'
-      +'<div class="ea-kpi"><span>Net ($'+Number(d.stake||10).toFixed(0)+'/bet)</span><b class="'+nc+'">'+money(d.net)+'</b></div>'
-      +'<div class="ea-kpi"><span>ROI</span><b class="'+nc+'">'+(dec?((d.roi>0?'+':'')+d.roi+'%'):'—')+'</b></div></div>';
-    if(!(d.days||[]).length){body.innerHTML=h+'<div class="ea-card" style="color:#94a3b8;text-align:center">No saved pregame plays yet. Open Today&#39;s Plays on a game day to start tracking.</div>';return;}
-    (d.days||[]).forEach(function(day){
-      var dw=0,dl=0,dn=0;(day.tickets||[]).forEach(function(t){if(t.result==='WIN')dw++;else if(t.result==='LOSS')dl++;if(t.net!=null)dn+=Number(t.net)||0;});
-      h+='<details class="ea-day"><summary><span>'+esc(day.date)+'</span><span>'+dw+'-'+dl+' &middot; <span style="color:'+(dn>=0?'#4ade80':'#f87171')+'">'+money(dn)+'</span></span></summary><div style="padding:6px 10px 8px">';
-      (day.tickets||[]).forEach(function(t){
-        h+='<div class="ea-card"><div class="ea-hdr"><b>'+esc(t.board||t.section||'Play')+'</b>'
-          +'<span class="ea-res ea-'+esc(t.result||'PENDING')+'">'+esc(t.result||'PENDING')+(t.net!=null?' ('+money(t.net)+')':'')+'</span></div>'
+    var B=window.MPA_BANK||{};
+    var days=d.days||[];
+    var totW=0,totL=0,totP=0,totPe=0,totBet=0,decBet=0,pendBet=0,totRet=0,totNet=0;
+    var sampleLegs=1;
+    var dayBlocks=[];
+    days.forEach(function(day){
+      var tks=B.filterTickets?B.filterTickets(day.tickets||[]):(day.tickets||[]);
+      var dw=0,dl=0,dpe=0,dn=0,cards='';
+      tks.forEach(function(t){
+        var nl=(t.legs&&t.legs.length)?t.legs.length:1;
+        sampleLegs=nl;
+        var st=B.stakeFor?B.stakeFor('ea_'+EA.kind,nl,d.stake||10):(d.stake||10);
+        var res=String(t.result||'PENDING').toUpperCase();
+        var decM=Number(t.dec)||0;
+        var tNet=null;
+        if(res==='WIN'){
+          if(!(decM>1)&&t.net!=null&&(Number(d.stake)||0)>0)decM=1+(Number(t.net)/Number(d.stake));
+          tNet=st*Math.max(0,(decM>1?decM-1:0.9091));
+          dw++;totW++;totBet+=st;decBet+=st;totRet+=st+tNet;totNet+=tNet;dn+=tNet;
+        }else if(res==='LOSS'){
+          tNet=-st;
+          dl++;totL++;totBet+=st;decBet+=st;totNet+=tNet;dn+=tNet;
+        }else if(res==='PUSH'){
+          tNet=0;totP++;totBet+=st;totRet+=st;
+        }else{
+          dpe++;totPe++;totBet+=st;pendBet+=st;
+        }
+        cards+='<div class="ea-card"><div class="ea-hdr"><b>'+esc(t.board||t.section||'Play')+'</b>'
+          +'<span style="display:flex;align-items:center;gap:8px;font-size:.8rem;color:#cbd5e1">'
+          +(t.parlay_odds!=null?'<span>Odds <b>'+esc(odds(t.parlay_odds))+'</b> &middot; Bet '+money(st)+'</span>':'<span>Bet '+money(st)+'</span>')
+          +'<span class="ea-res ea-'+esc(res)+'">'+esc(res)+(tNet!=null?' ('+money(tNet)+')':'')+'</span></span></div>'
           +(t.tag?'<div class="ea-tag" style="margin-bottom:6px">'+esc(t.tag)+'</div>':'')
           +legsTbl(t.legs,true)+'</div>';
       });
-      h+='</div></details>';
+      dayBlocks.push('<details class="ea-day"><summary><span>'+esc(day.date)+'</span><span>'+dw+'-'+dl+(dpe?' &middot; '+dpe+' pend':'')+' &middot; <span style="color:'+(dn>=0?'#4ade80':'#f87171')+'">'+money(dn)+'</span></span></summary><div style="padding:8px 12px 10px">'+cards+'</div></details>');
     });
-    body.innerHTML=h;
+    var roi=decBet>0?((totNet/decBet)*100):0;
+    var baseSt=B.stakeFor?B.stakeFor('ea_'+EA.kind,sampleLegs,d.stake||10):(d.stake||10);
+    var h=(B.recordStrip?B.recordStrip({id:'ea_'+EA.kind,stake:baseSt,w:totW,l:totL,pe:totPe,bet:totBet,decBet:decBet,pendBet:pendBet,ret:totRet,net:totNet,roi:roi}):'');
+    if(!days.length){
+      body.innerHTML=h+'<div class="ea-card" style="color:#94a3b8;text-align:center;margin-top:12px">No saved pregame plays yet. Open Today&#39;s Plays on a game day to start tracking.</div>';
+      return;
+    }
+    body.innerHTML=h+'<div style="margin-top:12px">'+dayBlocks.join('')+'</div>';
   }
 }
 function load(){
@@ -35309,7 +35335,9 @@ def _slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False) 
         "app": f"eq.{_T3_APP}", "category": f"eq.{snap_cat}", "side": "eq.ALL",
         "select": "date,detail,locked", "order": "date.desc", "limit": "120",
     }) or []
-    hist_res = (_t3_history() or {}).get("results") or {}
+    hist_obj = _t3_history(force=bool(settle)) or {}
+    hist_res = hist_obj.get("results") or {}
+    _slg_lookup_fn = globals().get("_t3_lookup_result")
     days_out = []
     totals = {"wins": 0, "losses": 0, "pushes": 0, "pending": 0, "net": 0.0}
     by_size = {sz: {"size": sz, "wins": 0, "losses": 0, "pushes": 0, "pending": 0, "net": 0.0} for sz in (1, 2, 3, 4, 5)}
@@ -35340,6 +35368,22 @@ def _slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False) 
                             if isinstance(_v, dict) and _pl and _pl in str(_k).lower() and (not _sd or _sd in str(_k).upper()):
                                 hit = _v
                                 break
+                    if not hit and _slg_lookup_fn and gk:
+                        try:
+                            _lk = _slg_lookup_fn(hist_res, t.get("key") or "", d, gk)
+                            if isinstance(_lk, dict):
+                                hit = _lk
+                            elif isinstance(_lk, str) and _lk.upper() in ("WIN", "LOSS", "PUSH"):
+                                hit = {"result": _lk.upper()}
+                        except Exception:
+                            pass
+                    if not hit and gk:
+                        for _ck, _cd in hist_res.items():
+                            if isinstance(_cd, dict):
+                                _dm = _cd.get(d)
+                                if isinstance(_dm, dict) and gk in _dm:
+                                    hit = _dm[gk]
+                                    break
                     if isinstance(hit, dict):
                         act = hit.get("actual")
                         if act is not None and lg.get("line") is not None:
