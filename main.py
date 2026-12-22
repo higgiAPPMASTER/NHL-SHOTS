@@ -35971,15 +35971,18 @@ _SLG_UI = """
     b.innerHTML=h;
   }
   window.slgPaint=function(){syncBtns();if(S.tab==='today')paintToday();else if(S.tab==='gaps')paintGaps();else paintRec();};
+  var _slgReq=0;
   function load(refresh,settle){
     var b=el('slgBody');if(!b)return;
+    var reqId=++_slgReq,wantTab=S.tab;
     b.innerHTML='<div style="padding:28px;text-align:center;color:#94a3b8">Loading Sportsbook Line Gaps...</div>';
-    var url=(S.tab==='record')?('/api/sportsbook-gaps/record?scope='+encodeURIComponent(S.scope)+'&sort_by='+encodeURIComponent(S.sort)+(settle?'&settle=1':'')):('/api/sportsbook-gaps?scope='+encodeURIComponent(S.scope)+'&sort_by='+encodeURIComponent(S.sort)+(refresh?'&refresh=1':''));
+    var url=(wantTab==='record')?('/api/sportsbook-gaps/record?scope='+encodeURIComponent(S.scope)+'&sort_by='+encodeURIComponent(S.sort)+(settle?'&settle=1':'')):('/api/sportsbook-gaps?scope='+encodeURIComponent(S.scope)+'&sort_by='+encodeURIComponent(S.sort)+(refresh?'&refresh=1':''));
     fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(d){
       if(d&&d.error)throw new Error(d.error);
-      if(S.tab==='record')S.rec=d;else S.data=d;
+      if(wantTab==='record')S.rec=d;else S.data=d;
+      if(reqId!==_slgReq||S.tab!==wantTab)return;
       slgPaint();
-    }).catch(function(e){b.innerHTML='<div style="padding:24px;color:#f87171">Could not load Sportsbook Line Gaps: '+esc(e.message||e)+'</div>';});
+    }).catch(function(e){if(reqId!==_slgReq)return;b.innerHTML='<div style="padding:24px;color:#f87171">Could not load Sportsbook Line Gaps: '+esc(e.message||e)+'</div>';});
   }
   window.slgTab=function(t){S.tab=t;syncBtns();if((t==='record'&&!S.rec)||(t!=='record'&&!S.data))load(false,false);else slgPaint();};
   window.slgScope=function(sc){S.scope=sc;S.data=null;S.rec=null;syncBtns();load(false,false);};
