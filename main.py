@@ -33552,7 +33552,13 @@ def _nbtp_record(system: str = '', mode: str = 'mix') -> dict:
         d = s.get("date")
         det = s.get("detail") or {}
         tickets = []
+        _dmp_day_sigs = set()
         for t in (det.get("tickets") or []):
+            _rsig = tuple(sorted(str(l.get("gk") or "").lower() for l in (t.get("legs") or [])))
+            if _rsig and _rsig in _dmp_day_sigs:
+                continue
+            if _rsig:
+                _dmp_day_sigs.add(_rsig)
             if not isinstance(t, dict) or not t.get("legs"):
                 continue
             legs, dec, lost, pend = [], 1.0, False, False
@@ -34180,6 +34186,7 @@ def _dmp_build(mode: str = "1", capture: bool = True) -> dict:
     sec_map = {}
     flat_save = []
     seen_save_ids = set()
+    used_ticket_sigs = set()
     ready_count = 0
     total_slots = 0
     dow_map = _dmp_dow_map(mode, today)
@@ -34226,7 +34233,11 @@ def _dmp_build(mode: str = "1", capture: bool = True) -> dict:
             tid = f"dmp|{mode}|{item['name']}|{sz}"
             prev = saved_by_id.get(tid)
             if prev and any(_t3_started(l, now_utc) for l in (prev.get("legs") or [])):
-                # Keep pregame locked ticket once any leg starts
+                # Keep pregame locked ticket once any leg starts (dedupe identical leg sets across branches)
+                _lsig = tuple(sorted(str(l.get("gk") or "").lower() for l in (prev.get("legs") or [])))
+                if _lsig in used_ticket_sigs:
+                    continue
+                used_ticket_sigs.add(_lsig)
                 t_obj = dict(prev, ready=True, locked=True, saved=True)
                 t_obj["legs"] = [dict(l, started=bool(_t3_started(l, now_utc))) for l in (prev.get("legs") or [])]
                 tickets.append(t_obj)
@@ -34238,6 +34249,10 @@ def _dmp_build(mode: str = "1", capture: bool = True) -> dict:
 
             picked = elig[start_i:start_i + sz]
             if len(picked) == sz:
+                _tsig = tuple(sorted(str(lg.get("gk") or "").lower() for lg in picked))
+                if _tsig in used_ticket_sigs:
+                    continue
+                used_ticket_sigs.add(_tsig)
                 ready_count += 1
                 comb_dec = 1.0
                 for lg in picked:
