@@ -10561,7 +10561,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
 
 <div class="page">
   <div class="app-hdr">
-    <h1>NHL <span>Money Props</span></h1>
+    <h1>NHL <span>Money Shots</span></h1>
     <p>Coach Edge &nbsp;·&nbsp; All Player Props &nbsp;·&nbsp; Game Predictor &nbsp;·&nbsp; Parlay Builder &nbsp;·&nbsp; Track Record</p>
   </div>
 
