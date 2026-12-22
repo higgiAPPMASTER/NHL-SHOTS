@@ -23475,7 +23475,10 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
         if isinstance(orsp, Exception) or orsp.status_code != 200:
             continue
         ev_data = orsp.json() or {}
+        _ca_live_books = {"bet99", "thescore", "bet365", "draftkings", "fanduel", "betmgm", "williamhill_us", "caesars", "betrivers", "ballybet", "sportsinteraction", "northstarbets", "pointsbet", "pointsbetca", "betway"}
         for bm in (ev_data.get("bookmakers") or []):
+            if str(bm.get("key") or "").lower() not in _ca_live_books:
+                continue
             btitle = bm.get("title") or bm.get("key") or ""
             for mkt in (bm.get("markets") or []):
                 mkey = mkt.get("key") or ""
