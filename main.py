@@ -28487,20 +28487,25 @@ def _t3_box_fallback_leg(date_str: str, leg: dict, cache: dict):
                         if rb.status_code != 200:
                             all_fin = False
                             continue
-                        pbg = (rb.json() or {}).get("playerByGameStats") or {}
+                        rbj = rb.json() or {}
+                        pbg = rbj.get("playerByGameStats") or {}
                         for side_k in ("awayTeam", "homeTeam"):
                             tb = pbg.get(side_k) or {}
+                            tm_ab = str((rbj.get(side_k) or {}).get("abbrev") or "").upper()
                             for grp in ("forwards", "defense"):
                                 for pl in (tb.get(grp) or []):
                                     nm = _t3_name((pl.get("name") or {}).get("default") or "")
                                     if nm:
-                                        by_nm[nm] = {
+                                        rec = {
                                             "shots": float(pl.get("sog") or 0),
                                             "goals": float(pl.get("goals") or 0),
                                             "assists": float(pl.get("assists") or 0),
                                             "points": float(pl.get("points") or 0),
                                             "pp_points": float(pl.get("powerPlayGoals") or 0) + float(pl.get("powerPlayAssists") or 0),
                                         }
+                                        by_nm[nm] = rec
+                                        if tm_ab:
+                                            by_nm[f"{nm}|{tm_ab}"] = rec
                             for pl in (tb.get("goalies") or []):
                                 nm = _t3_name((pl.get("name") or {}).get("default") or "")
                                 if nm:
@@ -28508,7 +28513,10 @@ def _t3_box_fallback_leg(date_str: str, leg: dict, cache: dict):
                                     if sv is None and "/" in str(pl.get("saveShotsAgainst") or ""):
                                         try: sv = float(str(pl.get("saveShotsAgainst")).split("/")[0])
                                         except Exception: sv = 0.0
-                                    by_nm[nm] = {"saves": float(sv or 0)}
+                                    rec = {"saves": float(sv or 0)}
+                                    by_nm[nm] = rec
+                                    if tm_ab:
+                                        by_nm[f"{nm}|{tm_ab}"] = rec
                     except Exception:
                         all_fin = False
             except Exception:
@@ -28524,6 +28532,15 @@ def _t3_box_fallback_leg(date_str: str, leg: dict, cache: dict):
     if not nm:
         return None
     st = by_nm.get(nm)
+    if st is None and nm:
+        _pts = nm.split()
+        if len(_pts) >= 2:
+            _init_k = f"{_pts[0][0]} {' '.join(_pts[1:])}"
+            _tm_ab = str(leg.get("team") or "").upper()
+            if _tm_ab:
+                st = by_nm.get(f"{_init_k}|{_tm_ab}")
+            if st is None:
+                st = by_nm.get(_init_k)
     if st is None:
         return ("PUSH", "DNP") if all_fin else None
     mkt = str(leg.get("market") or leg.get("stat") or leg.get("stat_key") or "").strip().lower()
@@ -35655,7 +35672,8 @@ def _slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False) 
         graded_t = []
         for t in tickets:
             res = t.get("result")
-            if settle or res not in ("WIN", "LOSS", "PUSH"):
+            _has_dnp = any(str(lg.get("actual") or "").upper() == "DNP" for lg in (t.get("legs") or []))
+            if settle or _has_dnp or res not in ("WIN", "LOSS", "PUSH"):
                 day_m = (hist_res.get(t.get("key")) or {}).get(d) or {}
                 leg_res = []
                 dec_mult = 1.0
@@ -35704,7 +35722,7 @@ def _slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False) 
                                 lr = str(hit.get("result") or "PENDING").upper()
                         else:
                             lr = str(hit.get("result") or "PENDING").upper()
-                    if lr == "PENDING" and d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
+                    if (lr == "PENDING" or str(act or "").upper() == "DNP") and d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
                         _fb = _t3_box_fallback_leg(d, lg, _slg_box_fb)
                         if _fb:
                             lr, act = _fb[0], _fb[1]
@@ -35866,7 +35884,7 @@ _SLG_UI = """
 <div id="slgOv" role="dialog" aria-modal="true" aria-labelledby="slgTitle" onclick="if(event.target===this)closeSportsbookGaps()">
   <div id="slgPanel">
     <div class="t3-h">
-      <span id="slgTitle">&#128269; Sportsbook Line Gaps (NBA Canada)</span>
+      <span id="slgTitle">&#128269; Sportsbook Line Gaps (NHL Canada)</span>
       <button type="button" class="t3-tab" id="slgGetResBtn" onclick="slgGetResults()">Get Results</button>
       <button type="button" class="t3-tab" onclick="slgRefresh()">Refresh</button>
       <button type="button" class="t3-x mpa-close-btn" style="margin-left:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" onclick="closeSportsbookGaps()" aria-label="Close">&#10005; Close</button>
