@@ -9596,7 +9596,7 @@ async def run_picks(
         _result["captureStatus"] = (
             "OFFICIAL_CAPTURE" if _nhl_save_picks_snapshot(target_date, _result)
             else "CAPTURE_FAILED")
-        if not historical_date:
+        if not simulate:
             async def _auto_sc_bg(_ds=target_date):
                 try:
                     _p = await _nhl_alt_scan_scoped(_ds, "A")
