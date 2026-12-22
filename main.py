@@ -23492,7 +23492,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         odds_i = int(round(float(oc.get("price"))))
                     except (TypeError, ValueError):
                         continue
-                    if odds_i < -350 or odds_i > 400:
+                    if odds_i < -350 or odds_i > 200:
                         continue
                     nm = _l_norm(pname)
                     ls = live_stats.get(nm)
@@ -23506,27 +23506,45 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                     if cur > ln:
                         continue
                     pg = pregame_map.get((nm, skey, sd)) or pregame_map.get((nm, skey, "OVER" if sd == "UNDER" else "UNDER"))
+                    # Mean-reversion: require genuine pregame baseline (proj or pregame line), never live alt line
+                    if not pg:
+                        continue
+                    mu_raw = pg.get("proj") if (pg.get("proj") and float(pg["proj"]) > 0) else pg.get("line")
+                    try:
+                        mu = float(mu_raw)
+                    except (TypeError, ValueError):
+                        continue
+                    if mu <= 0:
+                        continue
                     rem_frac = max(0.05, min(0.95, ls["rem_min"] / 60.0))
                     elapsed_frac = max(0.05, 1.0 - rem_frac)
-                    mu = float(pg["proj"]) if (pg and pg.get("proj") and pg["proj"] > 0) else max(0.4, ln * 0.95)
                     exp_toi = (60.0 if skey == "saves" else 17.0) * elapsed_frac
-                    usage = max(0.75, min(1.25, ls["toi_min"] / max(1.0, exp_toi)))
-                    exp_rem = max(0.05, mu * rem_frac * usage)
+                    # Cap usage at 1.05 so a hot P1 burst regresses toward normal season pace
+                    usage = max(0.70, min(1.05, ls["toi_min"] / max(1.0, exp_toi)))
+                    _sc_nums = re.findall(r"\d+", str(ls.get("score") or ""))
+                    _diff = abs(int(_sc_nums[0]) - int(_sc_nums[1])) if len(_sc_nums) >= 2 else 0
+                    blowout_mult = 0.86 if (_diff >= 4 and rem_frac <= 0.50 and skey != "saves") else 1.0
+                    exp_rem = max(0.05, mu * rem_frac * usage * blowout_mult)
                     need = int(math.floor(ln)) + 1 - int(round(cur))
                     p_over = _nhl_live_poisson_ge(exp_rem, need)
                     raw_live_p = (p_over if sd == "OVER" else (1.0 - p_over)) * 100.0
-                    pg_prob = float(pg["prob"]) if pg else (55.0 if sd == "OVER" else 50.0)
-                    live_prob = round(max(5.0, min(95.0, 0.75 * raw_live_p + 0.25 * pg_prob)), 1)
+                    pg_prob = float(pg["prob"]) if pg else 52.0
+                    live_prob = round(max(5.0, min(95.0, 0.80 * raw_live_p + 0.20 * pg_prob)), 1)
                     imp = round(((-odds_i / (-odds_i + 100.0)) if odds_i < 0 else (100.0 / (odds_i + 100.0))) * 100.0, 1)
                     edge = round(live_prob - imp, 1)
                     if edge <= 0:
                         continue
-                    if sd == "OVER" and pg_prob >= 70.0 and cur <= ln * 0.45 and odds_i >= -150:
-                        spot = "Buy the Dip"
-                    elif sd == "OVER" and cur >= ln * 0.5 and rem_frac >= 0.25:
-                        spot = "Almost There"
-                    elif sd == "UNDER" and cur <= ln * 0.45 * elapsed_frac:
+                    hot_inflated = (ln >= mu * 1.15 and cur >= mu * elapsed_frac * 1.25)
+                    if sd == "UNDER" and hot_inflated:
+                        spot = "Inflated Line Fade"
+                    elif sd == "UNDER" and blowout_mult < 1.0:
+                        spot = "Blowout Fade"
+                    elif sd == "UNDER" and cur <= mu * 0.55 * elapsed_frac:
                         spot = "Pace Fade"
+                    elif sd == "OVER" and pg_prob >= 70.0 and cur <= mu * 0.45 and odds_i >= -150 and blowout_mult == 1.0:
+                        spot = "Buy the Dip"
+                    elif sd == "OVER" and cur >= ln * 0.65 and rem_frac >= 0.25 and blowout_mult == 1.0:
+                        spot = "Almost There"
                     else:
                         spot = "Live Edge"
                     row = {
@@ -23534,6 +23552,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         "clock": ls["clock"], "score": ls["score"], "toi": ls["toi_str"],
                         "market": mlbl, "side": sd, "line": ln, "odds": odds_i, "book": btitle,
                         "current": int(cur) if cur.is_integer() else round(cur, 1),
+                        "avg": round(mu, 1),
                         "pregameProb": round(pg_prob, 1), "liveProb": live_prob,
                         "implied": imp, "liveEdge": edge, "spotTag": spot,
                     }
