@@ -20121,6 +20121,31 @@ def _nhl_update_streak_ledger():
                 print(f"[nhl_streaks] grade failed {d}: {exc}")
 
 
+_NHL_BULK_SNAP_CACHE = {}
+_NHL_TRK_PAYLOAD_CACHE = {}
+
+def _nhl_clear_record_caches():
+    _NHL_BULK_SNAP_CACHE.clear()
+    _NHL_TRK_PAYLOAD_CACHE.clear()
+
+def _nhl_load_picks_snapshots_bulk(snapshot_category: str = _NHL_SNAP_CAT) -> dict:
+    now = time.time()
+    ent = _NHL_BULK_SNAP_CACHE.get(snapshot_category)
+    if ent and (now - ent[0]) < 90.0:
+        return ent[1]
+    rows = _nhl_sb_get("mpa_track_ledger", {
+        "app": f"eq.{_NHL_TRK_APP}",
+        "category": f"eq.{snapshot_category}",
+        "side": "eq.ALL", "select": "date,detail", "limit": "365"}) or []
+    out = {}
+    for r in rows:
+        d = r.get("date")
+        det = r.get("detail")
+        if d and isinstance(det, list):
+            out[d] = det
+    _NHL_BULK_SNAP_CACHE[snapshot_category] = (now, out)
+    return out
+
 def _nhl_load_picks_snapshot(
         date_str: str, snapshot_category: str = _NHL_SNAP_CAT) -> list:
     rows = _nhl_sb_get("mpa_track_ledger", {
@@ -21888,10 +21913,18 @@ async def nhl_track_record(
         # same response instead of needing to click twice.
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(None, _nhl_update_track_ledger, date_str)
+        _nhl_clear_record_caches()
     else:
         _bt_th.Thread(target=_nhl_trk_bg, daemon=True).start()
     record_scope = "hotcold" if str(scope).lower() == "hotcold" else "main"
-    return JSONResponse(_nhl_track_record_payload(record_system, scope=record_scope))
+    ck = (record_system, False, record_scope)
+    _now_t = time.time()
+    _ent = _NHL_TRK_PAYLOAD_CACHE.get(ck)
+    if not grade and _ent and (_now_t - _ent[0]) < 60.0:
+        return JSONResponse(_ent[1])
+    _pl = await asyncio.to_thread(_nhl_track_record_payload, record_system, False, record_scope)
+    _NHL_TRK_PAYLOAD_CACHE[ck] = (time.time(), _pl)
+    return JSONResponse(_pl)
 
 @app.get("/api/nhl/coach-form-backfill")
 async def nhl_coach_form_backfill(admin: str = "", token: str = ""):
@@ -21956,14 +21989,26 @@ async def nhl_coach_track(
         return bool(value) and (
             requested_period == "all"
             or start.isoformat() <= str(value)[:10] <= end.isoformat())
-    payload = (_nhl_historical_analysis_payload(record_system) if historical
-               else _nhl_track_record_payload(record_system))
+    if grade and not historical:
+        _nhl_clear_record_caches()
+    def _load_coach_base():
+        if historical:
+            return _nhl_historical_analysis_payload(record_system), {}
+        ck = (record_system, False, "all")
+        ent = _NHL_TRK_PAYLOAD_CACHE.get(ck)
+        if not grade and ent and (time.time() - ent[0]) < 60.0:
+            pl = ent[1]
+        else:
+            pl = _nhl_track_record_payload(record_system)
+            _NHL_TRK_PAYLOAD_CACHE[ck] = (time.time(), pl)
+        snaps_bulk = _nhl_load_picks_snapshots_bulk(_NHL_SYSTEM_SNAP_CATS[record_system])
+        return pl, snaps_bulk
+    payload, _snaps_by_date = await asyncio.to_thread(_load_coach_base)
     days = []
     for day in payload.get("dates") or []:
         if not selected_date(day.get("date")):
             continue
-        snapshot = ([] if historical else _nhl_load_picks_snapshot(
-            day.get("date", ""), _NHL_SYSTEM_SNAP_CATS[record_system]))
+        snapshot = ([] if historical else (_snaps_by_date.get(day.get("date", "")) or []))
         snap_map = {}
         for p in snapshot:
             key = (p.get("name"), p.get("stat_key"),
@@ -27196,6 +27241,7 @@ def _t3_record(full: bool = False, month: str = "", win: bool = False, dow: str 
     groups = {g: {"label": g, "sizes": {n: {"legs": n, "parlays": 0, "wins": 0, "losses": 0, "pushes": 0,
                                              "pending": 0, "net": 0.0} for n in sizes_all}, "days": []}
               for g in _T3_GROUPS}
+    _box_fb = {}
     for s in snaps:
         d = s.get("date")
         sizes = (s.get("detail") or {}).get("sizes") or {}
