@@ -35093,6 +35093,23 @@ def _extra_capture_bg():
                         _slg_build(_sc, _sb, True)
                     except Exception as _exc:
                         print(f"[slg] auto-capture {_sc}/{_sb} failed: {_exc}")
+            try:
+                _cp_today(capture=True)
+            except Exception as _exc:
+                print(f"[cp] auto-capture failed: {_exc}")
+            for _sys in ("A", "B", "C", "D"):
+                for _md in ("top", "top2", "mix"):
+                    for _lbl, _fn in (
+                        ("bp", lambda s=_sys, m=_md: _bp_build(capture=True, system=s, mode=m)),
+                        ("dw", lambda s=_sys, m=_md: _dw_build(capture=True, system=s, mode=m)),
+                        ("dws", lambda s=_sys, m=_md: _dws_build(capture=True, system=s, mode=m)),
+                        ("tpp", lambda s=_sys, m=_md: _tpp_build(capture=True, system=s, mode=m)),
+                        ("nbtp", lambda s=_sys, m=_md: _nbtp_build(capture=True, system=s, mode=m)),
+                    ):
+                        try:
+                            _fn()
+                        except Exception as _exc:
+                            print(f"[nhl-uni-cap] {_lbl} {_sys}/{_md} failed: {_exc}")
         finally:
             with _EXTRA_CAP_LOCK:
                 _EXTRA_CAP_STATE["running"] = False
