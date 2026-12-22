@@ -27219,6 +27219,8 @@ def _t3_record(full: bool = False, month: str = "", win: bool = False, dow: str 
                         got = ((res.get(k) or {}).get(d) or {}).get(l.get("gk"))
                         if got:
                             break
+                    if not got and d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
+                        got = _t3_box_fallback_leg(d, l, _box_fb)
                     r = got[0] if got else None
                     legs.append(dict(l, result=r or "PENDING", actual=got[1] if got else None))
                     if r == "LOSS":
@@ -28413,6 +28415,96 @@ def _ea_build_stacks(capture: bool = True, system: str = "") -> dict:
             "desc": "Same-team 2-leg parlays pairing an NHL Playmaker (Assists / PP / Points Over) with a Teammate Scorer or Shooter (Goals / Shots / Points Over), both 60%+ model probability. 1 stack per team, pregame-locked.",
             "stake": _T3_STAKE, "tickets": tickets, "locked_n": len(locked_tks)}
 
+_NHL_T3_BOX_CACHE = {}
+
+def _t3_box_fallback_leg(date_str: str, leg: dict, cache: dict):
+    """Direct NHL final box-score fallback + DNP -> PUSH/VOID for finished past dates."""
+    if not date_str or date_str >= _t3_today() or not isinstance(leg, dict):
+        return None
+    if date_str not in cache:
+        if date_str in _NHL_T3_BOX_CACHE:
+            cache[date_str] = _NHL_T3_BOX_CACHE[date_str]
+        else:
+            by_nm, all_fin = {}, False
+            try:
+                r = httpx.get(f"https://api-web.nhle.com/v1/score/{date_str}", timeout=12)
+                games = (r.json().get("games") or []) if r.status_code == 200 else []
+                all_fin = bool(games) and all(str(g.get("gameState") or "").upper() in ("FINAL", "OFF") for g in games)
+                for g in games:
+                    if str(g.get("gameState") or "").upper() not in ("FINAL", "OFF"):
+                        continue
+                    gid = g.get("id")
+                    if not gid:
+                        continue
+                    try:
+                        rb = httpx.get(f"https://api-web.nhle.com/v1/gamecenter/{gid}/boxscore", timeout=12)
+                        if rb.status_code != 200:
+                            all_fin = False
+                            continue
+                        pbg = (rb.json() or {}).get("playerByGameStats") or {}
+                        for side_k in ("awayTeam", "homeTeam"):
+                            tb = pbg.get(side_k) or {}
+                            for grp in ("forwards", "defense"):
+                                for pl in (tb.get(grp) or []):
+                                    nm = _t3_name((pl.get("name") or {}).get("default") or "")
+                                    if nm:
+                                        by_nm[nm] = {
+                                            "shots": float(pl.get("sog") or 0),
+                                            "goals": float(pl.get("goals") or 0),
+                                            "assists": float(pl.get("assists") or 0),
+                                            "points": float(pl.get("points") or 0),
+                                            "pp_points": float(pl.get("powerPlayGoals") or 0) + float(pl.get("powerPlayAssists") or 0),
+                                        }
+                            for pl in (tb.get("goalies") or []):
+                                nm = _t3_name((pl.get("name") or {}).get("default") or "")
+                                if nm:
+                                    sv = pl.get("saves")
+                                    if sv is None and "/" in str(pl.get("saveShotsAgainst") or ""):
+                                        try: sv = float(str(pl.get("saveShotsAgainst")).split("/")[0])
+                                        except Exception: sv = 0.0
+                                    by_nm[nm] = {"saves": float(sv or 0)}
+                    except Exception:
+                        all_fin = False
+            except Exception:
+                all_fin = False
+            ent = (by_nm, all_fin)
+            if all_fin and by_nm:
+                _NHL_T3_BOX_CACHE[date_str] = ent
+            cache[date_str] = ent
+    by_nm, all_fin = cache.get(date_str) or ({}, False)
+    if not by_nm:
+        return None
+    nm = _t3_name(leg.get("name") or leg.get("player") or "")
+    if not nm:
+        return None
+    st = by_nm.get(nm)
+    if st is None:
+        return ("PUSH", "DNP") if all_fin else None
+    mkt = str(leg.get("market") or leg.get("stat") or leg.get("stat_key") or "").strip().lower()
+    skey = None
+    if "save" in mkt: skey = "saves"
+    elif "shot" in mkt or "sog" in mkt: skey = "shots"
+    elif "power" in mkt or "pp" in mkt: skey = "pp_points"
+    elif "goal" in mkt: skey = "goals"
+    elif "assist" in mkt: skey = "assists"
+    elif "point" in mkt: skey = "points"
+    if not skey or skey not in st:
+        return None
+    try:
+        av = float(st[skey])
+        lv = float(leg.get("line"))
+    except (TypeError, ValueError):
+        return None
+    sd = str(leg.get("side") or leg.get("_side") or "").upper()
+    if av == lv:
+        res = "PUSH"
+    elif (sd == "UNDER" and av < lv) or (sd == "OVER" and av > lv):
+        res = "WIN"
+    else:
+        res = "LOSS"
+    return (res, int(av) if av.is_integer() else round(av, 2))
+
+
 def _ea_record(kind: str, system: str = "") -> dict:
     base = _EA_FADE_CAT if kind == "fade" else (_EA_STACK_CAT if kind == "stacks" else _EA_REST_CAT)
     cat = _ea_cat_name(base, system)
@@ -28970,6 +29062,7 @@ def _bp_record(system: str = "", mode: str = "top") -> dict:
     hist = _t3_history()
     res = hist["results"]
     snaps = _sys_snaps(_mode_cat(_BP_SNAP_CAT, mode), grp)
+    _box_fb = {}
     days = []
     for s in snaps:
         d = s.get("date")
@@ -28980,6 +29073,8 @@ def _bp_record(system: str = "", mode: str = "top") -> dict:
             legs, dec, lost, pend = [], 1.0, False, False
             for l in t["legs"]:
                 got = ((res.get(t.get("key")) or {}).get(d) or {}).get(l.get("gk"))
+                if not got and d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
+                    got = _t3_box_fallback_leg(d, l, _box_fb)
                 r = got[0] if got else None
                 leg = {k: l.get(k) for k in ("name", "team", "opp", "market", "side", "line", "odds", "book")}
                 leg.update(result=r or "PENDING", actual=got[1] if got else None)
@@ -31878,6 +31973,7 @@ def _cp_grade_saved(snaps: list, hist: dict) -> list:
             snap_by_day[d] = pl
     all_dates = sorted(set(hist_by_day) | set(snap_by_day), reverse=True)
     out = []
+    _cp_box_fb = {}
     for d in all_dates:
         h_plays = hist_by_day.get(d) or []
         s_plays = snap_by_day.get(d) or []
@@ -31908,6 +32004,14 @@ def _cp_grade_saved(snaps: list, hist: dict) -> list:
                 merged.append(hp)
         merged.sort(key=lambda x: (-int(x.get("boards_n") or 0), int(x.get("best_rank") or 99), int(x.get("odds") or 0)))
         if merged:
+            if d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
+                for _mp in merged:
+                    if str(_mp.get("result") or "PENDING").upper() not in ("WIN", "LOSS", "PUSH"):
+                        _fb = _t3_box_fallback_leg(d, _mp, _cp_box_fb)
+                        if _fb:
+                            _mp["result"] = _fb[0]
+                            if _fb[1] is not None:
+                                _mp["actual"] = _fb[1]
             out.append({"date": d, "plays": merged})
     return out
 
@@ -32674,6 +32778,7 @@ def _dw_record(cat: str = _DW_SNAP_CAT, system: str = "", mode: str = "top") -> 
     hist = _t3_history()
     res = hist["results"]
     snaps = _sys_snaps(_mode_cat(cat, mode), grp)
+    _box_fb = {}
     days = []
     for s in snaps:
         d = s.get("date")
@@ -32684,6 +32789,8 @@ def _dw_record(cat: str = _DW_SNAP_CAT, system: str = "", mode: str = "top") -> 
             legs, dec, lost, pend = [], 1.0, False, False
             for l in t["legs"]:
                 got = ((res.get(t.get("key")) or {}).get(d) or {}).get(l.get("gk"))
+                if not got and d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
+                    got = _t3_box_fallback_leg(d, l, _box_fb)
                 r = got[0] if got else None
                 leg = {k: l.get(k) for k in ("name", "team", "opp", "market", "side", "line", "odds", "book")}
                 leg.update(result=r or "PENDING", actual=got[1] if got else None)
@@ -33124,6 +33231,7 @@ def _tpp_record(system: str = "", mode: str = "top") -> dict:
     hist = _t3_history()
     res = hist["results"]
     snaps = _sys_snaps(_mode_cat(_TPP_SNAP_CAT, mode), grp)
+    _box_fb = {}
     days = []
     for s in snaps:
         d = s.get("date")
@@ -33135,6 +33243,8 @@ def _tpp_record(system: str = "", mode: str = "top") -> dict:
             for l in t["legs"]:
                 lk = l.get("key") or t.get("key")
                 got = ((res.get(lk) or {}).get(d) or {}).get(l.get("gk"))
+                if not got and d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
+                    got = _t3_box_fallback_leg(d, l, _box_fb)
                 r = got[0] if got else None
                 leg = {k: l.get(k) for k in ("name", "team", "opp", "market", "side", "line", "odds", "book", "board", "single_no")}
                 leg.update(result=r or "PENDING", actual=got[1] if got else None)
@@ -34522,6 +34632,7 @@ def _dmp_record(mode: str = "1") -> dict:
         "order": "date.desc",
     }, page=50)
     lookup_fn = globals().get("_t3_lookup_result")
+    _box_fb = {}
     days = []
     for s in snaps:
         d = s.get("date")
@@ -34536,6 +34647,8 @@ def _dmp_record(mode: str = "1") -> dict:
                     got = lookup_fn(res, [lk], d, l, hist)
                 else:
                     got = ((res.get(lk) or {}).get(d) or {}).get(l.get("gk"))
+                if not got and d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
+                    got = _t3_box_fallback_leg(d, l, _box_fb)
                 r = got[0] if got else None
                 leg = {k: l.get(k) for k in ("name", "team", "opp", "market", "side", "line", "odds", "book", "board_rank")}
                 leg.update(result=r or "PENDING", actual=got[1] if got else None)
@@ -35481,6 +35594,7 @@ def _slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False) 
     hist_obj = _t3_history(force=bool(settle)) or {}
     hist_res = hist_obj.get("results") or {}
     _slg_lookup_fn = globals().get("_t3_lookup_result")
+    _slg_box_fb = {}
     days_out = []
     totals = {"wins": 0, "losses": 0, "pushes": 0, "pending": 0, "net": 0.0}
     by_size = {sz: {"size": sz, "wins": 0, "losses": 0, "pushes": 0, "pending": 0, "net": 0.0} for sz in (1, 2, 3, 4, 5)}
@@ -35544,9 +35658,10 @@ def _slg_record(scope: str = "dow", sort_by: str = "roi", settle: bool = False) 
                                 lr = str(hit.get("result") or "PENDING").upper()
                         else:
                             lr = str(hit.get("result") or "PENDING").upper()
-                    if lr == "PENDING" and all_fin and d and d < _t3_today():
-                        lr = "PUSH"
-                        act = "DNP"
+                    if lr == "PENDING" and d and d < _t3_today() and "_t3_box_fallback_leg" in globals():
+                        _fb = _t3_box_fallback_leg(d, lg, _slg_box_fb)
+                        if _fb:
+                            lr, act = _fb[0], _fb[1]
                     lg["result"] = lr
                     if act is not None:
                         lg["actual"] = act
