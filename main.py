@@ -23559,6 +23559,10 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         continue
                     rem_frac = max(0.05, min(0.95, ls["rem_min"] / 60.0))
                     elapsed_frac = max(0.05, 1.0 - rem_frac)
+                    if elapsed_frac < 0.25:
+                        continue
+                    if sd == "OVER" and cur <= 0 and elapsed_frac >= 0.35:
+                        continue
                     exp_toi = (60.0 if skey == "saves" else 17.0) * elapsed_frac
                     # Cap usage at 1.05 so a hot P1 burst regresses toward normal season pace
                     usage = max(0.70, min(1.05, ls["toi_min"] / max(1.0, exp_toi)))
@@ -23573,7 +23577,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                     live_prob = round(max(5.0, min(95.0, 0.80 * raw_live_p + 0.20 * pg_prob)), 1)
                     imp = round(((-odds_i / (-odds_i + 100.0)) if odds_i < 0 else (100.0 / (odds_i + 100.0))) * 100.0, 1)
                     edge = round(live_prob - imp, 1)
-                    if edge <= 0:
+                    if edge < 15.0:
                         continue
                     hot_inflated = (ln >= mu * 1.15 and cur >= mu * elapsed_frac * 1.25)
                     if sd == "UNDER" and hot_inflated:
@@ -23582,7 +23586,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         spot = "Blowout Fade"
                     elif sd == "UNDER" and cur <= mu * 0.55 * elapsed_frac:
                         spot = "Pace Fade"
-                    elif sd == "OVER" and pg_prob >= 70.0 and cur <= mu * 0.45 and odds_i >= -150 and blowout_mult == 1.0:
+                    elif sd == "OVER" and cur > 0 and pg_prob >= 70.0 and cur <= mu * 0.45 and odds_i >= -150 and blowout_mult == 1.0:
                         spot = "Buy the Dip"
                     elif sd == "OVER" and cur >= ln * 0.65 and rem_frac >= 0.25 and blowout_mult == 1.0:
                         spot = "Almost There"
@@ -23604,13 +23608,23 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                     if prev is None or (_is_b99, row["liveEdge"], row["liveProb"]) > (_prev_b99, prev["liveEdge"], prev["liveProb"]):
                         best_per_player[nm] = row
 
-    ranked = sorted(best_per_player.values(), key=lambda x: (x["liveEdge"], x["liveProb"]), reverse=True)
+    _all_ranked = sorted(best_per_player.values(), key=lambda x: (x["liveEdge"], x["liveProb"]), reverse=True)
+    _per_game = {}
+    ranked = []
+    for _r in _all_ranked:
+        _gk = tuple(sorted([str(_r.get("team") or ""), str(_r.get("opponent") or "")]))
+        if _per_game.get(_gk, 0) >= 5:
+            continue
+        _per_game[_gk] = _per_game.get(_gk, 0) + 1
+        ranked.append(_r)
+        if len(ranked) >= 10:
+            break
     if ranked:
-        await asyncio.to_thread(_nhl_live_save_plays, ds, ranked[:10])
+        await asyncio.to_thread(_nhl_live_save_plays, ds, ranked)
     return JSONResponse({
-        "plays": ranked[:20],
+        "plays": ranked,
         "liveGames": len(live_games),
-        "message": "" if ranked else f"Checked {len(live_games)} live NHL game(s) — no positive live-edge props posted right now.",
+        "message": "" if ranked else f"Checked {len(live_games)} live NHL game(s) — Live Sniper waits past Q1/P1 (25%+ elapsed) and requires 15%+ edge (max 5/game).",
     })
 
 
@@ -23650,7 +23664,7 @@ def _nhl_live_save_plays(ds: str, plays: list) -> int:
         return 0
     def _k(r):
         p_norm = re.sub(r"[^a-z0-9]", "", str(r.get("player") or "").lower())
-        return (p_norm, str(r.get("market") or ""), str(r.get("side") or "").upper(), str(r.get("line") or ""))
+        return (p_norm, str(r.get("market") or ""))
     existing = []
     try:
         r = httpx.get(f"{url}/rest/v1/mpa_track_ledger",
