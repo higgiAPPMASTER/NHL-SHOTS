@@ -23475,7 +23475,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
         if isinstance(orsp, Exception) or orsp.status_code != 200:
             continue
         ev_data = orsp.json() or {}
-        _ca_live_books = {"bet99", "thescore", "bet365", "draftkings", "fanduel", "betmgm", "williamhill_us", "caesars", "betrivers", "ballybet", "sportsinteraction", "northstarbets", "pointsbet", "pointsbetca", "betway"}
+        _ca_live_books = {"bet99", "bet99_ca_on", "thescore", "thescore_ca_on", "bet365", "bet365_ca_on", "draftkings", "draftkings_ca_on", "fanduel", "fanduel_ca_on", "betmgm", "betmgm_ca_on", "williamhill_us", "caesars", "caesars_ca_on", "betrivers", "betrivers_ca_on", "ballybet", "sportsinteraction", "sportsinteraction_ca_on", "northstarbets", "pointsbet", "pointsbetca", "betway"}
         for bm in (ev_data.get("bookmakers") or []):
             if str(bm.get("key") or "").lower() not in _ca_live_books:
                 continue
@@ -34741,11 +34741,11 @@ _SLG_BQ_LOCK = __import__("threading").Lock()
 _SLG_BQ_MEM = {}
 
 _SLG_CA_SLUGS = (
-    "bet99", "thescore", "bet365", "draftkings", "fanduel",
+    "bet99", "bet99_ca_on", "thescore", "bet365", "draftkings", "fanduel",
     "betmgm", "caesars", "betrivers", "ballybet",
 )
 _SLG_CA_LABELS = {
-    "bet99": "Bet99", "thescore": "theScore Bet", "bet365": "bet365",
+    "bet99_ca_on": 0, "bet99": "Bet99", "thescore": "theScore Bet", "bet365": "bet365",
     "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM",
     "caesars": "Caesars", "betrivers": "BetRivers", "ballybet": "Bally Bet",
 }
