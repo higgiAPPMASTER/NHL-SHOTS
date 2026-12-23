@@ -10567,7 +10567,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
 
   <div class="card" style="text-align:center">
     <h2 style="font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:#fff;margin-bottom:6px">Get NHL Picks</h2>
-    <p style="color:#fff;font-size:.88rem;margin-bottom:22px">Select today&#39;s date and click Get Picks for today&#39;s NHL board, or pick any past date to view saved picks.</p>
+    <p style="color:#fff;font-size:.88rem;margin-bottom:22px">Click Get Picks to load today&#39;s NHL player props, Coach Edge plays, and live sportsbook odds.</p>
     <div class="date-row">
       <label>Date</label>
       <input type="date" id="datePicker"/>
