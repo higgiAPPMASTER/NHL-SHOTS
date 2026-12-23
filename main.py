@@ -9886,7 +9886,7 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 .app-hdr{text-align:center;margin-bottom:36px}
 .app-hdr h1{font-family:'Playfair Display',serif;font-size:2.6rem;font-weight:900;color:#fff;margin-bottom:6px}
 .app-hdr h1 span{color:#f59e0b}
-.app-hdr p{font-size:.85rem;color:#6b7280;letter-spacing:.15em;text-transform:uppercase}
+.app-hdr p{font-size:.85rem;color:#fff;letter-spacing:.15em;text-transform:uppercase}
 .card{background:#161616;border:1px solid #262626;border-radius:20px;padding:24px;margin-bottom:16px}
 .status-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 20px;background:#161616;border:1px solid #262626;border-radius:14px;margin-bottom:20px}
 .sdot{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;color:#6b7280}
@@ -9896,7 +9896,7 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 .dot-red{background:#ef4444}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .date-row{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:20px}
-.date-row label{color:#9ca3af;font-weight:600;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase}
+.date-row label{color:#fff;font-weight:600;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase}
 .date-row input{background:#0a0a0a;color:#fff;border:1px solid #2a2a2a;border-radius:10px;padding:10px 16px;font-size:.95rem;font-family:'Source Sans Pro',sans-serif;cursor:pointer;outline:none;transition:border .2s}
 .date-row input:focus{border-color:#f59e0b}
 .btn-run{background:#f59e0b;color:#000;border:none;border-radius:8px;padding:14px 52px;font-size:.95rem;font-weight:700;font-family:'Source Sans Pro',sans-serif;cursor:pointer;transition:all .2s}
@@ -10567,7 +10567,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
 
   <div class="card" style="text-align:center">
     <h2 style="font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:#fff;margin-bottom:6px">Get NHL Picks</h2>
-    <p style="color:#6b7280;font-size:.88rem;margin-bottom:22px">Choose today for the saved board, or any completed date for a historical replay and its Track Record</p>
+    <p style="color:#fff;font-size:.88rem;margin-bottom:22px">Choose today for the saved board, or any completed date for a historical replay and its Track Record</p>
     <div class="date-row">
       <label>Date</label>
       <input type="date" id="datePicker"/>
