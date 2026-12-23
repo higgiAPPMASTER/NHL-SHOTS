@@ -9889,7 +9889,7 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 .app-hdr p{font-size:.85rem;color:#fff;letter-spacing:.15em;text-transform:uppercase}
 .card{background:#161616;border:1px solid #262626;border-radius:20px;padding:24px;margin-bottom:16px}
 .status-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 20px;background:#161616;border:1px solid #262626;border-radius:14px;margin-bottom:20px}
-.sdot{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;color:#6b7280}
+.sdot{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;color:#fff}
 .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .dot-green{background:#4ade80;animation:pulse 2s infinite}
 .dot-amber{background:#f59e0b}
@@ -9902,7 +9902,7 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 .btn-run{background:#f59e0b;color:#000;border:none;border-radius:8px;padding:14px 52px;font-size:.95rem;font-weight:700;font-family:'Source Sans Pro',sans-serif;cursor:pointer;transition:all .2s}
 .btn-run:hover{background:#fbbf24;transform:translateY(-1px);box-shadow:0 4px 20px rgba(245,158,11,.35)}
 .btn-run:disabled{background:#2a2a2a;color:#4b5563;cursor:not-allowed;transform:none;box-shadow:none}
-.status-msg{text-align:center;color:#6b7280;font-size:.85rem;margin-bottom:24px;min-height:20px}
+.status-msg{text-align:center;color:#fff;font-size:.85rem;margin-bottom:24px;min-height:20px}
 .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-bottom:28px}
 .chip{background:#161616;border:1px solid #262626;border-top:3px solid #f59e0b;border-radius:14px;padding:16px 10px;text-align:center}
 .chip .val{font-size:1.8rem;font-weight:900;color:#f59e0b;font-family:'Playfair Display',serif}
@@ -10374,7 +10374,7 @@ body[data-nhl-pan="locks"] .nhl-pan[data-pan="locks"],body[data-nhl-pan="gp"] .n
 .frank-ai-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;position:relative}
 .frank-ai-kicker{font-size:.65rem;font-weight:900;letter-spacing:.13em;color:#fb923c;text-transform:uppercase;margin-bottom:5px}
 .frank-ai-title{font-family:'Playfair Display',serif;font-size:1.35rem;color:#fff;font-weight:800}
-.frank-ai-sub{color:#94a3b8;font-size:.76rem;line-height:1.45;margin-top:5px;max-width:720px}
+.frank-ai-sub{color:#fff;font-size:.76rem;line-height:1.45;margin-top:5px;max-width:720px}
 .frank-ai-badge{flex:0 0 auto;border:1px solid rgba(74,222,128,.38);background:rgba(74,222,128,.09);color:#86efac;border-radius:999px;padding:5px 9px;font-size:.62rem;font-weight:900;letter-spacing:.06em}
 .frank-ai-presets{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0 10px;position:relative}
 .frank-ai-preset{background:#171717;color:#d1d5db;border:1px solid #333;border-radius:999px;padding:7px 11px;font-size:.68rem;font-weight:800;cursor:pointer}
@@ -10456,7 +10456,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
 .frank-ai-input{flex:1;min-width:0;background:#0b0b0b;color:#fff;border:1px solid #3f3f46;border-radius:11px;padding:12px 14px;font:inherit;font-size:.84rem;outline:none}
 .frank-ai-input:focus{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.1)}
 .frank-ai-send{flex:0 0 auto;background:linear-gradient(135deg,#ea580c,#f97316);color:#fff;border:0;border-radius:11px;padding:0 18px;font-weight:900;cursor:pointer}
-.frank-ai-note{color:#64748b;font-size:.64rem;line-height:1.4;margin-top:8px}
+.frank-ai-note{color:#fff;font-size:.64rem;line-height:1.4;margin-top:8px}
 .frank-ai-answer{display:none;margin-top:14px;border-top:1px solid rgba(249,115,22,.2);padding-top:14px}
 .frank-ai-question{margin-left:auto;max-width:82%;background:#27211d;border:1px solid rgba(249,115,22,.22);border-radius:12px 12px 3px 12px;padding:9px 12px;color:#fed7aa;font-size:.75rem;line-height:1.4}
 .frank-ai-summary{margin-top:11px;color:#e5e7eb;font-size:.76rem;line-height:1.5}
@@ -10576,7 +10576,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
     <button class="btn-run" id="nhlRunAllBtn" onclick="runAllNhlSystems()" style="display:none;margin-left:8px;background:#4338ca">Run A+B+C+D</button>
     <button class="btn-run" id="nhlGoalieRefreshBtn" onclick="refreshNhlGoalieLines()" style="display:none;margin-left:8px;background:#0d9488" title="Re-pull goalie Saves lines for games that have not started">Refresh Goalie Lines</button>
     <button class="btn-run" id="nhlLivePlaysBtn" onclick="askNhlLivePlays()" style="margin-left:8px;background:linear-gradient(135deg,#059669,#0284c7)" title="Scan currently live NHL games for the strongest live Over/Under edges">&#9889; Gather Best Live Plays Now</button>
-    <div id="nhlRunAllStatus" style="display:none;color:#93c5fd;font-size:.74rem;font-weight:700;margin-top:10px"></div>
+    <div id="nhlRunAllStatus" style="display:none;color:#fff;font-size:.74rem;font-weight:700;margin-top:10px"></div>
     <div id="nhlRunAllProgress" style="display:none;max-width:520px;margin:14px auto 0;text-align:left">
       <div style="display:flex;justify-content:space-between;gap:12px;font-size:.76rem;color:#cbd5e1;margin-bottom:7px">
         <span id="nhlRunProgressStage" role="status" aria-live="polite">Starting…</span>
@@ -10585,7 +10585,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
       <div id="nhlRunProgressTrack" role="progressbar" aria-label="NHL four-system run progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height:12px;border-radius:8px;background:#22213a;overflow:hidden">
         <div id="nhlRunProgressFill" style="height:100%;width:0%;background:#818cf8;border-radius:8px;transition:width .4s"></div>
       </div>
-      <div id="nhlRunProgressDetail" style="color:#94a3b8;font-size:.7rem;margin-top:6px">Stage-based progress · not a completion-time estimate</div>
+      <div id="nhlRunProgressDetail" style="color:#fff;font-size:.7rem;margin-top:6px">Stage-based progress · not a completion-time estimate</div>
     </div>
     <div id="nhlLiveSystemChoices" style="display:none;margin:14px auto 0">
       <div style="color:#fbbf24;font-size:.72rem;font-weight:900;margin-bottom:8px">LIVE BOARD · CHOOSE A SYSTEM</div>
@@ -10595,7 +10595,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
         <button type="button" class="frank-ai-system" id="nhlLiveC" onclick="_nhlSelectLiveSystem('C')">C · FORM+ENV</button>
         <button type="button" class="frank-ai-system" id="nhlLiveD" onclick="_nhlSelectLiveSystem('D')">D · TOP PLAYERS</button>
       </div>
-      <div id="nhlLiveSystemStatus" role="status" style="color:#93c5fd;font-size:.7rem;margin-top:7px">A is the public default. Run A+B+C+D to load the other boards.</div>
+      <div id="nhlLiveSystemStatus" role="status" style="color:#fff;font-size:.7rem;margin-top:7px">A is the public default. Run A+B+C+D to load the other boards.</div>
     </div>
     <div id="nhlPositionFilters" style="display:none!important" hidden>
       <span style="color:#94a3b8;font-size:.7rem;font-weight:900;letter-spacing:.06em">SHOW</span>
@@ -10615,7 +10615,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
         <button id="nhlReplayD" onclick="_nhlSelectReplay('D')" style="background:#1e293b;color:#cbd5e1;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
          <button id="nhlReplayAll" onclick="runNhlHistoricalAll()" style="background:#7c3aed;color:#fff;border:2px solid #c4b5fd;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">RUN ALL A+B+C+D</button>
       </div>
-      <div id="nhlReplayHint" style="color:#64748b;font-size:.68rem;margin-top:7px">Choose a completed date, then click A New, B Old, C Selective, or D Top Players.</div>
+      <div id="nhlReplayHint" style="color:#fff;font-size:.68rem;margin-top:7px">Choose a completed date, then click A New, B Old, C Selective, or D Top Players.</div>
        <div id="nhlReplayAllStatus" style="display:none;color:#c4b5fd;font-size:.72rem;font-weight:800;margin-top:9px"></div>
        <div id="nhlReplayAllProgress" style="display:none;max-width:520px;margin:12px auto 0;padding:13px 16px;background:rgba(124,58,237,.09);border:1px solid rgba(196,181,253,.35);border-radius:11px">
          <div style="display:flex;align-items:center;justify-content:center;gap:10px">
@@ -10762,7 +10762,7 @@ function _nhlTogglePastDates(force){
         <span>Edge Coach Parlay Builder</span>
         <span style="flex-shrink:0;border:1px solid #7c3aed;border-radius:6px;background:#312e81;color:#fff;padding:5px 10px;font-size:.7rem"><span class="frank-parlay-close-label">Close</span><span class="frank-parlay-open-label">Open</span></span>
       </summary>
-      <div style="font-size:.7rem;color:#94a3b8;margin-bottom:10px">Choose app-produced markets and sides. Priced legs do not need positive edge; unpriced picks stay on category displays but cannot quote a parlay payout. No record is written.</div>
+      <div style="font-size:.7rem;color:#fff;margin-bottom:10px">Choose app-produced markets and sides. Priced legs do not need positive edge; unpriced picks stay on category displays but cannot quote a parlay payout. No record is written.</div>
       <div style="display:flex;align-items:end;gap:9px;flex-wrap:wrap">
         <div role="group" aria-label="Coach parlay categories" style="color:#c4b5fd;font-size:.72rem;font-weight:800">
           Categories
