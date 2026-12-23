@@ -10562,12 +10562,12 @@ body.is-admin .frank-ai-systems{display:flex!important}
 <div class="page">
   <div class="app-hdr">
     <h1>NHL <span>Money Shots</span></h1>
-    <p>Coach Edge &nbsp;·&nbsp; All Player Props &nbsp;·&nbsp; Game Predictor &nbsp;·&nbsp; Parlay Builder &nbsp;·&nbsp; Track Record</p>
+    <p>Coach Edge &nbsp;·&nbsp; All Player Props &nbsp;·&nbsp; Top 30 ROI &nbsp;·&nbsp; Game Predictor &nbsp;·&nbsp; 10K Sim &nbsp;·&nbsp; Parlay Builder &nbsp;·&nbsp; Track Record</p>
   </div>
 
   <div class="card" style="text-align:center">
     <h2 style="font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:#fff;margin-bottom:6px">Get NHL Picks</h2>
-    <p style="color:#fff;font-size:.88rem;margin-bottom:22px">Select today&#39;s date for today&#39;s live picks, or any past date to view saved picks and results.</p>
+    <p style="color:#fff;font-size:.88rem;margin-bottom:22px">Select today&#39;s date and click Get Picks for today&#39;s NHL board, or pick any past date to view saved picks.</p>
     <div class="date-row">
       <label>Date</label>
       <input type="date" id="datePicker"/>
