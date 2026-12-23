@@ -32,7 +32,7 @@ logging.getLogger("uvicorn.error").info("NHL startup: loading application module
 
 import httpx
 from fastapi import FastAPI, HTTPException, status, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from jose import jwt as jose_jwt
 
 # ── Hub JWT verification ──────────────────────────────────────────────
@@ -102,7 +102,6 @@ _NHL_FORM_MARKETS = [
     ("Goals", "Goals", "goals", "GOALS", "goals"),
     ("Assists", "Assists", "assists", "ASSISTS", "assists"),
     ("PPPoints", "PP Points", "powerPlayPoints", "PP_POINTS", "pp"),
-    ("PlusMinus", "Plus/Minus", "plusMinus", "PLUS_MINUS", "pm"),
     ("Saves", "Saves", "saves", "SAVES", "saves"),
 ]
 # Board/history market names for each form marketKey.
@@ -5691,7 +5690,7 @@ def _nhl_streak_players(pool, logs_map, target_date, games, line_maps=None,
         evaluate(player, history, "points", name_quote(line_maps.get("points"), player), 0.5)
         evaluate(player, history, "goals", name_quote(line_maps.get("goals"), player), 0.5)
         evaluate(player, history, "assists", name_quote(line_maps.get("assists"), player), 0.5)
-        for stat in ("powerPlayPoints", "plusMinus"):
+        for stat in ("powerPlayPoints",):
             evaluate(player, history, stat,
                      (pick_quotes.get(stat) or {}).get(str(player["pid"])), 0.5)
     for goalie in goalies or []:
@@ -6629,20 +6628,6 @@ async def get_pts_picks(
             if ppp["overOk"]: pp_picks.append(ppp)
             if ppp["underOk"]: pp_unders.append(ppp)
 
-        # Keep signed +/- values, and exclude missing stats rather than
-        # fabricating zero (which would incorrectly qualify an UNDER).
-        original_scope = logs, c_logs, r_logs
-        logs = [g for g in logs if g.get("plusMinus") is not None]
-        c_logs = [g for g in logs if g["homeRoad"] == hr and g["opponent"] == opp][:10]
-        r_logs = [g for g in logs if g["homeRoad"] == hr][:10]
-        if player["id"] in regular_ids and len(r_logs) >= (C_MIN_SAMPLE if c_mode else MIN_GAMES):
-            pmp = build_pick(
-                "plusMinus", PLUS_MINUS_LINE, HIT_THRESH_PM, {},
-                "Plus/Minus", model_only=True)
-            if pmp:
-                if pmp["overOk"]: pm_picks.append(pmp)
-                if pmp["underOk"]: pm_unders.append(pmp)
-        logs, c_logs, r_logs = original_scope
 
     if c_mode:
         pts_picks.sort(
@@ -9281,7 +9266,6 @@ async def run_picks(
              ("Simulation", "Model", "No book line") else None),
             ("points", "Points (1+)", 0.5, _lookup_book_line(p, pts_lines_map)),
             ("powerPlayPoints", "Power Play Points (1+)", 0.5, None),
-            ("plusMinus", "Plus/Minus", 0.5, None),
             ("assists", "Assists (1+)", 0.5, _lookup_book_line(p, ast_lines_map)),
             ("goals", "Goals (1+)", 0.5, _lookup_book_line(p, goal_lines_map)),
         )
@@ -15451,17 +15435,6 @@ function _nhlPaint(q){
     h+='<div class="sec">⬇ Power Play Points (1+) — UNDER · MODEL</div><div class="no-picks">No qualifying visible PP Under plays in this saved board.</div>';
   }
   _catCut('pp','UNDER');
-  h += '<div id="nhl-section-plus-minus" class="nhl-scroll-anchor"></div>';
-  h += '<div style="color:#94a3b8;font-size:.74rem;margin-bottom:12px">Over: +1 or better. Under: zero or negative. Picks use opponent history at the applicable home/away venue and last-10 home/away form. Missing prices never hide qualifying picks.</div>';
-  _catCut('pm','ALL');
-  h += '<div class="sec">Plus/Minus — OVER 0.5 · Top 10 · MODEL / UNPRICED</div>';
-  h += (d.pmPicks||[]).length?nhlCardGrid(d.pmPicks):'<div class="no-picks">No qualifying Plus/Minus Over picks in this board.</div>';
-  h += nhlRestBlock(d.pmRest,'plus/minus','#38bdf8');
-  _catCut('pm','OVER');
-  h += '<div class="sec">Plus/Minus — UNDER 0.5 · Top 10 · MODEL / UNPRICED</div>';
-  h += (d.pmUnders||[]).length?nhlUnderGrid(d.pmUnders):'<div class="no-picks">No qualifying Plus/Minus Under picks in this board.</div>';
-  h += nhlUnderRestBlock(d.pmUndersRest,'plus/minus under','#f87171');
-  _catCut('pm','UNDER');
   h += '<div id="nhl-section-assists" class="nhl-scroll-anchor"></div>';
   if((d.astPicks||[]).length){
     h += '<div class="sec">🅰️ Top ' + d.astPicks.length + ' Assists (1+)</div>';
@@ -16403,8 +16376,7 @@ function renderNhlOverflowDay(){
   function catLabel(cat,side){return cat+' ('+(side==='OVER'?'Over':'Under')+')';}
   function row(cat,side,list){
     if(!list.length){
-      if(cat!=='Plus/Minus')return '';
-      return '<tr><td style="color:#38bdf8;font-weight:800">Plus/Minus ('+(side==='OVER'?'Over':'Under')+')</td><td style="color:#94a3b8">No saved pregame picks in this period</td><td>—</td><td>—</td><td>—</td></tr>';
+      return '';
     }
      var s=stats(list);
     var plColor=s.pl>=0?'#4ade80':'#f87171';
@@ -16980,7 +16952,7 @@ function renderNhlCoachTrack(){
  var body=document.getElementById('nhlCoachTrackBody'),sum=document.getElementById('nhlCoachTrackSummary');if(!body||!_nhlCoachTrackData)return;
  var stake=Number(document.getElementById('nhlCoachTrkStake').value)||100,groups={},all=[];
  _nhlPeriodDays(_nhlCoachTrackData.dates||[],_nhlPeriodValue('nhlCoachTrkPeriod'),document.getElementById('nhlCoachTrkDate').value).forEach(function(day){(day.detail||[]).forEach(function(x){x=Object.assign({},x,{date:day.date});all.push(x);var k=x.preset||x.category;(groups[k]||(groups[k]=[])).push(x);});});
-  (_nhlCoachTrackData.presetLabels||[]).concat(['Plus/Minus OVER · Model-only','Plus/Minus UNDER · Model-only']).forEach(function(k){if(!groups[k])groups[k]=[];});
+  (_nhlCoachTrackData.presetLabels||[]).forEach(function(k){if(!groups[k])groups[k]=[];});
  var tot={},html='',ten='Coach Edge Top 10',ovf='Coach Edge Overflow · 11–20';
  var order=_nhlWinOrder(Object.keys(groups),function(k){return _nhlWlOf(groups[k]);});
  [ovf,ten].forEach(function(n){var i=order.indexOf(n);if(i>=0){order.splice(i,1);order.unshift(n);}});
@@ -17528,7 +17500,7 @@ _NHL_COACH_PRESET_DETAIL_CATS = {
 }
 _NHL_COACH_PRESET_LOCK = _bt_th.Lock()
 _NHL_COACH_MARKETS = (
-    "Shots on Goal", "Points", "Power Play Points", "Plus/Minus",
+    "Shots on Goal", "Points", "Power Play Points",
     "Assists", "Goals", "Goalie Saves",
 )
 # (label, board key, record category, stat key, side)
@@ -18493,7 +18465,7 @@ def _nhl_store_coach_groups(date_str: str, system: str, groups: dict,
         changed = not saved
         for label in _NHL_COACH_PRESET_LABELS + [
                 "All Coach Edge Plays · uncapped",
-                "Plus/Minus OVER · Model-only", "Plus/Minus UNDER · Model-only"]:
+                ]:
             if label not in updated:
                 updated[label] = []
                 changed = True
@@ -21858,7 +21830,6 @@ async def nhl_player_history(pid: int, date_str: str, team: str = "",
         [("shots", "Shots on Goal", None),
          ("points", "Points (1+)", 0.5),
          ("powerPlayPoints", "Power Play Points (1+)", 0.5),
-         ("plusMinus", "Plus/Minus", 0.5),
          ("assists", "Assists (1+)", 0.5),
          ("goals", "Goals (1+)", 0.5)]
     )
@@ -21945,6 +21916,54 @@ async def nhl_coach_form_backfill(admin: str = "", token: str = ""):
     return JSONResponse({"ok": True, "summary": summary, "gradingWarnings": warnings[:50]})
 
 
+_NHL_PM_RE = re.compile(r"plus[\s/_-]*minus", re.I)
+_NHL_PM_FIELDS = ("category", "preset", "stat_key", "stat", "market", "mkt", "marketKey",
+                  "market_label", "board", "label", "formCategory")
+_NHL_PM_KEYS = ("pmPicks", "pmRest", "pmUnders", "pmUndersRest")
+
+
+def _nhl_is_pm(row) -> bool:
+    if not isinstance(row, dict):
+        return False
+    if str(row.get("marketKey") or "").lower().split("_")[-1] == "pm":
+        return True
+    return any(isinstance(row.get(f), str) and _NHL_PM_RE.search(row[f]) for f in _NHL_PM_FIELDS)
+
+
+def _nhl_strip_pm(value):
+    """Remove Plus/Minus plays and categories from a response. Saved tickets
+    (anything holding legs) are left exactly as they were saved."""
+    if isinstance(value, list):
+        return [_nhl_strip_pm(v) for v in value
+                if not (isinstance(v, str) and len(v) < 80 and _NHL_PM_RE.search(v))
+                and not (isinstance(v, dict) and "legs" not in v and _nhl_is_pm(v))]
+    if isinstance(value, dict):
+        return {k: (v if k == "legs" else _nhl_strip_pm(v)) for k, v in value.items()
+                if k not in _NHL_PM_KEYS and not _NHL_PM_RE.fullmatch(str(k))
+                and not (len(str(k)) < 80 and "Plus/Minus" in str(k))}
+    return value
+
+
+@app.middleware("http")
+async def _nhl_hide_plus_minus(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if (not path.startswith("/api/") or path.startswith("/api/bets")
+            or "json" not in response.headers.get("content-type", "")):
+        return response
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+    if b"Plus/Minus" in body or b"pmPicks" in body or b"PLUS_MINUS" in body or b"plusMinus" in body:
+        def _clean(raw=body):  # large records: keep the parse off the event loop
+            return json.dumps(_nhl_strip_pm(json.loads(raw)), separators=(",", ":"),
+                              ensure_ascii=False, allow_nan=False).encode("utf-8")
+        try:
+            body = await asyncio.to_thread(_clean)
+        except (ValueError, TypeError) as exc:
+            print(f"[pm-hide] response left unchanged for {path}: {exc!r}")
+    return Response(content=body, status_code=response.status_code, headers=headers)
+
+
 _NHL_COACH_POOL_LABEL = "All Coach Edge Plays · uncapped"
 _NHL_COACH_TOP10_LABEL = "Coach Edge Top 10"
 _NHL_COACH_OVF_LABEL = "Coach Edge Overflow · 11–20"
@@ -21967,6 +21986,8 @@ def _nhl_coach_cap_record(days: list) -> list:
     for day in days:
         pool, kept, counts, top = [], [], {}, set()
         for p in day.get("detail") or []:
+            if _nhl_is_pm(p):
+                continue
             label = str(p.get("preset") or "")
             if label == _NHL_COACH_POOL_LABEL:
                 pool.append(p)
@@ -27686,7 +27707,14 @@ def _t3_nhl_today_locks(rows):
 
 
 def _t3_drop_uncapped(boards: dict) -> dict:
-    return {k: v for k, v in boards.items() if "All Coach Edge Plays" not in str(k)}
+    out = {}
+    for k, days in boards.items():
+        if "All Coach Edge Plays" in str(k) or _NHL_PM_RE.search(str(k)):
+            continue
+        out[k] = {d: ([p for p in rows if not _nhl_is_pm(p)] if isinstance(rows, list) else rows)
+                  for d, rows in days.items()} if isinstance(days, dict) else [
+                      p for p in days if not _nhl_is_pm(p)]
+    return out
 
 
 def _t3_history_boards() -> dict:
