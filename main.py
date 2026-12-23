@@ -9884,7 +9884,7 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 @media(max-width:900px){nav{padding:0 12px}.nhl-nav-actions{justify-content:flex-end;padding:8px 0}.nhl-nav-btn{padding:8px 11px;font-size:.7rem}.logo{flex:0 0 auto;margin-right:10px}}
 .page{position:relative;z-index:1;max-width:1300px;margin:0 auto;padding:104px 24px 40px}
 .app-hdr{text-align:center;margin-bottom:36px}
-.app-hdr h1{font-family:'Playfair Display',serif;font-size:2.6rem;font-weight:900;color:#fff;margin-bottom:6px}
+.app-hdr h1{font-family:'Playfair Display',serif;font-size:32px;font-weight:900;color:#fff;margin-bottom:6px}
 .app-hdr h1 span{color:#f59e0b}
 .app-hdr p{font-size:.85rem;color:#fff;letter-spacing:.15em;text-transform:uppercase}
 .card{background:#161616;border:1px solid #262626;border-radius:20px;padding:24px;margin-bottom:16px}
@@ -10566,7 +10566,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
   </div>
 
   <div class="card" style="text-align:center">
-    <h2 style="font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:#fff;margin-bottom:6px">Get NHL Picks</h2>
+    <h2 style="font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:#fff;margin-bottom:6px">Get NHL <span style="color:#f59e0b">Picks</span></h2>
     <p style="color:#fff;font-size:.88rem;margin-bottom:22px">Click Get Picks to load today&#39;s NHL player props, Coach Edge plays, and live sportsbook odds.</p>
     <div class="date-row">
       <label>Date</label>
