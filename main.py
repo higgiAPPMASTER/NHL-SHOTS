@@ -16981,16 +16981,17 @@ function renderNhlCoachTrack(){
  var stake=Number(document.getElementById('nhlCoachTrkStake').value)||100,groups={},all=[];
  _nhlPeriodDays(_nhlCoachTrackData.dates||[],_nhlPeriodValue('nhlCoachTrkPeriod'),document.getElementById('nhlCoachTrkDate').value).forEach(function(day){(day.detail||[]).forEach(function(x){x=Object.assign({},x,{date:day.date});all.push(x);var k=x.preset||x.category;(groups[k]||(groups[k]=[])).push(x);});});
   (_nhlCoachTrackData.presetLabels||[]).concat(['Plus/Minus OVER · Model-only','Plus/Minus UNDER · Model-only']).forEach(function(k){if(!groups[k])groups[k]=[];});
- var tw=0,tl=0,tp=0,tv=0,tnet=0,tpriced=0,html='';
-  var canonical=_nhlCoachTrackData.source==='official'&&(_nhlCoachTrackData.automaticPresetCapture||!!groups['All Coach Edge Plays · uncapped']);
- _nhlWinOrder(Object.keys(groups),function(k){return _nhlWlOf(groups[k]);}).forEach(function(k){var rows=groups[k],w=0,l=0,p=0,v=0,pend=0,net=0,priced=0;
+ var tot={},html='',ten='Coach Edge Top 10',ovf='Coach Edge Overflow · 11–20';
+ var order=_nhlWinOrder(Object.keys(groups),function(k){return _nhlWlOf(groups[k]);});
+ [ovf,ten].forEach(function(n){var i=order.indexOf(n);if(i>=0){order.splice(i,1);order.unshift(n);}});
+ order.forEach(function(k){var rows=groups[k],w=0,l=0,p=0,v=0,pend=0,net=0,priced=0;
   rows.forEach(function(x){var r=String(x.result||'PENDING').toUpperCase(),hasPrice=x.odds!=null&&String(x.odds).trim()!==''&&String(x.odds)!=='0';if(r==='WIN'){w++;if(hasPrice){priced++;net+=_nhlCalcProfit(x.odds,stake,r)}}else if(r==='LOSS'){l++;if(hasPrice){priced++;net-=stake}}else if(r==='PUSH')p++;else if(r==='VOID')v++;else pend++;});
-  if(!canonical||k==='All Coach Edge Plays · uncapped'||k==='Alternate-Line Coach'||k==='Plus/Minus OVER · Model-only'||k==='Plus/Minus UNDER · Model-only'){tw+=w;tl+=l;tp+=p;tv+=v;tnet+=net;tpriced+=priced;}
+  tot[k]={w:w,l:l,p:p,v:v,net:net,priced:priced};
   var rate=w+l?100*w/(w+l):null,roi=priced?100*net/(priced*stake):null;
   var trs=rows.map(function(x){var r=String(x.result||'PENDING').toUpperCase(),hasPrice=x.odds!=null&&String(x.odds).trim()!==''&&String(x.odds)!=='0',pl=(hasPrice&&(r==='WIN'||r==='LOSS'))?_nhlCalcProfit(x.odds,stake,r):null,ap=x.app_probability==null?'—':(Number(x.app_probability)*100).toFixed(1)+'%',ip=x.implied_probability==null?'—':(Number(x.implied_probability)*100).toFixed(1)+'%',ed=x.coach_edge==null?'—':Number(x.coach_edge).toFixed(1)+' pts';return '<tr><td>'+_nhlEsc(x.date)+'</td><td><b>'+_nhlEsc(x.name)+'</b><br><small>'+_nhlEsc(x.team||'')+'</small></td><td>'+_nhlEsc(x.category)+'<br><b>'+_nhlEsc(x.side)+' '+_nhlEsc(x.line)+'</b></td><td>'+(hasPrice?_nhlEsc(x.odds):'—')+_nhlBookBadge(x,x.side)+'</td><td>'+_nhlEsc(x.actual)+'</td><td style="color:'+(r==='WIN'?'#4ade80':r==='LOSS'?'#f87171':'#fbbf24')+'">'+r+'<br><small>'+(pl==null?'—':_nhlMoney(pl))+'</small></td><td><small>App '+ap+'<br>Implied '+ip+'<br>Edge '+ed+'</small></td></tr>';}).join('');
   html+='<details style="border:1px solid #26334a;border-radius:10px;margin:8px 0;background:#0f172a"><summary style="cursor:pointer;padding:13px;color:#fff"><b>'+_nhlEsc(k)+'</b><span style="float:right;color:#94a3b8">'+w+'W · '+l+'L'+(p?' · '+p+'P':'')+(v?' · '+v+'V':'')+(pend?' · '+pend+' pending':'')+' · '+(rate==null?'—':rate.toFixed(1)+'%')+' · <b style="color:'+(net>=0?'#4ade80':'#f87171')+'">'+_nhlMoney(net)+'</b> · '+(roi==null?'—':roi.toFixed(1)+'% ROI')+'</span></summary><div style="overflow-x:auto"><table class="trk-tbl"><thead><tr><th>Date</th><th>Player</th><th>Market</th><th>Odds/Book</th><th>Actual</th><th>Result/P&L</th><th>Probabilities</th></tr></thead><tbody>'+trs+'</tbody></table></div></details>';
  });
- var troi=tpriced?100*tnet/(tpriced*stake):null;if(sum)sum.innerHTML='<div class="trk-summary"><b>'+tw+'W · '+tl+'L'+(tp?' · '+tp+'P':'')+(tv?' · '+tv+' VOID':'')+'</b> · Net <b style="color:'+(tnet>=0?'#4ade80':'#f87171')+'">'+_nhlMoney(tnet)+'</b> · '+(troi==null?'—':troi.toFixed(1)+'% ROI')+'</div>';
+ if(sum)sum.innerHTML=[['Top 10',ten],['Overflow 11–20',ovf]].map(function(h){var t=tot[h[1]]||{w:0,l:0,p:0,v:0,net:0,priced:0},roi=t.priced?100*t.net/(t.priced*stake):null;return '<div class="trk-summary">'+h[0]+': <b>'+t.w+'W · '+t.l+'L'+(t.p?' · '+t.p+'P':'')+(t.v?' · '+t.v+' VOID':'')+'</b> · Net <b style="color:'+(t.net>=0?'#4ade80':'#f87171')+'">'+_nhlMoney(t.net)+'</b> · '+(roi==null?'—':roi.toFixed(1)+'% ROI')+'</div>';}).join('');
  var notices=(_nhlCoachTrackData.gradingWarnings||[]).map(function(w){return '<p style="color:#fbbf24">'+_nhlEsc(w)+'</p>';}).join('');
  var pendingTotal=all.filter(function(x){return ['WIN','LOSS','PUSH','VOID'].indexOf(String(x.result||'PENDING').toUpperCase())<0;}).length;
  if(pendingTotal&&_nhlCoachTrackData.source==='official')notices+='<p style="color:#94a3b8">'+pendingTotal+' saved category entries remain pending. Their games are unfinished or a verified final player stat is not available yet. Completed plays are shown below; Get Results retries pending entries.</p>';
@@ -21944,6 +21945,54 @@ async def nhl_coach_form_backfill(admin: str = "", token: str = ""):
     return JSONResponse({"ok": True, "summary": summary, "gradingWarnings": warnings[:50]})
 
 
+_NHL_COACH_POOL_LABEL = "All Coach Edge Plays · uncapped"
+_NHL_COACH_TOP10_LABEL = "Coach Edge Top 10"
+_NHL_COACH_OVF_LABEL = "Coach Edge Overflow · 11–20"
+
+
+def _nhl_coach_cap_record(days: list) -> list:
+    """Display/totals only: cap ten-play lists at 10 per date, derive Overflow
+    (ranks 11-20) from the saved full pool and leave the pool itself out.
+    Nothing saved is changed or deleted."""
+    def _num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return float("-inf")
+
+    def _player(p):
+        return str(p.get("name") or "").strip().casefold()
+
+    out = []
+    for day in days:
+        pool, kept, counts, top = [], [], {}, set()
+        for p in day.get("detail") or []:
+            label = str(p.get("preset") or "")
+            if label == _NHL_COACH_POOL_LABEL:
+                pool.append(p)
+                continue
+            if label.endswith("Top 10") or label in ("Best Overs", "Best Unders"):
+                counts[label] = counts.get(label, 0) + 1
+                if counts[label] > 10:
+                    continue
+            if label == _NHL_COACH_TOP10_LABEL:
+                top.add(_player(p))
+            kept.append(p)
+        pool.sort(key=lambda p: (_num(p.get("coach_edge")), _num(p.get("app_probability"))), reverse=True)
+        taken = 0
+        for p in pool:
+            name = _player(p)
+            if not name or name in top:
+                continue
+            top.add(name)
+            kept.append({**p, "preset": _NHL_COACH_OVF_LABEL})
+            taken += 1
+            if taken == 10:
+                break
+        out.append({**day, "detail": kept})
+    return out
+
+
 @app.get("/api/nhl/coach-track")
 async def nhl_coach_track(
         date_str: str = "", source: str = "official", system: str = "A",
@@ -22221,12 +22270,14 @@ async def nhl_coach_track(
             by_date[ds] = {"date": ds, "detail": _nhl_coach_top5_to_top10(rows) + audit,
                            "automaticPresetCapture": True}
         days = sorted(by_date.values(), key=lambda d: d.get("date") or "", reverse=True)
+    days = _nhl_coach_cap_record(days)
     return JSONResponse({"source": "historical" if historical else "official",
                          "system": record_system, "dates": days, "stake": 100.0,
                          "gradingWarnings": grading_warnings,
                          "automaticPresetCapture": any(
                              day.get("automaticPresetCapture") for day in days),
-                         "presetLabels": _NHL_COACH_PRESET_LABELS if not historical else []})
+                         "presetLabels": ([_NHL_COACH_TOP10_LABEL, _NHL_COACH_OVF_LABEL]
+                                          + _NHL_COACH_PRESET_LABELS[1:]) if not historical else []})
 
 
 def _nhl_save_historical_analysis(
@@ -26894,7 +26945,8 @@ def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str 
         boards = _t3_history_boards()
         months = _roi_month_options(d for days in boards.values() for d in days)
         slate_counts = _roi_slate_counts(boards)
-        boards = _roi_filter_boards(boards, month, dow, slate)
+        graded_boards = _roi_filter_boards(boards, month, dow, slate)
+        boards = _t3_drop_uncapped(graded_boards)
         mn = _roi_min_tickets(month, dow)  # a selected month has no minimum
         ranked = {n: _t3_rank(boards, n, min_n=mn) for n in _T3_SIZES}
         ranked_full = {n: _t3_rank(boards, n, True, min_n=mn) for n in _T3_SIZES}
@@ -26903,7 +26955,7 @@ def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str 
         ranked_top2 = {n: _t3_rank(boards, n, False, False, min_n=mn, start_rank=2) for n in _T3_SIZES}
         ranked_win_top2 = {n: _t3_rank(boards, n, False, True, min_n=mn, start_rank=2) for n in _T3W_SIZES}
         results = _T3Res()
-        for k, days in boards.items():
+        for k, days in graded_boards.items():
             for d, rows in days.items():
                 for p in rows:
                     if p.get("result"):
@@ -27633,6 +27685,10 @@ def _t3_nhl_today_locks(rows):
     return out
 
 
+def _t3_drop_uncapped(boards: dict) -> dict:
+    return {k: v for k, v in boards.items() if "All Coach Edge Plays" not in str(k)}
+
+
 def _t3_history_boards() -> dict:
     boards: dict = {}
     for system, det_cat, _ in _T3_NHL_SYSTEMS:
@@ -27681,7 +27737,7 @@ def _nhl_inj_started(start):
 
 def _t3_today_boards(today: str) -> dict:
     """Saved boards for today, minus players now on the injury report (unstarted games only)."""
-    boards = _t3_today_boards_raw(today)
+    boards = _t3_drop_uncapped(_t3_today_boards_raw(today))
     if str(today) != _nhl_record_today():
         return boards
     try:
@@ -29672,7 +29728,7 @@ HTML = HTML.replace("</body>", _BP_UI + "</body>", 1)
 
 
 def _r30_source_boards():
-    return _t3_history_boards()
+    return _t3_drop_uncapped(_t3_history_boards())
 
 
 
