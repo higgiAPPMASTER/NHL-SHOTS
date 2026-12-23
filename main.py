@@ -10567,7 +10567,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
 
   <div class="card" style="text-align:center">
     <h2 style="font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:700;color:#fff;margin-bottom:6px">Get NHL Picks</h2>
-    <p style="color:#fff;font-size:.88rem;margin-bottom:22px">Choose today for the saved board, or any completed date for a historical replay and its Track Record</p>
+    <p style="color:#fff;font-size:.88rem;margin-bottom:22px">Select today&#39;s date for today&#39;s live picks, or any past date to view saved picks and results.</p>
     <div class="date-row">
       <label>Date</label>
       <input type="date" id="datePicker"/>
