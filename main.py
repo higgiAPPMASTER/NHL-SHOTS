@@ -9866,6 +9866,7 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 .nhl-menu-head.records{color:#a5b4fc;margin-top:12px;padding-top:12px;border-top:2px solid #334155}
 .nhl-menu-head.tools{color:#7dd3fc;margin-top:12px;padding-top:12px;border-top:2px solid #334155}
 @media(max-width:900px){nav{padding:0 12px}.nhl-nav-actions{justify-content:flex-end;padding:8px 0}.nhl-nav-btn{padding:8px 11px;font-size:.7rem}.logo{flex:0 0 auto;margin-right:10px}}
+@media(max-width:600px){.logo{font-size:5vw;margin-right:4px}.logo .logo-sport{display:block;margin:2px 0 0!important}}
 .page{position:relative;z-index:1;max-width:1300px;margin:0 auto;padding:104px 24px 40px}
 .app-hdr{text-align:center;margin-bottom:36px}
 .app-hdr h1{font-family:'Playfair Display',serif;font-size:32px;font-weight:900;color:#fff;margin-bottom:6px}
@@ -10151,7 +10152,7 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
 <div class="bg-glow"></div>
 
 <nav>
-  <div class="logo">Money <span>Picks</span> Arena</div>
+  <div class="logo">Money <span>Picks</span> Arena<span class="logo-sport" style="color:#fff;margin-left:.6em">NHL</span></div>
   <div class="nhl-nav-actions" aria-label="NHL records and account tools">
     <div class="nhl-menu">
       <button type="button" class="nhl-nav-btn menu" aria-haspopup="true" aria-expanded="false" id="nhlNavMenuBtn" onclick="_nhlNavToggle(event)">☰ Records &amp; Tools ▾</button>
