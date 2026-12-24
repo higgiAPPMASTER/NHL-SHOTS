@@ -10354,6 +10354,8 @@ body[data-nhl-pan="locks"] .nhl-pan[data-pan="locks"],body[data-nhl-pan="gp"] .n
 .nhl-scroll-anchor{scroll-margin-top:18px;height:1px}
 .nhl-game-row{scroll-margin-top:18px}
 .frank-ai-card{position:relative;overflow:hidden;border:1px solid rgba(249,115,22,.42)!important;background:linear-gradient(145deg,rgba(18,18,18,.98),rgba(20,12,8,.98))!important}
+/* same width as the NFL Edge Coach */
+#frankAiCard{max-width:940px!important;margin-left:auto!important;margin-right:auto!important}
 .frank-ai-card:has(#frankParlayCategories[open]){overflow:visible;z-index:5}
 .frank-ai-card:before{content:"";position:absolute;inset:-80px auto auto -80px;width:210px;height:210px;border-radius:50%;background:rgba(249,115,22,.09);filter:blur(18px);pointer-events:none}
 .frank-ai-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;position:relative}
