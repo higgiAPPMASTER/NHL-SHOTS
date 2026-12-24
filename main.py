@@ -10984,6 +10984,8 @@ async function checkStatus(){
 }
 document.addEventListener('DOMContentLoaded',checkStatus);
 
+// Open fresh: coming back to the page reloads it instead of showing old choices
+window.addEventListener('pageshow',function(e){if(e.persisted)window.location.reload();});
 (function(){
   var KEY='__mpa_token';
   var p=new URLSearchParams(window.location.search);
