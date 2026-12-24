@@ -37280,6 +37280,10 @@ HTML = (lambda h, i: h[:i] + COACH_BELOW_FOLD_JS + h[i:])(HTML, HTML.rindex("</b
 
 # Edge Coach a bit wider on computers (phones unchanged)
 COACH_BIGGER = """<style>
+/* same width as Edge Coach below it, same background on the Get Picks box */
+.gp{background:#201c16!important;border:2px solid #d99a2b!important}
+@media(min-width:700px){.brnw{width:min(1080px,calc(100vw - 32px))!important;max-width:none!important;margin-left:calc(50% - min(540px,50vw - 16px))!important;margin-right:0!important;box-sizing:border-box!important}
+.brnw[id$="-section"]:not(.card){padding-left:0!important;padding-right:0!important}}
 #nhl-parlay-cats-btn{color:#ffffff!important}
 .brn span.n{color:#ffffff!important}
 /* calm clicked look: soft brown with a thin gold edge, no orange fills */
@@ -37507,6 +37511,12 @@ PAGE_BROWN = """<script>
       }
       node=node.parentElement;
     }
+    var cb=document.getElementById('coachBig');if(!cb)return;
+    for(var n=cb.nextElementSibling;n;n=n.nextElementSibling){
+      if(/^(SCRIPT|STYLE|NAV|HEADER)$/.test(n.tagName)||n.classList.contains('brnw'))continue;
+      if(!/fixed|absolute/.test(getComputedStyle(n).position))n.classList.add('brnw');
+    }
+    for(var p=cb.previousElementSibling;p;p=p.previousElementSibling){if(p.classList.contains('card'))p.classList.add('gp');}
   }
   function inline(e){
     if(e.nodeType!==1)return;
