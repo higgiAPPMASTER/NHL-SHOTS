@@ -10741,10 +10741,10 @@ function _nhlTogglePastDates(force){
     <div class="frank-ai-row">
       <span class="ncx-ask-ico">&#128172;</span>
       <input id="frankAiInput" class="frank-ai-input" type="text" placeholder="Ask the Coach, e.g. Top 10 positive edge shots props in TOR vs MTL" onkeydown="if(event.key==='Enter')askFrank()"/>
-      <button id="frankAiSend" class="frank-ai-send" onclick="askFrank()">Analyze</button>
+      <button id="frankAiSend" class="frank-ai-send" onclick="askFrank()">Ask Coach</button>
     </div>
     <details class="frank-how"><summary>&#9432; How it works</summary>
-      <div class="frank-ai-note">Choose category, side, players (All / Forwards / DEF) and game, then Generate Picks. Also applies to presets, Analyze, Best Alt-Line Hit Rate and Best Alt Over (Shots/Points Overs only). Only Coach Edge, Safest Bets, Top 3, Best Overs and Best Unders require positive edge and genuine prices. All other standard categories show the loaded app picks in their original order, including negative-edge and unpriced model picks. Existing category limits and sides stay unchanged.</div>
+      <div class="frank-ai-note">Choose category, side, players (All / Forwards / DEF) and game, then Generate Picks. Also applies to presets, Ask Coach, Best Alt-Line Hit Rate and Best Alt Over (Shots/Points Overs only). Only Coach Edge, Safest Bets, Top 3, Best Overs and Best Unders require positive edge and genuine prices. All other standard categories show the loaded app picks in their original order, including negative-edge and unpriced model picks. Existing category limits and sides stay unchanged.</div>
     </details>
     <div id="frankShowing" class="frank-showing" hidden></div>
     <div id="frankParlayOv" class="frank-parlay-ov" onclick="if(event.target===this)closeFrankParlay()">
@@ -12418,7 +12418,7 @@ async function askNhlAltCoach(forceSide){
     return;
   }
   if(market==='pm'){
-    _frankCommit('<div class="frank-ai-summary">Plus/Minus model picks are available through Analyze. No genuine Plus/Minus alternate ladder is available in the feed, so alternate odds and priced edge cannot be quoted.</div>');
+    _frankCommit('<div class="frank-ai-summary">Plus/Minus model picks are available through Ask Coach. No genuine Plus/Minus alternate ladder is available in the feed, so alternate odds and priced edge cannot be quoted.</div>');
     return;
   }
   if(typeof forceSide==='string'&&typeof setFrankSide==='function'){setFrankSide(forceSide);}
@@ -12799,7 +12799,7 @@ async function askFrank(){
       _frankLoadGames(saved.games||[]);
     }catch(error){
       if(window.NHL_FRANK_SYSTEM===requested&&_frankBoardDate()===dt)
-        _frankCommit('<div class="frank-ai-summary">'+_frankEsc(error.message)+'<br>Click Analyze again to retry the saved-board read.</div>');
+        _frankCommit('<div class="frank-ai-summary">'+_frankEsc(error.message)+'<br>Click Ask Coach again to retry the saved-board read.</div>');
       return;
     }
   }
