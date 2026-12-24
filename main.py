@@ -37271,7 +37271,7 @@ COACH_BELOW_FOLD_JS = """<script>
     if(s.style.height!==h+'px')s.style.height=h+'px';
   }
   window.addEventListener('load',fit);window.addEventListener('resize',fit);
-  if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(fit);}).observe(document.body);
+  if(window.ResizeObserver)new ResizeObserver(fit).observe(document.body);
   fit();
 })();
 </script>
@@ -37376,3 +37376,13 @@ COACH_NO_BLUE = """<script>
 </script>
 """
 HTML = (lambda h, i: h[:i] + COACH_NO_BLUE + h[i:])(HTML, HTML.rindex("</body>"))
+
+# Edge Coach stays unseen until it is in its final spot, so it never flashes in the old one
+COACH_HOLD_CSS = """<style>html:not(.coach-ready) #frankAiCard{opacity:0!important;pointer-events:none!important}</style>
+<script>setTimeout(function(){document.documentElement.classList.add('coach-ready');},6000);</script>"""
+COACH_SHOW_JS = """<script>
+document.addEventListener('DOMContentLoaded',function(){document.documentElement.classList.add('coach-ready');});
+</script>
+"""
+HTML = HTML.replace("<head>", "<head>" + COACH_HOLD_CSS, 1)
+HTML = (lambda h, i: h[:i] + COACH_SHOW_JS + h[i:])(HTML, HTML.rindex("</body>"))
