@@ -37280,6 +37280,9 @@ HTML = (lambda h, i: h[:i] + COACH_BELOW_FOLD_JS + h[i:])(HTML, HTML.rindex("</b
 
 # Edge Coach a bit wider on computers (phones unchanged)
 COACH_BIGGER = """<style>
+/* Records & Tools and the two arrows: dark brown with a gold edge */
+#nhlNavMenuBtn#nhlNavMenuBtn,#nhl-btn-top#nhl-btn-top,#nhl-btn-bot#nhl-btn-bot{background:#2c261d!important;color:#ffffff!important;border:1px solid #d99a2b!important}
+#nhlNavMenuBtn#nhlNavMenuBtn:hover,#nhl-btn-top#nhl-btn-top:hover,#nhl-btn-bot#nhl-btn-bot:hover{background:#3d3426!important}
 /* same width as Edge Coach below it, same background on the Get Picks box */
 .gp{background:#201c16!important;border:2px solid #d99a2b!important}
 @media(min-width:700px){.brnw{width:min(1080px,calc(100vw - 32px))!important;max-width:none!important;margin-left:calc(50% - min(540px,50vw - 16px))!important;margin-right:0!important;box-sizing:border-box!important}
