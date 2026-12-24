@@ -37281,6 +37281,13 @@ HTML = (lambda h, i: h[:i] + COACH_BELOW_FOLD_JS + h[i:])(HTML, HTML.rindex("</b
 
 # Edge Coach a bit wider on computers (phones unchanged)
 COACH_BIGGER = """<style>
+/* pick cards use the same soft brown as the filter boxes */
+#frankAiAnswer [style*="background:#0f172a"],#frankAiAnswer [style*="background:#111827"],#frankAiAnswer [style*="background:#0b1220"],#frankAiAnswer [style*="background:linear-gradient(170deg,#111827"]{background:#2c261d!important;border-top-color:rgba(245,158,11,.35)!important;border-right-color:rgba(245,158,11,.35)!important;border-bottom-color:rgba(245,158,11,.35)!important}
+#frankAiAnswer [style*="background:#0f172a"]:not([style*="border-left"]),#frankAiAnswer [style*="background:#111827"]:not([style*="border-left"]),#frankAiAnswer [style*="background:#0b1220"]:not([style*="border-left"]),#frankAiAnswer [style*="background:linear-gradient(170deg,#111827"]:not([style*="border-left"]){border-left-color:rgba(245,158,11,.35)!important}
+#frankAiAnswer .frank-ai-play,#frankAiAnswer .frank-ai-play-body,#frankAiAnswer .frank-ai-metric,#frankAiAnswer .frank-ai-stat{background:#2c261d!important}
+#frankAiAnswer .frank-ai-metric,#frankAiAnswer .frank-ai-stat,#frankAiAnswer .frank-ai-play{border-color:rgba(245,158,11,.35)!important}
+/* bigger tab words */
+@media(min-width:700px){#frankAiCard#frankAiCard#frankAiCard .frank-tab,#frankAiCard#frankAiCard#frankAiCard .ncx-tab{font-size:.85rem!important;padding-top:11px!important;padding-bottom:11px!important}}
 @media(min-width:700px){
 #coachBig{width:min(1080px,calc(100vw - 32px));margin-left:calc(50% - min(540px,50vw - 16px))}
 #coachBig #frankAiCard#frankAiCard#frankAiCard{max-width:none!important;width:auto!important;margin-left:0!important;margin-right:0!important}
