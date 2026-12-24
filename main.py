@@ -37253,6 +37253,8 @@ NHL_COACH_BLUE_CSS = """<style>
 #frankAiCard#frankAiCard#frankAiCard .ncx-gen,#frankAiCard#frankAiCard#frankAiCard .ncx-parlay,#frankAiCard#frankAiCard#frankAiCard .nfl-coach-send,#frankAiCard#frankAiCard#frankAiCard .nba-coach-send,#frankAiCard#frankAiCard#frankAiCard .frank-ai-send,#frankAiCard#frankAiCard#frankAiCard #frankGeneratePicks,#frankAiCard#frankAiCard#frankAiCard #nflCoachGenerateCategories{background:#f59e0b!important;color:#111111!important;border-color:#f59e0b!important}
 #frankAiCard#frankAiCard#frankAiCard .ncx-kicker,#frankAiCard#frankAiCard#frankAiCard .frank-ai-kicker,#frankAiCard#frankAiCard#frankAiCard .ncx-title,#frankAiCard#frankAiCard#frankAiCard .frank-ai-title,#frankAiCard#frankAiCard#frankAiCard h2,#frankAiCard#frankAiCard#frankAiCard .ncx-sub,#frankAiCard#frankAiCard#frankAiCard .frank-ai-sub{color:#ffffff!important}
 #frankAiCard#frankAiCard#frankAiCard .ncx-rec-btn,#frankAiCard#frankAiCard#frankAiCard .ncx-trk,#frankAiCard#frankAiCard#frankAiCard .ncx-badge,#frankAiCard#frankAiCard#frankAiCard .ncx-noinv,#frankAiCard#frankAiCard#frankAiCard .frank-src>summary{background:#17140f!important;border:1px solid #f59e0b!important;color:#ffffff!important}
+/* tab strip has the same soft brown as the boxes under it */
+#frankAiCard#frankAiCard#frankAiCard .ncx-tabs,#frankAiCard#frankAiCard#frankAiCard .frank-tabs{background:#2c261d!important;border:1px solid rgba(245,158,11,.45)!important}
 </style>
 """
 HTML = (lambda h, i: h[:i] + NHL_COACH_BLUE_CSS + h[i:])(HTML, HTML.rindex("</body>"))
