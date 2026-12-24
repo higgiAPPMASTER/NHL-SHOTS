@@ -37280,6 +37280,7 @@ HTML = (lambda h, i: h[:i] + COACH_BELOW_FOLD_JS + h[i:])(HTML, HTML.rindex("</b
 
 # Edge Coach a bit wider on computers (phones unchanged)
 COACH_BIGGER = """<style>
+.brn span.n{color:#ffffff!important}
 /* calm clicked look: soft brown with a thin gold edge, no orange fills */
 #frankAiCard#frankAiCard#frankAiCard .frank-tab.on,#frankAiCard#frankAiCard#frankAiCard .ncx-tab.active,#frankAiCard#frankAiCard#frankAiCard .frank-ai-side-btn.active,#frankAiCard#frankAiCard#frankAiCard .ncx-side-btn.active,#frankAiCard#frankAiCard#frankAiCard .frank-ai-preset.is-on,#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.is-on,#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.active,#frankAiCard#frankAiCard#frankAiCard .ncx-mk.is-on,#frankAiCard#frankAiCard#frankAiCard .ncx-prow.is-on,#frankAiCard#frankAiCard#frankAiCard .frank-ai-system.active,#frankAiCard#frankAiCard#frankAiCard .ncx-wx button.on,#frankAiCard#frankAiCard#frankAiCard .ncx-hcb.active,#frankAiCard#frankAiCard#frankAiCard .nfl-coach-preset.is-on,#frankAiCard#frankAiCard#frankAiCard .nba-coach-preset.is-on,#frankAiCard#frankAiCard#frankAiCard .ncx-gen,#frankAiCard#frankAiCard#frankAiCard .ncx-parlay,#frankAiCard#frankAiCard#frankAiCard .nfl-coach-send,#frankAiCard#frankAiCard#frankAiCard .nba-coach-send,#frankAiCard#frankAiCard#frankAiCard .frank-ai-send,#frankAiCard#frankAiCard#frankAiCard #frankGeneratePicks,#frankAiCard#frankAiCard#frankAiCard #nflCoachGenerateCategories{background:#3d3426!important;color:#ffffff!important;border:1px solid #d99a2b!important;box-shadow:none!important}
 #frankAiCard#frankAiCard#frankAiCard .frank-tab.on *,#frankAiCard#frankAiCard#frankAiCard .ncx-tab.active *,#frankAiCard#frankAiCard#frankAiCard .frank-ai-side-btn.active *,#frankAiCard#frankAiCard#frankAiCard .ncx-side-btn.active *,#frankAiCard#frankAiCard#frankAiCard .frank-ai-preset.is-on *,#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.is-on *,#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.active *,#frankAiCard#frankAiCard#frankAiCard .ncx-mk.is-on *,#frankAiCard#frankAiCard#frankAiCard .ncx-prow.is-on *,#frankAiCard#frankAiCard#frankAiCard .frank-ai-system.active *,#frankAiCard#frankAiCard#frankAiCard .ncx-wx button.on *,#frankAiCard#frankAiCard#frankAiCard .ncx-hcb.active *,#frankAiCard#frankAiCard#frankAiCard .nfl-coach-preset.is-on *,#frankAiCard#frankAiCard#frankAiCard .nba-coach-preset.is-on *{color:#ffffff!important;background:transparent!important}
@@ -37385,4 +37386,132 @@ document.addEventListener('DOMContentLoaded',function(){document.documentElement
 </script>
 """
 HTML = HTML.replace("<head>", "<head>" + COACH_HOLD_CSS, 1)
+PAGE_BROWN = """<script>
+/* Everything below Edge Coach gets the same soft brown and gold look. */
+(function(){
+  var COL=/rgba?[(][^)]*[)]|#[0-9a-fA-F]{8}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}(?![0-9a-fA-F])/g;
+  var names={},count=0,vars=document.createElement('style'),rootDefs=[];
+  vars.id='brnVars';
+  function v(n){
+    if(!names[n])names[n]='--brn'+(count++);
+    return names[n];
+  }
+  function writeVars(){
+    var t=Object.keys(names).map(function(n){return names[n]+':'+n;}).concat(rootDefs).join(';');
+    var css='.brn{'+t+'}';
+    if(vars.textContent!==css)vars.textContent=css;
+  }
+  function parse(c){
+    var r,g,b,a=1,h=c.slice(1);
+    if(c.charAt(0)==='#'){
+      if(h.length===3)h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
+      r=parseInt(h.slice(0,2),16);g=parseInt(h.slice(2,4),16);b=parseInt(h.slice(4,6),16);
+      if(h.length===8)a=parseInt(h.slice(6),16)/255;
+    }else{
+      var p=c.match(/[0-9.]+/g);if(!p||p.length<3)return null;
+      r=+p[0];g=+p[1];b=+p[2];if(p.length>3)a=+p[3];
+    }
+    var mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx+mn)/510,hue=0,sat=0;
+    if(d){hue=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;hue*=60;sat=d/(255-Math.abs(mx+mn-255));}
+    return {l:l,h:hue,s:sat,a:a};
+  }
+  function tint(rgb,a){return a<1?'rgba('+rgb+','+a+')':'rgb('+rgb+')';}
+  function blue(k){return k.h>=185&&k.h<=265&&k.s>=.2&&k.l<=.95;}
+  function orange(k){return k.h>=22&&k.h<=48&&k.s>.75&&k.l>.38&&k.l<.66&&k.a>.6;}
+  function pick(prop,c,onOrange){
+    var k=parse(c);if(!k||k.a===0)return null;
+    if(prop.indexOf('background')===0){
+      if(orange(k))return tint('61,52,38',k.a);
+      if(blue(k))return tint(k.l<.06?'32,28,22':k.l<.3?'44,38,29':k.l<.55?'61,52,38':'232,213,176',k.a);
+      if(k.s<.2&&k.l>=.055&&k.l<.27&&k.a>.5)return tint('44,38,29',k.a);
+      return null;
+    }
+    if(prop.indexOf('border')===0){
+      if(orange(k))return tint('217,154,43',k.a);
+      if((blue(k)&&k.l<.45)||(k.s<.2&&k.l>=.08&&k.l<.42&&k.a>.5))return 'rgba(245,158,11,.35)';
+      if(blue(k))return tint('217,154,43',k.a);
+      return null;
+    }
+    if(prop==='box-shadow'||prop==='text-shadow')return null;
+    if(onOrange&&prop==='color'&&k.l<.25)return 'rgb(255,255,255)';
+    if(blue(k))return tint('232,213,176',k.a);
+    return null;
+  }
+  function rewrite(style,isRoot){
+    var text=style.cssText;if(!text||text.indexOf('url(')>=0)return;
+    var decls=text.split(';'),onOrange=false,changed=false;
+    decls.forEach(function(d){
+      var i=d.indexOf(':');if(i<0||d.slice(0,i).trim().indexOf('background')!==0)return;
+      (d.match(COL)||[]).forEach(function(c){var k=parse(c);if(k&&orange(k))onOrange=true;});
+    });
+    var out=decls.map(function(d){
+      var i=d.indexOf(':');if(i<0||d.indexOf('var(--brn')>=0)return d;
+      var prop=d.slice(0,i).trim(),val=d.slice(i+1);
+      if(prop.indexOf('--')===0&&isRoot){
+        var role=/bg|card|panel|surface/i.test(prop)?'background':/border|line/i.test(prop)?'border':'color';
+        var m=val.replace(COL,function(c){return pick(role,c,false)||c;});
+        if(m!==val)rootDefs.push(prop+':'+m.trim());
+        return d;
+      }
+      var next=val.replace(COL,function(c){var n=pick(prop,c,onOrange);if(!n)return c;return 'var('+v(n)+','+c+')';});
+      if(next!==val){changed=true;return d.slice(0,i+1)+next;}
+      return d;
+    });
+    if(changed)style.cssText=out.join(';');
+  }
+  function rules(list){
+    for(var i=0;i<list.length;i++){
+      var r=list[i];
+      if(r.cssRules&&!r.selectorText){rules(r.cssRules);continue;}
+      if(!r.selectorText||/ncx-head|frank-ai-head|(^|[ ,])nav([ .:,]|$)|[.]brn/.test(r.selectorText))continue;
+      rewrite(r.style,/^(:root|html|body)$/.test(r.selectorText));
+    }
+  }
+  var done=new WeakSet();
+  function sheets(){
+    [].forEach.call(document.styleSheets,function(s){
+      if(s.ownerNode===vars||done.has(s))return;
+      try{rules(s.cssRules);done.add(s);}catch(e){}
+    });
+  }
+  function floating(e){
+    var s=getComputedStyle(e);
+    return s.position==='fixed'&&e.offsetWidth<90&&e.offsetHeight<200;
+  }
+  function mark(){
+    var node=document.getElementById('coachBig');
+    while(node&&node!==document.body){
+      for(var s=node.nextElementSibling;s;s=s.nextElementSibling){
+        if(!/^(SCRIPT|STYLE|NAV|HEADER)$/.test(s.tagName)&&!s.classList.contains('brn')&&!floating(s))s.classList.add('brn');
+      }
+      node=node.parentElement;
+    }
+  }
+  function inline(e){
+    if(e.nodeType!==1)return;
+    var list=[e].concat([].slice.call(e.querySelectorAll('[style]')));
+    list.forEach(function(x){if(x.getAttribute('style')&&!x.closest('nav,.ncx-head,.frank-ai-head'))rewrite(x.style,false);});
+  }
+  function start(){
+    document.head.appendChild(vars);
+    sheets();inline(document.body);mark();writeVars();
+    new MutationObserver(function(ms){
+      var added=false;
+      ms.forEach(function(m){
+        if(m.type==='attributes'){inline(m.target.getAttribute('style')?m.target:document.createTextNode(''));return;}
+        [].forEach.call(m.addedNodes,function(n){
+          if(n===vars)return;
+          if(n.nodeName==='STYLE')sheets();else inline(n);
+          if(n.nodeType===1&&(n.parentNode===document.body||!n.closest('.brn')))added=true;
+        });
+      });
+      if(added)mark();
+      writeVars();
+    }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['style']});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+"""
+HTML = (lambda h, i: h[:i] + PAGE_BROWN + h[i:])(HTML, HTML.rindex("</body>"))
 HTML = (lambda h, i: h[:i] + COACH_SHOW_JS + h[i:])(HTML, HTML.rindex("</body>"))
