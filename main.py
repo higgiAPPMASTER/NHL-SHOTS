@@ -37278,11 +37278,11 @@ COACH_BELOW_FOLD_JS = """<script>
 """
 HTML = (lambda h, i: h[:i] + COACH_BELOW_FOLD_JS + h[i:])(HTML, HTML.rindex("</body>"))
 
-# Edge Coach a bit bigger on tablets and computers (phones unchanged)
+# Edge Coach a bit wider on computers (phones unchanged)
 COACH_BIGGER = """<style>
 @media(min-width:700px){
 #coachBig{width:min(1080px,calc(100vw - 32px));margin-left:calc(50% - min(540px,50vw - 16px))}
-#coachBig #frankAiCard#frankAiCard#frankAiCard{zoom:1.12;max-width:none!important;width:auto!important;margin-left:0!important;margin-right:0!important}
+#coachBig #frankAiCard#frankAiCard#frankAiCard{max-width:none!important;width:auto!important;margin-left:0!important;margin-right:0!important}
 }
 @media(min-width:700px) and (max-width:1100px){
 #coachBig .frank-tabs,#coachBig .ncx-tabs{flex-wrap:wrap!important;overflow:visible!important}
