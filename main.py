@@ -37216,3 +37216,24 @@ window.__nhlExplain=explain;
 </script>
 """
 HTML = (lambda h, i: h[:i] + NHL_TIPS_HTML + h[i:])(HTML, HTML.rindex("</body>"))
+
+# Edge Coach blue ice colours. Delete this block to get the original colours back.
+NHL_COACH_BLUE_CSS = """<style>
+#frankAiCard{background:linear-gradient(180deg,#0e6f96,#0a4f70)!important;border:3px solid #bfefff!important}
+#frankAiCard:before{display:none!important}
+#frankAiCard .ncx-prow,#frankAiCard .frank-filter,#frankAiCard .frank-ai-row,#frankAiCard .frank-mk,#frankAiCard .ncx-preset,#frankAiCard .ncx .frank-ai-preset.ncx-preset,#frankAiCard .frank-ai-play,#frankAiCard .frank-ai-question,#frankAiCard .frank-showing,#frankAiCard .frank-parlay-panel{background:#12799f!important;border-color:#bfefff!important;color:#ffffff!important}
+#frankAiCard .ncx-pbtn,#frankAiCard .frank-tabs,#frankAiCard .frank-f,#frankAiCard .frank-src>summary,#frankAiCard .frank-src-menu,#frankAiCard .frank-ai-side-btn,#frankAiCard .frank-ai-system,#frankAiCard .frank-ai-metric,#frankAiCard .frank-ai-stat,#frankAiCard .frank-ai-play-body,#frankAiCard .frank-ai-table th,#frankAiCard .frank-ai-table td,#frankAiCard .frank-mk-b .frank-ai-preset,#frankAiCard .ncx-badge{background:#0a5576!important;border-color:rgba(191,239,255,.55)!important;color:#ffffff!important}
+#frankAiCard .ncx-pbtn.ov{color:#c9ffd9!important}#frankAiCard .ncx-pbtn.un{color:#ffd0d0!important}
+#frankAiCard .ncx-pbtn:hover,#frankAiCard .ncx-pbtn.is-on{background:#ffffff!important;color:#07172b!important}
+#frankAiCard .ncx-prow:before{background:#ffffff!important}
+#frankAiCard .frank-ai-kicker,#frankAiCard .frank-ai-title,#frankAiCard .frank-tab,#frankAiCard .frank-ai-input,#frankAiCard .frank-ai-input::placeholder,#frankAiCard .ncx-select,#frankAiCard .frank-ai-play>summary:after{color:#ffffff!important}
+#frankAiCard .frank-ai-input{background:transparent!important}
+#frankAiCard .ncx-select option{background:#0a5576}
+#frankAiCard .frank-tab i{background:#07172b!important;color:#ffffff!important}
+#frankAiCard .frank-tab.on,#frankAiCard .frank-tab.on i,#frankAiCard .frank-ai-side-btn.active,#frankAiCard .frank-ai-preset.is-on,#frankAiCard .frank-ai-system.active{background:#ffffff!important;color:#07172b!important;border-color:#ffffff!important;box-shadow:none!important}
+#frankAiCard #frankSideOver.active{background:#15803d!important;color:#ffffff!important}#frankAiCard #frankSideUnder.active{background:#b91c1c!important;color:#ffffff!important}
+#frankAiCard .frank-ai-send,#frankAiCard #frankGeneratePicks{background:#f59e0b!important;color:#111111!important;border-color:#b45309!important}
+#frankAiCard .frank-ai-answer{border-top-color:rgba(191,239,255,.45)!important}
+</style>
+"""
+HTML = (lambda h, i: h[:i] + NHL_COACH_BLUE_CSS + h[i:])(HTML, HTML.rindex("</body>"))
