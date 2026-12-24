@@ -37223,21 +37223,36 @@ HTML = (lambda h, i: h[:i] + NHL_TIPS_HTML + h[i:])(HTML, HTML.rindex("</body>")
 
 # Edge Coach blue ice colours. Delete this block to get the original colours back.
 NHL_COACH_BLUE_CSS = """<style>
-#frankAiCard{background:linear-gradient(180deg,#0e6f96,#0a4f70)!important;border:3px solid #bfefff!important}
+#frankAiCard{background:#201c16!important;border:3px solid #d99a2b!important}
 #frankAiCard:before{display:none!important}
-#frankAiCard .ncx-prow,#frankAiCard .frank-filter,#frankAiCard .frank-ai-row,#frankAiCard .frank-mk,#frankAiCard .ncx-preset,#frankAiCard .ncx .frank-ai-preset.ncx-preset,#frankAiCard .frank-ai-play,#frankAiCard .frank-ai-question,#frankAiCard .frank-showing,#frankAiCard .frank-parlay-panel{background:#12799f!important;border-color:#bfefff!important;color:#ffffff!important}
-#frankAiCard .ncx-pbtn,#frankAiCard .frank-tabs,#frankAiCard .frank-f,#frankAiCard .frank-src>summary,#frankAiCard .frank-src-menu,#frankAiCard .frank-ai-side-btn,#frankAiCard .frank-ai-system,#frankAiCard .frank-ai-metric,#frankAiCard .frank-ai-stat,#frankAiCard .frank-ai-play-body,#frankAiCard .frank-ai-table th,#frankAiCard .frank-ai-table td,#frankAiCard .frank-mk-b .frank-ai-preset,#frankAiCard .ncx-badge{background:#0a5576!important;border-color:rgba(191,239,255,.55)!important;color:#ffffff!important}
+#frankAiCard .ncx-prow,#frankAiCard .frank-filter,#frankAiCard .frank-ai-row,#frankAiCard .frank-mk,#frankAiCard .ncx-preset,#frankAiCard .ncx .frank-ai-preset.ncx-preset,#frankAiCard .frank-ai-play,#frankAiCard .frank-ai-question,#frankAiCard .frank-showing,#frankAiCard .frank-parlay-panel{background:#2c261d!important;border-color:#d99a2b!important;color:#ffffff!important}
+#frankAiCard .ncx-pbtn,#frankAiCard .frank-tabs,#frankAiCard .frank-f,#frankAiCard .frank-src>summary,#frankAiCard .frank-src-menu,#frankAiCard .frank-ai-side-btn,#frankAiCard .frank-ai-system,#frankAiCard .frank-ai-metric,#frankAiCard .frank-ai-stat,#frankAiCard .frank-ai-play-body,#frankAiCard .frank-ai-table th,#frankAiCard .frank-ai-table td,#frankAiCard .frank-mk-b .frank-ai-preset,#frankAiCard .ncx-badge{background:#17140f!important;border-color:rgba(245,158,11,.45)!important;color:#ffffff!important}
 #frankAiCard .ncx-pbtn.ov{color:#c9ffd9!important}#frankAiCard .ncx-pbtn.un{color:#ffd0d0!important}
-#frankAiCard .ncx-pbtn:hover,#frankAiCard .ncx-pbtn.is-on{background:#ffffff!important;color:#07172b!important}
+#frankAiCard .ncx-pbtn:hover,#frankAiCard .ncx-pbtn.is-on{background:#f59e0b!important;color:#111111!important}
 #frankAiCard .ncx-prow:before{background:#ffffff!important}
 #frankAiCard .frank-ai-kicker,#frankAiCard .frank-ai-title,#frankAiCard .frank-tab,#frankAiCard .frank-ai-input,#frankAiCard .frank-ai-input::placeholder,#frankAiCard .ncx-select,#frankAiCard .frank-ai-play>summary:after{color:#ffffff!important}
 #frankAiCard .frank-ai-input{background:transparent!important}
-#frankAiCard .ncx-select option{background:#0a5576}
-#frankAiCard .frank-tab i{background:#07172b!important;color:#ffffff!important}
-#frankAiCard .frank-tab.on,#frankAiCard .frank-tab.on i,#frankAiCard .frank-ai-side-btn.active,#frankAiCard .frank-ai-preset.is-on,#frankAiCard .frank-ai-system.active{background:#ffffff!important;color:#07172b!important;border-color:#ffffff!important;box-shadow:none!important}
+#frankAiCard .ncx-select option{background:#17140f}
+#frankAiCard .frank-tab i{background:#17140f!important;color:#ffffff!important}
+#frankAiCard .frank-tab.on,#frankAiCard .frank-tab.on i,#frankAiCard .frank-ai-side-btn.active,#frankAiCard .frank-ai-preset.is-on,#frankAiCard .frank-ai-system.active{background:#f59e0b!important;color:#111111!important;border-color:#ffffff!important;box-shadow:none!important}
 #frankAiCard #frankSideOver.active{background:#15803d!important;color:#ffffff!important}#frankAiCard #frankSideUnder.active{background:#b91c1c!important;color:#ffffff!important}
 #frankAiCard .frank-ai-send,#frankAiCard #frankGeneratePicks{background:#f59e0b!important;color:#111111!important;border-color:#b45309!important}
-#frankAiCard .frank-ai-answer{border-top-color:rgba(191,239,255,.45)!important}
+#frankAiCard .frank-ai-answer{border-top-color:rgba(245,158,11,.45)!important}
+
+/* sport colour on the top banner only; dark body and gold on all sports */
+#frankAiCard#frankAiCard#frankAiCard{background:#201c16!important;border:2px solid #d99a2b!important;padding:20px!important}
+#frankAiCard#frankAiCard#frankAiCard .frank-ai-head{background:linear-gradient(135deg,#1583b0,#0a4f70)!important;margin:-20px -20px 16px!important;padding:20px!important;border-bottom:3px solid #f59e0b!important;border-radius:14px 14px 0 0}
+#frankAiCard#frankAiCard#frankAiCard .ncx-prow,#frankAiCard#frankAiCard#frankAiCard .ncx-bar,#frankAiCard#frankAiCard#frankAiCard .frank-filter,#frankAiCard#frankAiCard#frankAiCard .frank-ai-row,#frankAiCard#frankAiCard#frankAiCard .nba-coach-row.ncx-ask,#frankAiCard#frankAiCard#frankAiCard .ncx-ask{background:#2c261d!important;border-color:rgba(245,158,11,.45)!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn,#frankAiCard#frankAiCard#frankAiCard .ncx-tabs,#frankAiCard#frankAiCard#frankAiCard .frank-tabs,#frankAiCard#frankAiCard#frankAiCard .ncx-seg,#frankAiCard#frankAiCard#frankAiCard .ncx-pop>summary,#frankAiCard#frankAiCard#frankAiCard .frank-f,#frankAiCard#frankAiCard#frankAiCard .ncx-side-btn,#frankAiCard#frankAiCard#frankAiCard .frank-ai-side-btn,#frankAiCard#frankAiCard#frankAiCard .frank-ai-input,#frankAiCard#frankAiCard#frankAiCard .nba-coach-input,#frankAiCard#frankAiCard#frankAiCard #nflCoachInput{background:#17140f!important;border-color:rgba(245,158,11,.45)!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-prow:before{background:#f59e0b!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov{color:#86efac!important}#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un{color:#fca5a5!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-tab,#frankAiCard#frankAiCard#frankAiCard .frank-tab{background:transparent!important;color:#ffffff!important;border-color:transparent!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-tab.active,#frankAiCard#frankAiCard#frankAiCard .frank-tab.on,#frankAiCard#frankAiCard#frankAiCard .frank-ai-side-btn.active{background:#f59e0b!important;color:#111111!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-tab.active *{color:#111111!important;background:transparent!important}
+#frankAiCard#frankAiCard#frankAiCard #frankSideOver.active{background:#15803d!important;color:#ffffff!important}#frankAiCard#frankAiCard#frankAiCard #frankSideUnder.active{background:#b91c1c!important;color:#ffffff!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-gen,#frankAiCard#frankAiCard#frankAiCard .ncx-parlay,#frankAiCard#frankAiCard#frankAiCard .nfl-coach-send,#frankAiCard#frankAiCard#frankAiCard .nba-coach-send,#frankAiCard#frankAiCard#frankAiCard .frank-ai-send,#frankAiCard#frankAiCard#frankAiCard #frankGeneratePicks,#frankAiCard#frankAiCard#frankAiCard #nflCoachGenerateCategories{background:#f59e0b!important;color:#111111!important;border-color:#f59e0b!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-kicker,#frankAiCard#frankAiCard#frankAiCard .frank-ai-kicker,#frankAiCard#frankAiCard#frankAiCard .ncx-title,#frankAiCard#frankAiCard#frankAiCard .frank-ai-title,#frankAiCard#frankAiCard#frankAiCard h2,#frankAiCard#frankAiCard#frankAiCard .ncx-sub,#frankAiCard#frankAiCard#frankAiCard .frank-ai-sub{color:#ffffff!important}
+#frankAiCard#frankAiCard#frankAiCard .ncx-rec-btn,#frankAiCard#frankAiCard#frankAiCard .ncx-trk,#frankAiCard#frankAiCard#frankAiCard .ncx-badge,#frankAiCard#frankAiCard#frankAiCard .ncx-noinv,#frankAiCard#frankAiCard#frankAiCard .frank-src>summary{background:#17140f!important;border:1px solid #f59e0b!important;color:#ffffff!important}
 </style>
 """
 HTML = (lambda h, i: h[:i] + NHL_COACH_BLUE_CSS + h[i:])(HTML, HTML.rindex("</body>"))
