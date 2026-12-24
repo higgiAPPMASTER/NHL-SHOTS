@@ -23428,6 +23428,7 @@ def _nhl_theme(page):
 
 
 _TH_FINISH = """<style>
+#nhlTip#nhlTip{background:#27272a!important;color:#ffffff!important}
 .logo span{color:#f59e0b!important}
 #frankAiCard#frankAiCard#frankAiCard .frank-ai-head{background:linear-gradient(135deg,#3a3a3e,#1f1f22)!important;border-bottom-color:#d4a53a!important}
 .nhl-menu-item{--c:#d4a53a!important}
