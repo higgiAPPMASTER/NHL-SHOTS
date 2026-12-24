@@ -23441,10 +23441,14 @@ button.lock{background:#36363b!important;color:#ffffff!important;border:1px soli
 button.on{background:#36363b!important;color:#ffffff!important;border:1px solid #d4a53a!important}
 button.pbx-build{color:#121213!important}
 .gp{background:#1b1b1d!important;border:2px solid #d4a53a!important}
-#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov,#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideOver{color:#3dff8b!important;border:1px solid #3dff8b!important;background:rgba(61,255,139,.2)!important}
-#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov:hover,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov.is-on,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov.active,#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideOver:hover,#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideOver.is-on,#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideOver.active{background:#16873f!important;border-color:#3dff8b!important;color:#ffffff!important}
-#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un,#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideUnder{color:#ff6b6b!important;border:1px solid #ff6b6b!important;background:rgba(255,107,107,.2)!important}
-#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un:hover,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un.is-on,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un.active,#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideUnder:hover,#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideUnder.is-on,#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideUnder.active{background:#bd2c2c!important;border-color:#ff6b6b!important;color:#ffffff!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov{color:#ffffff!important;border:1px solid rgb(212 165 58)!important;background:linear-gradient(180deg,rgb(35 135 90),rgb(23 97 63))!important;text-shadow:none!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov:hover,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov.is-on,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.ov.active{filter:brightness(1.15);box-shadow:0 0 0 2px rgb(212 165 58 / .55)!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un{color:#ffffff!important;border:1px solid rgb(212 165 58)!important;background:linear-gradient(180deg,rgb(176 65 74),rgb(133 37 46))!important;text-shadow:none!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un:hover,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un.is-on,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.un.active{filter:brightness(1.15);box-shadow:0 0 0 2px rgb(212 165 58 / .55)!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideOver{color:#ffffff!important;border:1px solid rgb(212 165 58 / .55)!important;background:#121213!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideOver.active{color:#ffffff!important;border:1px solid rgb(212 165 58)!important;background:linear-gradient(180deg,rgb(35 135 90),rgb(23 97 63))!important;text-shadow:none!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideUnder{color:#ffffff!important;border:1px solid rgb(212 165 58 / .55)!important;background:#121213!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideUnder.active{color:#ffffff!important;border:1px solid rgb(212 165 58)!important;background:linear-gradient(180deg,rgb(176 65 74),rgb(133 37 46))!important;text-shadow:none!important}
 </style>"""
 
 
