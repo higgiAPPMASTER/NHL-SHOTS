@@ -37277,3 +37277,26 @@ COACH_BELOW_FOLD_JS = """<script>
 </script>
 """
 HTML = (lambda h, i: h[:i] + COACH_BELOW_FOLD_JS + h[i:])(HTML, HTML.rindex("</body>"))
+
+# Edge Coach a bit bigger on tablets and computers (phones unchanged)
+COACH_BIGGER = """<style>
+@media(min-width:700px){
+#coachBig{width:min(1080px,calc(100vw - 32px));margin-left:calc(50% - min(540px,50vw - 16px))}
+#coachBig #frankAiCard#frankAiCard#frankAiCard{zoom:1.12;max-width:none!important;width:auto!important;margin-left:0!important;margin-right:0!important}
+}
+@media(min-width:700px) and (max-width:1100px){
+#coachBig .frank-tabs,#coachBig .ncx-tabs{flex-wrap:wrap!important;overflow:visible!important}
+/* Markets and Games drop-downs stay inside the box on tablets */
+#coachBig .ncx-bar{position:relative}
+#coachBig .ncx-bar .ncx-pop{position:static}
+#coachBig .ncx-bar .ncx-pop-panel{left:8px;right:8px;width:auto!important;top:calc(100% - 4px)}
+}
+</style>
+<script>
+(function(){
+  var c=document.getElementById('frankAiCard');if(!c||document.getElementById('coachBig'))return;
+  var w=document.createElement('div');w.id='coachBig';c.parentNode.insertBefore(w,c);w.appendChild(c);
+})();
+</script>
+"""
+HTML = (lambda h, i: h[:i] + COACH_BIGGER + h[i:])(HTML, HTML.rindex("</body>"))
