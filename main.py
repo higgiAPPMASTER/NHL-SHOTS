@@ -9851,7 +9851,7 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 .logo span{color:#f59e0b}
 .nav-right{display:flex;align-items:center;gap:14px}
 .nav-sport{background:#15803d;color:#fff;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:3px 10px;border-radius:4px}
-.nav-app{font-size:13px;font-weight:600;color:#9ca3af;letter-spacing:.05em}
+.nav-app{font-size:13px;font-weight:600;color:#ffffff;letter-spacing:.05em}
 .nhl-nav-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
 .nhl-nav-btn{border:0;border-radius:8px;padding:9px 14px;color:#fff;font-size:.76rem;font-weight:900;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.24)}
 .nhl-nav-btn.trk{background:#7c3aed}.nhl-nav-btn.top30{background:#be123c}.nhl-nav-btn.gp{background:#0e7490}.nhl-nav-btn.track{background:#047857}.nhl-nav-btn.overflow{background:#b45309}.nhl-nav-btn.history{background:#1d4ed8}.nhl-nav-btn.bets{background:#0e7490}
@@ -9885,19 +9885,19 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 .date-row input:focus{border-color:#f59e0b}
 .btn-run{background:#f59e0b;color:#000;border:none;border-radius:8px;padding:14px 52px;font-size:.95rem;font-weight:700;font-family:'Source Sans Pro',sans-serif;cursor:pointer;transition:all .2s}
 .btn-run:hover{background:#fbbf24;transform:translateY(-1px);box-shadow:0 4px 20px rgba(245,158,11,.35)}
-.btn-run:disabled{background:#2a2a2a;color:#4b5563;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-run:disabled{background:#2a2a2a;color:#ffffff;cursor:not-allowed;transform:none;box-shadow:none}
 .status-msg{text-align:center;color:#fff;font-size:.85rem;margin-bottom:24px;min-height:20px}
 .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-bottom:28px}
 .chip{background:#161616;border:1px solid #262626;border-top:3px solid #f59e0b;border-radius:14px;padding:16px 10px;text-align:center}
 .chip .val{font-size:1.8rem;font-weight:900;color:#f59e0b;font-family:'Playfair Display',serif}
-.chip .lbl{font-size:.65rem;color:#6b7280;text-transform:uppercase;letter-spacing:.1em;margin-top:4px;font-weight:600}
+.chip .lbl{font-size:.65rem;color:#ffffff;text-transform:uppercase;letter-spacing:.1em;margin-top:4px;font-weight:600}
 .sec{display:flex;align-items:center;gap:10px;font-size:1.12rem;font-weight:900;color:#fbbf24;text-transform:uppercase;letter-spacing:.12em;margin:30px 0 14px;padding:9px 13px;border-left:4px solid #f59e0b;border-radius:8px;background:linear-gradient(90deg,rgba(245,158,11,.14),rgba(245,158,11,.02) 72%,transparent);text-shadow:0 0 12px rgba(251,191,36,.28)}
 .sec::after{content:'';flex:1;height:2px;background:linear-gradient(90deg,rgba(245,158,11,.55),rgba(245,158,11,.08),transparent)}
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:24px}
 .gcard{background:#161616;border:1px solid #262626;border-radius:14px;padding:14px;text-align:center;transition:border-color .2s}
 .gcard:hover{border-color:#f59e0b}
 .gcard .mu{font-size:1rem;font-weight:700;color:#fff}
-.gcard .gt{font-size:.75rem;color:#6b7280;margin-top:5px}
+.gcard .gt{font-size:.75rem;color:#ffffff;margin-top:5px}
 .sa-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
 .sa-badge{background:#161616;border:1px solid #262626;border-radius:6px;padding:5px 12px;font-size:.8rem}
 .sa-badge .rk{color:#f59e0b;font-weight:700}
@@ -9912,24 +9912,24 @@ tr:nth-child(even) td{background:#141414}
 tr:hover td{background:#1c1c1c}
 tr:last-child td{border-bottom:none}
 .rk-num{font-weight:900;color:#f59e0b;font-size:1.1rem;font-family:'Playfair Display',serif}
-.rk-rest{color:#4b5563;font-size:.9rem}
+.rk-rest{color:#ffffff;font-size:.9rem}
 .pname{font-weight:700;color:#fff}
-.tbadge{background:#1a1a1a;color:#9ca3af;padding:2px 8px;border-radius:4px;font-size:.74rem;border:1px solid #2a2a2a}
+.tbadge{background:#1a1a1a;color:#ffffff;padding:2px 8px;border-radius:4px;font-size:.74rem;border:1px solid #2a2a2a}
 .home{background:rgba(74,222,128,.08);color:#4ade80;padding:3px 8px;border-radius:4px;font-size:.74rem;font-weight:700;border:1px solid rgba(74,222,128,.2)}
 .away{background:rgba(239,68,68,.08);color:#f87171;padding:3px 8px;border-radius:4px;font-size:.74rem;font-weight:700;border:1px solid rgba(239,68,68,.2)}
 .gold{color:#f59e0b;font-weight:700}
 .green{color:#4ade80;font-weight:700}
 .red-txt{color:#f87171;font-weight:700}
 .score{color:#f59e0b;font-weight:900;font-size:1.05rem;font-family:'Playfair Display',serif}
-.gray{color:#6b7280;font-size:.8rem}
+.gray{color:#ffffff;font-size:.8rem}
 .est{background:rgba(245,158,11,.08);color:#f59e0b;border:1px solid rgba(245,158,11,.2);padding:2px 8px;border-radius:4px;font-size:.78rem;font-weight:700}
 .real-line{color:#4ade80;font-weight:900;font-size:1rem}
-.odds-txt{color:#6b7280;font-size:.78rem}.tag-sug{background:#065f46;color:#d1fae5;padding:2px 6px;border-radius:4px;font-size:.72rem;font-weight:700}.tag-fade{background:#7f1d1d;color:#fecaca;padding:2px 6px;border-radius:4px;font-size:.72rem;font-weight:700}.gap-pos{color:#10b981;font-weight:600}.gap-neg{color:#ef4444;font-weight:600}.gap-zero{color:#6b7280}
+.odds-txt{color:#ffffff;font-size:.78rem}.tag-sug{background:#065f46;color:#ffffff;padding:2px 6px;border-radius:4px;font-size:.72rem;font-weight:700}.tag-fade{background:#7f1d1d;color:#fecaca;padding:2px 6px;border-radius:4px;font-size:.72rem;font-weight:700}.gap-pos{color:#10b981;font-weight:600}.gap-neg{color:#ef4444;font-weight:600}.gap-zero{color:#ffffff}
 .loading{text-align:center;padding:70px 20px}
 .spin{width:48px;height:48px;border:3px solid rgba(245,158,11,.15);border-top:3px solid #f59e0b;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 18px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .err-box{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:12px;padding:20px;text-align:center;color:#f87171;font-weight:700}
-.no-picks{text-align:center;padding:50px;color:#4b5563}
+.no-picks{text-align:center;padding:50px;color:#ffffff}
 .more-btn{width:100%;margin-top:6px;padding:11px 16px;background:#0f172a;border:1px solid #334155;border-radius:12px;font-size:.82rem;font-weight:700;cursor:pointer;letter-spacing:.04em;text-align:center}
 .more-btn:hover{background:#1e293b}
 details>summary{cursor:pointer;list-style:none;user-select:none}
@@ -9940,10 +9940,10 @@ details>summary::-webkit-details-marker{display:none}
 .gp-card{background:#161616;border:1px solid #262626;border-radius:18px;padding:18px;overflow:hidden}
 .gp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .gp-mu{font-size:1.05rem;font-weight:900;color:#fff;letter-spacing:.02em}
-.gp-time{font-size:.7rem;color:#6b7280}
+.gp-time{font-size:.7rem;color:#ffffff}
 .gp-pick{border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px}
 .gp-pick-team{font-weight:900;font-size:.95rem}
-.gp-pick-prob{font-size:.75rem;color:#cbd5e1;margin-top:2px}
+.gp-pick-prob{font-size:.75rem;color:#ffffff;margin-top:2px}
 .gp-bar-wrap{margin-bottom:10px}
 .gp-bar-labels{display:flex;justify-content:space-between;margin-bottom:4px;font-size:.7rem;font-weight:700}
 .gp-bar-outer{background:#1a1a1a;border-radius:4px;height:9px;overflow:hidden;display:flex}
@@ -9951,12 +9951,12 @@ details>summary::-webkit-details-marker{display:none}
 .gp-bar-away{background:linear-gradient(90deg,#60a5fa,#3b82f6)}
 .gp-totals{display:flex;gap:8px;margin-bottom:12px}
 .gp-tbox{flex:1;background:#0e0e0e;border:1px solid #1e1e1e;border-radius:9px;padding:7px 8px;text-align:center}
-.gp-tbox .gk{font-size:.56rem;color:#6b7280;text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+.gp-tbox .gk{font-size:.56rem;color:#ffffff;text-transform:uppercase;letter-spacing:.07em;font-weight:700}
 .gp-tbox .gv{font-weight:900;font-size:1rem;margin-top:3px;font-family:'Playfair Display',serif;color:#f59e0b}
 .gp-tbox.ou-over{border-color:rgba(74,222,128,.3)}.gp-tbox.ou-over .gv{color:#4ade80}
 .gp-tbox.ou-under{border-color:rgba(248,113,113,.3)}.gp-tbox.ou-under .gv{color:#f87171}
-.gp-tbox.ou-push{border-color:rgba(107,114,128,.3)}.gp-tbox.ou-push .gv{color:#9ca3af}
-.gp-tbox.ou-book .gv{color:#9ca3af}
+.gp-tbox.ou-push{border-color:rgba(107,114,128,.3)}.gp-tbox.ou-push .gv{color:#ffffff}
+.gp-tbox.ou-book .gv{color:#ffffff}
 .gp-teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .gp-team{background:#111;border:1px solid #1e1e1e;border-radius:10px;padding:9px}
 .gp-thdr{display:flex;align-items:center;gap:5px;margin-bottom:6px}
@@ -9967,23 +9967,23 @@ details>summary::-webkit-details-marker{display:none}
 .gp-tha.a-ha{background:rgba(96,165,250,.1);color:#60a5fa;border:1px solid rgba(96,165,250,.2)}
 .gp-sr{display:flex;justify-content:space-between;font-size:.7rem;padding:2px 0;border-bottom:1px solid #1a1a1a}
 .gp-sr:last-child{border-bottom:none}
-.gp-sr .sk{color:#6b7280}.gp-sr .sv{font-weight:700;color:#e5e7eb}
+.gp-sr .sk{color:#ffffff}.gp-sr .sv{font-weight:700;color:#ffffff}
 .gp-badges{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
 .gp-b2b{background:rgba(248,113,113,.12);color:#f87171;border:1px solid rgba(248,113,113,.25);border-radius:4px;font-size:.6rem;font-weight:700;padding:1px 5px}
 .gp-stk{border-radius:4px;font-size:.6rem;font-weight:700;padding:1px 5px}
 .gp-stk.win-stk{background:rgba(74,222,128,.1);color:#4ade80;border:1px solid rgba(74,222,128,.2)}
 .gp-stk.loss-stk{background:rgba(248,113,113,.1);color:#f87171;border:1px solid rgba(248,113,113,.2)}
-.gp-ml-row{font-size:.68rem;color:#6b7280;margin-top:6px;display:flex;justify-content:space-between}
+.gp-ml-row{font-size:.68rem;color:#ffffff;margin-top:6px;display:flex;justify-content:space-between}
 .gp-history{border-top:1px solid #2e2e2e;margin-top:12px;padding-top:10px}
 .gp-history summary{cursor:pointer;color:#fbbf24;font-size:.75rem;font-weight:800}
-.gp-history-note{color:#94a3b8;font-size:.68rem;margin:8px 0}
+.gp-history-note{color:#ffffff;font-size:.68rem;margin:8px 0}
 .gp-history-table{width:100%;border-collapse:collapse;font-size:.68rem;white-space:nowrap}
 .gp-history-table th,.gp-history-table td{padding:6px 4px;text-align:left;border-bottom:1px solid #262626}
-.gp-history-table th{color:#9ca3af;font-weight:700}
+.gp-history-table th{color:#ffffff;font-weight:700}
 .gp-history-table tr.same-venue{color:#fde68a}
 .gp-history-table tr.same-venue td{background:rgba(245,158,11,.16)}
 .gp-history-scroll{max-height:320px;overflow:auto}
-footer{text-align:center;padding:32px 24px;color:#4b5563;font-size:.78rem;border-top:1px solid #1c1c1c;margin-top:24px;font-family:'Source Sans Pro',sans-serif}
+footer{text-align:center;padding:32px 24px;color:#ffffff;font-size:.78rem;border-top:1px solid #1c1c1c;margin-top:24px;font-family:'Source Sans Pro',sans-serif}
 .ft-logo{font-family:'Playfair Display',serif;color:#f59e0b;font-weight:700;font-size:.95rem;margin-bottom:6px}
 .admin-only{display:none !important}
 body.is-admin .admin-only{display:inline-block !important}
@@ -9993,7 +9993,7 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
 .nhl-parlay-ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:150;overflow:auto;padding:16px;box-sizing:border-box}
 .nhl-parlay-ov.open{display:flex}
 .nhl-parlay-ov #parlayCard{position:relative;margin:auto !important;width:100%}
-.nhl-parlay-x{position:absolute;top:10px;right:10px;background:#1f2937;color:#e5e7eb;border:1px solid #374151;border-radius:8px;width:30px;height:30px;font-weight:900;cursor:pointer}
+.nhl-parlay-x{position:absolute;top:10px;right:10px;background:#1f2937;color:#ffffff;border:1px solid #374151;border-radius:8px;width:30px;height:30px;font-weight:900;cursor:pointer}
 /* ===== NBA-style trading cards ===== */
 .picks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:10px}
 .nhl-toolbar{display:flex;justify-content:flex-end;margin:0 0 14px}
@@ -10004,7 +10004,7 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
 #nhlSearch:focus{border-color:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.12)}
 .nhl-lookup-btn{background:#f59e0b;color:#111;border:0;border-radius:8px;padding:9px 13px;font-size:.78rem;font-weight:900;cursor:pointer;white-space:nowrap}
 .nhl-lookup-btn:hover{background:#fbbf24}
-.nhl-lookup-hint{color:#9ca3af;font-size:.68rem;margin-top:6px;min-height:1em}
+.nhl-lookup-hint{color:#ffffff;font-size:.68rem;margin-top:6px;min-height:1em}
 .pick-card{position:relative;background:linear-gradient(160deg,#1a1a1a,#121212);border:1px solid #2a2a2a;border-radius:18px;padding:18px 16px 14px;overflow:hidden;transition:border-color .2s,transform .2s}
 .pick-card:hover{border-color:#f59e0b;transform:translateY(-2px)}
 .pick-card.acc-pts{border-top:3px solid #60a5fa}
@@ -10025,18 +10025,18 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
 .sig-toi{background:rgba(167,139,250,.1);color:#a78bfa;border:1px solid rgba(167,139,250,.25)}
 .sig-pp{background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.25)}
 .sig-sv-good{background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.25)}
-.sig-sv-avg{background:rgba(107,114,128,.15);color:#9ca3af;border:1px solid rgba(107,114,128,.25)}
+.sig-sv-avg{background:rgba(107,114,128,.15);color:#ffffff;border:1px solid rgba(107,114,128,.25)}
 .sig-sv-tough{background:rgba(248,113,113,.15);color:#f87171;border:1px solid rgba(248,113,113,.3)}
 .pc-rank{position:absolute;top:10px;right:14px;font-family:'Playfair Display',serif;font-weight:900;font-size:1.6rem;color:rgba(245,158,11,.35)}
 .pc-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .hs-wrap{position:relative;width:58px;height:58px;border-radius:50%;flex:0 0 auto;background:#222;border:2px solid #333;overflow:visible;display:flex;align-items:center;justify-content:center}
 .hs-img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:2;border-radius:50%}
-.hs-ini{font-family:'Playfair Display',serif;font-weight:800;font-size:1.2rem;color:#9ca3af;z-index:1}
+.hs-ini{font-family:'Playfair Display',serif;font-weight:800;font-size:1.2rem;color:#ffffff;z-index:1}
 .pc-logo{width:22px;height:22px;position:absolute;bottom:-3px;right:-3px;z-index:3;background:#0f0f0f;border-radius:50%;padding:1px}
 .pc-id{flex:1;min-width:0}
 .pc-name{font-weight:800;color:#fff;font-size:1.02rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;min-width:0}
 .pc-name-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.pc-meta{font-size:.74rem;color:#9ca3af;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pc-meta{font-size:.74rem;color:#ffffff;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pc-mkt{display:inline-block;font-size:.82rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#fbbf24;margin-top:5px;padding:3px 8px;border:1px solid rgba(251,191,36,.42);border-radius:6px;background:rgba(251,191,36,.1);text-shadow:0 0 9px rgba(251,191,36,.25)}
 .pick-card.acc-pts .pc-mkt{color:#93c5fd;border-color:rgba(96,165,250,.5);background:rgba(96,165,250,.12);text-shadow:0 0 9px rgba(96,165,250,.3)}
 .pick-card.acc-shots .pc-mkt{color:#fbbf24;border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.12)}
@@ -10046,56 +10046,56 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
 .pc-tagrow{min-height:1px;margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pc-line-row{display:flex;align-items:center;justify-content:space-between;background:#0e0e0e;border:1px solid #242424;border-radius:10px;padding:8px 12px;margin-bottom:10px}
 .pc-line-row .ln{font-weight:900;color:#4ade80;font-size:1.05rem}
-.pc-line-row .od{color:#6b7280;font-size:.76rem}
+.pc-line-row .od{color:#ffffff;font-size:.76rem}
 .pc-line-row .est{background:rgba(245,158,11,.08);color:#f59e0b;border:1px solid rgba(245,158,11,.2);padding:2px 8px;border-radius:5px;font-size:.82rem;font-weight:700}
 .pc-proj{display:flex;align-items:center;gap:8px;background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:7px 12px;margin-bottom:10px}
-.pc-proj .pp-lab{font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9ca3af}
+.pc-proj .pp-lab{font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffffff}
 .pc-proj .pp-num{font-family:'Playfair Display',serif;font-weight:900;color:#f59e0b;font-size:1.25rem;margin-left:auto}
 .pc-proj .pp-edge{font-size:.8rem;font-weight:800}
 .pos{color:#4ade80}
 .neg{color:#f87171}
-.lad-why{font-size:.72rem;color:#9ca3af;padding:6px 4px;line-height:1.4}
+.lad-why{font-size:.72rem;color:#ffffff;padding:6px 4px;line-height:1.4}
 .pc-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .pc-stat{background:#141414;border:1px solid #222;border-radius:9px;padding:8px;text-align:center}
-.pc-stat .k{font-size:.56rem;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.pc-stat .k{font-size:.56rem;color:#ffffff;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
 .pc-stat .v{font-weight:800;font-size:.92rem;margin-top:3px}
-.pc-why{background:#101a15;border:1px solid rgba(74,222,128,.2);border-radius:8px;padding:7px 9px;margin-bottom:10px;font-size:.68rem;line-height:1.35;color:#cbd5e1}
+.pc-why{background:#101a15;border:1px solid rgba(74,222,128,.2);border-radius:8px;padding:7px 9px;margin-bottom:10px;font-size:.68rem;line-height:1.35;color:#ffffff}
 .pc-why .why-k{color:#4ade80;font-weight:900;text-transform:uppercase;letter-spacing:.06em;margin-right:5px}
 .pc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pc-score{font-family:'Playfair Display',serif;font-weight:900;color:#f59e0b;font-size:1.15rem}
-.pc-tap{background:none;border:1px solid #333;color:#9ca3af;border-radius:8px;padding:6px 10px;font-size:.7rem;font-weight:700;cursor:pointer;transition:all .2s}
+.pc-tap{background:none;border:1px solid #333;color:#ffffff;border-radius:8px;padding:6px 10px;font-size:.7rem;font-weight:700;cursor:pointer;transition:all .2s}
 .pc-tap:hover{border-color:#f59e0b;color:#f59e0b}
 .uplays{background:#141414;border:1px solid #242424;border-radius:14px;padding:4px 4px;margin-bottom:10px}
 .uprow{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #1c1c1c;cursor:pointer}
 .uprow:last-child{border-bottom:none}
 .uprow:hover{background:#1a1a1a}
 .uprow .nm{font-weight:700;color:#fff;font-size:.82rem}
-.uprow .mt{color:#6b7280;font-size:.72rem;margin-top:2px}
+.uprow .mt{color:#ffffff;font-size:.72rem;margin-top:2px}
 .sp-col{background:#141414;border:1px solid #242424;border-radius:14px;padding:14px}
 .sp-col h4{font-size:.72rem;font-weight:800;color:#f59e0b;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px}
 .sp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 6px;border-bottom:1px solid #1c1c1c;cursor:pointer}
 .sp-row:last-child{border-bottom:none}
 .sp-row:hover{background:#1a1a1a}
 .sp-row .nm{font-weight:700;color:#fff;font-size:.82rem}
-.sp-row .mt{color:#6b7280;font-size:.72rem;margin-top:2px}
+.sp-row .mt{color:#ffffff;font-size:.72rem;margin-top:2px}
 .lad-ov{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:200;display:flex;align-items:center;justify-content:center;padding:18px}
 .lad-modal{background:#161616;border:1px solid #2a2a2a;border-radius:18px;max-width:700px;width:100%;max-height:88vh;overflow-y:auto;padding:22px}
 .lad-modal h3{font-family:'Playfair Display',serif;color:#fff;font-size:1.25rem;margin-bottom:2px}
-.lad-sub{color:#9ca3af;font-size:.8rem;margin-bottom:14px}
-.lad-close{float:right;background:none;border:1px solid #333;color:#9ca3af;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:700}
+.lad-sub{color:#ffffff;font-size:.8rem;margin-bottom:14px}
+.lad-close{float:right;background:none;border:1px solid #333;color:#ffffff;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:700}
 .lad-glog{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
 .glchip{background:#0e0e0e;border:1px solid #242424;border-radius:8px;padding:7px 9px;text-align:center;min-width:76px}
-.glchip .d{font-size:.68rem;color:#9ca3af;white-space:nowrap}
-.glchip .v{font-weight:800;font-size:.95rem;margin-top:2px;color:#e5e7eb}
+.glchip .d{font-size:.68rem;color:#ffffff;white-space:nowrap}
+.glchip .v{font-weight:800;font-size:.95rem;margin-top:2px;color:#ffffff}
 .glchip.hit{border-color:rgba(74,222,128,.35)}
 .glchip.hit .v{color:#4ade80}
 .glchip.miss .v{color:#f87171}
 .lad-stat{display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #1c1c1c;font-size:.85rem}
 .lad-stat:last-child{border-bottom:none}
-.lad-stat .k{color:#9ca3af}
+.lad-stat .k{color:#ffffff}
 .lad-stat .v{font-weight:700}
 .lad-profile{display:flex;align-items:center;gap:10px;margin:6px 0 16px;padding-bottom:12px;border-bottom:1px solid #262626}
-.lad-profile-team{font-size:.72rem;color:#9ca3af;margin-top:3px}
+.lad-profile-team{font-size:.72rem;color:#ffffff;margin-top:3px}
 .lad-market-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .lad-market{background:#111;border:1px solid #262626;border-radius:12px;padding:12px}
 .lad-market.lad-focus{border:2px solid #f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.15)}
@@ -10104,41 +10104,41 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
 .lad-market-stat.hl-vs .k{color:#7dd3fc;font-weight:900}
 .lad-market-stat.hl-venue{background:rgba(245,158,11,.12);box-shadow:inset 0 0 0 1px rgba(245,158,11,.5)}
 .lad-market-stat.hl-venue .k{color:#fbbf24;font-weight:900}
-.lad-hl-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;font-size:.66rem;color:#cbd5e1}
+.lad-hl-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;font-size:.66rem;color:#ffffff}
 .lad-hl-chip{font-size:.6rem;font-weight:900;letter-spacing:.06em;border-radius:999px;padding:3px 8px}
 .lad-hl-chip.vs{background:rgba(56,189,248,.15);color:#7dd3fc;border:1px solid rgba(56,189,248,.5)}
 .lad-hl-chip.venue{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.55)}
 .lad-modal .nhl-last5-box{border:2px solid #f59e0b!important;background:rgba(245,158,11,.06)!important}
 .lad-market h4{color:#fbbf24;font-size:.78rem;font-weight:900;letter-spacing:.04em;margin:0 0 4px}
-.lad-market-meta{color:#6b7280;font-size:.66rem;margin-bottom:8px}
+.lad-market-meta{color:#ffffff;font-size:.66rem;margin-bottom:8px}
 .lad-market-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .lad-market-stat{background:#181818;border-radius:8px;padding:7px 6px;text-align:center;min-width:0}
-.lad-market-stat .k{color:#6b7280;font-size:.56rem;text-transform:uppercase;letter-spacing:.03em}
+.lad-market-stat .k{color:#ffffff;font-size:.56rem;text-transform:uppercase;letter-spacing:.03em}
 .lad-market-stat .v{font-size:.76rem;font-weight:800;margin-top:3px;white-space:nowrap}
 .lad-market-games{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .lad-market-games .glchip{min-width:76px;padding:6px 7px}
-.lad-unavailable{color:#6b7280;font-size:.72rem;line-height:1.45;padding:8px 0 2px}
+.lad-unavailable{color:#ffffff;font-size:.72rem;line-height:1.45;padding:8px 0 2px}
 @media(max-width:620px){.lad-market-grid{grid-template-columns:1fr}.nhl-lookup-row{align-items:stretch}.nhl-lookup-btn{padding-inline:10px}}
-.hc-sec{margin:14px 0}.hc-ctl{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0 10px}.hc-grp{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.hc-grp>span{font-size:.6rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-right:2px}
-.hc-btn{background:#1e293b;border:1px solid #475569;color:#cbd5e1;border-radius:7px;padding:6px 10px;font-size:.7rem;font-weight:800;cursor:pointer;min-height:32px}.hc-btn[aria-pressed=true]{background:#1d4ed8;border-color:#60a5fa;color:#fff}
-.hc-note{color:#94a3b8;font-size:.68rem;line-height:1.5;margin:0 0 10px;padding:9px 12px;border:1px solid #334155;border-radius:9px}
+.hc-sec{margin:14px 0}.hc-ctl{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0 10px}.hc-grp{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.hc-grp>span{font-size:.6rem;color:#ffffff;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-right:2px}
+.hc-btn{background:#1e293b;border:1px solid #475569;color:#ffffff;border-radius:7px;padding:6px 10px;font-size:.7rem;font-weight:800;cursor:pointer;min-height:32px}.hc-btn[aria-pressed=true]{background:#1d4ed8;border-color:#60a5fa;color:#fff}
+.hc-note{color:#ffffff;font-size:.68rem;line-height:1.5;margin:0 0 10px;padding:9px 12px;border:1px solid #334155;border-radius:9px}
 .hc-sub{font-size:.72rem;font-weight:800;color:#f59e0b;text-transform:uppercase;letter-spacing:.1em;margin:12px 0 8px}
 .hc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
-.hc-card{background:#111827;border:1px solid #334155;border-radius:11px;padding:11px;display:flex;flex-direction:column;gap:7px;font-size:.72rem;color:#cbd5e1}
-.hc-top{display:flex;gap:9px;align-items:center}.hc-top .hs-wrap{width:46px;height:46px}.hc-nm{font-weight:900;color:#f1f5f9;font-size:.82rem}.hc-vs{display:flex;align-items:center;gap:5px;color:#9ca3af;font-size:.66rem}.hc-vs img{width:16px;height:16px}
+.hc-card{background:#111827;border:1px solid #334155;border-radius:11px;padding:11px;display:flex;flex-direction:column;gap:7px;font-size:.72rem;color:#ffffff}
+.hc-top{display:flex;gap:9px;align-items:center}.hc-top .hs-wrap{width:46px;height:46px}.hc-nm{font-weight:900;color:#f1f5f9;font-size:.82rem}.hc-vs{display:flex;align-items:center;gap:5px;color:#ffffff;font-size:.66rem}.hc-vs img{width:16px;height:16px}
 .hc-tag{display:inline-block;border-radius:5px;padding:2px 7px;font-size:.6rem;font-weight:900;letter-spacing:.06em;margin-right:4px}.hc-hot{background:rgba(249,115,22,.18);color:#fdba74}.hc-cold{background:rgba(56,189,248,.18);color:#7dd3fc}.hc-sup{background:rgba(52,211,153,.16);color:#6ee7b7}.hc-warn{background:rgba(251,191,36,.16);color:#fcd34d}
-.hc-row{display:flex;justify-content:space-between;gap:8px}.hc-row b{color:#e5e7eb;text-align:right}.hc-row span{color:#9ca3af}
-.hc-gl{background:#1e293b;border:1px solid #475569;color:#e5e7eb;border-radius:7px;padding:7px;font-weight:800;font-size:.7rem;cursor:pointer;margin-top:2px}
-.hc-tbl{width:100%;border-collapse:collapse;font-size:.68rem;margin:6px 0 10px}.hc-tbl th,.hc-tbl td{padding:4px 6px;border-bottom:1px solid #1f2937;text-align:left}.hc-tbl th{color:#9ca3af;font-size:.58rem;text-transform:uppercase}
+.hc-row{display:flex;justify-content:space-between;gap:8px}.hc-row b{color:#ffffff;text-align:right}.hc-row span{color:#ffffff}
+.hc-gl{background:#1e293b;border:1px solid #475569;color:#ffffff;border-radius:7px;padding:7px;font-weight:800;font-size:.7rem;cursor:pointer;margin-top:2px}
+.hc-tbl{width:100%;border-collapse:collapse;font-size:.68rem;margin:6px 0 10px}.hc-tbl th,.hc-tbl td{padding:4px 6px;border-bottom:1px solid #1f2937;text-align:left}.hc-tbl th{color:#ffffff;font-size:.58rem;text-transform:uppercase}
 
 .ncx-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 @media(max-width:780px){.ncx-rows{grid-template-columns:1fr}}
 .ncx-prow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#101828;border:1px solid #1e293b;border-left:3px solid var(--c,#38bdf8);border-radius:11px;padding:10px 13px}
 .ncx-prow-info{min-width:0;flex:1 1 170px}
 .ncx-prow-info b{display:block;font-size:.86rem;color:#f8fafc;line-height:1.25}
-.ncx-prow-info small{display:block;font-size:.72rem;color:#94a3b8;margin-top:2px;line-height:1.3}
+.ncx-prow-info small{display:block;font-size:.72rem;color:#ffffff;margin-top:2px;line-height:1.3}
 .ncx-pills{display:flex;gap:6px;flex-wrap:wrap}
-.ncx-pbtn{background:#1e293b;border:1px solid #334155;color:#e2e8f0;padding:6px 13px;border-radius:8px;font-size:.73rem;font-weight:800;cursor:pointer;transition:.12s}
+.ncx-pbtn{background:#1e293b;border:1px solid #334155;color:#ffffff;padding:6px 13px;border-radius:8px;font-size:.73rem;font-weight:800;cursor:pointer;transition:.12s}
 .ncx-pbtn:hover{border-color:#60a5fa;background:#1d4ed8;color:#fff}
 .ncx-pbtn.ov{border-color:rgba(34,197,94,.42);color:#86efac}
 .ncx-pbtn.ov:hover{background:#15803d;color:#fff}
@@ -10289,8 +10289,8 @@ document.addEventListener('keydown',function(e){
 
 <style>
 .nhl-bets-tbl{width:100%;border-collapse:collapse;font-size:.82rem}
-.nhl-bets-tbl th{padding:7px 10px;text-align:left;font-size:.72rem;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.07em;border-bottom:1px solid #1e293b;white-space:nowrap}
-.nhl-bets-tbl td{padding:8px 10px;border-bottom:1px solid #0f172a;vertical-align:middle;color:#e2e8f0}
+.nhl-bets-tbl th{padding:7px 10px;text-align:left;font-size:.72rem;color:#ffffff;font-weight:700;text-transform:uppercase;letter-spacing:.07em;border-bottom:1px solid #1e293b;white-space:nowrap}
+.nhl-bets-tbl td{padding:8px 10px;border-bottom:1px solid #0f172a;vertical-align:middle;color:#ffffff}
 .nhl-bets-tbl tr:last-child td{border-bottom:none}
 .nhl-bets-tbl tr:hover td{background:rgba(255,255,255,.02)}
 /* NHL Track Record */
@@ -10305,23 +10305,23 @@ document.addEventListener('keydown',function(e){
  .nhl-trk-group>summary{list-style:none;cursor:pointer;outline:none}
  .nhl-trk-group>summary::-webkit-details-marker{display:none}
  .nhl-trk-group>summary:hover{background:rgba(255,255,255,.035)}
- .nhl-trk-group-toggle{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid rgba(148,163,184,.32);border-radius:6px;color:#cbd5e1;font-size:1rem;line-height:1;font-weight:900;flex:0 0 auto}
+ .nhl-trk-group-toggle{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid rgba(148,163,184,.32);border-radius:6px;color:#ffffff;font-size:1rem;line-height:1;font-weight:900;flex:0 0 auto}
  .nhl-trk-group[open] .nhl-trk-group-toggle{color:var(--trk-accent,#67e8f9);border-color:var(--trk-accent,#67e8f9)}
 .nhl-trk-group-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:15px 18px;background:linear-gradient(90deg,color-mix(in srgb,var(--trk-accent,#22d3ee) 14%,transparent),transparent);border-bottom:1px solid rgba(148,163,184,.14)}
 .nhl-trk-group-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.nhl-trk-group-kicker{font-size:.68rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.14em;font-weight:800}
+.nhl-trk-group-kicker{font-size:.68rem;color:#ffffff;text-transform:uppercase;letter-spacing:.14em;font-weight:800}
  .nhl-trk-group-name{font-size:.92rem;color:#fff;font-weight:900;letter-spacing:.01em}
  .nhl-trk-group-side{font-size:.64rem;font-weight:900;letter-spacing:.08em;padding:3px 7px;border-radius:999px;color:var(--trk-accent,#67e8f9);border:1px solid color-mix(in srgb,var(--trk-accent,#67e8f9) 55%,transparent);background:color-mix(in srgb,var(--trk-accent,#67e8f9) 12%,transparent)}
- .nhl-trk-group-summary{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:#cbd5e1;font-size:.72rem;font-weight:700}
+ .nhl-trk-group-summary{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:#ffffff;font-size:.72rem;font-weight:700}
  .nhl-trk-group-rate{font-size:.88rem;font-family:monospace;font-weight:900;color:var(--trk-accent,#67e8f9)}
 .nhl-trk-group-pl{font-family:monospace;font-weight:900}
 .nhl-trk-table-scroll{overflow-x:auto}
- .nhl-trk-note{color:#94a3b8!important;font-size:.68rem!important;line-height:1.25;white-space:normal!important;min-width:0;max-width:220px;overflow-wrap:anywhere}
+ .nhl-trk-note{color:#ffffff!important;font-size:.68rem!important;line-height:1.25;white-space:normal!important;min-width:0;max-width:220px;overflow-wrap:anywhere}
  .nhl-trk-result{display:inline-block;min-width:56px;text-align:center;padding:3px 6px;border-radius:999px;font-size:.64rem;letter-spacing:.04em;font-weight:900}
 .nhl-trk-result.win{color:#86efac;background:rgba(34,197,94,.14);border:1px solid rgba(74,222,128,.32)}
 .nhl-trk-result.loss{color:#fca5a5;background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.32)}
 .nhl-trk-result.push{color:#fde68a;background:rgba(234,179,8,.14);border:1px solid rgba(250,204,21,.32)}
-.nhl-trk-result.void,.nhl-trk-result.pending{color:#cbd5e1;background:rgba(100,116,139,.14);border:1px solid rgba(148,163,184,.24)}
+.nhl-trk-result.void,.nhl-trk-result.pending{color:#ffffff;background:rgba(100,116,139,.14);border:1px solid rgba(148,163,184,.24)}
  @media(max-width:680px){.nhl-trk-group-head{padding:11px 12px}.nhl-trk-group-name{font-size:.86rem}.nhl-trk-tbl{font-size:.72rem}.nhl-trk-tbl th{font-size:.58rem;padding:8px 6px}.nhl-trk-tbl td{padding:8px 6px}.nhl-trk-note{max-width:150px;font-size:.62rem!important}}
 .nhl-cat-chips{margin-bottom:12px}
 .nhl-cat-chip.nhl-cat-on{border-color:#f59e0b;background:#1f1a10;box-shadow:0 0 0 1px rgba(245,158,11,.45)}
@@ -10332,8 +10332,8 @@ document.addEventListener('keydown',function(e){
 .nhl-lookup-slot .nhl-toolbar{margin:0}
 .nhl-lookup-slot .nhl-lookup{width:100%}
 @media(max-width:620px){.nhl-lookup-slot{flex-basis:100%}}
-.nhl-cat-side>span{font-size:.62rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.1em;font-weight:800;margin-right:4px}
-.nhl-cat-side button{background:#1e293b;border:1px solid #475569;color:#cbd5e1;border-radius:8px;padding:6px 12px;font-size:.72rem;font-weight:800;cursor:pointer}
+.nhl-cat-side>span{font-size:.62rem;color:#ffffff;text-transform:uppercase;letter-spacing:.1em;font-weight:800;margin-right:4px}
+.nhl-cat-side button{background:#1e293b;border:1px solid #475569;color:#ffffff;border-radius:8px;padding:6px 12px;font-size:.72rem;font-weight:800;cursor:pointer}
 .nhl-cat-side button.on{background:#92400e;border-color:#fbbf24;color:#fff}
 #nhlCatBoard [hidden]{display:none !important}
 .nhl-pan{display:none}
@@ -10361,9 +10361,9 @@ body[data-nhl-pan="locks"] .nhl-pan[data-pan="locks"],body[data-nhl-pan="gp"] .n
 .frank-ai-sub{color:#fff;font-size:.76rem;line-height:1.45;margin-top:5px;max-width:720px}
 .frank-ai-badge{flex:0 0 auto;border:1px solid rgba(74,222,128,.38);background:rgba(74,222,128,.09);color:#86efac;border-radius:999px;padding:5px 9px;font-size:.62rem;font-weight:900;letter-spacing:.06em}
 .frank-ai-presets{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0 10px;position:relative}
-.frank-ai-preset{background:#171717;color:#d1d5db;border:1px solid #333;border-radius:999px;padding:7px 11px;font-size:.68rem;font-weight:800;cursor:pointer}
+.frank-ai-preset{background:#171717;color:#ffffff;border:1px solid #333;border-radius:999px;padding:7px 11px;font-size:.68rem;font-weight:800;cursor:pointer}
 .frank-ai-preset:hover{border-color:#fb923c;color:#fdba74}
-.frank-ai-side-btn{background:#18181b;color:#cbd5e1;border:1px solid #52525b;border-radius:7px;padding:9px 12px;font-size:.72rem;font-weight:900;cursor:pointer}
+.frank-ai-side-btn{background:#18181b;color:#ffffff;border:1px solid #52525b;border-radius:7px;padding:9px 12px;font-size:.72rem;font-weight:900;cursor:pointer}
 .frank-ai-side-btn.active{background:#92400e;color:#fff;border-color:#fbbf24}
 .frank-ai-side-btn:disabled{opacity:.5;cursor:not-allowed}
 .frank-parlay-panel>summary::-webkit-details-marker{display:none}
@@ -10375,27 +10375,27 @@ body[data-nhl-pan="locks"] .nhl-pan[data-pan="locks"],body[data-nhl-pan="gp"] .n
 .frank-parlay-panel[open] .frank-parlay-close-label{display:inline}
 .frank-parlay-panel[open] .frank-parlay-open-label{display:none}
 .frank-ai-systems{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:12px 0 3px}
-.frank-ai-system{background:#171717;color:#9ca3af;border:1px solid #3f3f46;border-radius:8px;padding:7px 12px;font-size:.68rem;font-weight:950;cursor:pointer}
+.frank-ai-system{background:#171717;color:#ffffff;border:1px solid #3f3f46;border-radius:8px;padding:7px 12px;font-size:.68rem;font-weight:950;cursor:pointer}
 .frank-ai-system.active{color:#fff;border-color:#fb923c;background:rgba(234,88,12,.18);box-shadow:inset 0 0 0 1px rgba(251,146,60,.22)}
 .frank-ai-system-tag{display:inline-block;margin-left:7px;border:1px solid currentColor;border-radius:999px;padding:2px 6px;font-size:.55rem;font-weight:950;vertical-align:1px}
 body.is-admin .frank-ai-systems{display:flex!important}
 .frank-head-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:0 0 auto}
 .frank-src{position:relative}
-.frank-src>summary{list-style:none;cursor:pointer;background:#171717;border:1px solid #3f3f46;border-radius:8px;padding:6px 10px;font-size:.66rem;font-weight:800;color:#9ca3af;white-space:nowrap}
+.frank-src>summary{list-style:none;cursor:pointer;background:#171717;border:1px solid #3f3f46;border-radius:8px;padding:6px 10px;font-size:.66rem;font-weight:800;color:#ffffff;white-space:nowrap}
 .frank-src>summary::-webkit-details-marker{display:none}
 .frank-src>summary b{color:#fdba74}
 .frank-src-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:#0f0f10;border:1px solid #3f3f46;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:220px;box-shadow:0 14px 30px rgba(0,0,0,.6)}
-.frank-src-k{color:#94a3b8;font-size:.6rem;font-weight:900;text-transform:uppercase;letter-spacing:.09em}
+.frank-src-k{color:#ffffff;font-size:.6rem;font-weight:900;text-transform:uppercase;letter-spacing:.09em}
 .frank-src-menu .frank-ai-system{text-align:left}
 .frank-filter{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:16px 0 14px;padding:12px;background:rgba(255,255,255,.025);border:1px solid #27272a;border-radius:12px;position:relative}
 .frank-f{display:flex;flex-direction:column;gap:5px;margin:0;max-width:100%}
-.frank-f>span{color:#a1a1aa;font-size:.6rem;font-weight:900;text-transform:uppercase;letter-spacing:.1em}
+.frank-f>span{color:#ffffff;font-size:.6rem;font-weight:900;text-transform:uppercase;letter-spacing:.1em}
 .frank-filter #frankGeneratePicks{margin-left:auto;padding:10px 18px!important}
 .frank-tabs{display:flex;gap:4px;border-bottom:1px solid #27272a;overflow-x:auto;scrollbar-width:none;position:relative}
 .frank-tabs::-webkit-scrollbar{display:none}
-.frank-tab{flex:0 0 auto;background:transparent;border:0;border-bottom:2px solid transparent;color:#9ca3af;font-size:.74rem;font-weight:900;padding:9px 12px;cursor:pointer;white-space:nowrap}
-.frank-tab i{font-style:normal;font-size:.6rem;color:#71717a;background:#18181b;border-radius:999px;padding:1px 6px;margin-left:4px}
-.frank-tab:hover{color:#e5e7eb}
+.frank-tab{flex:0 0 auto;background:transparent;border:0;border-bottom:2px solid transparent;color:#ffffff;font-size:.74rem;font-weight:900;padding:9px 12px;cursor:pointer;white-space:nowrap}
+.frank-tab i{font-style:normal;font-size:.6rem;color:#ffffff;background:#18181b;border-radius:999px;padding:1px 6px;margin-left:4px}
+.frank-tab:hover{color:#ffffff}
 .frank-tab.on{color:#fdba74;border-bottom-color:#f97316}
 .frank-tab.on i{color:#fdba74;background:rgba(249,115,22,.15)}
 .frank-panes{position:relative;padding:12px 0 14px}
@@ -10405,35 +10405,35 @@ body.is-admin .frank-ai-systems{display:flex!important}
 .frank-ai-preset.is-on{background:rgba(249,115,22,.16);border-color:#f97316;color:#fff}
 .frank-mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
 .frank-mk{background:#121212;border:1px solid #27272a;border-radius:10px;padding:8px 10px}
-.frank-mk-t{color:#e5e7eb;font-size:.72rem;font-weight:900;margin-bottom:6px}
+.frank-mk-t{color:#ffffff;font-size:.72rem;font-weight:900;margin-bottom:6px}
 .frank-mk-b{display:flex;gap:6px}
 .frank-mk-b .frank-ai-preset{flex:1;text-align:center;padding:6px 8px}
 .frank-ai-preset.frank-ov:not(.is-on){color:#86efac;border-color:rgba(74,222,128,.3)}
 .frank-ai-preset.frank-un:not(.is-on){color:#fca5a5;border-color:rgba(248,113,113,.3)}
 .frank-how{margin-top:8px;position:relative}
-.frank-how>summary{list-style:none;cursor:pointer;color:#71717a;font-size:.66rem;font-weight:800;display:inline-block}
+.frank-how>summary{list-style:none;cursor:pointer;color:#ffffff;font-size:.66rem;font-weight:800;display:inline-block}
 .frank-how>summary::-webkit-details-marker{display:none}
-.frank-how>summary:hover{color:#d4d4d8}
+.frank-how>summary:hover{color:#ffffff}
 .frank-showing{margin-top:14px;padding:8px 12px;border-radius:9px;background:rgba(249,115,22,.08);border:1px solid rgba(249,115,22,.25);color:#fed7aa;font-size:.72rem;font-weight:800;position:relative}
 .frank-showing b{color:#fff}
 @media(max-width:620px){.frank-head-right{flex-direction:row;align-items:center;margin-top:9px}.frank-filter #frankGeneratePicks{margin-left:0;width:100%}.frank-f,.frank-f select{width:100%}}
 .fgt-wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px;margin-top:10px}
 .fgt-card{background:#121212;border:1px solid #27272a;border-radius:12px;padding:10px 12px}
 .fgt-head{color:#fdba74;font-weight:900;font-size:.8rem;letter-spacing:.04em;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #27272a}
-.fgt-row{display:grid;grid-template-columns:86px 1fr auto auto;gap:8px;align-items:center;padding:6px 0;font-size:.72rem;color:#d4d4d8;border-bottom:1px dashed #1f1f23}
+.fgt-row{display:grid;grid-template-columns:86px 1fr auto auto;gap:8px;align-items:center;padding:6px 0;font-size:.72rem;color:#ffffff;border-bottom:1px dashed #1f1f23}
 .fgt-row:last-child{border-bottom:0}
 .fgt-tag{font-size:.58rem;font-weight:900;text-transform:uppercase;letter-spacing:.07em;border-radius:6px;padding:3px 6px;text-align:center}
 .fgt-g{background:rgba(249,115,22,.16);color:#fdba74}
-.fgt-t{background:#18181b;color:#a1a1aa}
+.fgt-t{background:#18181b;color:#ffffff}
 .fgt-s{background:rgba(34,197,94,.16);color:#86efac}
 .fgt-st{background:#0f1f17;color:#86efac}
 .fgt-sep{margin:8px 0 2px;padding-top:7px;border-top:1px dashed #27272a;font-size:.6rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#4ade80}
 .fgt-play{min-width:0}
-.fgt-mk{color:#94a3b8}
+.fgt-mk{color:#ffffff}
 .fgt-same{font-size:.55rem;color:#fdba74;border:1px solid rgba(249,115,22,.4);border-radius:999px;padding:1px 5px}
-.fgt-odds{white-space:nowrap;color:#e5e7eb;font-weight:800}
+.fgt-odds{white-space:nowrap;color:#ffffff;font-weight:800}
 .fgt-val{white-space:nowrap;font-weight:900}
-.fgt-none{grid-column:2/5;color:#64748b;font-style:italic}
+.fgt-none{grid-column:2/5;color:#ffffff;font-style:italic}
 .frank-ai-preset.frank-game{border-color:#9a3412;color:#fed7aa}
 @media(max-width:620px){.fgt-wrap{grid-template-columns:1fr}.fgt-row{grid-template-columns:74px 1fr auto}.fgt-val{grid-column:2/4;text-align:right}}
 .frank-ai-row{display:flex;gap:8px;align-items:stretch;position:relative}
@@ -10443,11 +10443,11 @@ body.is-admin .frank-ai-systems{display:flex!important}
 .frank-ai-note{color:#fff;font-size:.64rem;line-height:1.4;margin-top:8px}
 .frank-ai-answer{display:none;margin-top:14px;border-top:1px solid rgba(249,115,22,.2);padding-top:14px}
 .frank-ai-question{margin-left:auto;max-width:82%;background:#27211d;border:1px solid rgba(249,115,22,.22);border-radius:12px 12px 3px 12px;padding:9px 12px;color:#fed7aa;font-size:.75rem;line-height:1.4}
-.frank-ai-summary{margin-top:11px;color:#e5e7eb;font-size:.76rem;line-height:1.5}
+.frank-ai-summary{margin-top:11px;color:#ffffff;font-size:.76rem;line-height:1.5}
 .frank-ai-table-wrap{overflow-x:auto;margin-top:10px;border:1px solid #292929;border-radius:11px}
 .frank-ai-table{width:100%;border-collapse:collapse;font-size:.7rem;min-width:720px}
-.frank-ai-table th{background:#111;color:#9ca3af;text-align:left;padding:8px 9px;font-size:.59rem;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
-.frank-ai-table td{padding:9px;border-top:1px solid #222;color:#e5e7eb;vertical-align:top}
+.frank-ai-table th{background:#111;color:#ffffff;text-align:left;padding:8px 9px;font-size:.59rem;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.frank-ai-table td{padding:9px;border-top:1px solid #222;color:#ffffff;vertical-align:top}
 .frank-ai-player-link{appearance:none;background:none;border:0;padding:0;color:#f8fafc;font:inherit;font-weight:900;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(251,146,60,.55);text-underline-offset:3px}
 .frank-ai-player-link:hover,.frank-ai-player-link:focus-visible{color:#fb923c;text-decoration-color:#fb923c;outline:none}
 .frank-ai-edge{color:#4ade80!important;font-weight:900}
@@ -10459,24 +10459,24 @@ body.is-admin .frank-ai-systems{display:flex!important}
 .frank-ai-play>summary:after{content:"Details";flex:0 0 auto;color:#fdba74;border:1px solid rgba(251,146,60,.38);background:rgba(249,115,22,.1);border-radius:999px;padding:5px 8px;font-size:.55rem;font-weight:950;text-transform:uppercase;letter-spacing:.08em}
 .frank-ai-play[open]>summary:after{content:"Hide"}
 .frank-ai-play-body{padding:16px 18px 20px;background:#111}
-.frank-ai-play-copy{color:#9ca3af;font-size:.7rem;line-height:1.5;margin-top:0;margin-bottom:16px;}
+.frank-ai-play-copy{color:#ffffff;font-size:.7rem;line-height:1.5;margin-top:0;margin-bottom:16px;}
 .frank-ai-player-face{position:relative;width:72px;height:72px;flex:0 0 auto;border-radius:50%;overflow:hidden;background:#222;display:flex;align-items:center;justify-content:center;}
 .frank-ai-player-face img{position:absolute;z-index:2;width:100%;height:100%;object-fit:cover;object-position:top;}
-.frank-ai-player-initials{color:#777;font-size:1.3rem;font-weight:900;position:absolute;z-index:1;}
+.frank-ai-player-initials{color:#ffffff;font-size:1.3rem;font-weight:900;position:absolute;z-index:1;}
 .frank-ai-metric-grid{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
 .frank-ai-metric{flex:1;min-width:100px;background:#18181b;border:1px solid #27272a;border-radius:10px;padding:12px;text-align:center;}
 .frank-ai-metric-val{font-size:1.35rem;font-weight:900;line-height:1.1;}
-.frank-ai-metric-lbl{color:#71717a;font-size:.65rem;font-weight:900;text-transform:uppercase;margin-top:6px;letter-spacing:.06em;}
+.frank-ai-metric-lbl{color:#ffffff;font-size:.65rem;font-weight:900;text-transform:uppercase;margin-top:6px;letter-spacing:.06em;}
 .frank-ai-accord{margin-top:9px;border-top:1px solid #242424}
 .frank-ai-accord details{border-bottom:1px solid #242424}
-.frank-ai-accord summary{display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:9px 2px;color:#d1d5db;font-size:.68rem;font-weight:900}
+.frank-ai-accord summary{display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:9px 2px;color:#ffffff;font-size:.68rem;font-weight:900}
 .frank-ai-accord summary::-webkit-details-marker{display:none}
 .frank-ai-accord summary:after{content:"+";color:#fb923c;font-size:.9rem}
 .frank-ai-accord details[open] summary:after{content:"−"}
-.frank-ai-accord-body{padding:0 2px 10px;color:#94a3b8;font-size:.67rem;line-height:1.45}
+.frank-ai-accord-body{padding:0 2px 10px;color:#ffffff;font-size:.67rem;line-height:1.45}
 .frank-ai-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .frank-ai-stat{background:#171717;border:1px solid #2b2b2b;border-radius:8px;padding:8px}
-.frank-ai-stat-k{color:#71717a;font-size:.55rem;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
+.frank-ai-stat-k{color:#ffffff;font-size:.55rem;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
 .frank-ai-stat-v{color:#f4f4f5;font-size:.74rem;font-weight:900;margin-top:3px}
 .frank-ai-ratebar{height:3px;background:#292929;border-radius:999px;margin-top:6px;overflow:hidden}
 .frank-ai-ratebar span{display:block;height:100%;background:#f97316;border-radius:999px}
@@ -10494,16 +10494,16 @@ body.is-admin .frank-ai-systems{display:flex!important}
 .ncx .frank-src>summary b{color:#7dd3fc}
 .ncx .frank-src-menu{background:#0b1220;border-color:#334155}
 .ncx .frank-tabs{display:flex;gap:4px;margin:18px 0 10px;padding:4px;background:#0a101c;border:1px solid #1e293b;border-radius:12px;overflow-x:auto}
-.ncx .frank-tab{flex:1;border:0;border-radius:9px;color:#94a3b8;padding:9px 8px}
-.ncx .frank-tab i{background:#1e293b;color:#cbd5e1}
+.ncx .frank-tab{flex:1;border:0;border-radius:9px;color:#ffffff;padding:9px 8px}
+.ncx .frank-tab i{background:#1e293b;color:#ffffff}
 .ncx .frank-tab.on{background:linear-gradient(135deg,rgba(56,189,248,.2),rgba(124,58,237,.18));color:#fff;box-shadow:inset 0 0 0 1px rgba(125,211,252,.35);border:0}
 .ncx .frank-tab.on i{background:#38bdf8;color:#0b1220}
 .ncx .frank-panes .frank-ai-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:0 0 12px}
-.ncx .frank-ai-preset.ncx-preset{position:relative;text-align:left;border-radius:12px;padding:11px 12px 11px 15px;background:linear-gradient(135deg,#0f1726,#0b111d);border:1px solid #1f2b3d;color:#e2e8f0;overflow:hidden;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+.ncx .frank-ai-preset.ncx-preset{position:relative;text-align:left;border-radius:12px;padding:11px 12px 11px 15px;background:linear-gradient(135deg,#0f1726,#0b111d);border:1px solid #1f2b3d;color:#ffffff;overflow:hidden;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
 .ncx-preset:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
 .ncx-preset b{display:block;font-size:.76rem;font-weight:900;color:#f8fafc}
-.ncx-preset small{display:block;font-size:.64rem;font-weight:600;color:#8b9ab0;margin-top:3px}
-.ncx .frank-ai-preset.ncx-preset:hover{transform:translateY(-1px);border-color:var(--c);box-shadow:0 6px 16px rgba(0,0,0,.35);color:#e2e8f0}
+.ncx-preset small{display:block;font-size:.64rem;font-weight:600;color:#ffffff;margin-top:3px}
+.ncx .frank-ai-preset.ncx-preset:hover{transform:translateY(-1px);border-color:var(--c);box-shadow:0 6px 16px rgba(0,0,0,.35);color:#ffffff}
 .ncx .frank-ai-preset.ncx-preset.is-on{border-color:var(--c);background:linear-gradient(135deg,rgba(56,189,248,.1),#0b111d);box-shadow:0 0 0 1px var(--c) inset}
 .ncx .ncx-preset:disabled{opacity:.6;cursor:wait}
 .ncx .frank-mk-grid{margin:0 0 12px}
@@ -10514,12 +10514,12 @@ body.is-admin .frank-ai-systems{display:flex!important}
 .ncx .frank-mk-b .frank-ai-preset.is-on{background:rgba(56,189,248,.16);border-color:#38bdf8;color:#fff}
 .ncx .frank-filter{align-items:center;gap:8px;margin:0 0 10px;padding:8px;background:#0a101c;border:1px solid #1e293b;border-radius:12px}
 .ncx .frank-f{flex-direction:row;align-items:center;gap:7px;background:#0f1726;border:1px solid #1e293b;border-radius:10px;padding:3px 3px 3px 11px}
-.ncx .frank-f>span{color:#64748b;font-size:.6rem;letter-spacing:.08em}
-.ncx-select{background:transparent;color:#e2e8f0;border:0;border-radius:8px;padding:6px 6px;font-size:.72rem;font-weight:800;min-width:160px;max-width:100%;cursor:pointer;outline:none}
-.ncx-select option{background:#0b1220;color:#e2e8f0}
+.ncx .frank-f>span{color:#ffffff;font-size:.6rem;letter-spacing:.08em}
+.ncx-select{background:transparent;color:#ffffff;border:0;border-radius:8px;padding:6px 6px;font-size:.72rem;font-weight:800;min-width:160px;max-width:100%;cursor:pointer;outline:none}
+.ncx-select option{background:#0b1220;color:#ffffff}
 .ncx .frank-f:focus-within{border-color:#38bdf8}
 .ncx-seg{display:inline-flex;gap:4px;padding:2px}
-.ncx .frank-ai-side-btn{background:transparent;border:1px solid transparent;color:#64748b;border-radius:8px;padding:6px 11px;font-size:.66rem;font-weight:900;letter-spacing:.05em;cursor:pointer}
+.ncx .frank-ai-side-btn{background:transparent;border:1px solid transparent;color:#ffffff;border-radius:8px;padding:6px 11px;font-size:.66rem;font-weight:900;letter-spacing:.05em;cursor:pointer}
 .ncx .frank-ai-side-btn.active{background:rgba(56,189,248,.16);color:#7dd3fc;border-color:rgba(56,189,248,.5)}
 .ncx #frankSideOver.active{background:rgba(34,197,94,.16);color:#86efac;border-color:rgba(34,197,94,.5)}
 .ncx #frankSideUnder.active{background:rgba(248,113,113,.16);color:#fca5a5;border-color:rgba(248,113,113,.5)}
@@ -10537,9 +10537,9 @@ body.is-admin .frank-ai-systems{display:flex!important}
   <div class="card" style="padding:20px 22px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
       <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:#fff">&#128176; My Bets</h2>
-      <button onclick="_nhlRecClose()" style="background:#1e293b;border:none;color:#94a3b8;border-radius:8px;padding:8px 11px;font-size:.9rem;cursor:pointer">&#215;</button>
+      <button onclick="_nhlRecClose()" style="background:#1e293b;border:none;color:#ffffff;border-radius:8px;padding:8px 11px;font-size:.9rem;cursor:pointer">&#215;</button>
     </div>
-    <div id="nhl-mybets-body"><p style="color:#94a3b8;font-size:.85rem">Loading&#8230;</p></div>
+    <div id="nhl-mybets-body"><p style="color:#ffffff;font-size:.85rem">Loading&#8230;</p></div>
   </div>
 </div>
 
@@ -10562,7 +10562,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
     <button class="btn-run" id="nhlLivePlaysBtn" onclick="askNhlLivePlays()" style="margin-left:8px;background:linear-gradient(135deg,#059669,#0284c7)" title="Scan currently live NHL games for the strongest live Over/Under edges">&#9889; Gather Best Live Plays Now</button>
     <div id="nhlRunAllStatus" style="display:none;color:#fff;font-size:.74rem;font-weight:700;margin-top:10px"></div>
     <div id="nhlRunAllProgress" style="display:none;max-width:520px;margin:14px auto 0;text-align:left">
-      <div style="display:flex;justify-content:space-between;gap:12px;font-size:.76rem;color:#cbd5e1;margin-bottom:7px">
+      <div style="display:flex;justify-content:space-between;gap:12px;font-size:.76rem;color:#ffffff;margin-bottom:7px">
         <span id="nhlRunProgressStage" role="status" aria-live="polite">Starting…</span>
         <strong id="nhlRunProgressPct" style="color:#fbbf24;white-space:nowrap">0%</strong>
       </div>
@@ -10582,21 +10582,21 @@ body.is-admin .frank-ai-systems{display:flex!important}
       <div id="nhlLiveSystemStatus" role="status" style="color:#fff;font-size:.7rem;margin-top:7px">A is the public default. Run A+B+C+D to load the other boards.</div>
     </div>
     <div id="nhlPositionFilters" style="display:none!important" hidden>
-      <span style="color:#94a3b8;font-size:.7rem;font-weight:900;letter-spacing:.06em">SHOW</span>
+      <span style="color:#ffffff;font-size:.7rem;font-weight:900;letter-spacing:.06em">SHOW</span>
       <button type="button" id="nhlPosAll" onclick="_nhlSetPositionFilter('ALL')" style="background:#1d4ed8;color:#fff;border:1px solid #60a5fa;border-radius:8px;padding:7px 12px;font-size:.74rem;font-weight:900;cursor:pointer">ALL</button>
-      <button type="button" id="nhlPosF" onclick="_nhlSetPositionFilter('F')" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:7px 12px;font-size:.74rem;font-weight:900;cursor:pointer">FORWARDS</button>
-      <button type="button" id="nhlPosD" onclick="_nhlSetPositionFilter('D')" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:7px 12px;font-size:.74rem;font-weight:900;cursor:pointer">DEFENSEMEN</button>
-      <span style="color:#64748b;font-size:.67rem">display only · does not run the model</span>
+      <button type="button" id="nhlPosF" onclick="_nhlSetPositionFilter('F')" style="background:#1e293b;color:#ffffff;border:1px solid #475569;border-radius:8px;padding:7px 12px;font-size:.74rem;font-weight:900;cursor:pointer">FORWARDS</button>
+      <button type="button" id="nhlPosD" onclick="_nhlSetPositionFilter('D')" style="background:#1e293b;color:#ffffff;border:1px solid #475569;border-radius:8px;padding:7px 12px;font-size:.74rem;font-weight:900;cursor:pointer">DEFENSEMEN</button>
+      <span style="color:#ffffff;font-size:.67rem">display only · does not run the model</span>
     </div>
     <div id="nhlReplayChoices" style="display:none!important" hidden>
-      <button type="button" id="nhlPastToggle" aria-expanded="false" onclick="_nhlTogglePastDates()" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 16px;font-size:.78rem;font-weight:900;cursor:pointer">📅 Past dates ▾</button>
+      <button type="button" id="nhlPastToggle" aria-expanded="false" onclick="_nhlTogglePastDates()" style="background:#1e293b;color:#ffffff;border:1px solid #475569;border-radius:9px;padding:8px 16px;font-size:.78rem;font-weight:900;cursor:pointer">📅 Past dates ▾</button>
       <div id="nhlPastBody" style="display:none;margin-top:12px">
       <div style="color:#fbbf24;font-size:.72rem;font-weight:900;margin-bottom:8px">HISTORICAL REPLAY · CHOOSE A SYSTEM</div>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
         <button id="nhlReplayA" onclick="_nhlSelectReplay('A')" style="background:#1d4ed8;color:#fff;border:2px solid #60a5fa;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">A · NEW</button>
-        <button id="nhlReplayB" onclick="_nhlSelectReplay('B')" style="background:#1e293b;color:#cbd5e1;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">B · OLD</button>
-        <button id="nhlReplayC" onclick="_nhlSelectReplay('C')" style="background:#1e293b;color:#cbd5e1;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
-        <button id="nhlReplayD" onclick="_nhlSelectReplay('D')" style="background:#1e293b;color:#cbd5e1;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
+        <button id="nhlReplayB" onclick="_nhlSelectReplay('B')" style="background:#1e293b;color:#ffffff;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">B · OLD</button>
+        <button id="nhlReplayC" onclick="_nhlSelectReplay('C')" style="background:#1e293b;color:#ffffff;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
+        <button id="nhlReplayD" onclick="_nhlSelectReplay('D')" style="background:#1e293b;color:#ffffff;border:2px solid #475569;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
          <button id="nhlReplayAll" onclick="runNhlHistoricalAll()" style="background:#7c3aed;color:#fff;border:2px solid #c4b5fd;border-radius:10px;padding:10px 18px;font-weight:900;cursor:pointer">RUN ALL A+B+C+D</button>
       </div>
       <div id="nhlReplayHint" style="color:#fff;font-size:.68rem;margin-top:7px">Choose a completed date, then click A New, B Old, C Selective, or D Top Players.</div>
@@ -10604,7 +10604,7 @@ body.is-admin .frank-ai-systems{display:flex!important}
        <div id="nhlReplayAllProgress" style="display:none;max-width:520px;margin:12px auto 0;padding:13px 16px;background:rgba(124,58,237,.09);border:1px solid rgba(196,181,253,.35);border-radius:11px">
          <div style="display:flex;align-items:center;justify-content:center;gap:10px">
            <span id="nhlReplayAllSpinner" class="spin" style="display:inline-block;width:22px;height:22px;border-width:3px;flex:0 0 auto"></span>
-           <span id="nhlReplayAllStage" style="color:#ddd6fe;font-size:.74rem;font-weight:900">Starting historical A+B+C+D replay…</span>
+           <span id="nhlReplayAllStage" style="color:#ffffff;font-size:.74rem;font-weight:900">Starting historical A+B+C+D replay…</span>
          </div>
          <div style="height:9px;margin-top:11px;background:#1e1b4b;border-radius:999px;overflow:hidden">
            <div id="nhlReplayAllBar" style="height:100%;width:3%;background:linear-gradient(90deg,#7c3aed,#c4b5fd);border-radius:999px;transition:width .45s ease"></div>
@@ -10742,7 +10742,7 @@ function _nhlTogglePastDates(force){
     <div id="frankShowing" class="frank-showing" hidden></div>
     <div id="frankParlayOv" class="frank-parlay-ov" onclick="if(event.target===this)closeFrankParlay()">
     <details id="frankParlayPanel" class="frank-parlay-panel" open style="margin-top:14px;padding:14px;border:1px solid rgba(167,139,250,.35);border-radius:12px;background:#11121b">
-      <summary onclick="event.preventDefault();closeFrankParlay()" style="display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer;font-size:.93rem;font-weight:900;color:#ddd6fe;margin-bottom:5px">
+      <summary onclick="event.preventDefault();closeFrankParlay()" style="display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer;font-size:.93rem;font-weight:900;color:#ffffff;margin-bottom:5px">
         <span>Edge Coach Parlay Builder</span>
         <span style="flex-shrink:0;border:1px solid #7c3aed;border-radius:6px;background:#312e81;color:#fff;padding:5px 10px;font-size:.7rem"><span class="frank-parlay-close-label">Close</span><span class="frank-parlay-open-label">Open</span></span>
       </summary>
@@ -10757,54 +10757,54 @@ function _nhlTogglePastDates(force){
                 <button type="button" onclick="_frankParlaySetAll(true)" style="cursor:pointer;background:#312e81;color:#fff;border:0;border-radius:5px;padding:5px 9px">Select all</button>
                 <button type="button" onclick="_frankParlaySetAll(false)" style="cursor:pointer;background:#312e81;color:#fff;border:0;border-radius:5px;padding:5px 9px">Clear</button>
               </div>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="shots|OVER" checked onchange="_frankParlayCategoryChanged()"> Shots on Goal — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Shots on Goal — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="points|OVER" checked onchange="_frankParlayCategoryChanged()"> Points — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="points|UNDER" checked onchange="_frankParlayCategoryChanged()"> Points — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="pp|OVER" checked onchange="_frankParlayCategoryChanged()"> Power Play Points — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="pp|UNDER" checked onchange="_frankParlayCategoryChanged()"> Power Play Points — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Assists — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="assists|UNDER" checked onchange="_frankParlayCategoryChanged()"> Assists — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Goals — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goals — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Goalie Saves — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goalie Saves — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_shots|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Shots — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_points|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Points — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Goals — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Assists — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_pp|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot PP Points — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Saves — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_shots|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Shots — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_points|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Points — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Goals — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Assists — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_pp|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot PP Points — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Saves — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Shots — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_points|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Points — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Goals — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_assists|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Assists — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_pp|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold PP Points — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Saves — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Shots — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_points|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Points — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Goals — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_assists|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Assists — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_pp|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold PP Points — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Saves — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_shots|OVER" checked onchange="_frankParlayCategoryChanged()"> Shots Funnel — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Shots Funnel — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Saves Funnel — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Saves Funnel — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goalie2|OVER" checked onchange="_frankParlayCategoryChanged()"> Goalie 2.0 — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goalie2|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goalie 2.0 — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Goals Funnel — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goals Funnel — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Assists Funnel — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_assists|UNDER" checked onchange="_frankParlayCategoryChanged()"> Assists Funnel — Under</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_points|OVER" checked onchange="_frankParlayCategoryChanged()"> Points Funnel — Over</label>
-              <label style="display:block;padding:5px;cursor:pointer;color:#e2e8f0"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_points|UNDER" checked onchange="_frankParlayCategoryChanged()"> Points Funnel — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="shots|OVER" checked onchange="_frankParlayCategoryChanged()"> Shots on Goal — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Shots on Goal — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="points|OVER" checked onchange="_frankParlayCategoryChanged()"> Points — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="points|UNDER" checked onchange="_frankParlayCategoryChanged()"> Points — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="pp|OVER" checked onchange="_frankParlayCategoryChanged()"> Power Play Points — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="pp|UNDER" checked onchange="_frankParlayCategoryChanged()"> Power Play Points — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Assists — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="assists|UNDER" checked onchange="_frankParlayCategoryChanged()"> Assists — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Goals — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goals — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Goalie Saves — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goalie Saves — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_shots|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Shots — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_points|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Points — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Goals — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Assists — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_pp|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot PP Points — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="hot_saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Hot Saves — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_shots|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Shots — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_points|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Points — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Goals — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Assists — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_pp|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot PP Points — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_hot_saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Double Hot Saves — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Shots — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_points|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Points — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Goals — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_assists|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Assists — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_pp|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold PP Points — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="cold_saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Cold Saves — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Shots — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_points|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Points — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Goals — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_assists|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Assists — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_pp|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold PP Points — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="double_cold_saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Double Cold Saves — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_shots|OVER" checked onchange="_frankParlayCategoryChanged()"> Shots Funnel — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_shots|UNDER" checked onchange="_frankParlayCategoryChanged()"> Shots Funnel — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_saves|OVER" checked onchange="_frankParlayCategoryChanged()"> Saves Funnel — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_saves|UNDER" checked onchange="_frankParlayCategoryChanged()"> Saves Funnel — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goalie2|OVER" checked onchange="_frankParlayCategoryChanged()"> Goalie 2.0 — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goalie2|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goalie 2.0 — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goals|OVER" checked onchange="_frankParlayCategoryChanged()"> Goals Funnel — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_goals|UNDER" checked onchange="_frankParlayCategoryChanged()"> Goals Funnel — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_assists|OVER" checked onchange="_frankParlayCategoryChanged()"> Assists Funnel — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_assists|UNDER" checked onchange="_frankParlayCategoryChanged()"> Assists Funnel — Under</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_points|OVER" checked onchange="_frankParlayCategoryChanged()"> Points Funnel — Over</label>
+              <label style="display:block;padding:5px;cursor:pointer;color:#ffffff"><input type="checkbox" class="frank-parlay-cat-cb" value="funnel_points|UNDER" checked onchange="_frankParlayCategoryChanged()"> Points Funnel — Under</label>
             </div>
           </details>
         </div>
@@ -10815,7 +10815,7 @@ function _nhlTogglePastDates(force){
         </label>
         <button type="button" class="frank-ai-send" onclick="_frankBuildParlay()">Build Coach Parlay</button>
       </div>
-      <div style="font-size:.67rem;color:#94a3b8;margin-top:8px">Category displays retain unpriced app picks. This priced parlay builder needs genuine quotes, but does not require edge for market or Hot/Cold legs.</div>
+      <div style="font-size:.67rem;color:#ffffff;margin-top:8px">Category displays retain unpriced app picks. This priced parlay builder needs genuine quotes, but does not require edge for market or Hot/Cold legs.</div>
       <div id="frankParlayResult" aria-live="polite" style="margin-top:10px"></div>
     </details>
     </div>
@@ -10828,10 +10828,10 @@ function _nhlTogglePastDates(force){
   <div class="nhl-parlay-ov" id="nhlParlayOv" onclick="if(event.target===this)closeNhlParlay()">
   <div class="card" id="parlayCard" style="text-align:center;max-width:600px;margin:20px auto 0">
     <button type="button" class="nhl-parlay-x" style="width:auto;height:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" aria-label="Close" onclick="closeNhlParlay()">&#10005; Close</button>
-    <h2 style="font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;color:#fff;margin-bottom:6px">🎰 Auto Parlay Builder <span style="font-size:.7rem;color:#777;font-family:sans-serif">admin only</span></h2>
-    <p style="font-size:.74rem;color:#888;margin-bottom:14px">Best available legs from today&#39;s selected categories — priced odds combined</p>
+    <h2 style="font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;color:#fff;margin-bottom:6px">🎰 Auto Parlay Builder <span style="font-size:.7rem;color:#ffffff;font-family:sans-serif">admin only</span></h2>
+    <p style="font-size:.74rem;color:#ffffff;margin-bottom:14px">Best available legs from today&#39;s selected categories — priced odds combined</p>
     <div style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap">
-      <label style="color:#9ca3af;font-size:.85rem;font-weight:600">Legs
+      <label style="color:#ffffff;font-size:.85rem;font-weight:600">Legs
         <select id="parlayLegs" style="background:#1a1a1a;color:#fff;border:1px solid #333;border-radius:8px;padding:8px 12px;font-size:.9rem;font-weight:700;margin-left:6px">
           <option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
         </select>
@@ -10840,75 +10840,75 @@ function _nhlTogglePastDates(force){
         <button class="btn-run" id="nhl-parlay-cats-btn" onclick="toggleNhlCatMenu(event)" style="background:#1f2937">&#9776; Categories (35/35) &#9662;</button>
         <div id="nhl-parlay-cats-menu" style="display:none;position:absolute;z-index:60;top:calc(100% + 6px);left:0;background:#0e0e0e;border:1px solid #2a2a2a;border-radius:10px;padding:10px 12px;min-width:220px;box-shadow:0 12px 34px rgba(0,0,0,.55);text-align:left">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-            <span style="font-size:.63rem;color:#888;font-weight:800;letter-spacing:.06em">PARLAY CATEGORIES</span>
-            <span style="font-size:.63rem"><a onclick="_nhlParlayCatSetAll(true)" style="color:#63cab7;cursor:pointer;font-weight:800">All</a> <span style="color:#444">·</span> <a onclick="_nhlParlayCatSetAll(false)" style="color:#ff8a65;cursor:pointer;font-weight:800">None</a></span>
+            <span style="font-size:.63rem;color:#ffffff;font-weight:800;letter-spacing:.06em">PARLAY CATEGORIES</span>
+            <span style="font-size:.63rem"><a onclick="_nhlParlayCatSetAll(true)" style="color:#63cab7;cursor:pointer;font-weight:800">All</a> <span style="color:#ffffff">·</span> <a onclick="_nhlParlayCatSetAll(false)" style="color:#ff8a65;cursor:pointer;font-weight:800">None</a></span>
           </div>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="SHOTS_O" checked onchange="_nhlParlayCatChanged()"> Shots on Goal — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Shots on Goal — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="POINTS_O" checked onchange="_nhlParlayCatChanged()"> Points (1+) — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="POINTS_U" checked onchange="_nhlParlayCatChanged()"> Points (1+) — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="PP_O" checked onchange="_nhlParlayCatChanged()"> Power Play Points — OVER · MODEL</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="PP_U" checked onchange="_nhlParlayCatChanged()"> Power Play Points — UNDER · MODEL</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Assists (1+) — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="ASSISTS_U" checked onchange="_nhlParlayCatChanged()"> Assists (1+) — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="GOALS_O" checked onchange="_nhlParlayCatChanged()"> Goals (1+) — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="GOALS_U" checked onchange="_nhlParlayCatChanged()"> Goals (1+) — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="SAVES_O" checked onchange="_nhlParlayCatChanged()"> Goalie Saves — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="SAVES_U" checked onchange="_nhlParlayCatChanged()"> Goalie Saves — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_SHOTS_O" checked onchange="_nhlParlayCatChanged()"> Hot Shots — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Hot Points — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_GOALS_O" checked onchange="_nhlParlayCatChanged()"> Hot Goals — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Hot Assists — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_PP_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Hot PP Points — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_SAVES_O" checked onchange="_nhlParlayCatChanged()"> Hot Saves — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_SHOTS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Shots — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Points — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_GOALS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Goals — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Assists — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_PP_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot PP Points — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_SAVES_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Saves — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Cold Shots — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Cold Points — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_GOALS_U" checked onchange="_nhlParlayCatChanged()"> Cold Goals — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_ASSISTS_U" checked onchange="_nhlParlayCatChanged()"> Cold Assists — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_PP_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Cold PP Points — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_SAVES_U" checked onchange="_nhlParlayCatChanged()"> Cold Saves — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Shots — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Points — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_GOALS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Goals — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_ASSISTS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Assists — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_PP_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold PP Points — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_SAVES_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Saves — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SHOTS_O" checked onchange="_nhlParlayCatChanged()"> Shots Funnel — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Shots Funnel — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SAVES_O" checked onchange="_nhlParlayCatChanged()"> Saves Funnel — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SAVES_U" checked onchange="_nhlParlayCatChanged()"> Saves Funnel — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALIE2_O" checked onchange="_nhlParlayCatChanged()"> Goalie 2.0 — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALIE2_U" checked onchange="_nhlParlayCatChanged()"> Goalie 2.0 — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALS_O" checked onchange="_nhlParlayCatChanged()"> Goals Funnel — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALS_U" checked onchange="_nhlParlayCatChanged()"> Goals Funnel — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Assists Funnel — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_ASSISTS_U" checked onchange="_nhlParlayCatChanged()"> Assists Funnel — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Points Funnel — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Points Funnel — UNDER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="STREAK_O" checked onchange="_nhlParlayCatChanged()"> Streaks vs Opponent — OVER</label>
-          <label style="display:block;color:#d1d5db;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="STREAK_U" checked onchange="_nhlParlayCatChanged()"> Streaks vs Opponent — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="SHOTS_O" checked onchange="_nhlParlayCatChanged()"> Shots on Goal — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Shots on Goal — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="POINTS_O" checked onchange="_nhlParlayCatChanged()"> Points (1+) — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="POINTS_U" checked onchange="_nhlParlayCatChanged()"> Points (1+) — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="PP_O" checked onchange="_nhlParlayCatChanged()"> Power Play Points — OVER · MODEL</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="PP_U" checked onchange="_nhlParlayCatChanged()"> Power Play Points — UNDER · MODEL</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Assists (1+) — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="ASSISTS_U" checked onchange="_nhlParlayCatChanged()"> Assists (1+) — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="GOALS_O" checked onchange="_nhlParlayCatChanged()"> Goals (1+) — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="GOALS_U" checked onchange="_nhlParlayCatChanged()"> Goals (1+) — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="SAVES_O" checked onchange="_nhlParlayCatChanged()"> Goalie Saves — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="SAVES_U" checked onchange="_nhlParlayCatChanged()"> Goalie Saves — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_SHOTS_O" checked onchange="_nhlParlayCatChanged()"> Hot Shots — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Hot Points — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_GOALS_O" checked onchange="_nhlParlayCatChanged()"> Hot Goals — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Hot Assists — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_PP_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Hot PP Points — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="HOT_SAVES_O" checked onchange="_nhlParlayCatChanged()"> Hot Saves — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_SHOTS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Shots — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Points — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_GOALS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Goals — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Assists — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_PP_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Double Hot PP Points — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_HOT_SAVES_O" checked onchange="_nhlParlayCatChanged()"> Double Hot Saves — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Cold Shots — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Cold Points — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_GOALS_U" checked onchange="_nhlParlayCatChanged()"> Cold Goals — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_ASSISTS_U" checked onchange="_nhlParlayCatChanged()"> Cold Assists — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_PP_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Cold PP Points — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="COLD_SAVES_U" checked onchange="_nhlParlayCatChanged()"> Cold Saves — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Shots — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Points — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_GOALS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Goals — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_ASSISTS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Assists — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_PP_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Double Cold PP Points — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="DOUBLE_COLD_SAVES_U" checked onchange="_nhlParlayCatChanged()"> Double Cold Saves — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SHOTS_O" checked onchange="_nhlParlayCatChanged()"> Shots Funnel — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SHOTS_U" checked onchange="_nhlParlayCatChanged()"> Shots Funnel — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SAVES_O" checked onchange="_nhlParlayCatChanged()"> Saves Funnel — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_SAVES_U" checked onchange="_nhlParlayCatChanged()"> Saves Funnel — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALIE2_O" checked onchange="_nhlParlayCatChanged()"> Goalie 2.0 — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALIE2_U" checked onchange="_nhlParlayCatChanged()"> Goalie 2.0 — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALS_O" checked onchange="_nhlParlayCatChanged()"> Goals Funnel — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_GOALS_U" checked onchange="_nhlParlayCatChanged()"> Goals Funnel — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_ASSISTS_O" checked onchange="_nhlParlayCatChanged()"> Assists Funnel — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_ASSISTS_U" checked onchange="_nhlParlayCatChanged()"> Assists Funnel — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_POINTS_O" checked onchange="_nhlParlayCatChanged()"> Points Funnel — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="FUNNEL_POINTS_U" checked onchange="_nhlParlayCatChanged()"> Points Funnel — UNDER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="STREAK_O" checked onchange="_nhlParlayCatChanged()"> Streaks vs Opponent — OVER</label>
+          <label style="display:block;color:#ffffff;font-size:.76rem;padding:5px 2px;cursor:pointer"><input type="checkbox" class="nhl-parlay-cat-cb" value="STREAK_U" checked onchange="_nhlParlayCatChanged()"> Streaks vs Opponent — UNDER</label>
         </div>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;max-width:540px;margin:14px auto">
       <details style="border:1px solid rgba(59,130,246,.38);border-radius:10px;background:#111827;text-align:left">
         <summary style="display:flex;justify-content:space-between;gap:8px;padding:11px 12px;color:#7dd3fc;font-size:.72rem;font-weight:900;cursor:pointer;list-style:none">
-          <span>CHOOSE GAMES</span><span id="nhlParlayGamesSummary" style="color:#94a3b8;font-size:.64rem">Run picks to load games</span>
+          <span>CHOOSE GAMES</span><span id="nhlParlayGamesSummary" style="color:#ffffff;font-size:.64rem">Run picks to load games</span>
         </summary>
         <div style="border-top:1px solid rgba(59,130,246,.22);padding:9px 11px">
           <div style="text-align:right;margin-bottom:6px"><button type="button" onclick="_nhlParlayGameSetAll(true)" style="background:none;border:0;color:#5eead4;cursor:pointer;font-weight:900">All</button><button type="button" onclick="_nhlParlayGameSetAll(false)" style="background:none;border:0;color:#fb7185;cursor:pointer;font-weight:900">None</button></div>
-          <div id="nhlParlayGames" style="max-height:220px;overflow:auto"><div style="color:#64748b;font-size:.72rem">Run today&#39;s picks to load games.</div></div>
+          <div id="nhlParlayGames" style="max-height:220px;overflow:auto"><div style="color:#ffffff;font-size:.72rem">Run today&#39;s picks to load games.</div></div>
         </div>
       </details>
       <details style="border:1px solid rgba(34,197,94,.35);border-radius:10px;background:#111827;text-align:left">
         <summary style="display:flex;justify-content:space-between;gap:8px;padding:11px 12px;color:#86efac;font-size:.72rem;font-weight:900;cursor:pointer;list-style:none">
-          <span>COACH CATEGORIES</span><span id="nhlParlayCoachSummary" style="color:#94a3b8;font-size:.64rem">41/41</span>
+          <span>COACH CATEGORIES</span><span id="nhlParlayCoachSummary" style="color:#ffffff;font-size:.64rem">41/41</span>
         </summary>
         <div style="border-top:1px solid rgba(34,197,94,.2);padding:9px 11px">
           <div style="text-align:right;margin-bottom:6px"><button type="button" onclick="_nhlParlayCoachSetAll(true)" style="background:none;border:0;color:#5eead4;cursor:pointer;font-weight:900">All</button><button type="button" onclick="_nhlParlayCoachSetAll(false)" style="background:none;border:0;color:#fb7185;cursor:pointer;font-weight:900">None</button></div>
@@ -11087,8 +11087,8 @@ function _renderNhlParlayGames(){
   var games=_nhlParlayLoadedGames(),box=document.getElementById('nhlParlayGames');if(!box)return;
   games.forEach(function(g){if(!(g.key in window.NHL_PARLAY_GAMES))window.NHL_PARLAY_GAMES[g.key]=true;});
   box.innerHTML=games.length?games.map(function(g){
-    return '<label style="display:flex;gap:8px;align-items:center;padding:6px 2px;color:#d1d5db;font-size:.75rem;cursor:pointer"><input type="checkbox" data-key="'+encodeURIComponent(g.key)+'"'+(window.NHL_PARLAY_GAMES[g.key]!==false?' checked':'')+' onchange="_nhlParlayGameChanged(this)"> <span>'+_nhlSafe(g.label)+'</span></label>';
-  }).join(''):'<div style="color:#64748b;font-size:.72rem">Run today&#39;s picks to load games.</div>';
+    return '<label style="display:flex;gap:8px;align-items:center;padding:6px 2px;color:#ffffff;font-size:.75rem;cursor:pointer"><input type="checkbox" data-key="'+encodeURIComponent(g.key)+'"'+(window.NHL_PARLAY_GAMES[g.key]!==false?' checked':'')+' onchange="_nhlParlayGameChanged(this)"> <span>'+_nhlSafe(g.label)+'</span></label>';
+  }).join(''):'<div style="color:#ffffff;font-size:.72rem">Run today&#39;s picks to load games.</div>';
   _nhlParlayGameSummary();
 }
 function _nhlParlayCoachOn(key){return window.NHL_PARLAY_COACH_CATS[key]!==false;}
@@ -11109,7 +11109,7 @@ function _nhlParlayCoachSetAll(value){
 function _renderNhlParlayCoachCats(){
   var box=document.getElementById('nhlParlayCoachCats');if(!box)return;
   box.innerHTML=_NHL_PARLAY_COACH_CATS.map(function(c){
-    return '<label style="display:flex;gap:8px;align-items:center;padding:6px 2px;color:#d1d5db;font-size:.75rem;cursor:pointer"><input type="checkbox" data-key="'+encodeURIComponent(c.key)+'"'+(_nhlParlayCoachOn(c.key)?' checked':'')+' onchange="_nhlParlayCoachChanged(this)"> <span>'+_nhlSafe(c.label)+'</span></label>';
+    return '<label style="display:flex;gap:8px;align-items:center;padding:6px 2px;color:#ffffff;font-size:.75rem;cursor:pointer"><input type="checkbox" data-key="'+encodeURIComponent(c.key)+'"'+(_nhlParlayCoachOn(c.key)?' checked':'')+' onchange="_nhlParlayCoachChanged(this)"> <span>'+_nhlSafe(c.label)+'</span></label>';
   }).join('');
   _nhlParlayCoachSummary();
 }
@@ -11236,7 +11236,7 @@ function _renderParlay(randomize){
   var cands=_parlayPool();
   if(!cands.length){
     var loadedGames=_nhlParlayLoadedGames(),selectedGames=loadedGames.filter(function(g){return window.NHL_PARLAY_GAMES[g.key]!==false;});
-    out.innerHTML='<div style="color:#888;padding:10px">'+(loadedGames.length&&!selectedGames.length?'Select at least one game for the parlay.':'No qualifying plays match the selected games, normal categories, and Coach categories.')+'</div>';
+    out.innerHTML='<div style="color:#ffffff;padding:10px">'+(loadedGames.length&&!selectedGames.length?'Select at least one game for the parlay.':'No qualifying plays match the selected games, normal categories, and Coach categories.')+'</div>';
     return;
   }
   var avoid={};
@@ -11266,12 +11266,12 @@ function _paintNhlParlay(legs,n,randomize){
   var dec=1,priced=0,missing=0;
   legs.forEach(function(l){if(l.dec){dec*=l.dec;priced++;}else{missing++;}});
   var am=priced?_decToAm(dec):null;var payout=priced?(100*dec):null;
-  var dirColor=function(d){return d==='OVER'?'#4ade80':d==='UNDER'?'#f87171':'#9ca3af';};
+  var dirColor=function(d){return d==='OVER'?'#4ade80':d==='UNDER'?'#f87171':'#ffffff';};
   var rows=legs.map(function(l,i){var fo=_fmtOdds(l.odds);return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #1a1a1a">'
     +'<div style="display:flex;align-items:center;gap:8px;min-width:0">'
     +'<div style="min-width:0;flex:1">'
-    +'<div style="font-weight:800;color:#fff;font-size:.85rem">'+(i+1)+'. '+l.player+' <span style="color:#777;font-size:.7rem">'+l.team+(l.opp?(' vs '+l.opp):'')+'</span></div>'
-     +'<div style="color:#999;font-size:.72rem;margin-top:2px">'+l.market+(l.line!=null?(' · '+(l.modelOnly?'model threshold ':'line ')+l.line):'')+(l.rate?(' · '+l.rate+'% hit'):'')+_nhlBookBadge(l,l.dir)+_nhlInjuryBadge(l)+'</div>'
+    +'<div style="font-weight:800;color:#fff;font-size:.85rem">'+(i+1)+'. '+l.player+' <span style="color:#ffffff;font-size:.7rem">'+l.team+(l.opp?(' vs '+l.opp):'')+'</span></div>'
+     +'<div style="color:#ffffff;font-size:.72rem;margin-top:2px">'+l.market+(l.line!=null?(' · '+(l.modelOnly?'model threshold ':'line ')+l.line):'')+(l.rate?(' · '+l.rate+'% hit'):'')+_nhlBookBadge(l,l.dir)+_nhlInjuryBadge(l)+'</div>'
     +'</div>'
     +'<button type="button" onclick="replaceNhlParlayLeg('+i+')" title="Generate a new player prop" aria-label="Generate a new player prop" style="flex:0 0 auto;background:#7c3aed;color:#fff;border:0;border-radius:6px;width:25px;height:25px;padding:0;cursor:pointer;font-size:.95rem;font-weight:900;line-height:25px">↻</button>'
     +'</div>'
@@ -11280,11 +11280,11 @@ function _paintNhlParlay(legs,n,randomize){
      +'<div style="color:#f59e0b;font-size:.72rem;font-weight:800">'+(fo||(l.modelOnly?'MODEL · unpriced':'odds N/A'))+'</div>'
     +'</div></div>';}).join('');
   var header='<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #262626;background:#121212">'
-    +'<span style="font-weight:800;color:#ccc;font-size:.74rem">'+(randomize?'RANDOM MIX':'TOP PLAYS')+'</span>'
-    +'<span onclick="closeParlay()" title="Close" style="cursor:pointer;color:#888;font-weight:900;font-size:1.15rem;line-height:1;padding:0 6px">×</span></div>';
+    +'<span style="font-weight:800;color:#ffffff;font-size:.74rem">'+(randomize?'RANDOM MIX':'TOP PLAYS')+'</span>'
+    +'<span onclick="closeParlay()" title="Close" style="cursor:pointer;color:#ffffff;font-weight:900;font-size:1.15rem;line-height:1;padding:0 6px">×</span></div>';
   var summary='<div style="display:flex;justify-content:space-between;align-items:center;padding:12px;background:linear-gradient(135deg,rgba(245,158,11,.12),rgba(245,158,11,.02));border-top:1px solid #262626">'
     +'<div style="font-weight:900;color:#f59e0b">'+n+'-LEG PARLAY</div>'
-     +'<div style="text-align:right">'+(missing?'<div style="color:#fbbf24;font-size:.72rem">MODEL / UNPRICED LEGS · not a bettable parlay</div>':am?('<div style="font-weight:900;color:#4ade80;font-size:1.05rem">'+am+'</div><div style="color:#999;font-size:.7rem">$100 → $'+payout.toFixed(2)+'</div>'):('<div style="color:#888;font-size:.78rem">No book odds available for these legs</div>'))+'</div>'
+     +'<div style="text-align:right">'+(missing?'<div style="color:#fbbf24;font-size:.72rem">MODEL / UNPRICED LEGS · not a bettable parlay</div>':am?('<div style="font-weight:900;color:#4ade80;font-size:1.05rem">'+am+'</div><div style="color:#ffffff;font-size:.7rem">$100 → $'+payout.toFixed(2)+'</div>'):('<div style="color:#ffffff;font-size:.78rem">No book odds available for these legs</div>'))+'</div>'
     +'</div>';
   out.innerHTML='<div style="background:#0e0e0e;border:1px solid #262626;border-radius:12px;overflow:hidden">'+header+rows+summary+'</div>';
 }
@@ -11789,9 +11789,9 @@ function _frankPaintParlay(message){
       +'<button type="button" onclick="_frankReplaceParlayLeg('+i+')" aria-label="Generate new pick for '+_nhlSafe(p.player)+'" title="Generate a new pick for this leg" style="cursor:pointer;background:#312e81;color:#fff;border:1px solid #7c3aed;border-radius:6px;padding:5px 8px;font-size:.7rem;font-weight:800">↻ New pick</button></span></div>';
   }).join('');
   out.innerHTML=(message?'<div role="status" style="color:#fbbf24;font-size:.72rem;margin-bottom:6px">'+_nhlSafe(message)+'</div>':'')
-    +rows+'<div style="text-align:right;color:#ddd6fe;font-size:.78rem;font-weight:900;margin-top:9px">'
+    +rows+'<div style="text-align:right;color:#ffffff;font-size:.78rem;font-weight:900;margin-top:9px">'
     +'Combined '+_nhlSafe(_decToAm(decimal))+' · $100 returns $'+(decimal*100).toFixed(2)
-    +'</div><div style="color:#94a3b8;font-size:.65rem;margin-top:5px">Display-only; one play per player. Prices may change before placement.</div>';
+    +'</div><div style="color:#ffffff;font-size:.65rem;margin-top:5px">Display-only; one play per player. Prices may change before placement.</div>';
 }
 function _frankReplaceParlayLeg(index){
   var legs=window.__NHL_FRANK_PARLAY_LEGS__||[],current=legs[index];
@@ -11982,10 +11982,10 @@ function _frankRender(question,rows,totalPriced,mode){
     }
     return '<div onclick="_frankOpenPlayer('+i+')" style="cursor:pointer;border-left:3px solid '+accent+';padding:11px 14px;margin:8px 0;background:#0f172a;border-radius:8px;border-top:1px solid #1e293b;border-right:1px solid #1e293b;border-bottom:1px solid #1e293b">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-      +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:#f8fafc">#'+(i+1)+' '+_frankEsc(p.player)+'</b> <span style="color:#94a3b8;font-size:.82rem">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+')</span>'+bdg+sys+(_nhlInjuryBadge(p)||'')+'</div>'
-      +'<div style="font-weight:800;color:'+playClr+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+' &middot; '+_frankOdds(p.odds)+(bookTxt?' <span style="color:#94a3b8;font-size:.75rem;font-weight:600">'+bookTxt+'</span>':'')+'</div>'
+      +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:#f8fafc">#'+(i+1)+' '+_frankEsc(p.player)+'</b> <span style="color:#ffffff;font-size:.82rem">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+')</span>'+bdg+sys+(_nhlInjuryBadge(p)||'')+'</div>'
+      +'<div style="font-weight:800;color:'+playClr+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+' &middot; '+_frankOdds(p.odds)+(bookTxt?' <span style="color:#ffffff;font-size:.75rem;font-weight:600">'+bookTxt+'</span>':'')+'</div>'
       +'</div>'
-      +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#cbd5e1">'+stats.join('')+'</div>'
+      +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#ffffff">'+stats.join('')+'</div>'
       +'</div>';
   }).join('');
   window.__FRANK_LAST_ROWS__=rows.slice();
@@ -11999,7 +11999,7 @@ function _frankRender(question,rows,totalPriced,mode){
     if(window.__NHL_ALT_COACH_ACTIVE__&&window.__NHL_ALT_COACH_SOURCE_SUMMARY__)
       summary+='<br/><br/>'+_frankEsc(window.__NHL_ALT_COACH_SOURCE_SUMMARY__);
     _frankCommit('<div>'+q+'<div class="frank-ai-summary">'+summary+'</div>'+table
-    +'<div style="color:#94a3b8;font-size:.68rem;margin-top:8px">Tap any card to open the full player card.</div></div>');
+    +'<div style="color:#ffffff;font-size:.68rem;margin-top:8px">Tap any card to open the full player card.</div></div>');
 }
 async function generateFrankSelected(){
   var button=document.getElementById('frankGeneratePicks');
@@ -12205,7 +12205,7 @@ function _nhlStreakTable(def,rows,startRank){
   // Compact list: hit counts only. Tap a player for the full number box.
   window.__NHL_STREAK_BOX__=window.__NHL_STREAK_BOX__||{};
   var th='padding:7px 6px;text-align:center';
-  var h='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#94a3b8;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em">'
+  var h='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#ffffff;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em">'
     +'<th style="'+th+'">#</th><th style="padding:7px 6px;text-align:left">Player</th><th style="'+th+'">Last 10</th><th style="'+th+'">Last 10 vs team</th><th style="'+th+'">Combined</th><th style="'+th+'">Line / Odds</th></tr></thead><tbody>';
   rows.forEach(function(p,i){
     var key=def.key+'|'+(startRank+i);
@@ -12213,14 +12213,14 @@ function _nhlStreakTable(def,rows,startRank){
     var odds=_nhlStreakOdds(p,def.side);
     var priceTxt=odds!==''?('<b>'+_frankEsc(odds)+'</b>'):'<span style="color:#fbbf24">Model only</span>';
     var rc=function(r){r=Number(r);return r>=90?'#4ade80':r>=80?'#86efac':'#fbbf24';};
-    h+='<tr style="border-top:1px solid rgba(148,163,184,.15)"><td style="'+th+';color:#94a3b8">'+(startRank+i)+'</td>'
-      +'<td style="padding:7px 6px"><button type="button" class="frank-ai-player-link" onclick="_nhlStreakOpen(&#39;'+_frankEsc(key)+'&#39;)" title="Open player box">'+_frankEsc(p.name)+'</button>'+(_nhlInjuryBadge(p)||'')+(p.topUnit?' <small style="color:#60a5fa;border:1px solid rgba(96,165,250,.4);border-radius:4px;padding:0 4px">'+_frankEsc(p.topUnit)+'</small>':'')+'<br><small style="color:#94a3b8">'+_frankEsc(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent)+'</small></td>'
+    h+='<tr style="border-top:1px solid rgba(148,163,184,.15)"><td style="'+th+';color:#ffffff">'+(startRank+i)+'</td>'
+      +'<td style="padding:7px 6px"><button type="button" class="frank-ai-player-link" onclick="_nhlStreakOpen(&#39;'+_frankEsc(key)+'&#39;)" title="Open player box">'+_frankEsc(p.name)+'</button>'+(_nhlInjuryBadge(p)||'')+(p.topUnit?' <small style="color:#60a5fa;border:1px solid rgba(96,165,250,.4);border-radius:4px;padding:0 4px">'+_frankEsc(p.topUnit)+'</small>':'')+'<br><small style="color:#ffffff">'+_frankEsc(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent)+'</small></td>'
       +'<td style="'+th+'"><b style="color:'+rc(p.l10Rate)+'">'+_frankEsc(p.l10Hits)+'/'+_frankEsc(p.l10Total)+'</b></td>'
       +'<td style="'+th+'"><b style="color:'+rc(p.vsRate)+'">'+_frankEsc(p.vsHits)+'/'+_frankEsc(p.vsTotal)+'</b></td>'
       +'<td style="'+th+';color:'+def.color+'"><b>'+_frankEsc(p.streakScore)+'%</b></td>'
       +'<td style="'+th+'">'+priceTxt+'</td></tr>';
   });
-  return h+'</tbody></table></div><div style="color:#94a3b8;font-size:.68rem;margin-top:6px">Tap a player name to see every game number in their player box.</div>';
+  return h+'</tbody></table></div><div style="color:#ffffff;font-size:.68rem;margin-top:6px">Tap a player name to see every game number in their player box.</div>';
 }
 function _nhlStreakOpen(key){
   var item=(window.__NHL_STREAK_BOX__||{})[key];if(!item)return;
@@ -12229,10 +12229,10 @@ function _nhlStreakOpen(key){
   var hitOf=function(v){v=Number(v);return def.side==='OVER'?v>1.5:v<1.5;};
   var odds=_nhlStreakOdds(p,def.side),book=odds!==''?_nhlBookName(p,def.side):'';
   var vsSum=(p.vsValues||[]).reduce(function(t,g){return t+(Number(g.v)||0);},0);
-  var tile=function(k,v,sub){return '<div style="background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:9px 10px;text-align:center"><div style="color:#94a3b8;font-size:.62rem;text-transform:uppercase;letter-spacing:.06em;font-weight:800">'+k+'</div><div style="color:#e2e8f0;font-size:1rem;font-weight:900;margin-top:2px">'+v+'</div>'+(sub?'<div style="color:#94a3b8;font-size:.66rem;margin-top:2px">'+sub+'</div>':'')+'</div>';};
+  var tile=function(k,v,sub){return '<div style="background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:9px 10px;text-align:center"><div style="color:#ffffff;font-size:.62rem;text-transform:uppercase;letter-spacing:.06em;font-weight:800">'+k+'</div><div style="color:#ffffff;font-size:1rem;font-weight:900;margin-top:2px">'+v+'</div>'+(sub?'<div style="color:#ffffff;font-size:.66rem;margin-top:2px">'+sub+'</div>':'')+'</div>';};
   var gameRows=function(list,showOpp){
     if(!list||!list.length)return '<div class="lad-unavailable">No games on file.</div>';
-    return '<table style="width:100%;border-collapse:collapse;font-size:.74rem"><thead><tr style="color:#94a3b8;font-size:.64rem;text-transform:uppercase"><th style="padding:5px;text-align:left">Date</th>'+(showOpp?'<th style="padding:5px">Opp</th>':'')+'<th style="padding:5px">H/A</th><th style="padding:5px">'+_frankEsc(def.market)+'</th><th style="padding:5px">'+def.side+' 1.5</th></tr></thead><tbody>'
+    return '<table style="width:100%;border-collapse:collapse;font-size:.74rem"><thead><tr style="color:#ffffff;font-size:.64rem;text-transform:uppercase"><th style="padding:5px;text-align:left">Date</th>'+(showOpp?'<th style="padding:5px">Opp</th>':'')+'<th style="padding:5px">H/A</th><th style="padding:5px">'+_frankEsc(def.market)+'</th><th style="padding:5px">'+def.side+' 1.5</th></tr></thead><tbody>'
       +list.map(function(g){var ok=hitOf(g.v);
         return '<tr style="border-top:1px solid rgba(148,163,184,.12)"><td style="padding:5px">'+_frankEsc(g.date||'')+'</td>'+(showOpp?'<td style="padding:5px;text-align:center">'+_frankEsc(g.opp||'')+'</td>':'')
           +'<td style="padding:5px;text-align:center">'+_frankEsc(g.ha==='H'?'Home':g.ha==='R'?'Away':(g.ha||''))+'</td>'
@@ -12250,8 +12250,8 @@ function _nhlStreakOpen(key){
       +tile('Combined','<span style="color:'+def.color+'">'+_frankEsc(p.streakScore)+'%</span>','')
       +tile('Line / Odds',def.side+' 1.5',odds!==''?(_frankEsc(odds)+(book?' &middot; '+_frankEsc(book):'')):('Model only'+(p.bookLine!=null?' &middot; book line '+_frankEsc(p.bookLine)+' (not used)':'')))
     +'</div>'
-    +'<div style="font-size:.68rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin:6px 0">Last 10 games</div>'+gameRows(p.l10Values,true)
-    +'<div style="font-size:.68rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin:14px 0 6px">Last 10 vs '+_frankEsc(p.opponent||'team')+'</div>'+gameRows(p.vsValues,false)
+    +'<div style="font-size:.68rem;color:#ffffff;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin:6px 0">Last 10 games</div>'+gameRows(p.l10Values,true)
+    +'<div style="font-size:.68rem;color:#ffffff;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin:14px 0 6px">Last 10 vs '+_frankEsc(p.opponent||'team')+'</div>'+gameRows(p.vsValues,false)
     +'<div style="text-align:center;margin-top:14px"><button type="button" class="frank-ai-player-link" onclick="_nhlStreakFull(&#39;'+_frankEsc(key)+'&#39;)">Open full player card</button></div>'
     +'</div>';
   var ov=document.createElement('div');
@@ -12297,14 +12297,14 @@ async function askNhlCSpecialCoach(kind){
         html+='<div class="frank-ai-empty">No qualifying '+_frankEsc(def.title)+' plays on tonight&#39;s System C slate'+(game?' for this game':'')+'.</div>';
       }else{
         var th='padding:7px 6px;text-align:center';
-        html+='<div class="sec">'+_frankEsc(def.title)+' · Top '+rows.length+' · System C</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#94a3b8;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em"><th style="'+th+'">#</th><th style="padding:7px 6px;text-align:left">Player</th><th style="padding:7px 6px;text-align:left">Play</th><th style="'+th+'">Odds</th><th style="'+th+'">C Prob</th></tr></thead><tbody>';
+        html+='<div class="sec">'+_frankEsc(def.title)+' · Top '+rows.length+' · System C</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#ffffff;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em"><th style="'+th+'">#</th><th style="padding:7px 6px;text-align:left">Player</th><th style="padding:7px 6px;text-align:left">Play</th><th style="'+th+'">Odds</th><th style="'+th+'">C Prob</th></tr></thead><tbody>';
         rows.forEach(function(p,i){
           var odds=def.side==='UNDER'?p.realUnderOdds:p.realOdds;
           var book=def.side==='UNDER'?p.under_book:p.over_book;
-          html+='<tr style="border-top:1px solid rgba(148,163,184,.15)" title="'+_frankEsc(p.reason||'')+'"><td style="'+th+';color:#94a3b8">'+(i+1)+'</td>'
-            +'<td style="padding:7px 6px"><b style="color:#fff">'+_frankEsc(p.name)+'</b><br><small style="color:#94a3b8">'+_frankEsc(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent)+'</small></td>'
-            +'<td style="padding:7px 6px"><b>'+_frankEsc(p.mkt)+'</b> <span style="color:'+def.color+';font-weight:800">'+def.side+' '+_frankEsc(String(p.realLine))+'</span><br><small style="color:#94a3b8">'+_frankEsc(p.badge||'')+'</small></td>'
-            +'<td style="'+th+'"><b>'+_frankEsc(odds)+'</b><br><small style="color:#64748b">'+_frankEsc(book||'')+'</small></td>'
+          html+='<tr style="border-top:1px solid rgba(148,163,184,.15)" title="'+_frankEsc(p.reason||'')+'"><td style="'+th+';color:#ffffff">'+(i+1)+'</td>'
+            +'<td style="padding:7px 6px"><b style="color:#fff">'+_frankEsc(p.name)+'</b><br><small style="color:#ffffff">'+_frankEsc(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent)+'</small></td>'
+            +'<td style="padding:7px 6px"><b>'+_frankEsc(p.mkt)+'</b> <span style="color:'+def.color+';font-weight:800">'+def.side+' '+_frankEsc(String(p.realLine))+'</span><br><small style="color:#ffffff">'+_frankEsc(p.badge||'')+'</small></td>'
+            +'<td style="'+th+'"><b>'+_frankEsc(odds)+'</b><br><small style="color:#ffffff">'+_frankEsc(book||'')+'</small></td>'
             +'<td style="'+th+';color:'+def.color+'"><b>'+_frankEsc(String(p.cScore))+'%</b></td></tr>';
         });
         html+='</tbody></table></div>';
@@ -12337,18 +12337,18 @@ async function askNhlLinematesCoach(){
         html+='<div class="frank-ai-empty">'+(raw.linematesDoubleUpNote&&!game?_frankEsc(raw.linematesDoubleUpNote):'No qualifying hot linemate combos on tonight&#39;s slate'+(game?' for this game':'')+'.')+'</div>';
       }else{
         var th='padding:7px 6px;text-align:center';
-        html+='<div class="sec">Linemates Double Up Points · Top '+rows.length+' (2-Leg Points O 0.5 Parlays)</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#94a3b8;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em"><th style="'+th+'">#</th><th style="padding:7px 6px;text-align:left">Linemates (2-Leg Parlay)</th><th style="'+th+'">Season Together</th><th style="'+th+'">Last 5</th><th style="'+th+'">L5 vs Opp</th><th style="'+th+'">2-Leg Odds</th></tr></thead><tbody>';
+        html+='<div class="sec">Linemates Double Up Points · Top '+rows.length+' (2-Leg Points O 0.5 Parlays)</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#ffffff;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em"><th style="'+th+'">#</th><th style="padding:7px 6px;text-align:left">Linemates (2-Leg Parlay)</th><th style="'+th+'">Season Together</th><th style="'+th+'">Last 5</th><th style="'+th+'">L5 vs Opp</th><th style="'+th+'">2-Leg Odds</th></tr></thead><tbody>';
         rows.forEach(function(c,i){
-          var p1Link=(typeof mpaPlBtn==='function'?mpaPlBtn({name:c.name1,team:c.team}):'<b style="color:#fff">'+_frankEsc(c.name1)+'</b>')+(c.odds1?' <small style="color:#94a3b8">('+_frankEsc(c.odds1)+')</small>':'');
-          var p2Link=(typeof mpaPlBtn==='function'?mpaPlBtn({name:c.name2,team:c.team}):'<b style="color:#fff">'+_frankEsc(c.name2)+'</b>')+(c.odds2?' <small style="color:#94a3b8">('+_frankEsc(c.odds2)+')</small>':'');
+          var p1Link=(typeof mpaPlBtn==='function'?mpaPlBtn({name:c.name1,team:c.team}):'<b style="color:#fff">'+_frankEsc(c.name1)+'</b>')+(c.odds1?' <small style="color:#ffffff">('+_frankEsc(c.odds1)+')</small>':'');
+          var p2Link=(typeof mpaPlBtn==='function'?mpaPlBtn({name:c.name2,team:c.team}):'<b style="color:#fff">'+_frankEsc(c.name2)+'</b>')+(c.odds2?' <small style="color:#ffffff">('+_frankEsc(c.odds2)+')</small>':'');
           var seasonTxt=c.seasonTotal?('<b>'+c.seasonHits+'/'+c.seasonTotal+'</b><br><small style="color:#34d399">'+c.seasonRate+'%</small>'):'—';
-          var l5Txt=c.l5Total?('<b>'+c.l5Hits+'/'+c.l5Total+'</b><br><small style="color:'+(c.l5Rate>=60?'#34d399':'#94a3b8')+'">'+c.l5Rate+'%</small>'):'—';
-          var vsTxt=c.vsTotal?('<b>'+c.vsHits+'/'+c.vsTotal+'</b><br><small style="color:'+((c.vsRate||0)>=60?'#fbbf24':'#94a3b8')+'">'+c.vsRate+'%</small>'):'<small style="color:#64748b">No shared</small>';
-          var oddsTxt=c.parlayOddsStr?('<b style="color:#34d399">'+_frankEsc(c.parlayOddsStr)+'</b><br><small style="color:#64748b">'+_frankEsc(c.parlayBook||'')+'</small>'):'<small style="color:#64748b">Model only</small>';
+          var l5Txt=c.l5Total?('<b>'+c.l5Hits+'/'+c.l5Total+'</b><br><small style="color:'+(c.l5Rate>=60?'#34d399':'#ffffff')+'">'+c.l5Rate+'%</small>'):'—';
+          var vsTxt=c.vsTotal?('<b>'+c.vsHits+'/'+c.vsTotal+'</b><br><small style="color:'+((c.vsRate||0)>=60?'#fbbf24':'#ffffff')+'">'+c.vsRate+'%</small>'):'<small style="color:#ffffff">No shared</small>';
+          var oddsTxt=c.parlayOddsStr?('<b style="color:#34d399">'+_frankEsc(c.parlayOddsStr)+'</b><br><small style="color:#ffffff">'+_frankEsc(c.parlayBook||'')+'</small>'):'<small style="color:#ffffff">Model only</small>';
           html+='<tr style="border-top:1px solid rgba(148,163,184,.15)">'
-            +'<td style="'+th+';color:#94a3b8">'+(i+1)+'</td>'
+            +'<td style="'+th+';color:#ffffff">'+(i+1)+'</td>'
             +'<td style="padding:7px 6px">'+p1Link+' <span style="color:#10b981;font-weight:800">+</span> '+p2Link
-            +'<br><small style="color:#94a3b8">'+_frankEsc(c.team)+' '+(c.homeRoad==='H'?'vs':'@')+' '+_frankEsc(c.opponent)+' · <span style="color:#10b981;font-weight:700">'+_frankEsc(c.unitBadge)+'</span> · Both 1+ Pt</small></td>'
+            +'<br><small style="color:#ffffff">'+_frankEsc(c.team)+' '+(c.homeRoad==='H'?'vs':'@')+' '+_frankEsc(c.opponent)+' · <span style="color:#10b981;font-weight:700">'+_frankEsc(c.unitBadge)+'</span> · Both 1+ Pt</small></td>'
             +'<td style="'+th+'">'+seasonTxt+'</td>'
             +'<td style="'+th+'">'+l5Txt+'</td>'
             +'<td style="'+th+'">'+vsTxt+'</td>'
@@ -12381,7 +12381,7 @@ async function askNhlStreakCoach(kind){
       html+='<div class="frank-ai-empty">'+(def.topOnly&&rawB.streakPtsU15Note&&!window.NHL_FRANK_POS?_frankEsc(rawB.streakPtsU15Note):('No '+(window.NHL_FRANK_POS==='F'?'forward':window.NHL_FRANK_POS==='D'?'defenseman':'player')+' clears both 70% gates'+(game?' for this game':'')+'.'))+'</div>';
     }else{
       html+='<div class="sec">'+_frankEsc(def.title)+' · Top '+Math.min(10,rows.length)+' of '+rows.length+' qualified</div>'+_nhlStreakTable(def,rows.slice(0,10),1);
-      if(rows.length>10)html+='<details style="margin-top:8px"><summary style="cursor:pointer;color:#94a3b8;font-size:.75rem">Show the other '+(rows.length-10)+' qualified players (not tracked)</summary>'+_nhlStreakTable(def,rows.slice(10),11)+'</details>';
+      if(rows.length>10)html+='<details style="margin-top:8px"><summary style="cursor:pointer;color:#ffffff;font-size:.75rem">Show the other '+(rows.length-10)+' qualified players (not tracked)</summary>'+_nhlStreakTable(def,rows.slice(10),11)+'</details>';
     }
     window.__FRANK_LAST_ROWS__=[];
     _frankCommit(html);
@@ -12496,17 +12496,17 @@ function _nhlBaoTable(rows,start){
     var edge=Number(p.edge||0);
     return '<div style="border-left:3px solid #10b981;padding:11px 14px;margin:8px 0;background:#0f172a;border-radius:8px;border-top:1px solid #1e293b;border-right:1px solid #1e293b;border-bottom:1px solid #1e293b">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-      +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:#f8fafc">#'+(start+i)+' '+_frankEsc(p.player)+'</b> <span style="color:#94a3b8;font-size:.82rem">('+_frankEsc(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent)+')</span><span style="background:#7c3aed;color:#fff;padding:1px 6px;border-radius:4px;font-size:.66rem;font-weight:800;margin-left:6px">ALT</span>'+(_nhlInjuryBadge(p)||'')+'</div>'
-      +'<div style="font-weight:800;color:#34d399">OVER '+_frankEsc(String(p.line))+' '+_frankEsc(p.market||'')+' &middot; '+_frankEsc(oddsTxt)+(p.book?' <span style="color:#94a3b8;font-size:.75rem;font-weight:600">'+_frankEsc(p.book)+'</span>':'')+'</div>'
+      +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:#f8fafc">#'+(start+i)+' '+_frankEsc(p.player)+'</b> <span style="color:#ffffff;font-size:.82rem">('+_frankEsc(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_frankEsc(p.opponent)+')</span><span style="background:#7c3aed;color:#fff;padding:1px 6px;border-radius:4px;font-size:.66rem;font-weight:800;margin-left:6px">ALT</span>'+(_nhlInjuryBadge(p)||'')+'</div>'
+      +'<div style="font-weight:800;color:#34d399">OVER '+_frankEsc(String(p.line))+' '+_frankEsc(p.market||'')+' &middot; '+_frankEsc(oddsTxt)+(p.book?' <span style="color:#ffffff;font-size:.75rem;font-weight:600">'+_frankEsc(p.book)+'</span>':'')+'</div>'
       +'</div>'
-      +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#cbd5e1">'
+      +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#ffffff">'
       +'<span>Book Line: <b>O '+_frankEsc(String(p.standardLine))+'</b></span>'
       +'<span>vs '+_frankEsc(p.opponent)+': <b style="color:'+rc(p.vsRate)+'">'+_frankEsc(String(p.vsHits))+'/'+_frankEsc(String(p.vsTotal))+' ('+_frankEsc(String(p.vsRate))+'%, avg '+_frankEsc(String(p.vsAvg))+')</b></span>'
       +'<span>L10: <b>'+_frankEsc(String(p.l10Hits))+'/'+_frankEsc(String(p.l10Total))+' (avg '+_frankEsc(String(p.l10Avg))+')</b></span>'
       +'<span>App / Book: <b>'+_frankEsc(String(p.appProb))+'% / '+_frankEsc(String(p.implied))+'%</b></span>'
       +'<span>Edge: <b style="color:'+(edge>=0?'#4ade80':'#f87171')+'">'+(edge>=0?'+':'')+_frankEsc(String(edge))+'%</b></span>'
       +'</div>'
-      +(vals?'<div style="margin-top:4px;font-size:.7rem;color:#64748b">vs '+_frankEsc(p.opponent)+' log: '+vals+'</div>':'')
+      +(vals?'<div style="margin-top:4px;font-size:.7rem;color:#ffffff">vs '+_frankEsc(p.opponent)+' log: '+vals+'</div>':'')
       +'</div>';
   }).join('');
 }
@@ -12519,7 +12519,7 @@ function renderNhlLivePlays(side){
   var tabs=[['ALL','All Top 10'],['OVER','Overs'],['UNDER','Unders']];
   var bar='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 10px">'+tabs.map(function(it){
     var on=_nhlLiveSide===it[0];
-    return '<button type="button" onclick="renderNhlLivePlays(&#39;'+it[0]+'&#39;)" style="padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid '+(on?'#06b6d4':'#334155')+';background:'+(on?'#06b6d4':'#0f172a')+';color:'+(on?'#04131c':'#cbd5e1')+'">'+it[1]+'</button>';
+    return '<button type="button" onclick="renderNhlLivePlays(&#39;'+it[0]+'&#39;)" style="padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid '+(on?'#06b6d4':'#334155')+';background:'+(on?'#06b6d4':'#0f172a')+';color:'+(on?'#04131c':'#ffffff')+'">'+it[1]+'</button>';
   }).join('')+'<button type="button" onclick="askNhlLivePlays()" style="margin-left:auto;padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #10b981;background:#064e3b;color:#6ee7b7">&#8635; Refresh Live Now</button></div>';
   var gCount=Number(_nhlLiveMeta.liveGames||0);
   var html='<div class="frank-ai-question">&#9889; Best Live NHL Plays Now ('+gCount+' live game'+(gCount===1?'':'s')+')</div>'
@@ -12534,10 +12534,10 @@ function renderNhlLivePlays(side){
       var tagFg=p.spotTag==='Buy the Dip'?'#fdba74':(p.spotTag==='Almost There'?'#6ee7b7':(p.spotTag==='Pace Fade'?'#93c5fd':'#c7d2fe'));
       return '<div style="border-left:3px solid '+accent+';padding:11px 14px;margin:8px 0;background:#0f172a;border-radius:8px;border-top:1px solid #1e293b;border-right:1px solid #1e293b;border-bottom:1px solid #1e293b">'
         +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-        +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:#f8fafc">#'+(i+1)+' '+_frankEsc(p.player)+'</b> <span style="color:#94a3b8;font-size:.82rem">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+' &middot; '+_frankEsc(p.clock||'')+' &middot; '+_frankEsc(p.score||'')+')</span><span style="background:'+tagBg+';color:'+tagFg+';padding:1px 6px;border-radius:4px;font-size:.66rem;font-weight:800;margin-left:6px">'+_frankEsc(p.spotTag||'Live Edge')+'</span></div>'
-        +'<div style="font-weight:800;color:'+playClr+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+' &middot; '+_frankEsc(oddsStr)+(p.book?' <span style="color:#94a3b8;font-size:.75rem;font-weight:600">'+_frankEsc(p.book)+'</span>':'')+'</div>'
+        +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:#f8fafc">#'+(i+1)+' '+_frankEsc(p.player)+'</b> <span style="color:#ffffff;font-size:.82rem">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+' &middot; '+_frankEsc(p.clock||'')+' &middot; '+_frankEsc(p.score||'')+')</span><span style="background:'+tagBg+';color:'+tagFg+';padding:1px 6px;border-radius:4px;font-size:.66rem;font-weight:800;margin-left:6px">'+_frankEsc(p.spotTag||'Live Edge')+'</span></div>'
+        +'<div style="font-weight:800;color:'+playClr+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+' &middot; '+_frankEsc(oddsStr)+(p.book?' <span style="color:#ffffff;font-size:.75rem;font-weight:600">'+_frankEsc(p.book)+'</span>':'')+'</div>'
         +'</div>'
-        +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#cbd5e1">'
+        +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#ffffff">'
         +'<span>Now: <b style="color:#38bdf8">'+_frankEsc(String(p.current))+' / '+_frankEsc(String(p.line))+'</b>'+(p.toi?' ('+_frankEsc(p.toi)+' TOI)':'')+'</span>'
         +'<span>Pregame Prob: <b>'+_frankEsc(String(p.pregameProb))+'%</b></span>'
         +'<span>Live Prob: <b style="color:'+accent+'">'+_frankEsc(String(p.liveProb))+'%</b></span>'
@@ -12560,7 +12560,7 @@ async function openNhlLivePlaysRecord(){
       +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">'
       +'<b style="color:#f8fafc;font-size:1.05rem">&#9889; NHL Live Plays Record</b>'
       +'<button type="button" onclick="document.getElementById(&#39;liveRecModal_nhl&#39;).remove()" style="padding:5px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:800;cursor:pointer">&#10005; Close</button></div>'
-      +'<div id="liveRecBody_nhl" style="color:#cbd5e1;font-size:.84rem">Loading &amp; grading NHL Live Plays Record&#8230;</div></div>';
+      +'<div id="liveRecBody_nhl" style="color:#ffffff;font-size:.84rem">Loading &amp; grading NHL Live Plays Record&#8230;</div></div>';
     document.body.appendChild(ov);
   }
   var body=document.getElementById('liveRecBody_nhl');if(!body)return;
@@ -12570,7 +12570,7 @@ async function openNhlLivePlaysRecord(){
     if(!res.ok)throw new Error((data&&data.detail)||('HTTP '+res.status));
     var sm=data.summary||{},days=data.days||[];
     var pClr=(sm.profit||0)>=0?'#4ade80':'#f87171';
-    var html='<div style="display:flex;gap:14px;flex-wrap:wrap;padding:10px 12px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;margin-bottom:12px;font-size:.82rem;color:#cbd5e1">'
+    var html='<div style="display:flex;gap:14px;flex-wrap:wrap;padding:10px 12px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;margin-bottom:12px;font-size:.82rem;color:#ffffff">'
       +'<span>Record: <b style="color:#f8fafc">'+(sm.wins||0)+'-'+(sm.losses||0)+((sm.pushes||0)?'-'+sm.pushes:'')+'</b> ('+(sm.winPct||0)+'%)</span>'
       +'<span>Pending: <b style="color:#fbbf24">'+(sm.pending||0)+'</b></span>'
       +'<span>Profit ($100): <b style="color:'+pClr+'">'+((sm.profit||0)>=0?'+':'')+'$'+Number(sm.profit||0).toFixed(0)+'</b></span>'
@@ -12578,7 +12578,7 @@ async function openNhlLivePlaysRecord(){
       +'<span>Overs: <b>'+(sm.overWins||0)+'-'+(sm.overLosses||0)+'</b> &middot; Unders: <b>'+(sm.underWins||0)+'-'+(sm.underLosses||0)+'</b></span>'
       +'</div>';
     if(!days.length){
-      html+='<div style="color:#94a3b8;font-size:.82rem">No live plays saved yet. Plays auto-save every 10 minutes during live games (and whenever you press Gather Best Live Plays Now).</div>';
+      html+='<div style="color:#ffffff;font-size:.82rem">No live plays saved yet. Plays auto-save every 10 minutes during live games (and whenever you press Gather Best Live Plays Now).</div>';
     }else{
       html+=days.map(function(d){
         var plist=d.picks||d.detail||d.plays||[];
@@ -12593,19 +12593,19 @@ async function openNhlLivePlaysRecord(){
         var dClr=dpl>=0?'#4ade80':'#f87171';
         var rowsHtml=plist.map(function(p){
           var rs=String(p.result||'PENDING').toUpperCase();
-          var rc=rs==='WIN'?'#4ade80':(rs==='LOSS'?'#f87171':(rs==='PUSH'?'#94a3b8':'#fbbf24'));
+          var rc=rs==='WIN'?'#4ade80':(rs==='LOSS'?'#f87171':(rs==='PUSH'?'#ffffff':'#fbbf24'));
           var accent=p.side==='UNDER'?'#f87171':'#10b981';
           var oddsStr=p.odds!=null?(Number(p.odds)>0?'+'+p.odds:String(p.odds)):'--';
-          var bk=p.book?(' <span style="color:#94a3b8;font-size:.74rem">('+_frankEsc(p.book)+')</span>'):'';
+          var bk=p.book?(' <span style="color:#ffffff;font-size:.74rem">('+_frankEsc(p.book)+')</span>'):'';
           var tag=p.spotTag?(' <span style="background:rgba(56,189,248,.14);color:#38bdf8;padding:1px 6px;border-radius:999px;font-size:.7rem;font-weight:700">'+_frankEsc(p.spotTag)+'</span>'):'';
           return '<div style="border-left:3px solid '+accent+';padding:8px 12px;margin:6px 0;background:#0f172a;border-radius:6px;border-top:1px solid #1e293b;border-right:1px solid #1e293b;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:.8rem">'
-            +'<div><b style="color:#f8fafc">'+_frankEsc(p.player)+'</b> <span style="color:#94a3b8">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+(p.clock?' &middot; '+_frankEsc(p.clock):'')+')</span> &middot; <b style="color:'+accent+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+'</b> '+_frankEsc(oddsStr)+bk+tag+'</div>'
+            +'<div><b style="color:#f8fafc">'+_frankEsc(p.player)+'</b> <span style="color:#ffffff">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+(p.clock?' &middot; '+_frankEsc(p.clock):'')+')</span> &middot; <b style="color:'+accent+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+'</b> '+_frankEsc(oddsStr)+bk+tag+'</div>'
             +'<div>'+(p.actual!=null?'Final: <b style="color:#f8fafc">'+_frankEsc(String(p.actual))+'</b> &middot; ':'')+'<b style="color:'+rc+'">'+rs+'</b></div></div>';
         }).join('');
         return '<details style="margin:8px 0;background:#0f172a;border:1px solid #1e293b;border-radius:10px;overflow:hidden">'
           +'<summary style="cursor:pointer;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:.86rem;color:#38bdf8;list-style:none">'
-          +'<span>&#9662; '+_frankEsc(d.date)+' <span style="color:#94a3b8;font-weight:600;font-size:.78rem">('+plist.length+' plays &middot; click to view)</span></span>'
-          +'<span style="color:#e2e8f0">'+dw+'-'+dl+(dpe?' &middot; '+dpe+' pend':'')+' &middot; <span style="color:'+dClr+'">'+(dpl>=0?'+':'')+'$'+Math.round(dpl)+'</span></span>'
+          +'<span>&#9662; '+_frankEsc(d.date)+' <span style="color:#ffffff;font-weight:600;font-size:.78rem">('+plist.length+' plays &middot; click to view)</span></span>'
+          +'<span style="color:#ffffff">'+dw+'-'+dl+(dpe?' &middot; '+dpe+' pend':'')+' &middot; <span style="color:'+dClr+'">'+(dpl>=0?'+':'')+'$'+Math.round(dpl)+'</span></span>'
           +'</summary>'
           +'<div style="padding:4px 12px 10px;border-top:1px solid #1e293b">'+rowsHtml+'</div></details>';
       }).join('');
@@ -12689,10 +12689,10 @@ async function askNhlSeasonConsistency(){
         var bdg=p.isAlt?'<span style="background:#7c3aed;color:#fff;padding:1px 6px;border-radius:4px;font-size:.68rem;font-weight:800;margin-left:6px">ALT</span>':'<span style="background:#0f766e;color:#fff;padding:1px 6px;border-radius:4px;font-size:.68rem;font-weight:800;margin-left:6px">STD</span>';
         return '<div class="frank-card" style="border-left:3px solid #10b981;padding:10px 12px;margin:8px 0;background:#0f172a;border-radius:8px">'
           +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-          +'<div><b>#'+(i+1)+' '+_frankEsc(p.player)+'</b> <span style="color:#94a3b8;font-size:.82rem">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+')</span>'+bdg+'</div>'
-          +'<div style="font-weight:800;color:#34d399">OVER '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+' &middot; '+_frankEsc(oddsStr)+' <span style="color:#94a3b8;font-size:.75rem;font-weight:600">'+_frankEsc(p.book||'')+'</span></div>'
+          +'<div><b>#'+(i+1)+' '+_frankEsc(p.player)+'</b> <span style="color:#ffffff;font-size:.82rem">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+')</span>'+bdg+'</div>'
+          +'<div style="font-weight:800;color:#34d399">OVER '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+' &middot; '+_frankEsc(oddsStr)+' <span style="color:#ffffff;font-size:.75rem;font-weight:600">'+_frankEsc(p.book||'')+'</span></div>'
           +'</div>'
-          +'<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#cbd5e1">'
+          +'<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:#ffffff">'
           +'<span>Season: <b style="color:#10b981">'+_frankEsc(String(p.seasonHits))+'/'+_frankEsc(String(p.seasonGames))+' ('+_frankEsc(String(p.seasonRate))+'%)</b></span>'
           +'<span>L10: <b>'+_frankEsc(String(p.l10Hits))+'/'+_frankEsc(String(p.l10Games))+'</b></span>'
           +'<span>Season Avg: <b>'+_frankEsc(String(p.seasonAvg))+'</b></span>'
@@ -12764,7 +12764,7 @@ async function askNhlBestAltOver(){
       html+='<div class="sec">Best Alt Over · '+m[1]+(rows.length?' · Top '+Math.min(10,rows.length)+' of '+rows.length+' qualified':'')+'</div>';
       if(!rows.length){html+='<div class="frank-ai-empty">No '+m[1]+' alternate Over above the book line clears '+_frankEsc(rules.vsRate||60)+'% vs today&#39;s opponent'+(game?' for this game':'')+'.</div>';return;}
       html+=_nhlBaoTable(rows.slice(0,10),1);
-      if(rows.length>10)html+='<details style="margin-top:8px"><summary style="cursor:pointer;color:#94a3b8;font-size:.75rem">Show the other '+(rows.length-10)+' qualified players (not tracked)</summary>'+_nhlBaoTable(rows.slice(10),11)+'</details>';
+      if(rows.length>10)html+='<details style="margin-top:8px"><summary style="cursor:pointer;color:#ffffff;font-size:.75rem">Show the other '+(rows.length-10)+' qualified players (not tracked)</summary>'+_nhlBaoTable(rows.slice(10),11)+'</details>';
     });
     if(data.captureStatus)html+='<div class="frank-ai-summary">'+_frankEsc(data.captureStatus)+'</div>';
     window.__FRANK_LAST_ROWS__=[];
@@ -12907,10 +12907,10 @@ async function getPicks(){
   var pollTimer=null;
   if(isHistorical&&out){
     out.innerHTML='<div class="loading"><div class="spin"></div>'
-      +'<p style="color:#9ca3af;margin-bottom:16px" id="prog-stage">Starting historical replay...</p>'
+      +'<p style="color:#ffffff;margin-bottom:16px" id="prog-stage">Starting historical replay...</p>'
       +'<div style="background:rgba(245,158,11,.1);border-radius:6px;height:8px;width:280px;margin:0 auto 8px;overflow:hidden">'
       +'<div id="prog-bar" style="height:100%;width:5%;background:#f59e0b;border-radius:6px;transition:width .5s"></div></div>'
-      +'<p style="color:#6b7280;font-size:.8rem" id="prog-pct">5%</p></div>';
+      +'<p style="color:#ffffff;font-size:.8rem" id="prog-pct">5%</p></div>';
     pollTimer=setInterval(async function(){
       try{
         var pr=await fetch('/api/progress'),pd=await pr.json();
@@ -12952,7 +12952,7 @@ async function getPicks(){
       data=await res.json();
     }
     if(data.no_games){
-      if(out)out.innerHTML='<div style="text-align:center;padding:40px 20px;color:#9ca3af"><h2 style="color:#f59e0b;margin-bottom:8px">No NHL Games</h2><p>'+(data.message||('No NHL games scheduled for '+dt+'.'))+'</p></div>';
+      if(out)out.innerHTML='<div style="text-align:center;padding:40px 20px;color:#ffffff"><h2 style="color:#f59e0b;margin-bottom:8px">No NHL Games</h2><p>'+(data.message||('No NHL games scheduled for '+dt+'.'))+'</p></div>';
       if(st)st.textContent='';
       return;
     }
@@ -13160,7 +13160,7 @@ async function refreshNhlGoalieLines(){
   var btn=document.getElementById('nhlGoalieRefreshBtn'),st=document.getElementById('nhlRunAllStatus');
   var dp=document.getElementById('datePicker');var dt=(dp&&dp.value)||_nhlLocalDate();
   if(btn){btn.disabled=true;btn.textContent='Refreshing goalie lines…';}
-  if(st){st.style.display='block';st.style.color='#94a3b8';st.textContent='Re-pulling goalie Saves lines for games that have not started…';}
+  if(st){st.style.display='block';st.style.color='#ffffff';st.textContent='Re-pulling goalie Saves lines for games that have not started…';}
   try{
     var r=await fetch('/api/nhl/refresh-goalie-lines?date_str='+encodeURIComponent(dt)+'&token='+encodeURIComponent(tok)+'&admin='+encodeURIComponent(adm),{method:'POST'});
     var data=await r.json();
@@ -13184,16 +13184,16 @@ function _nhlHistAllCard(system,result){
   var pickCount=(tr.detail||[]).length,overflowCount=(tr.overflow_detail||[]).length;
   return '<button onclick="_nhlSelectReplay(\\''+system+'\\')" style="text-align:left;background:#0f172a;border:1px solid '+colors[system]+';border-radius:11px;padding:12px 14px;color:#fff;cursor:pointer;min-width:190px;flex:1">'
     +'<div style="color:'+colors[system]+';font-weight:900;font-size:.82rem">'+labels[system]+'</div>'
-    +'<div style="margin-top:7px;font-size:1rem;font-weight:900"><span style="color:#4ade80">'+Number(s.wins||0)+'</span>/<span style="color:#f87171">'+decided+'</span> <span style="color:#94a3b8;font-size:.76rem">('+rate+')</span></div>'
-    +'<div style="margin-top:5px;color:#94a3b8;font-size:.68rem">'+pickCount+' main rows · '+overflowCount+' overflow rows</div>'
+    +'<div style="margin-top:7px;font-size:1rem;font-weight:900"><span style="color:#4ade80">'+Number(s.wins||0)+'</span>/<span style="color:#f87171">'+decided+'</span> <span style="color:#ffffff;font-size:.76rem">('+rate+')</span></div>'
+    +'<div style="margin-top:5px;color:#ffffff;font-size:.68rem">'+pickCount+' main rows · '+overflowCount+' overflow rows</div>'
     +(ovDecided?'<div style="margin-top:3px;color:#fbbf24;font-size:.68rem">Overflow '+Number(ov.wins||0)+'/'+ovDecided+'</div>':'')
-    +'<div style="margin-top:7px;color:#e2e8f0;font-size:.66rem;font-weight:800">CLICK TO VIEW BOARD</div></button>';
+    +'<div style="margin-top:7px;color:#ffffff;font-size:.66rem;font-weight:800">CLICK TO VIEW BOARD</div></button>';
 }
 function _nhlRenderHistoricalAllResults(data){
   var box=document.getElementById('nhlReplayAllResults');
   if(!box)return;
   box.style.display='block';
-  box.innerHTML='<div style="padding:10px 12px;margin-bottom:9px;background:rgba(124,58,237,.1);border:1px solid rgba(196,181,253,.35);border-radius:9px;color:#ddd6fe;font-size:.7rem;font-weight:800">Historical replay '+data.date+' · all four systems loaded · view-only and excluded from the official live-season record</div>'
+  box.innerHTML='<div style="padding:10px 12px;margin-bottom:9px;background:rgba(124,58,237,.1);border:1px solid rgba(196,181,253,.35);border-radius:9px;color:#ffffff;font-size:.7rem;font-weight:800">Historical replay '+data.date+' · all four systems loaded · view-only and excluded from the official live-season record</div>'
     +'<div style="display:flex;gap:9px;flex-wrap:wrap">'+['A','B','C','D'].map(function(system){return _nhlHistAllCard(system,(data.systems||{})[system]);}).join('')+'</div>';
 }
 async function runNhlHistoricalAll(){
@@ -13254,10 +13254,10 @@ function _nhlPaintReplayChoice(){
   var isB=window.NHL_HIST_SYSTEM==='B';
   var isC=window.NHL_HIST_SYSTEM==='C';
   var isD=window.NHL_HIST_SYSTEM==='D';
-  if(a){a.style.background=(isB||isC||isD)?'#1e293b':'#1d4ed8';a.style.borderColor=(isB||isC||isD)?'#475569':'#60a5fa';a.style.color=(isB||isC||isD)?'#cbd5e1':'#fff';}
-  if(b){b.style.background=isB?'#92400e':'#1e293b';b.style.borderColor=isB?'#fbbf24':'#475569';b.style.color=isB?'#fef3c7':'#cbd5e1';}
-  if(c){c.style.background=isC?'#065f46':'#1e293b';c.style.borderColor=isC?'#34d399':'#475569';c.style.color=isC?'#d1fae5':'#cbd5e1';}
-  if(d){d.style.background=isD?'#1e3a8a':'#1e293b';d.style.borderColor=isD?'#60a5fa':'#475569';d.style.color=isD?'#dbeafe':'#cbd5e1';}
+  if(a){a.style.background=(isB||isC||isD)?'#1e293b':'#1d4ed8';a.style.borderColor=(isB||isC||isD)?'#475569':'#60a5fa';a.style.color=(isB||isC||isD)?'#ffffff':'#fff';}
+  if(b){b.style.background=isB?'#92400e':'#1e293b';b.style.borderColor=isB?'#fbbf24':'#475569';b.style.color=isB?'#fef3c7':'#ffffff';}
+  if(c){c.style.background=isC?'#065f46':'#1e293b';c.style.borderColor=isC?'#34d399':'#475569';c.style.color=isC?'#ffffff':'#ffffff';}
+  if(d){d.style.background=isD?'#1e3a8a':'#1e293b';d.style.borderColor=isD?'#60a5fa':'#475569';d.style.color=isD?'#ffffff':'#ffffff';}
 }
 function _nhlSelectReplay(system){
   window.NHL_HIST_SYSTEM=system==='B'?'B':(system==='C'?'C':(system==='D'?'D':'A'));
@@ -13356,7 +13356,7 @@ function _nhlLineSourceBadge(p,side){
     return book+'<span style="margin-left:5px;padding:2px 5px;border-radius:4px;background:rgba(59,130,246,.18);color:#93c5fd;font-size:.55rem;font-weight:900;letter-spacing:.05em">ARCHIVED</span>';
   }
   if(p.lineSource==='Simulation'||p.lineSource==='Model'||p.lineSource==='No book line'){
-    return '<span style="margin-left:5px;color:#94a3b8;font-size:.6rem;font-weight:800">MODEL · UNPRICED</span>';
+    return '<span style="margin-left:5px;color:#ffffff;font-size:.6rem;font-weight:800">MODEL · UNPRICED</span>';
   }
   return book;
 }
@@ -13516,8 +13516,8 @@ function _sfCard(raw,r){
     +'<div><span class="hc-tag '+(over?'hc-hot':'hc-cold')+'">'+(vol?'GOALIE 2.0 '+(over?'OVER':'UNDER'):(sc?sc.tag+' ':sv?'SAVES ':'SHOTS ')+(over?'OVER':'UNDER')+' FUNNEL')+'</span></div>'
     +'<div class="hc-row"><span>Market</span><b>'+mktName+' · '+r.side+' '+_nhlSafe(r.realLine)+'</b></div>'
     +(vol?_nhlGoalieProjRows(r):'<div class="hc-row"><span>'+_nhlSafe(r.opponent)+(sc?' goals against':sv?' shots for':' shots against')+'</span><b>'+tier+'</b></div>')
-    +(r.recentTotal==null?'':'<div class="hc-row"><span>Last '+_nhlSafe(r.recentTotal)+(sv?' starts':'')+' this season</span><b>'+_nhlSafe(r.recentHits)+'/'+_nhlSafe(r.recentTotal)+' '+word+(r.recentAverage!=null?' · avg '+_nhlSafe(r.recentAverage):'')+(recent?' <span style="color:#94a3b8;font-weight:600">('+recent+')</span>':'')+'</b></div>')
-    +(r.opponentTotal==null?'':'<div class="hc-row"><span>'+(sv?_nhlSafe(r.opponent)+' last '+_nhlSafe(r.opponentTotal)+' games (goalies facing them)':'Last '+_nhlSafe(r.opponentTotal)+' vs '+_nhlSafe(r.opponent))+'</span><b>'+_nhlSafe(r.opponentHits)+'/'+_nhlSafe(r.opponentTotal)+' '+word+(vs?' <span style="color:#94a3b8;font-weight:600">('+vs+')</span>':'')+'</b></div>')
+    +(r.recentTotal==null?'':'<div class="hc-row"><span>Last '+_nhlSafe(r.recentTotal)+(sv?' starts':'')+' this season</span><b>'+_nhlSafe(r.recentHits)+'/'+_nhlSafe(r.recentTotal)+' '+word+(r.recentAverage!=null?' · avg '+_nhlSafe(r.recentAverage):'')+(recent?' <span style="color:#ffffff;font-weight:600">('+recent+')</span>':'')+'</b></div>')
+    +(r.opponentTotal==null?'':'<div class="hc-row"><span>'+(sv?_nhlSafe(r.opponent)+' last '+_nhlSafe(r.opponentTotal)+' games (goalies facing them)':'Last '+_nhlSafe(r.opponentTotal)+' vs '+_nhlSafe(r.opponent))+'</span><b>'+_nhlSafe(r.opponentHits)+'/'+_nhlSafe(r.opponentTotal)+' '+word+(vs?' <span style="color:#ffffff;font-weight:600">('+vs+')</span>':'')+'</b></div>')
     +'<div class="hc-row"><span>Lineup</span><b>'+(conf?lineup:'<span class="hc-tag hc-warn">'+lineup+'</span>')+_nhlInjuryBadge(r)+'</b></div>'
     +'<div class="hc-row"><span>'+r.side+' odds</span><b>'+odds+'</b></div>'
     +(r.appProbability!=null?'<div class="hc-row"><span>App probability</span><b>'+Math.round(Number(r.appProbability))+'%'+(r.edge!=null?' · edge '+(Number(r.edge)>0?'+':'')+Number(r.edge).toFixed(1):'')+'</b></div>':'')
@@ -13540,7 +13540,7 @@ function _nhlScoringFunnelSection(d,q,kind){
     .filter(_nhlPositionMatches).filter(function(p){return !q||(p.name||'').toLowerCase().indexOf(q)>=0;});
   [['OVER','&#128200; '+c.label.replace(' Funnel','')+' Over Funnel &#183; Top 10','#4ade80'],['UNDER','&#128201; '+c.label.replace(' Funnel','')+' Under Funnel &#183; Top 10','#60a5fa']].forEach(function(sd){
     var list=rows.filter(function(p){return p.side===sd[0];}).slice(0,10);
-    html+='<h3 style="font-size:.9rem;color:'+sd[2]+';margin:14px 0 8px">'+sd[1]+' <span style="color:#94a3b8;font-weight:600">('+list.length+')</span></h3>';
+    html+='<h3 style="font-size:.9rem;color:'+sd[2]+';margin:14px 0 8px">'+sd[1]+' <span style="color:#ffffff;font-weight:600">('+list.length+')</span></h3>';
     html+=list.length?'<div class="hc-grid">'+list.map(function(p){return _sfCard(d,p);}).join('')+'</div>'
       :'<div class="hc-note">No upcoming player meets every '+(sd[0]==='OVER'?'Over':'Under')+' funnel rule today.</div>';
   });
@@ -13552,13 +13552,13 @@ function _nhlGoalieProjRows(r){
   var gap=r.projectionGap!=null?Number(r.projectionGap):null;
   var gfClean=(r.projectionOppGF!=null&&r.projectionTeamGA!=null)
     ?('<div class="hc-row"><span>L5 GF / GA matchup</span><b>'+_nhlSafe(r.opponent)+' '+Number(r.projectionOppGF).toFixed(2)+' GF/gm &middot; '+_nhlSafe(r.team)+' '+Number(r.projectionTeamGA).toFixed(2)+' GA/gm'
-      +(r.projectionGfGaFactor!=null?' <span style="color:'+(Number(r.projectionGfGaFactor)>=1.02?'#4ade80':Number(r.projectionGfGaFactor)<=0.98?'#60a5fa':'#94a3b8')+'">('+(Number(r.projectionGfGaFactor)>=1?'+':'')+Math.round((Number(r.projectionGfGaFactor)-1)*100)+'% pace)</span>':'')+'</b></div>')
+      +(r.projectionGfGaFactor!=null?' <span style="color:'+(Number(r.projectionGfGaFactor)>=1.02?'#4ade80':Number(r.projectionGfGaFactor)<=0.98?'#60a5fa':'#ffffff')+'">('+(Number(r.projectionGfGaFactor)>=1?'+':'')+Math.round((Number(r.projectionGfGaFactor)-1)*100)+'% pace)</span>':'')+'</b></div>')
     :'';
   return '<div class="hc-row"><span>Projected saves</span><b>'+Number(r.projectedSaves).toFixed(1)
-    +(gap!=null?' <span style="color:'+(gap<=-1.5?'#60a5fa':gap>=1.5?'#4ade80':'#94a3b8')+'">('+(gap>0?'+':'')+gap.toFixed(1)+' vs line)</span>':'')+'</b></div>'
+    +(gap!=null?' <span style="color:'+(gap<=-1.5?'#60a5fa':gap>=1.5?'#4ade80':'#ffffff')+'">('+(gap>0?'+':'')+gap.toFixed(1)+' vs line)</span>':'')+'</b></div>'
     +gfClean
     +'<div class="hc-row"><span>Expected shots faced</span><b>'+Number(r.projectedShots).toFixed(1)
-    +(r.projectionOppSF!=null?' <span style="color:#94a3b8;font-weight:600">('+_nhlSafe(r.opponent)+' '+Number(r.projectionOppSF).toFixed(1)+' SF/gm · '+_nhlSafe(r.team)+' '+Number(r.projectionTeamSA).toFixed(1)+' SA/gm)</span>':'')+'</b></div>'
+    +(r.projectionOppSF!=null?' <span style="color:#ffffff;font-weight:600">('+_nhlSafe(r.opponent)+' '+Number(r.projectionOppSF).toFixed(1)+' SF/gm · '+_nhlSafe(r.team)+' '+Number(r.projectionTeamSA).toFixed(1)+' SA/gm)</span>':'')+'</b></div>'
     +'<div class="hc-row"><span>Save % used</span><b>'+(r.projectedSavePct!=null?Number(r.projectedSavePct).toFixed(3):'&#8212;')+'</b></div>';
 }
 function _nhlGoalie2Section(d,q){
@@ -13570,9 +13570,9 @@ function _nhlGoalie2Section(d,q){
   function keep(p){return _nhlRowUpcoming(p,d)&&_nhlPositionMatches(p)&&(!q||(p.name||'').toLowerCase().indexOf(q)>=0);}
   [['goalie2Over','OVER','&#128200; Goalie 2.0 Over','#4ade80'],['goalie2Under','UNDER','&#128201; Goalie 2.0 Under','#60a5fa']].forEach(function(sd){
     var rows=(fg[sd[0]]||[]).concat(fg[sd[0]+'Rest']||[]).filter(keep);
-    [[sd[2]+' &#183; Top 10',rows.slice(0,10),sd[3]],[sd[2]+' &#183; Overflow ranks 11&#8211;20',rows.slice(10,20),'#94a3b8']].forEach(function(part,i){
+    [[sd[2]+' &#183; Top 10',rows.slice(0,10),sd[3]],[sd[2]+' &#183; Overflow ranks 11&#8211;20',rows.slice(10,20),'#ffffff']].forEach(function(part,i){
       if(i===1&&!part[1].length)return;
-      html+='<h3 style="font-size:.9rem;color:'+part[2]+';margin:14px 0 8px">'+part[0]+' <span style="color:#94a3b8;font-weight:600">('+part[1].length+')</span></h3>';
+      html+='<h3 style="font-size:.9rem;color:'+part[2]+';margin:14px 0 8px">'+part[0]+' <span style="color:#ffffff;font-weight:600">('+part[1].length+')</span></h3>';
       html+=part[1].length?'<div class="hc-grid">'+part[1].map(function(p){return _sfCard(d,p);}).join('')+'</div>'
         :'<div class="hc-note">No upcoming starting goalie meets the Goalie 2.0 '+(sd[1]==='OVER'?'Over':'Under')+' rule with a priced line today.</div>';
     });
@@ -13589,7 +13589,7 @@ function _nhlSavesFunnelSection(d,q){
     .filter(_nhlPositionMatches).filter(function(p){return !q||(p.name||'').toLowerCase().indexOf(q)>=0;});
   [['OVER','&#128200; Saves Over Funnel &#183; Top 10','#4ade80'],['UNDER','&#128201; Saves Under Funnel &#183; Top 10','#60a5fa']].forEach(function(sd){
     var list=rows.filter(function(p){return p.side===sd[0];}).slice(0,10);
-    html+='<h3 style="font-size:.9rem;color:'+sd[2]+';margin:14px 0 8px">'+sd[1]+' <span style="color:#94a3b8;font-weight:600">('+list.length+')</span></h3>';
+    html+='<h3 style="font-size:.9rem;color:'+sd[2]+';margin:14px 0 8px">'+sd[1]+' <span style="color:#ffffff;font-weight:600">('+list.length+')</span></h3>';
     html+=list.length?'<div class="hc-grid">'+list.map(function(p){return _sfCard(d,p);}).join('')+'</div>'
       :'<div class="hc-note">No upcoming goalie meets every '+(sd[0]==='OVER'?'Over':'Under')+' funnel rule today.</div>';
   });
@@ -13605,7 +13605,7 @@ function _nhlShotFunnelSection(d,q){
   var html='<section id="nhl-section-funnel" class="hc-section">'+note;
   [['OVER','&#128200; Shots Over Funnel &#183; Top 10','#4ade80'],['UNDER','&#128201; Shots Under Funnel &#183; Top 10','#60a5fa']].forEach(function(sd){
     var list=rows.filter(function(p){return p.side===sd[0];}).slice(0,10);
-    html+='<h3 style="font-size:.9rem;color:'+sd[2]+';margin:14px 0 8px">'+sd[1]+' <span style="color:#94a3b8;font-weight:600">('+list.length+')</span></h3>';
+    html+='<h3 style="font-size:.9rem;color:'+sd[2]+';margin:14px 0 8px">'+sd[1]+' <span style="color:#ffffff;font-weight:600">('+list.length+')</span></h3>';
     html+=list.length?'<div class="hc-grid">'+list.map(function(p){return _sfCard(d,p);}).join('')+'</div>'
       :'<div class="hc-note">No upcoming player meets every '+(sd[0]==='OVER'?'Over':'Under')+' funnel rule today.</div>';
   });
@@ -13681,11 +13681,11 @@ function _nhlStreakBody(){
     var ov=list.filter(function(p){return p.side==='OVER';}),un=list.filter(function(p){return p.side==='UNDER';});
     var sub=function(arr,label,color){
       if(!arr.length)return '';
-      return '<h3 style="font-size:.85rem;color:'+color+';margin:8px 10px 6px">Top 10 '+label+' <span style="color:#94a3b8;font-weight:600">('+arr.length+')</span></h3>'
+      return '<h3 style="font-size:.85rem;color:'+color+';margin:8px 10px 6px">Top 10 '+label+' <span style="color:#ffffff;font-weight:600">('+arr.length+')</span></h3>'
         +'<div class="hc-grid" style="padding:0 10px 10px">'+arr.map(_nhlStreakCard).join('')+'</div>';
     };
     html+='<details'+(open<2||_nhlStMkt!=='all'?' open':'')+' style="border:1px solid #1e293b;border-radius:10px;margin:10px 0;background:#0b1222">'
-      +'<summary style="cursor:pointer;padding:10px 12px;font-weight:900;color:#f8fafc">'+m[1]+' <span style="color:#94a3b8;font-weight:600">('+ov.length+' Over / '+un.length+' Under &#183; longest '+list[0].streak+')</span></summary>'
+      +'<summary style="cursor:pointer;padding:10px 12px;font-weight:900;color:#f8fafc">'+m[1]+' <span style="color:#ffffff;font-weight:600">('+ov.length+' Over / '+un.length+' Under &#183; longest '+list[0].streak+')</span></summary>'
       +sub(ov,'Overs','#4ade80')+sub(un,'Unders','#f87171')+'</details>';
     open++;
   });
@@ -13704,7 +13704,7 @@ function _nhlStreaksSection(d,q){
   var note='<div class="hc-note">Top 10 Overs and Top 10 Unders in every market, longest streak first. A streak = the player hit today&#39;s line in <b>every</b> one of his most recent meetings with today&#39;s opponent <b>at today&#39;s venue</b> (home or away), any season. Minimum 2 games, 100% only &#8212; one miss ends the streak. Markets: Shots, Points, Goals, Assists, PP Points, Plus/Minus and Goalie Saves. <b>Priced plays only</b> &#8212; a streak with no sportsbook price is skipped and the next priced one moves up. Every Top 10 play is saved before puck drop to its own Streaks Record.</div>';
   var ctl='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0">'
     +'<div class="hc-grp" role="group" aria-label="Side"><span>Side</span>'+[['ALL','All'],['OVER','Overs'],['UNDER','Unders']].map(function(o){return '<button type="button" class="hc-btn" data-stside="'+o[0]+'" aria-pressed="'+(_nhlStSide===o[0])+'" onclick="_nhlStreakSet(&quot;side&quot;,&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">STREAK <select onchange="_nhlStreakSet(&quot;min&quot;,this.value)" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px;color:#fff;color-scheme:dark">'+[2,3,4,5,6].map(function(n){return '<option value="'+n+'"'+(n===_nhlStMin?' selected':'')+'>'+n+'+ games</option>';}).join('')+'</select></label>'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">STREAK <select onchange="_nhlStreakSet(&quot;min&quot;,this.value)" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px;color:#fff;color-scheme:dark">'+[2,3,4,5,6].map(function(n){return '<option value="'+n+'"'+(n===_nhlStMin?' selected':'')+'>'+n+'+ games</option>';}).join('')+'</select></label>'
     +'<span style="color:#fda4af;font-size:.78rem;font-weight:800">'+all.length+' Top 10 plays &#183; longest '+longest+'</span></div>'
     +'<div class="hc-grp" role="group" aria-label="Market" style="flex-wrap:wrap"><span>Market</span>'+_NHL_STREAK_MKTS.map(function(m){return '<button type="button" class="hc-btn" data-stmkt="'+m[0]+'" aria-pressed="'+(_nhlStMkt===m[0])+'" onclick="_nhlStreakSet(&quot;mkt&quot;,&quot;'+m[0]+'&quot;)">'+m[1]+'</button>';}).join('')+'</div>';
   return '<section id="nhl-section-streaks" class="hc-section">'+note+ctl+'<div id="nhlStreakBody">'+_nhlStreakBody()+'</div></section>';
@@ -13737,17 +13737,17 @@ function openNhlStreakRecord(){
   }
   m.style.display='flex';
   var sel='background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff;color-scheme:dark';
-  m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:960px;width:100%;padding:18px;color:#e2e8f0">'
+  m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:960px;width:100%;padding:18px;color:#ffffff">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">&#128293; Streaks vs Opponent &#8212; Track Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlStRecLoad(true)">Get Results</button> <button type="button" class="hc-btn" style="background:#7f1d1d;border-color:#f87171;color:#fff" onclick="document.getElementById(&quot;nhlStRecModal&quot;).style.display=&quot;none&quot;">&#10005; Close</button></div></div>'
     +'<div class="hc-note" style="margin-bottom:10px">Separate record: 100% home/away streaks vs today&#39;s opponent (2+ games, all markets), saved before puck drop on each official run. From Dec 10, 2026 only the Top 10 priced Overs and Top 10 priced Unders per market are tracked (earlier dates saved every streak). Profit uses only the saved sportsbook price ($100 per play); unpriced plays count W/L only. Not counted in any other record.</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">'
     +'<div class="hc-grp" role="group" aria-label="Side"><span>Side</span>'+[['ALL','Both'],['OVER','Over'],['UNDER','Under']].map(function(o){return '<button type="button" class="hc-btn" data-strside="'+o[0]+'" aria-pressed="'+(_nhlStRecSide===o[0])+'" onclick="_nhlStRecSet(&quot;side&quot;,&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">MARKET <select onchange="_nhlStRecSet(&quot;mkt&quot;,this.value)" style="'+sel+'">'+_NHL_STREAK_MKTS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_nhlStRecMkt?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">PERIOD <select id="nhlStRecPeriod" onchange="_nhlStRecSet(&quot;period&quot;)" style="'+sel+'">'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">MARKET <select onchange="_nhlStRecSet(&quot;mkt&quot;,this.value)" style="'+sel+'">'+_NHL_STREAK_MKTS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_nhlStRecMkt?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">PERIOD <select id="nhlStRecPeriod" onchange="_nhlStRecSet(&quot;period&quot;)" style="'+sel+'">'
     +[['day','Day'],['week','Week &#183; last 7 days'],['month','Month'],['season','Season'],['all','All Time']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_nhlStRecPeriod?' selected':'')+'>'+o[1]+'</option>';}).join('')
     +'</select></label>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlStRecDate" value="'+(_nhlStRecAnchor||_nhlGpToday())+'" onchange="_nhlStRecSet(&quot;period&quot;)" style="'+sel+';padding:6px;'+(_nhlStRecPeriod==='all'?'display:none':'')+'"></label>'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlStRecDate" value="'+(_nhlStRecAnchor||_nhlGpToday())+'" onchange="_nhlStRecSet(&quot;period&quot;)" style="'+sel+';padding:6px;'+(_nhlStRecPeriod==='all'?'display:none':'')+'"></label>'
     +'<span id="nhlStRecCaption" style="color:#fde68a;font-size:.8rem;font-weight:800"></span></div>'
     +'<div id="nhlStRecBody"><div class="hc-note">Loading&#8230;</div></div></div>';
   if(_nhlStRec)_nhlStRecRender();
@@ -13784,12 +13784,12 @@ function _nhlStRecRender(){
     t.rate=(t.w+t.l)?t.w/(t.w+t.l)*100:null;t.roi=t.priced?t.profit/(t.priced*100)*100:null;return t;
   }
   function rateTxt(t){return t.rate==null?'&#8212;':t.rate.toFixed(1)+'%';}
-  function rateColor(t){return t.rate==null?'#94a3b8':t.rate>=60?'#4ade80':t.rate>=52.4?'#facc15':'#f87171';}
+  function rateColor(t){return t.rate==null?'#ffffff':t.rate>=60?'#4ade80':t.rate>=52.4?'#facc15':'#f87171';}
   function money(v){return (v>=0?'+$':'-$')+Math.abs(v).toFixed(2);}
-  function box(label,t){return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a;color:#e2e8f0">'+label+' <b style="color:'+rateColor(t)+'">'+t.w+'-'+t.l+' ('+rateTxt(t)+')</b>'+(t.priced?' &#183; '+money(t.profit):'')+(t.pend?' <span style="color:#93c5fd">'+t.pend+' pending</span>':'')+'</div>';}
+  function box(label,t){return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a;color:#ffffff">'+label+' <b style="color:'+rateColor(t)+'">'+t.w+'-'+t.l+' ('+rateTxt(t)+')</b>'+(t.priced?' &#183; '+money(t.profit):'')+(t.pend?' <span style="color:#93c5fd">'+t.pend+' pending</span>':'')+'</div>';}
   if(!all.length){body.innerHTML='<div class="hc-note">'+((_nhlStRec.daily||[]).length?'No Streaks plays saved for '+bounds.label+'. Pick another date, period, market or side.':'No Streaks plays saved yet. They save automatically before puck drop on each official run.')+'</div>';return;}
   var t=tally(all),html='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px">';
-  [['Record',t.w+'-'+t.l+(t.p?'-'+t.p:''),'#f8fafc'],['Hit rate',rateTxt(t),rateColor(t)],['Profit',t.priced?money(t.profit):'&#8212;',t.profit>=0?'#4ade80':'#f87171'],['ROI',t.roi==null?'&#8212;':t.roi.toFixed(1)+'%',t.roi!=null&&t.roi>=0?'#4ade80':'#f87171'],['Pending',String(t.pend),'#93c5fd'],['Void (DNP)',String(t.v),'#94a3b8']].forEach(function(c){
+  [['Record',t.w+'-'+t.l+(t.p?'-'+t.p:''),'#f8fafc'],['Hit rate',rateTxt(t),rateColor(t)],['Profit',t.priced?money(t.profit):'&#8212;',t.profit>=0?'#4ade80':'#f87171'],['ROI',t.roi==null?'&#8212;':t.roi.toFixed(1)+'%',t.roi!=null&&t.roi>=0?'#4ade80':'#f87171'],['Pending',String(t.pend),'#93c5fd'],['Void (DNP)',String(t.v),'#ffffff']].forEach(function(c){
     html+='<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a"><div class="hc-note">'+c[0]+'</div><div style="font-size:1.15rem;font-weight:900;color:'+c[2]+'">'+c[1]+'</div></div>';
   });
   html+='</div><div class="hc-note" style="margin:4px 0">By market and side (highest win % first)</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:12px">';
@@ -13805,14 +13805,14 @@ function _nhlStRecRender(){
     if(list.length)html+=box(b[2],tally(list));
   });
   html+='</div>';
-  var th='padding:6px 8px;color:#94a3b8;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
+  var th='padding:6px 8px;color:#ffffff;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
   days.forEach(function(d,i){
     var dt=tally(d.picks);
     html+='<details'+(i===0||_nhlStRecPeriod==='day'?' open':'')+' style="border:1px solid #1e293b;border-radius:9px;margin-bottom:8px;background:#0f172a">'
       +'<summary style="cursor:pointer;padding:9px 12px;font-weight:900;color:#f8fafc">'+_nhlSafe(d.date)+' &#183; <span style="color:'+rateColor(dt)+'">'+dt.w+'-'+dt.l+' ('+rateTxt(dt)+')</span>'+(dt.priced?' &#183; '+money(dt.profit):'')+(dt.pend?' <span style="color:#93c5fd;font-weight:600">&#183; '+dt.pend+' pending</span>':'')+'</summary>'
       +'<div style="overflow-x:auto;padding:0 8px 8px"><table style="width:100%;border-collapse:collapse;font-size:.8rem"><thead><tr><th style="'+th+'">Player</th><th style="'+th+'">Matchup</th><th style="'+th+'">Pick</th><th style="'+th+'">Streak</th><th style="'+th+'">Odds</th><th style="'+th+'">Actual</th><th style="'+th+'">Result</th><th style="'+th+'">P/L</th></tr></thead><tbody>'
       +d.picks.map(function(p){
-        var res=p.result||'PENDING',rc=res==='WIN'?'#4ade80':res==='LOSS'?'#f87171':res==='PENDING'?'#93c5fd':'#94a3b8';
+        var res=p.result||'PENDING',rc=res==='WIN'?'#4ade80':res==='LOSS'?'#f87171':res==='PENDING'?'#93c5fd':'#ffffff';
         var td='padding:6px 8px;border-bottom:1px solid #1f2937;';
         return '<tr><td style="'+td+'color:#f8fafc;font-weight:800">'+_nhlSafe(p.name)+'</td>'
           +'<td style="'+td+'">'+_nhlSafe(p.team)+' '+(p.venue==='HOME'?'vs':'@')+' '+_nhlSafe(p.opponent)+'</td>'
@@ -13860,17 +13860,17 @@ function openNhlShotFunnelRecord(kind){
   }
   m.style.display='flex';
   var sel='background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff;color-scheme:dark';
-  m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:900px;width:100%;padding:18px;color:#e2e8f0">'
+  m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:900px;width:100%;padding:18px;color:#ffffff">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">'+(vol?'&#129349; Goalie 2.0':sc?sc.icon+' '+sc.label:sv?'&#129508; Saves Funnel':'&#127919; Shots Funnel')+' &#8212; Track Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlSfRecLoad(true)">Get Results</button> <button type="button" class="hc-btn" style="background:#7f1d1d;border-color:#f87171;color:#fff" onclick="document.getElementById(&quot;nhlSfRecModal&quot;).style.display=&quot;none&quot;">&#10005; Close</button></div></div>'
     +(vol?'':'<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px" role="tablist" aria-label="Funnel Record Category">'+[['shots','&#127919; Shots'],['saves','&#129508; Saves'],['goals','&#129349; Goals'],['assists','&#127822; Assists'],['points','&#11088; Points']].map(function(o){return '<button type="button" class="hc-btn" aria-pressed="'+(_nhlSfKind===o[0])+'" onclick="openNhlShotFunnelRecord(&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>')
     +'<div class="hc-note" style="margin-bottom:10px">'+(vol?'Separate record: Top 10 Goalie 2.0 Over (Last 5 Overall 70% SF/SA + 30% GF/GA projected saves 1.5+ above a genuine priced line) + Top 10 Goalie 2.0 Under (projected saves 1.5+ below), saved before puck drop on each official run; ranks 11&#8211;20 count in the Overflow record only.':'Separate record: Top 10 '+recWord+' Over Funnel + Top 10 '+recWord+' Under Funnel, saved before puck drop on each official run.')+' Profit uses only the saved sportsbook price ($100 per play); unpriced plays count W/L only. Not counted in any other record.</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">'
     +'<div class="hc-grp" role="group" aria-label="Side"><span>Side</span>'+[['ALL','Both'],['OVER','Over'],['UNDER','Under']].map(function(o){return '<button type="button" class="hc-btn" data-sfside="'+o[0]+'" aria-pressed="'+(_nhlSfSide===o[0])+'" onclick="_nhlSfSet(&quot;side&quot;,&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">PERIOD <select id="nhlSfPeriod" onchange="_nhlSfSet(&quot;period&quot;)" style="'+sel+'">'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">PERIOD <select id="nhlSfPeriod" onchange="_nhlSfSet(&quot;period&quot;)" style="'+sel+'">'
     +[['day','Day'],['week','Week &#183; last 7 days'],['month','Month'],['season','Season'],['all','All Time']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_nhlSfPeriod?' selected':'')+'>'+o[1]+'</option>';}).join('')
     +'</select></label>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlSfDate" value="'+(_nhlSfAnchor||_nhlGpToday())+'" onchange="_nhlSfSet(&quot;period&quot;)" style="'+sel+';padding:6px;'+(_nhlSfPeriod==='all'?'display:none':'')+'"></label>'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlSfDate" value="'+(_nhlSfAnchor||_nhlGpToday())+'" onchange="_nhlSfSet(&quot;period&quot;)" style="'+sel+';padding:6px;'+(_nhlSfPeriod==='all'?'display:none':'')+'"></label>'
     +'<span id="nhlSfCaption" style="color:#fde68a;font-size:.8rem;font-weight:800"></span></div>'
     +'<div id="nhlSfRecBody"><div class="hc-note">Loading&#8230;</div></div></div>';
   if(_nhlSfRec)_nhlSfRecRender();
@@ -13903,28 +13903,28 @@ function _nhlSfRecRender(){
     t.rate=(t.w+t.l)?t.w/(t.w+t.l)*100:null;t.roi=t.priced?t.profit/(t.priced*100)*100:null;return t;
   }
   function rateTxt(t){return t.rate==null?'&#8212;':t.rate.toFixed(1)+'%';}
-  function rateColor(t){return t.rate==null?'#94a3b8':t.rate>=60?'#4ade80':t.rate>=52.4?'#facc15':'#f87171';}
+  function rateColor(t){return t.rate==null?'#ffffff':t.rate>=60?'#4ade80':t.rate>=52.4?'#facc15':'#f87171';}
   function money(v){return (v>=0?'+$':'-$')+Math.abs(v).toFixed(2);}
   if(!all.length){body.innerHTML='<div class="hc-note">'+((_nhlSfRec.daily||[]).length?'No '+_nhlSfName()+' plays saved for '+bounds.label+'. Pick another date, period or side.':'No '+_nhlSfName()+' plays saved yet. They save automatically before puck drop on each official run.')+'</div>';return;}
   var t=tally(all),html='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px">';
-  [['Record',t.w+'-'+t.l+(t.p?'-'+t.p:''),'#f8fafc'],['Hit rate',rateTxt(t),rateColor(t)],['Profit',t.priced?money(t.profit):'&#8212;',t.profit>=0?'#4ade80':'#f87171'],['ROI',t.roi==null?'&#8212;':t.roi.toFixed(1)+'%',t.roi!=null&&t.roi>=0?'#4ade80':'#f87171'],['Pending',String(t.pend),'#93c5fd'],['Void (DNP)',String(t.v),'#94a3b8']].forEach(function(c){
+  [['Record',t.w+'-'+t.l+(t.p?'-'+t.p:''),'#f8fafc'],['Hit rate',rateTxt(t),rateColor(t)],['Profit',t.priced?money(t.profit):'&#8212;',t.profit>=0?'#4ade80':'#f87171'],['ROI',t.roi==null?'&#8212;':t.roi.toFixed(1)+'%',t.roi!=null&&t.roi>=0?'#4ade80':'#f87171'],['Pending',String(t.pend),'#93c5fd'],['Void (DNP)',String(t.v),'#ffffff']].forEach(function(c){
     html+='<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a"><div class="hc-note">'+c[0]+'</div><div style="font-size:1.15rem;font-weight:900;color:'+c[2]+'">'+c[1]+'</div></div>';
   });
   html+='</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:12px">'
     +_nhlWinOrder([['OVER','&#128200; Over Funnel'],['UNDER','&#128201; Under Funnel']],function(sd){return tally(all.filter(function(p){return p.side===sd[0];}));}).map(function(sd){
       var st=tally(all.filter(function(p){return p.side===sd[0];}));
-      return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a;color:#e2e8f0">'+sd[1]+' <b style="color:'+rateColor(st)+'">'+st.w+'-'+st.l+' ('+rateTxt(st)+')</b>'+(st.priced?' &#183; '+money(st.profit):'')+(st.pend?' <span style="color:#93c5fd">'+st.pend+' pending</span>':'')+'</div>';
+      return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a;color:#ffffff">'+sd[1]+' <b style="color:'+rateColor(st)+'">'+st.w+'-'+st.l+' ('+rateTxt(st)+')</b>'+(st.priced?' &#183; '+money(st.profit):'')+(st.pend?' <span style="color:#93c5fd">'+st.pend+' pending</span>':'')+'</div>';
     }).join('')+'</div>';
-  var th='padding:6px 8px;color:#94a3b8;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
+  var th='padding:6px 8px;color:#ffffff;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
   days.forEach(function(d,i){
     var dt=tally(d.picks);
     html+='<details'+(i===0||_nhlSfPeriod==='day'?' open':'')+' style="border:1px solid #1e293b;border-radius:9px;margin-bottom:8px;background:#0f172a">'
       +'<summary style="cursor:pointer;padding:9px 12px;font-weight:900;color:#f8fafc">'+_nhlSafe(d.date)+' &#183; <span style="color:'+rateColor(dt)+'">'+dt.w+'-'+dt.l+' ('+rateTxt(dt)+')</span>'+(dt.priced?' &#183; '+money(dt.profit):'')+(dt.pend?' <span style="color:#93c5fd;font-weight:600">&#183; '+dt.pend+' pending</span>':'')+'</summary>'
       +'<div style="overflow-x:auto;padding:0 8px 8px"><table style="width:100%;border-collapse:collapse;font-size:.8rem"><thead><tr><th style="'+th+'">Player</th><th style="'+th+'">Matchup</th><th style="'+th+'">Pick</th><th style="'+th+'">'+(_NHL_SCORING_FUNNEL[_nhlSfKind]?'Opp GA rank':_nhlSfKind==='saves'?'Opp SF rank':'Opp SA rank')+'</th><th style="'+th+'">Form</th><th style="'+th+'">Odds</th><th style="'+th+'">'+(_NHL_SCORING_FUNNEL[_nhlSfKind]?_NHL_SCORING_FUNNEL[_nhlSfKind].label.replace(' Funnel',''):_nhlSfKind==='saves'?'Saves':'SOG')+'</th><th style="'+th+'">Result</th><th style="'+th+'">P/L</th></tr></thead><tbody>'
       +d.picks.map(function(p){
-        var res=p.result||'PENDING',rc=res==='WIN'?'#4ade80':res==='LOSS'?'#f87171':res==='PENDING'?'#93c5fd':'#94a3b8';
+        var res=p.result||'PENDING',rc=res==='WIN'?'#4ade80':res==='LOSS'?'#f87171':res==='PENDING'?'#93c5fd':'#ffffff';
         var td='padding:6px 8px;border-bottom:1px solid #1f2937;';
-        var odds=p.odds!=null?(Number(p.odds)>0?'+':'')+_nhlSafe(p.odds)+(p.book?' <span style="color:#94a3b8">'+_nhlSafe(p.book)+'</span>':''):'Unpriced';
+        var odds=p.odds!=null?(Number(p.odds)>0?'+':'')+_nhlSafe(p.odds)+(p.book?' <span style="color:#ffffff">'+_nhlSafe(p.book)+'</span>':''):'Unpriced';
         return '<tr><td style="'+td+'font-weight:800;color:#f8fafc">'+_nhlSafe(p.name)+'</td><td style="'+td+'">'+_nhlSafe(p.team)+' '+(p.venue==='AWAY'?'@':'vs')+' '+_nhlSafe(p.opponent)+'</td>'
           +'<td style="'+td+'font-weight:800;color:'+(p.side==='OVER'?'#4ade80':'#60a5fa')+'">'+_nhlSafe(p.side)+' '+_nhlSafe(p.line)+'</td>'
           +'<td style="'+td+'">'+((p.oppSFRank||p.oppSARank||p.oppGARank)?_nhlOrd(p.oppSFRank||p.oppSARank||p.oppGARank)+' '+(p.side==='OVER'?'most':'fewest'):'&#8212;')+'</td>'
@@ -14018,8 +14018,8 @@ function _nhlTop30Form(p){
   var log=(f.log||[]).map(function(g){
     var on=g.points>0;
     return '<div title="'+_nhlSafe(g.date+' vs '+g.opponent)+'" style="flex:1 1 0;min-width:0;text-align:center;border-radius:6px;padding:4px 2px;background:'+(on?'rgba(74,222,128,.16);border:1px solid rgba(74,222,128,.35)':'rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.25)')+'">'
-      +'<div style="font-size:.95rem;font-weight:900;color:'+(on?'#4ade80':'#94a3b8')+'">'+g.points+'</div>'
-      +'<div style="font-size:.6rem;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_nhlSafe(g.opponent||'')+'</div></div>';
+      +'<div style="font-size:.95rem;font-weight:900;color:'+(on?'#4ade80':'#ffffff')+'">'+g.points+'</div>'
+      +'<div style="font-size:.6rem;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_nhlSafe(g.opponent||'')+'</div></div>';
   }).join('');
   return '<div style="margin-top:6px">'
     +'<div class="hc-note" style="margin-bottom:4px">Last '+f.games+' (this season): point in '+f.with_point+'/'+f.games+' · '+f.points+' PTS</div>'
@@ -14062,18 +14062,18 @@ function openNhlTop30Record(list){
     document.body.appendChild(m);
   }
   m.style.display='flex';
-  m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:820px;width:100%;padding:18px;color:#e2e8f0">'
+  m.innerHTML='<div style="background:#0b1222;border:1px solid #334155;border-radius:14px;max-width:820px;width:100%;padding:18px;color:#ffffff">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">🏒 '+_nhlTop30RecName()+' PPG vs Team — Track Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlTop30RecLoad(true)">Get Results</button> <button type="button" class="hc-btn" onclick="document.getElementById(&quot;nhlTop30RecModal&quot;).style.display=&quot;none&quot;">Close</button></div></div>'
     +'<div class="hc-ctl" style="margin-bottom:8px"><div class="hc-grp" role="group" aria-label="List"><span>List</span>'
     +[['top30','Top 30 League Leaders PPG'],['outside','Outside Top 30 League Leaders PPG']].map(function(o){return '<button type="button" class="hc-btn" aria-pressed="'+(_nhlTop30RecList===o[0])+'" onclick="_nhlTop30SetList(&quot;'+o[0]+'&quot;)">'+o[1]+'</button>';}).join('')+'</div></div>'
     +'<div class="hc-note" style="margin-bottom:10px">Separate record'+(_nhlTop30RecList==='outside'?' for every Outside Top 30 qualifier (never combined with Top 30)':'')+'. Each qualifier is tracked as Points 1+ (Over 0.5), saved before puck drop. Profit and ROI use only a genuine Points Over 0.5 sportsbook price from before puck drop (any odds), found in any saved pick, board, Coach list or odds cache for that date, including the 0.5 alternate rung when a star&#39;s main line is 1.5. Past plays without a saved price were filled from archived sportsbook odds 15 minutes before puck drop; plays no book priced count W/L only. Not counted in any other record.</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">PERIOD <select id="nhlTop30Period" onchange="_nhlTop30SetPeriod()" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff">'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">PERIOD <select id="nhlTop30Period" onchange="_nhlTop30SetPeriod()" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff">'
     +[['day','Day'],['week','Week · last 7 days'],['month','Month'],['season','Season'],['all','All Time']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_nhlTop30Period?' selected':'')+'>'+o[1]+'</option>';}).join('')
     +'</select></label>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlTop30Date" value="'+(_nhlTop30Anchor||_nhlGpToday())+'" onchange="_nhlTop30SetPeriod()" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px;color:#fff;color-scheme:dark;'+(_nhlTop30Period==='all'?'display:none':'')+'"></label>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">BET $ <input type="number" id="nhlTop30Stake" min="0.01" step="5" value="'+_nhlTop30Stake().toFixed(2)+'" onchange="_nhlTop30SetStake(this)" style="width:92px;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px;color:#fff"></label>'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlTop30Date" value="'+(_nhlTop30Anchor||_nhlGpToday())+'" onchange="_nhlTop30SetPeriod()" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px;color:#fff;color-scheme:dark;'+(_nhlTop30Period==='all'?'display:none':'')+'"></label>'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">BET $ <input type="number" id="nhlTop30Stake" min="0.01" step="5" value="'+_nhlTop30Stake().toFixed(2)+'" onchange="_nhlTop30SetStake(this)" style="width:92px;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px;color:#fff"></label>'
     +'<span id="nhlTop30Caption" style="color:#fde68a;font-size:.8rem;font-weight:800"></span></div>'
     +'<div id="nhlTop30RecBody"><div class="hc-note">Loading…</div></div></div>';
   if(_nhlTop30Rec)_nhlTop30RecRender();
@@ -14108,17 +14108,17 @@ function _nhlTop30RecRender(){
       priced:pr.length,profit:profit,staked:staked,roi:staked?profit/staked*100:null};
   }
   function moneyTxt(t){
-    if(!t.priced)return ' <span style="color:#64748b;font-size:.78rem">· no priced plays</span>';
+    if(!t.priced)return ' <span style="color:#ffffff;font-size:.78rem">· no priced plays</span>';
     var c=t.profit>=0?'#4ade80':'#f87171';
     return ' <span style="font-family:monospace;color:'+c+';font-weight:800">'+money(t.profit)+' · ROI '+(t.roi>=0?'+':'')+t.roi.toFixed(1)+'%</span>';
   }
   function rateTxt(t){return t.rate==null?'—':t.rate.toFixed(1)+'%';}
-  function rateColor(t){return t.rate==null?'#94a3b8':t.rate>=70?'#4ade80':t.rate>=55?'#facc15':'#f87171';}
+  function rateColor(t){return t.rate==null?'#ffffff':t.rate>=70?'#4ade80':t.rate>=55?'#facc15':'#f87171';}
   if(!all.length&&(_nhlTop30Rec.daily||[]).length){body.innerHTML='<div class="hc-note">No '+_nhlTop30RecName()+' picks saved for '+_nhlSafe(bounds.label)+'. Pick another date or period.</div>';return;}
   if(!all.length){body.innerHTML='<div class="hc-note">No '+_nhlTop30RecName()+' picks saved yet. They save automatically on each Run A+B+C+D and whenever the Top 30 list is loaded before puck drop.</div>';return;}
   var t=tally(all),html='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px">';
   var plc=t.profit>=0?'#4ade80':'#f87171';
-  [['Record',t.w+'-'+t.l,'#f8fafc'],['Hit rate',rateTxt(t),rateColor(t)],['Profit',t.priced?money(t.profit):'—',plc],['ROI',t.roi!=null?(t.roi>=0?'+':'')+t.roi.toFixed(1)+'%':'—',plc],['Staked','$'+t.staked.toFixed(2),'#e2e8f0'],['Priced plays',t.priced+' of '+(t.w+t.l),'#fde68a'],['Pending',String(t.pend),'#93c5fd'],['Void (DNP)',String(t.v),'#94a3b8']].forEach(function(c){
+  [['Record',t.w+'-'+t.l,'#f8fafc'],['Hit rate',rateTxt(t),rateColor(t)],['Profit',t.priced?money(t.profit):'—',plc],['ROI',t.roi!=null?(t.roi>=0?'+':'')+t.roi.toFixed(1)+'%':'—',plc],['Staked','$'+t.staked.toFixed(2),'#ffffff'],['Priced plays',t.priced+' of '+(t.w+t.l),'#fde68a'],['Pending',String(t.pend),'#93c5fd'],['Void (DNP)',String(t.v),'#ffffff']].forEach(function(c){
     html+='<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a"><div class="hc-note">'+c[0]+'</div><div style="font-size:1.2rem;font-weight:900;color:'+c[2]+'">'+c[1]+'</div></div>';
   });
   html+='</div>';
@@ -14129,27 +14129,27 @@ function _nhlTop30RecRender(){
     });
   }
   html+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px">'+venueTxt(all).map(function(v){
-    return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a;color:#e2e8f0;font-size:.95rem">'+v+'</div>';
+    return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a;color:#ffffff;font-size:.95rem">'+v+'</div>';
   }).join('')+'</div>';
   html+='<div class="hc-note" style="margin-bottom:4px">By Last 5 badge at save time</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px">'+_nhlWinOrder([['HOT','🔥 Hot'],['COLD','❄️ Cold'],['','No badge']],function(f){return tally(all.filter(function(p){return (p.form||'')===f[0];}));}).map(function(f){
     var ft=tally(all.filter(function(p){return (p.form||'')===f[0];}));
-    return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a;color:#e2e8f0;font-size:.95rem">'+f[1]+' <b style="color:'+rateColor(ft)+'">'+ft.w+'-'+ft.l+' ('+rateTxt(ft)+')</b>'+moneyTxt(ft)+(ft.pend?' <span style="color:#93c5fd">'+ft.pend+' pending</span>':'')+'</div>';
+    return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a;color:#ffffff;font-size:.95rem">'+f[1]+' <b style="color:'+rateColor(ft)+'">'+ft.w+'-'+ft.l+' ('+rateTxt(ft)+')</b>'+moneyTxt(ft)+(ft.pend?' <span style="color:#93c5fd">'+ft.pend+' pending</span>':'')+'</div>';
   }).join('')+'</div>';
-  var th='padding:6px 8px;color:#94a3b8;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
+  var th='padding:6px 8px;color:#ffffff;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
   days.forEach(function(d,i){
     var dt=tally(d.picks||[]);
     html+='<details'+(i===0||_nhlTop30Period==='day'?' open':'')+' style="border:1px solid #1e293b;border-radius:9px;margin-bottom:8px;background:#0f172a">'
-      +'<summary style="cursor:pointer;padding:9px 12px;font-weight:900;color:#f8fafc">'+_nhlSafe(d.date)+' · <span style="color:'+rateColor(dt)+'">'+dt.w+'-'+dt.l+' ('+rateTxt(dt)+')</span>'+moneyTxt(dt)+(dt.pend?' <span style="color:#93c5fd;font-weight:600">· '+dt.pend+' pending</span>':'')+'<div style="font-size:.75rem;font-weight:600;color:#cbd5e1;margin-top:3px">'+venueTxt(d.picks||[]).join(' · ')+'</div></summary>'
+      +'<summary style="cursor:pointer;padding:9px 12px;font-weight:900;color:#f8fafc">'+_nhlSafe(d.date)+' · <span style="color:'+rateColor(dt)+'">'+dt.w+'-'+dt.l+' ('+rateTxt(dt)+')</span>'+moneyTxt(dt)+(dt.pend?' <span style="color:#93c5fd;font-weight:600">· '+dt.pend+' pending</span>':'')+'<div style="font-size:.75rem;font-weight:600;color:#ffffff;margin-top:3px">'+venueTxt(d.picks||[]).join(' · ')+'</div></summary>'
       +'<div style="overflow-x:auto;padding:0 8px 8px"><table style="width:100%;border-collapse:collapse;font-size:.8rem"><thead><tr><th style="'+th+'">Player</th><th style="'+th+'">Matchup</th><th style="'+th+'">Career PPG</th><th style="'+th+'">Form</th><th style="'+th+'">Pick</th><th style="'+th+'">Odds</th><th style="'+th+'">PTS</th><th style="'+th+'">Result</th><th style="'+th+'">P/L</th></tr></thead><tbody>'
       +(d.picks||[]).map(function(p){
-        var res=p.result||'PENDING',rc=res==='WIN'?'#4ade80':res==='LOSS'?'#f87171':res==='VOID'?'#94a3b8':'#93c5fd';
+        var res=p.result||'PENDING',rc=res==='WIN'?'#4ade80':res==='LOSS'?'#f87171':res==='VOID'?'#ffffff':'#93c5fd';
         var form=p.form==='HOT'?'🔥 HOT':p.form==='COLD'?'❄️ COLD':'—';
         var td='padding:6px 8px;border-bottom:1px solid #1f2937;';
         return '<tr><td style="'+td+'font-weight:800;color:#f8fafc">'+_nhlSafe(p.name)+'</td><td style="'+td+'">'+_nhlSafe(p.team)+' '+(p.venue==='AWAY'?'@':'vs')+' '+_nhlSafe(p.opponent)+'</td>'
           +'<td style="'+td+'">'+(p.careerPpg!=null?Number(p.careerPpg).toFixed(2):'—')+'</td><td style="'+td+'">'+form+'</td><td style="'+td+'">1+ Point</td>'
-          +'<td style="'+td+'font-family:monospace">'+(p.odds!=null&&String(p.odds).trim()!==''?(Number(p.odds)>0?'+':'')+_nhlSafe(p.odds)+'<span style="display:block;font-size:.62rem;color:#93c5fd;font-family:inherit">'+_nhlSafe(p.book||'Sportsbook not saved')+'</span>':'<span style="color:#64748b">Unpriced</span>')+'</td>'
+          +'<td style="'+td+'font-family:monospace">'+(p.odds!=null&&String(p.odds).trim()!==''?(Number(p.odds)>0?'+':'')+_nhlSafe(p.odds)+'<span style="display:block;font-size:.62rem;color:#93c5fd;font-family:inherit">'+_nhlSafe(p.book||'Sportsbook not saved')+'</span>':'<span style="color:#ffffff">Unpriced</span>')+'</td>'
           +'<td style="'+td+'">'+(p.actual!=null?p.actual:'—')+'</td><td style="'+td+'font-weight:900;color:'+rc+'">'+res+'</td>'
-          +'<td style="'+td+'font-family:monospace;font-weight:900;color:'+(pl(p)==null?'#64748b':pl(p)>=0?'#4ade80':'#f87171')+'">'+(pl(p)==null?'—':money(pl(p)))+'</td></tr>';
+          +'<td style="'+td+'font-family:monospace;font-weight:900;color:'+(pl(p)==null?'#ffffff':pl(p)>=0?'#4ade80':'#f87171')+'">'+(pl(p)==null?'—':money(pl(p)))+'</td></tr>';
       }).join('')+'</tbody></table></div></details>';
   });
   body.innerHTML=html;
@@ -14158,12 +14158,12 @@ function _nhlTop30Splits(p){
   var today=p.today_venue==='HOME'?'home':p.today_venue==='AWAY'?'away':'';
   function row(label,key,stats){
     var on=key===today,base='padding:5px 8px;border-bottom:1px solid #1f2937;';
-    var style=on?base+'background:rgba(250,204,21,.16);color:#fde68a;font-weight:900;':base+'color:#e2e8f0;';
+    var style=on?base+'background:rgba(250,204,21,.16);color:#fde68a;font-weight:900;':base+'color:#ffffff;';
     var tag=on?' <span style="font-size:.62rem;background:#facc15;color:#111827;border-radius:4px;padding:1px 4px;font-weight:900">TODAY</span>':'';
     if(!stats)return '<tr><td style="'+style+'">'+label+tag+'</td><td colspan="5" style="'+style+'">Unavailable — refresh list to retry</td></tr>';
     return '<tr><td style="'+style+'">'+label+tag+'</td><td style="'+style+'">'+stats.games+'</td><td style="'+style+'">'+stats.goals+'</td><td style="'+style+'">'+stats.assists+'</td><td style="'+style+'">'+stats.points+'</td><td style="'+style+'">'+(stats.games?(stats.points/stats.games).toFixed(2):'—')+'</td></tr>';
   }
-  var th='padding:5px 8px;color:#94a3b8;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
+  var th='padding:5px 8px;color:#ffffff;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
   var total={games:p.career_games,goals:p.career_goals,assists:p.career_assists,points:p.career_points};
   return '<div class="nhl-top30-splits" style="display:block;margin-top:8px;overflow-x:auto">'
     +'<div class="hc-note" style="margin-bottom:4px">Career regular season vs '+_nhlSafe(p.opponent)+' · Today: '+(today?'<b style="color:#fde68a">'+today.toUpperCase()+'</b>':'venue unknown')+'</div>'
@@ -14257,8 +14257,8 @@ function _nhlCurrentSeasonGames(games,dt){
 function _nhlHcHistory(p){
   if(!p||!p.hotColdRecentGames)return '';
   function tbl(title,games){
-    if(!games.length)return '<div style="color:#94a3b8;font-size:.68rem">'+title+': no games available.</div>';
-    return '<div style="font-size:.68rem;font-weight:800;color:#e5e7eb;margin-top:6px">'+title+'</div><table class="hc-tbl"><thead><tr><th>Date</th><th>Opp</th><th>H/R</th><th>'+_nhlSafe(p.mkt)+'</th><th>Vs '+_nhlSafe(p.side)+' '+_nhlSafe(p.dispLine)+'</th></tr></thead><tbody>'+games.map(function(g){
+    if(!games.length)return '<div style="color:#ffffff;font-size:.68rem">'+title+': no games available.</div>';
+    return '<div style="font-size:.68rem;font-weight:800;color:#ffffff;margin-top:6px">'+title+'</div><table class="hc-tbl"><thead><tr><th>Date</th><th>Opp</th><th>H/R</th><th>'+_nhlSafe(p.mkt)+'</th><th>Vs '+_nhlSafe(p.side)+' '+_nhlSafe(p.dispLine)+'</th></tr></thead><tbody>'+games.map(function(g){
       return '<tr><td>'+_nhlSafe(_nhlGameDateLabel(g.date))+'</td><td>'+_nhlSafe(g.opponent)+'</td><td>'+(g.homeRoad==='H'?'Home':g.homeRoad?'Away':'')+'</td><td>'+_nhlSafe(g.value)+'</td><td>'+_hcResult(g.value,p.dispLine,p.side)+'</td></tr>';
     }).join('')+'</tbody></table>';
   }
@@ -14290,16 +14290,16 @@ function _nhlLast5Content(data,venue,message,position){
   var goalie=position==='G'||(data&&data.position==='G');
   var title='LAST 5 '+(venue==='H'?'HOME GAMES ONLY':venue==='R'?'AWAY GAMES ONLY':'HOME / AWAY GAMES')+' · THIS SEASON';
   var games=data?_nhlCurrentSeasonGames(data.games,data.asOf):[];
-  var head='<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:#7dd3fc;font-size:.69rem;font-weight:900;letter-spacing:.04em">'+title+(data?'<span style="color:#94a3b8;font-weight:500">'+games.length+' available</span>':'')+'</div>';
-  if(!data)return head+'<div style="font-size:.7rem;color:#94a3b8">'+_nhlEsc(message)+'</div>';
-  if(!games.length)return head+'<div style="font-size:.7rem;color:#94a3b8">No earlier '+(venue==='H'?'home':'away')+' games this NHL season. Previous seasons are not used to fill the Last 5.</div>';
+  var head='<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:#7dd3fc;font-size:.69rem;font-weight:900;letter-spacing:.04em">'+title+(data?'<span style="color:#ffffff;font-weight:500">'+games.length+' available</span>':'')+'</div>';
+  if(!data)return head+'<div style="font-size:.7rem;color:#ffffff">'+_nhlEsc(message)+'</div>';
+  if(!games.length)return head+'<div style="font-size:.7rem;color:#ffffff">No earlier '+(venue==='H'?'home':'away')+' games this NHL season. Previous seasons are not used to fill the Last 5.</div>';
   var cols=goalie
     ?[['saves','SV','Saves'],['shotsAgainst','SA','Shots Against'],['goalsAgainst','GA','Goals Against'],['savePct','SV%','Save Percentage'],['toiSec','TOI','Time on Ice'],['decision','Result','Game Decision']]
     :[['goals','G','Goals'],['points','P','Points'],['assists','A','Assists'],['powerPlayPoints','PPP','Power Play Points'],['plusMinus','+/−'],['shots','SOG','Shots on Goal']];
   var headers='<th scope="col" style="text-align:left;padding:5px 4px">Date</th><th scope="col" style="padding:5px 4px">Opp</th>'+cols.map(function(c){return '<th scope="col" title="'+c[2]+'" style="padding:5px 4px"><abbr title="'+c[2]+'" style="text-decoration:none">'+c[1]+'</abbr></th>';}).join('');
   var rows=games.map(function(g){
     var label=_nhlGameDateLabel(g.date);
-    return '<tr><td style="text-align:left;padding:6px 4px;white-space:nowrap" title="'+_nhlEsc(g.date)+'">'+_nhlEsc(label.replace(/, [0-9]{4}$/,''))+'</td><td style="padding:6px 4px;color:#94a3b8">'+_nhlEsc(g.opponent||'—')+'</td>'+cols.map(function(c){
+    return '<tr><td style="text-align:left;padding:6px 4px;white-space:nowrap" title="'+_nhlEsc(g.date)+'">'+_nhlEsc(label.replace(/, [0-9]{4}$/,''))+'</td><td style="padding:6px 4px;color:#ffffff">'+_nhlEsc(g.opponent||'—')+'</td>'+cols.map(function(c){
       var value=g[c[0]],number=value==null||value===''?null:Number(value);
       var text=number==null||!isFinite(number)?'—':c[0]==='plusMinus'&&number>0?'+'+number:String(number);
       if(c[0]==='decision')text=value||'—';
@@ -14309,12 +14309,12 @@ function _nhlLast5Content(data,venue,message,position){
         if(seconds===60){minutes++;seconds=0;}
         text=minutes+':'+(seconds<10?'0':'')+seconds;
       }
-      var color=c[0]==='plusMinus'&&number!=null?(number<0?'#fb7185':number>0?'#4ade80':'#cbd5e1'):'#e2e8f0';
+      var color=c[0]==='plusMinus'&&number!=null?(number<0?'#fb7185':number>0?'#4ade80':'#ffffff'):'#ffffff';
       return '<td style="padding:6px 4px;color:'+color+';font-variant-numeric:tabular-nums">'+_nhlEsc(text)+'</td>';
     }).join('')+'</tr>';
   }).join('');
-  return head+'<div style="overflow-x:auto"><table aria-label="'+title+' statistics" style="width:100%;min-width:300px;border-collapse:collapse;text-align:center;font-size:.67rem"><thead style="color:#94a3b8;border-bottom:1px solid #334155"><tr>'+headers+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
-    +'<div style="margin-top:6px;color:#64748b;font-size:.62rem">This NHL season only · all opponents · before '+_nhlEsc(data.asOf)+' · no previous-season backfill · '
+  return head+'<div style="overflow-x:auto"><table aria-label="'+title+' statistics" style="width:100%;min-width:300px;border-collapse:collapse;text-align:center;font-size:.67rem"><thead style="color:#ffffff;border-bottom:1px solid #334155"><tr>'+headers+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div style="margin-top:6px;color:#ffffff;font-size:.62rem">This NHL season only · all opponents · before '+_nhlEsc(data.asOf)+' · no previous-season backfill · '
     +(goalie?'SV saves · SA shots against · GA goals against · SV% save percentage · TOI time on ice':'G goals · P points · A assists · PPP power play points · SOG shots')+'</div>';
 }
 function _nhlLast5Pump(){
@@ -14407,7 +14407,7 @@ function nhlCard(p,i){
         <div class="pc-stat"><div class="k">L10 ${p.savedSnapshot&&!p.homeRoad?'H/A':ha?'Home':'Away'}</div><div class="v">${_rateHtml(p.rateB,p.hitsB,p.totB)}</div></div>
          <div class="pc-stat"><div class="k">Avg vs ${p.opponent||'opponent'}</div><div class="v gold">${p.totA?p.avgA:'—'}</div></div>
          <div class="pc-stat"><div class="k">L10 Avg</div><div class="v gold">${p.avg==null?'—':p.avg}</div></div>
-         ${p.seasonStatAvg!=null?`<div class="pc-stat"><div class="k">Season (${p.seasonStatGp||''}g)</div><div class="v">${p.seasonStatAvg}</div></div><div class="pc-stat"><div class="k">${p.dowLabel||'Today'} (${p.dowStatGp||0}g)</div><div class="v" style="color:${p.dowStatAvg!=null?(Number(p.dowStatAvg)>Number(p.seasonStatAvg)?'#4ade80':Number(p.dowStatAvg)<Number(p.seasonStatAvg)?'#f87171':'#fbbf24'):'#94a3b8'}">${p.dowStatAvg!=null?p.dowStatAvg:'—'}</div></div>`:''}
+         ${p.seasonStatAvg!=null?`<div class="pc-stat"><div class="k">Season (${p.seasonStatGp||''}g)</div><div class="v">${p.seasonStatAvg}</div></div><div class="pc-stat"><div class="k">${p.dowLabel||'Today'} (${p.dowStatGp||0}g)</div><div class="v" style="color:${p.dowStatAvg!=null?(Number(p.dowStatAvg)>Number(p.seasonStatAvg)?'#4ade80':Number(p.dowStatAvg)<Number(p.seasonStatAvg)?'#f87171':'#fbbf24'):'#ffffff'}">${p.dowStatAvg!=null?p.dowStatAvg:'—'}</div></div>`:''}
      </div>
      ${p.cModelNote?`<div style="margin:6px 0 2px;padding:5px 8px;border-radius:8px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28);color:#bae6fd;font-size:.70rem;font-weight:700;line-height:1.35">C v2 · ${p.cModelNote}</div>`:''}
      <div class="pc-why"><span class="why-k">Why qualifies</span>${_nhlQualText(p)}</div>
@@ -14460,7 +14460,7 @@ function nhlUnderCard(p,i){
         <div class="pc-stat"><div class="k">Under vs ${p.opponent||'opponent'}</div><div class="v">${voHtml}</div></div>
         <div class="pc-stat"><div class="k">Under L10 ${p.savedSnapshot&&!p.homeRoad?'H/A':ha?'Home':'Away'}</div><div class="v">${anHtml}</div></div>
          <div class="pc-stat"><div class="k">Avg</div><div class="v gold">${p.avg==null?'—':p.avg}</div></div>
-         ${p.seasonStatAvg!=null?`<div class="pc-stat"><div class="k">Season (${p.seasonStatGp||''}g)</div><div class="v">${p.seasonStatAvg}</div></div><div class="pc-stat"><div class="k">${p.dowLabel||'Today'} (${p.dowStatGp||0}g)</div><div class="v" style="color:${p.dowStatAvg!=null?(Number(p.dowStatAvg)<Number(p.seasonStatAvg)?'#4ade80':Number(p.dowStatAvg)>Number(p.seasonStatAvg)?'#f87171':'#fbbf24'):'#94a3b8'}">${p.dowStatAvg!=null?p.dowStatAvg:'—'}</div></div>`:''}
+         ${p.seasonStatAvg!=null?`<div class="pc-stat"><div class="k">Season (${p.seasonStatGp||''}g)</div><div class="v">${p.seasonStatAvg}</div></div><div class="pc-stat"><div class="k">${p.dowLabel||'Today'} (${p.dowStatGp||0}g)</div><div class="v" style="color:${p.dowStatAvg!=null?(Number(p.dowStatAvg)<Number(p.seasonStatAvg)?'#4ade80':Number(p.dowStatAvg)>Number(p.seasonStatAvg)?'#f87171':'#fbbf24'):'#ffffff'}">${p.dowStatAvg!=null?p.dowStatAvg:'—'}</div></div>`:''}
        <div class="pc-stat"><div class="k">Basis</div><div class="v">${p.underBasis||'—'}</div></div>
      </div>
      ${p.cModelNote?`<div style="margin:6px 0 2px;padding:5px 8px;border-radius:8px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28);color:#bae6fd;font-size:.70rem;font-weight:700;line-height:1.35">C v2 · ${p.cModelNote}</div>`:''}
@@ -14488,7 +14488,7 @@ function _spRow(p){
   return `<div class="sp-row" onclick="openNhlLadder('${key}')"><div><div class="nm">${p.name}</div><div class="mt">${p.team} vs ${p.opponent} · ${p.dispLine}</div></div><div class="${rateClass(best)}" style="font-weight:800">${best}%</div></div>`;
 }
 function _spCol(title,picks){
-  var rows=(picks||[]).slice(0,8).map(_spRow).join('')||'<div class="mt" style="color:#6b7280;padding:6px">None</div>';
+  var rows=(picks||[]).slice(0,8).map(_spRow).join('')||'<div class="mt" style="color:#ffffff;padding:6px">None</div>';
   return `<div class="sp-col"><h4>${title}</h4>${rows}</div>`;
 }
 function _underBox(picks){
@@ -14562,7 +14562,7 @@ function _nhlMarketCard(label,record,opponent,focus){
   }).join('');
   if(!games)games='<span class="gray">No recent game values available.</span>';
   var under=(hasLine&&record.underTotal?record.underHits+'/'+record.underTotal+' ('+record.underRate+'%)':'—');
-  var note=record.historyOnly?'<div style="color:#94a3b8;font-size:.65rem;margin-bottom:7px">History only · not a qualifying pick'
+  var note=record.historyOnly?'<div style="color:#ffffff;font-size:.65rem;margin-bottom:7px">History only · not a qualifying pick'
     +(record.positionGroup==='G'&&record.gameDayEligible===false?' · game-day goalie unconfirmed':'')+'</div>':'';
   return '<article class="'+cls+'">'+banner+'<h4>'+label+'</h4><div class="lad-market-meta">'+_nhlSafe(line)+' · '+(record.totA||0)+' vs '+_nhlSafe(opponent)+' game'+(record.totA===1?'':'s')+'</div>'
     +note
@@ -14573,7 +14573,7 @@ function _nhlMarketCard(label,record,opponent,focus){
     +_nhlMarketStat('L10 avg',record.totB?record.avg:'—')
     +(record.seasonStatAvg!=null?_nhlMarketStat('Season avg'+(record.seasonStatGp?' ('+record.seasonStatGp+'g)':''),record.seasonStatAvg)+_nhlMarketStat((record.dowLabel||'Today')+' avg ('+(record.dowStatGp||0)+'g)',record.dowStatAvg!=null?'<span style="color:'+(Number(record.dowStatAvg)>Number(record.seasonStatAvg)?'#4ade80':Number(record.dowStatAvg)<Number(record.seasonStatAvg)?'#f87171':'#fbbf24')+'">'+record.dowStatAvg+'</span>':'—'):'')
     +'</div><div class="lad-market-games">'+games+'</div>'
-    +'<div style="color:#6b7280;font-size:.62rem;margin-top:7px">Recent values'+(hasLine?' · green = over line · under L10 '+under:' · no sportsbook line to grade against')+'</div></article>';
+    +'<div style="color:#ffffff;font-size:.62rem;margin-top:7px">Recent values'+(hasLine?' · green = over line · under L10 '+under:' · no sportsbook line to grade against')+'</div></article>';
 }
 var _nhlVsOppCache={};
 function _nhlVsOppBox(p,isGoalie){
@@ -14603,26 +14603,26 @@ function _nhlVsOppTable(data,opp,message,position,list,hr){
   var goalie=position==='G',venueWord=hr==='H'?'HOME':hr==='R'?'AWAY':'';
   var title='LAST 5 GAMES VS '+(opp||'OPPONENT')+' · '+(venueWord?venueWord+' ONLY · SAME AS TONIGHT':'ALL VENUES');
   var games=Array.isArray(list)?list:[];
-  var head='<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:#f472b6;font-size:.69rem;font-weight:900;letter-spacing:.04em">'+_nhlEsc(title)+(data?'<span style="color:#94a3b8;font-weight:500">'+games.length+' available</span>':'')+'</div>';
-  if(!data)return head+'<div style="font-size:.7rem;color:#94a3b8">'+_nhlEsc(message)+'</div>';
-  if(!games.length)return head+'<div style="font-size:.7rem;color:#94a3b8">No earlier '+(venueWord?venueWord.toLowerCase()+' ':'')+'games vs '+_nhlEsc(opp)+' in the saved NHL history.</div>';
+  var head='<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:#f472b6;font-size:.69rem;font-weight:900;letter-spacing:.04em">'+_nhlEsc(title)+(data?'<span style="color:#ffffff;font-weight:500">'+games.length+' available</span>':'')+'</div>';
+  if(!data)return head+'<div style="font-size:.7rem;color:#ffffff">'+_nhlEsc(message)+'</div>';
+  if(!games.length)return head+'<div style="font-size:.7rem;color:#ffffff">No earlier '+(venueWord?venueWord.toLowerCase()+' ':'')+'games vs '+_nhlEsc(opp)+' in the saved NHL history.</div>';
   var cols=goalie
     ?[['saves','SV','Saves'],['shotsAgainst','SA','Shots Against'],['goalsAgainst','GA','Goals Against'],['savePct','SV%','Save Percentage'],['decision','Result','Game Decision']]
     :[['goals','G','Goals'],['points','P','Points'],['assists','A','Assists'],['powerPlayPoints','PPP','Power Play Points'],['plusMinus','+/−'],['shots','SOG','Shots on Goal']];
   var headers='<th scope="col" style="text-align:left;padding:5px 4px">Date</th><th scope="col" style="padding:5px 4px">H/A</th>'+cols.map(function(c){return '<th scope="col" style="padding:5px 4px"><abbr title="'+c[2]+'" style="text-decoration:none">'+c[1]+'</abbr></th>';}).join('');
   var rows=games.map(function(g){
     var ha=g.homeRoad==='H'?'Home':g.homeRoad==='R'?'Away':'—';
-    return '<tr><td style="text-align:left;padding:6px 4px;white-space:nowrap" title="'+_nhlEsc(g.date)+'">'+_nhlEsc(_nhlGameDateLabel(g.date))+(g.playoff?' <span style="color:#fbbf24;font-size:.58rem;font-weight:900">PO</span>':'')+'</td><td style="padding:6px 4px;color:#94a3b8">'+ha+'</td>'+cols.map(function(c){
+    return '<tr><td style="text-align:left;padding:6px 4px;white-space:nowrap" title="'+_nhlEsc(g.date)+'">'+_nhlEsc(_nhlGameDateLabel(g.date))+(g.playoff?' <span style="color:#fbbf24;font-size:.58rem;font-weight:900">PO</span>':'')+'</td><td style="padding:6px 4px;color:#ffffff">'+ha+'</td>'+cols.map(function(c){
       var value=g[c[0]],number=value==null||value===''?null:Number(value);
       var text=number==null||!isFinite(number)?'—':c[0]==='plusMinus'&&number>0?'+'+number:String(number);
       if(c[0]==='decision')text=value||'—';
       if(c[0]==='savePct'&&number!=null&&isFinite(number))text=number.toFixed(3);
-      var color=c[0]==='plusMinus'&&number!=null?(number<0?'#fb7185':number>0?'#4ade80':'#cbd5e1'):'#e2e8f0';
+      var color=c[0]==='plusMinus'&&number!=null?(number<0?'#fb7185':number>0?'#4ade80':'#ffffff'):'#ffffff';
       return '<td style="padding:6px 4px;color:'+color+';font-variant-numeric:tabular-nums">'+_nhlEsc(text)+'</td>';
     }).join('')+'</tr>';
   }).join('');
-  return head+'<div style="overflow-x:auto"><table aria-label="'+_nhlEsc(title)+'" style="width:100%;min-width:300px;border-collapse:collapse;text-align:center;font-size:.67rem"><thead style="color:#94a3b8;border-bottom:1px solid #334155"><tr>'+headers+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
-    +'<div style="margin-top:6px;color:#64748b;font-size:.62rem">Most recent meetings vs '+_nhlEsc(opp)+' before '+_nhlEsc(data.asOf)+' · '+(venueWord?venueWord.toLowerCase()+' games only':'home and away')+' · regular season + playoffs (PO) · display only</div>';
+  return head+'<div style="overflow-x:auto"><table aria-label="'+_nhlEsc(title)+'" style="width:100%;min-width:300px;border-collapse:collapse;text-align:center;font-size:.67rem"><thead style="color:#ffffff;border-bottom:1px solid #334155"><tr>'+headers+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div style="margin-top:6px;color:#ffffff;font-size:.62rem">Most recent meetings vs '+_nhlEsc(opp)+' before '+_nhlEsc(data.asOf)+' · '+(venueWord?venueWord.toLowerCase()+' games only':'home and away')+' · regular season + playoffs (PO) · display only</div>';
 }
 function _nhlVsOppMount(ov){
   var box=ov&&ov.querySelector('.nhl-vsopp-box[data-load="pending"]');
@@ -14656,16 +14656,16 @@ function openNhlPlayerSummary(p, freshRecords, errorText){
   if(_topRec&&_topRec.seasonStatAvg!=null){
     var _da=_topRec.dowStatAvg,_sa=_topRec.seasonStatAvg,_dg=_topRec.dowStatGp||0,_sg=_topRec.seasonStatGp||'';
     var _dl=_topRec.dowLabel||'Today';
-    var _dc=_da!=null?(Number(_da)>Number(_sa)?'#4ade80':Number(_da)<Number(_sa)?'#f87171':'#fbbf24'):'#94a3b8';
+    var _dc=_da!=null?(Number(_da)>Number(_sa)?'#4ade80':Number(_da)<Number(_sa)?'#f87171':'#fbbf24'):'#ffffff';
     _topAvgHtml='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px">'
       +'<div style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:9px 11px">'
-      +'<div style="color:#94a3b8;font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em">Season '+_nhlSafe(_topCat)+' Avg ('+_nhlSafe(_sg)+'g)</div>'
+      +'<div style="color:#ffffff;font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em">Season '+_nhlSafe(_topCat)+' Avg ('+_nhlSafe(_sg)+'g)</div>'
       +'<div style="color:#fff;font-size:1.15rem;font-weight:900;margin-top:2px">'+_nhlSafe(_sa)+'</div></div>'
       +'<div style="background:#0b1220;border:1px solid #f59e0b;border-radius:10px;padding:9px 11px">'
       +'<div style="color:#fbbf24;font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em">'+_nhlSafe(_dl)+' '+_nhlSafe(_topCat)+' Avg ('+_nhlSafe(_dg)+'g)</div>'
       +'<div style="color:'+_dc+';font-size:1.15rem;font-weight:900;margin-top:2px">'+(_da!=null?_nhlSafe(_da):'—')+'</div></div></div>';
   }else if(!freshRecords&&!errorText){
-    _topAvgHtml='<div style="margin:0 0 10px;padding:8px 11px;border:1px dashed #334155;border-radius:10px;color:#94a3b8;font-size:.74rem">Loading Season &amp; Weekday '+_nhlSafe(_topCat)+' averages...</div>';
+    _topAvgHtml='<div style="margin:0 0 10px;padding:8px 11px;border:1px dashed #334155;border-radius:10px;color:#ffffff;font-size:.74rem">Loading Season &amp; Weekday '+_nhlSafe(_topCat)+' averages...</div>';
   }
   var cards=cardOrder.map(function(label){
     if((label==='Goalie Saves')!==isGoalie)
@@ -14680,8 +14680,8 @@ function openNhlPlayerSummary(p, freshRecords, errorText){
   var html='<div class="lad-modal" onclick="event.stopPropagation()">'
     +'<button class="lad-close" style="width:auto;height:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" onclick="closeNhlLadder()" aria-label="Close">&#10005; Close</button>'
     +'<div class="lad-profile"><div class="hs-wrap"><span class="hs-ini">'+_nhlSafe(_initials(p.name))+'</span><img class="hs-img" src="'+_nhlSafe(head)+'" onerror="this.style.display=\\'none\\'"/></div><div><h3>'+_nhlSafe(p.name)+'</h3><div class="lad-profile-team">'+_nhlSafe(p.team||'')+' vs '+_nhlSafe(opponent)+' · '+(p.homeRoad==='H'?'HOME':'AWAY')+'</div></div></div>'
-    +'<div style="font-size:.68rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-bottom:8px">'+(isGoalie?'Goalie saves history':'Category history')+' vs '+_nhlSafe(opponent)+'</div>'
-    +'<div style="color:#94a3b8;font-size:.65rem;margin-bottom:8px">'+(freshRecords?'Full pregame game-log history':errorText?_nhlSafe(errorText):'Loading full game-log history…')+'</div>'
+    +'<div style="font-size:.68rem;color:#ffffff;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-bottom:8px">'+(isGoalie?'Goalie saves history':'Category history')+' vs '+_nhlSafe(opponent)+'</div>'
+    +'<div style="color:#ffffff;font-size:.65rem;margin-bottom:8px">'+(freshRecords?'Full pregame game-log history':errorText?_nhlSafe(errorText):'Loading full game-log history…')+'</div>'
     +_topAvgHtml
     +hlNote
     +'<div id="nhl-player-all-lines"></div>'
@@ -14840,7 +14840,7 @@ function renderNhlGamePredictor(preds){
       mlRow='<div class="gp-ml-row"><span>'+g.awayTeam+' ML: '+as_+g.awayMl+_nhlBookBadge({odds:g.awayMl,book:g.awayMlBook})+'</span><span>'+g.homeTeam+' ML: '+hs+g.homeMl+_nhlBookBadge({odds:g.homeMl,book:g.homeMlBook})+'</span></div>';
     }
     h+='<div class="gp-card">'
-      +'<div class="gp-head"><span class="gp-mu">'+g.awayTeam+' <span style="color:#4b5563;font-weight:400">@</span> '+g.homeTeam+'</span><span class="gp-time">'+t+'</span></div>'
+      +'<div class="gp-head"><span class="gp-mu">'+g.awayTeam+' <span style="color:#ffffff;font-weight:400">@</span> '+g.homeTeam+'</span><span class="gp-time">'+t+'</span></div>'
       +'<div class="gp-pick" style="'+pickBg+'">'
         +'<span style="font-size:1.2rem">\\uD83C\\uDFC6</span>'
         +'<div><div class="gp-pick-team" style="color:'+pickClr+'">'+pickFull+'</div>'
@@ -14852,7 +14852,7 @@ function renderNhlGamePredictor(preds){
       +'</div>'
       +'<div class="gp-totals">'
         +'<div class="gp-tbox"><div class="gk">Proj Total</div><div class="gv">'+(g.projTotal==null?'—':g.projTotal)+'</div></div>'
-        +'<div class="gp-tbox ou-book"><div class="gk">Book O/U</div><div class="gv" style="color:#9ca3af">'+(g.bookTotal==null?'—':g.bookTotal)+'</div>'+_nhlBookBadge({odds:g.overOdds!=null?g.overOdds:g.underOdds,book:g.totBook})+'</div>'
+        +'<div class="gp-tbox ou-book"><div class="gk">Book O/U</div><div class="gv" style="color:#ffffff">'+(g.bookTotal==null?'—':g.bookTotal)+'</div>'+_nhlBookBadge({odds:g.overOdds!=null?g.overOdds:g.underOdds,book:g.totBook})+'</div>'
         +'<div class="gp-tbox '+ouClass+'"><div class="gk">O/U Pick</div><div class="gv">'+ouLbl+'</div></div>'
       +'</div>'
       +'<div class="gp-history-note">'+(g.projTotal==null?'Prior-season venue scoring unavailable; no total projected.'
@@ -14895,11 +14895,11 @@ function renderNhlGamePredictor(preds){
 function _nhlSimRecord(counts){
   if(!counts) return '—';
   return '<span style="color:#4ade80;font-weight:900">'+(counts.wins||0)+'W</span>'
-    +'<span style="color:#64748b"> - </span>'
+    +'<span style="color:#ffffff"> - </span>'
     +'<span style="color:#f87171;font-weight:900">'+(counts.losses||0)+'L</span>'
     +((counts.pushes||0)?'<span style="color:#facc15;font-weight:800"> - '+counts.pushes+'P</span>':'')
-    +((counts.voids||0)?'<span style="color:#94a3b8;font-weight:800"> - '+counts.voids+' void</span>':'')
-    +((counts.pending||0)?'<span style="color:#94a3b8;font-weight:800"> - '+counts.pending+' pending</span>':'');
+    +((counts.voids||0)?'<span style="color:#ffffff;font-weight:800"> - '+counts.voids+' void</span>':'')
+    +((counts.pending||0)?'<span style="color:#ffffff;font-weight:800"> - '+counts.pending+' pending</span>':'');
 }
 function _nhlSimPct(counts){
   return counts&&counts.percentage!=null?counts.percentage+'%':'—';
@@ -14910,7 +14910,7 @@ function renderNhlSimulationStats(stats){
   var rows=_nhlWinOrder((props.by_market||[]).filter(function(m){
     return (m.decided||0)+(m.pushes||0)+(m.voids||0)+(m.pending||0)>0;
   }),function(m){return {w:m.wins,l:m.losses,rate:m.percentage};}).map(function(m){
-    return '<tr><td style="color:#cbd5e1">'+m.market+'</td>'
+    return '<tr><td style="color:#ffffff">'+m.market+'</td>'
       +'<td style="font-weight:800">'+_nhlSimRecord(m)+'</td>'
       +'<td style="font-weight:900;color:#fbbf24">'+_nhlSimPct(m)+'</td></tr>';
   }).join('');
@@ -14922,19 +14922,19 @@ function renderNhlSimulationStats(stats){
     +'<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">'
       +'<div><div style="color:#7dd3fc;font-size:.68rem;font-weight:900;letter-spacing:.08em">HISTORICAL SIMULATION RESULTS</div>'
       +'<div style="color:#fff;font-size:1rem;font-weight:900;margin-top:3px">'+(stats.date||'Selected date')+'</div></div>'
-      +'<div style="color:#94a3b8;font-size:.7rem;max-width:360px;text-align:right">'+(stats.note||'Simulation results are display only.')+'</div>'
+      +'<div style="color:#ffffff;font-size:.7rem;max-width:360px;text-align:right">'+(stats.note||'Simulation results are display only.')+'</div>'
     +'</div>'
     +(stats.lineNote?'<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(59,130,246,.12);color:#bfdbfe;font-size:.72rem;font-weight:700">'+stats.lineNote+'</div>':'')
     +'<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:13px">'
       +'<div style="flex:1;min-width:210px;background:#071f17;border:1px solid rgba(52,211,153,.25);border-radius:10px;padding:11px;text-align:center">'
         +'<div style="color:#6ee7b7;font-size:.64rem;font-weight:900;letter-spacing:.07em">TEAM WINNER CALLS</div>'
         +'<div style="margin-top:5px;font-size:1rem">'+_nhlSimRecord(team)+'</div>'
-        +'<div style="margin-top:4px;color:#e2e8f0;font-size:.84rem;font-weight:900">'+_nhlSimPct(team)+' hit rate</div>'
+        +'<div style="margin-top:4px;color:#ffffff;font-size:.84rem;font-weight:900">'+_nhlSimPct(team)+' hit rate</div>'
       +'</div>'
       +'<div style="flex:1;min-width:210px;background:#07192b;border:1px solid rgba(56,189,248,.25);border-radius:10px;padding:11px;text-align:center">'
         +'<div style="color:#7dd3fc;font-size:.64rem;font-weight:900;letter-spacing:.07em">PLAYER PROPS</div>'
         +'<div style="margin-top:5px;font-size:1rem">'+_nhlSimRecord(props)+'</div>'
-        +'<div style="margin-top:4px;color:#e2e8f0;font-size:.84rem;font-weight:900">'+_nhlSimPct(props)+' hit rate</div>'
+        +'<div style="margin-top:4px;color:#ffffff;font-size:.84rem;font-weight:900">'+_nhlSimPct(props)+' hit rate</div>'
       +'</div>'
     +'</div>'+detail+'</div>';
 }
@@ -15144,7 +15144,7 @@ function _nhlPaintPositionButtons(){
     var active=_nhlPositionFilter===item[1];
     b.style.background=active?'#1d4ed8':'#1e293b';
     b.style.borderColor=active?'#60a5fa':'#475569';
-    b.style.color=active?'#fff':'#cbd5e1';
+    b.style.color=active?'#fff':'#ffffff';
   });
 }
 function _nhlSetPositionFilter(filter){
@@ -15181,7 +15181,7 @@ function _nhlPlayerDirectory(){
 }
 function _nhlSetLookupHint(text, error){
   var hint=document.getElementById('nhlLookupHint');
-  if(hint){hint.textContent=text||'';hint.style.color=error?'#f87171':'#9ca3af';}
+  if(hint){hint.textContent=text||'';hint.style.color=error?'#f87171':'#ffffff';}
 }
 function nhlLookupPlayer(){
   var input=document.getElementById('nhlSearch'), q=input?String(input.value||'').trim():'';
@@ -15287,7 +15287,7 @@ function _nhlPaint(q){
   var h = '';
 
   if(d.simulation && d.simulationStats) h += renderNhlSimulationStats(d.simulationStats);
-  if(d.data_note&&String(d.data_note).indexOf('MODEL-ONLY picks without')!==0) h += '<div style="padding:10px 14px;border:1px solid #475569;border-radius:9px;color:#cbd5e1;font-size:.76rem;margin-bottom:12px">'+_nhlSafe(d.data_note)+'</div>';
+  if(d.data_note&&String(d.data_note).indexOf('MODEL-ONLY picks without')!==0) h += '<div style="padding:10px 14px;border:1px solid #475569;border-radius:9px;color:#ffffff;font-size:.76rem;margin-bottom:12px">'+_nhlSafe(d.data_note)+'</div>';
 
   // Category board (NBA layout): chips pick one category; Top 10 + Overflow only.
   var _top=h;h='';
@@ -15361,7 +15361,7 @@ function _nhlPaint(q){
       +'<span style="font-size:1.4rem;flex-shrink:0">&#128274;</span>'
       +'<div style="flex:1;min-width:0">'
       +'<div style="font-weight:900;font-size:1rem;color:#f59e0b;letter-spacing:.03em">80–100% Locks · <span style="color:'+sd[2]+'">Top 10 '+sd[1]+'</span></div>'
-      +'<div style="font-size:.72rem;color:#9ca3af;margin-top:2px">'+sd[1]+' plays hitting 80%+ across all markets, highest % first. Tracked in the 80-100% Locks record.</div>'
+      +'<div style="font-size:.72rem;color:#ffffff;margin-top:2px">'+sd[1]+' plays hitting 80%+ across all markets, highest % first. Tracked in the 80-100% Locks record.</div>'
       +'</div>'
       +'<div style="background:rgba(245,158,11,.2);border:1px solid rgba(245,158,11,.5);border-radius:20px;padding:3px 12px;font-size:.73rem;font-weight:900;color:#f59e0b;flex-shrink:0">'+top.length+(ovf.length?' + '+ovf.length+' more':'')+'</div>'
       +'</div>';
@@ -15465,12 +15465,12 @@ function _nhlPaint(q){
   // SAVES cards
   h += '<div id="nhl-section-saves" class="nhl-scroll-anchor"></div>';
   if(!d.simulation){
-    h += '<div style="font-size:.72rem;color:#94a3b8;padding:8px 12px">Goalie Saves: confirmed and expected starters from Daily Faceoff / RotoWire. Confirmed takes priority; expected starters may change. Current-season games are included. Unknown starters are withheld. These are saved analysis results, not a live starter feed.</div>';
+    h += '<div style="font-size:.72rem;color:#ffffff;padding:8px 12px">Goalie Saves: confirmed and expected starters from Daily Faceoff / RotoWire. Confirmed takes priority; expected starters may change. Current-season games are included. Unknown starters are withheld. These are saved analysis results, not a live starter feed.</div>';
     var ga=raw.goalieStarterAudit||{},gr=ga.teams||[];
     if(gr.length){
       var gc=gr.filter(function(r){return r.status==='STARTER_CONFIRMED';}).length;
       var ge=gr.filter(function(r){return r.status==='STARTER_EXPECTED';}).length;
-      h+='<details style="font-size:.72rem;color:#94a3b8;padding:0 12px 8px"><summary style="cursor:pointer">'+gc+' confirmed + '+ge+' expected starters recognized — goalie details</summary>';
+      h+='<details style="font-size:.72rem;color:#ffffff;padding:0 12px 8px"><summary style="cursor:pointer">'+gc+' confirmed + '+ge+' expected starters recognized — goalie details</summary>';
       gr.forEach(function(r){h+='<div style="padding:3px 0">'+_ntsEsc(r.team)+' · '+_ntsEsc(r.name||'Starter unknown')+' · '+_ntsEsc(r.status==='STARTER_CONFIRMED'?'Confirmed':r.status==='STARTER_EXPECTED'?'Expected':'Unavailable')+' · '+_ntsEsc(r.reason)+(r.source?' · '+_ntsEsc(r.source):'')+'</div>';});
       Object.keys(ga.sources||{}).forEach(function(k){if(ga.sources[k]==='unavailable')h+='<div>'+_ntsEsc(k)+' starter feed unavailable at analysis time.</div>';});
       h+='</details>';
@@ -15526,10 +15526,10 @@ function _nhlPaint(q){
       h += '<div style="display:flex;align-items:center;gap:10px">';
        h += '<span style="background:rgba(245,158,11,.1);color:#f59e0b;padding:3px 12px;border-radius:999px;font-size:.75rem;font-weight:700">';
        h += shots.length + ' shots | ' + pts.length + ' pts | ' + pp.length + ' pp pts | ' + ast.length + ' ast | ' + goals.length + ' goals | ' + sv.length + ' sv</span>';
-      h += '<button id="nhltoggle_btn_'+gi+'" onclick="event.stopPropagation();nhlToggle('+gi+')" style="background:none;border:1px solid #374151;color:#9ca3af;border-radius:6px;padding:3px 12px;font-size:.72rem;cursor:pointer">Expand</button>';
+      h += '<button id="nhltoggle_btn_'+gi+'" onclick="event.stopPropagation();nhlToggle('+gi+')" style="background:none;border:1px solid #374151;color:#ffffff;border-radius:6px;padding:3px 12px;font-size:.72rem;cursor:pointer">Expand</button>';
       h += '</div></div>';
        h += '<div id="nhltoggle_'+gi+'" class="nhl-game-panel" style="display:none;margin-top:6px">';
-       if(!gamePlays.length) h += '<div style="color:#6b7280;font-size:.78rem;padding:12px">No qualifying plays for this game.</div>';
+       if(!gamePlays.length) h += '<div style="color:#ffffff;font-size:.78rem;padding:12px">No qualifying plays for this game.</div>';
       if(shots.length){
         h += '<div style="font-size:.72rem;font-weight:700;color:#f59e0b;text-transform:uppercase;letter-spacing:.1em;padding:8px 12px 4px">Shots on Goal</div>';
         h += buildTable(shots, 1);
@@ -15684,14 +15684,14 @@ function _nhlBetForm(key){
       <div>
         <div style="font-weight:800;color:#fff;font-size:1.02rem">${_nhlEsc(src.name)}</div>
         <div style="color:#67e8f9;font-size:.82rem;font-weight:800;margin-top:2px">${_nhlEsc(pickTxt)}</div>
-        <div style="color:#94a3b8;font-size:.72rem;margin-top:2px">${_nhlEsc(src.category||'')}${src.opp?' &middot; vs '+_nhlEsc(src.opp):''}${src.date?' &middot; '+src.date:''}${_nhlBookBadge(src,src.side)}</div>
+        <div style="color:#ffffff;font-size:.72rem;margin-top:2px">${_nhlEsc(src.category||'')}${src.opp?' &middot; vs '+_nhlEsc(src.opp):''}${src.date?' &middot; '+src.date:''}${_nhlBookBadge(src,src.side)}</div>
       </div>
-      <button onclick="document.getElementById('nhl-bet-modal').style.display='none'" style="background:#1e293b;border:none;color:#cbd5e1;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:1rem">&#215;</button>
+      <button onclick="document.getElementById('nhl-bet-modal').style.display='none'" style="background:#1e293b;border:none;color:#ffffff;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:1rem">&#215;</button>
     </div>
     <div style="padding:16px 18px;display:grid;gap:12px">
-      <label style="font-size:.72rem;color:#94a3b8;font-weight:600">Odds (American)<input id="nhl-bet-odds" type="number" value="${src.odds!=null?src.odds:''}" style="display:block;width:100%;margin-top:5px;background:#0b1120;border:1px solid #334155;border-radius:8px;padding:9px 11px;color:#fbbf24;font-family:monospace;font-weight:700;font-size:.95rem"></label>
-      <label style="font-size:.72rem;color:#94a3b8;font-weight:600">Bet size ($)<input id="nhl-bet-stake" type="number" min="0" step="0.01" placeholder="e.g. 50" style="display:block;width:100%;margin-top:5px;background:#0b1120;border:1px solid #334155;border-radius:8px;padding:9px 11px;color:#fff;font-weight:700;font-size:.95rem"></label>
-      <div id="nhl-bet-payout" style="font-size:.78rem;color:#64748b;min-height:1em"></div>
+      <label style="font-size:.72rem;color:#ffffff;font-weight:600">Odds (American)<input id="nhl-bet-odds" type="number" value="${src.odds!=null?src.odds:''}" style="display:block;width:100%;margin-top:5px;background:#0b1120;border:1px solid #334155;border-radius:8px;padding:9px 11px;color:#fbbf24;font-family:monospace;font-weight:700;font-size:.95rem"></label>
+      <label style="font-size:.72rem;color:#ffffff;font-weight:600">Bet size ($)<input id="nhl-bet-stake" type="number" min="0" step="0.01" placeholder="e.g. 50" style="display:block;width:100%;margin-top:5px;background:#0b1120;border:1px solid #334155;border-radius:8px;padding:9px 11px;color:#fff;font-weight:700;font-size:.95rem"></label>
+      <div id="nhl-bet-payout" style="font-size:.78rem;color:#ffffff;min-height:1em"></div>
       <div id="nhl-bet-msg" style="font-size:.76rem;color:#f87171;min-height:1em"></div>
       <button id="nhl-bet-save" onclick="_nhlSaveBet()" style="background:#0e7490;color:#fff;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer;font-size:.92rem">Log Bet</button>
     </div>
@@ -15703,7 +15703,7 @@ function _nhlBetForm(key){
     var pay=document.getElementById('nhl-bet-payout');
     if(!isFinite(o)||!isFinite(s)||s<=0){pay.textContent='';return;}
     var win=o>0?s*(o/100):s*(100/Math.abs(o));
-    pay.innerHTML='To win <strong style="color:#4ade80">$'+win.toFixed(2)+'</strong> &middot; total payout <strong style="color:#cbd5e1">$'+(s+win).toFixed(2)+'</strong>';
+    pay.innerHTML='To win <strong style="color:#4ade80">$'+win.toFixed(2)+'</strong> &middot; total payout <strong style="color:#ffffff">$'+(s+win).toFixed(2)+'</strong>';
   }
   so.oninput=_calc;ss.oninput=_calc;_calc();
   setTimeout(function(){ss.focus();},50);
@@ -15730,7 +15730,7 @@ async function openNhlMyBets(scroll){
   var card=document.getElementById('nhl-mybets-card');if(!card) return;
   if(scroll!==false) _nhlRecOpen('nhl-mybets-card');
   else if(!card.classList.contains('nhl-rec-open')) return;
-  document.getElementById('nhl-mybets-body').innerHTML='<p style="color:#94a3b8;font-size:.85rem">Loading\u2026</p>';
+  document.getElementById('nhl-mybets-body').innerHTML='<p style="color:#ffffff;font-size:.85rem">Loading\u2026</p>';
   try{
     var res=await fetch('/api/bets'+_nhlBetAuthQS());
     if(!res.ok){
@@ -15745,33 +15745,33 @@ async function openNhlMyBets(scroll){
   }
 }
 function _nhlBetOddsDisp(o){return o!=null?((o>0?'+':'')+o):'\u2014';}
-function _nhlResColor(r){return r==='WIN'?'#4ade80':(r==='LOSS'?'#f87171':(r==='PUSH'?'#facc15':'#94a3b8'));}
+function _nhlResColor(r){return r==='WIN'?'#4ade80':(r==='LOSS'?'#f87171':(r==='PUSH'?'#facc15':'#ffffff'));}
 function _nhlStatBox(lbl,val,clr){
   return '<div style="background:#111;border-radius:10px;padding:10px 14px;min-width:92px">'
-    +'<div style="font-size:.64rem;color:#64748b;text-transform:uppercase;letter-spacing:.08em">'+lbl+'</div>'
-    +'<div style="font-size:1.12rem;font-weight:800;color:'+(clr||'#e2e8f0')+'">'+val+'</div></div>';
+    +'<div style="font-size:.64rem;color:#ffffff;text-transform:uppercase;letter-spacing:.08em">'+lbl+'</div>'
+    +'<div style="font-size:1.12rem;font-weight:800;color:'+(clr||'#ffffff')+'">'+val+'</div></div>';
 }
 function renderNhlMyBets(d){
   var s=d.summary||{};var bets=d.bets||[];
   var roiTxt=s.roi!=null?((s.roi>0?'+':'')+s.roi+'%'):'\u2014';
-  var roiClr=s.roi==null?'#94a3b8':(s.roi>0?'#4ade80':(s.roi<0?'#f87171':'#facc15'));
-  var netClr=(s.profit||0)>0?'#4ade80':((s.profit||0)<0?'#f87171':'#cbd5e1');
+  var roiClr=s.roi==null?'#ffffff':(s.roi>0?'#4ade80':(s.roi<0?'#f87171':'#facc15'));
+  var netClr=(s.profit||0)>0?'#4ade80':((s.profit||0)<0?'#f87171':'#ffffff');
   var recTxt=(s.wins||0)+'-'+(s.losses||0)+(s.push?('-'+s.push+'P'):'');
   var head='<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px">'
-    +_nhlStatBox('Record',recTxt,'#e2e8f0')
-    +_nhlStatBox('Pending',(s.pending||0),'#94a3b8')
-    +_nhlStatBox('Staked',_nhlMoney(s.staked||0),'#cbd5e1')
+    +_nhlStatBox('Record',recTxt,'#ffffff')
+    +_nhlStatBox('Pending',(s.pending||0),'#ffffff')
+    +_nhlStatBox('Staked',_nhlMoney(s.staked||0),'#ffffff')
     +_nhlStatBox('Net',_nhlMoney(s.profit||0),netClr)
-    +_nhlStatBox('Returned',_nhlMoney(s.returned||0),'#cbd5e1')
+    +_nhlStatBox('Returned',_nhlMoney(s.returned||0),'#ffffff')
     +_nhlStatBox('ROI',roiTxt,roiClr)
     +'<div style="margin-left:auto"><button onclick="downloadNhlMyBetsCSV()" style="background:#0e7490;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:.78rem;font-weight:700;cursor:pointer">&#11015; CSV</button></div>'
     +'</div>';
   var bc=_nhlWinOrder(s.by_category||[],function(c){return {w:c.wins,l:c.losses};}).map(function(c){
     var croi=c.roi!=null?((c.roi>0?'+':'')+c.roi+'%'):'\u2014';
-    var cclr=c.roi==null?'#94a3b8':(c.roi>0?'#4ade80':(c.roi<0?'#f87171':'#facc15'));
+    var cclr=c.roi==null?'#ffffff':(c.roi>0?'#4ade80':(c.roi<0?'#f87171':'#facc15'));
     return '<tr><td style="font-weight:600">'+_nhlEsc(c.category)+'</td>'
       +'<td style="font-family:monospace">'+c.wins+'-'+c.losses+(c.push?('-'+c.push+'P'):'')+'</td>'
-      +'<td style="font-family:monospace;color:#94a3b8">'+(c.pending||0)+'</td>'
+      +'<td style="font-family:monospace;color:#ffffff">'+(c.pending||0)+'</td>'
       +'<td style="font-family:monospace">'+_nhlMoney(c.staked)+'</td>'
       +'<td style="font-family:monospace;color:'+((c.profit||0)>=0?'#4ade80':'#f87171')+'">'+_nhlMoney(c.profit)+'</td>'
       +'<td style="font-family:monospace;font-weight:700;color:'+cclr+'">'+croi+'</td></tr>';
@@ -15779,12 +15779,12 @@ function renderNhlMyBets(d){
   var bcHtml=bc?'<div style="overflow-x:auto;margin-bottom:18px"><table class="nhl-bets-tbl"><thead><tr><th>Category</th><th>W-L</th><th>Pend</th><th>Staked</th><th>Net</th><th>ROI</th></tr></thead><tbody>'+bc+'</tbody></table></div>':'';
   var rows=bets.map(function(b){
     var res=b.result||'pending';
-    var delBtn='<button data-delid="'+b.id+'" onclick="_nhlDeleteBet(this.dataset.delid)" title="Remove" style="background:none;border:none;color:#64748b;cursor:pointer;font-size:1rem">&#10006;</button>';
+    var delBtn='<button data-delid="'+b.id+'" onclick="_nhlDeleteBet(this.dataset.delid)" title="Remove" style="background:none;border:none;color:#ffffff;cursor:pointer;font-size:1rem">&#10006;</button>';
     var pk=b.side+' '+b.line+' '+(b.stat_label||'');
-    var actTxt=b.actual!=null?(' <span style="color:#64748b;font-weight:400;font-size:.72rem">('+b.actual+')</span>'):'';
+    var actTxt=b.actual!=null?(' <span style="color:#ffffff;font-weight:400;font-size:.72rem">('+b.actual+')</span>'):'';
     return '<tr>'
-      +'<td style="white-space:nowrap;color:#94a3b8;font-family:monospace;font-size:.76rem">'+(b.date||'')+'</td>'
-      +'<td style="font-weight:600">'+_nhlEsc(b.name||'')+'<div style="font-size:.68rem;color:#64748b">'+_nhlEsc(b.category||'')+'</div></td>'
+      +'<td style="white-space:nowrap;color:#ffffff;font-family:monospace;font-size:.76rem">'+(b.date||'')+'</td>'
+      +'<td style="font-weight:600">'+_nhlEsc(b.name||'')+'<div style="font-size:.68rem;color:#ffffff">'+_nhlEsc(b.category||'')+'</div></td>'
       +'<td style="font-size:.82rem">'+_nhlEsc(pk)+'</td>'
       +'<td style="font-family:monospace">'+_nhlBetOddsDisp(b.odds)+_nhlBookBadge(b)+'</td>'
       +'<td style="font-family:monospace">'+_nhlMoney(b.stake)+'</td>'
@@ -15794,7 +15794,7 @@ function renderNhlMyBets(d){
   }).join('');
   var rowsHtml=bets.length
     ?'<div style="overflow-x:auto"><table class="nhl-bets-tbl"><thead><tr><th>Date</th><th>Player</th><th>Pick</th><th>Odds</th><th>Stake</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    :'<p style="color:#94a3b8;padding:16px">No bets logged yet. Click <strong style="color:#67e8f9">Track Bet</strong> on any pick card to start.</p>';
+    :'<p style="color:#ffffff;padding:16px">No bets logged yet. Click <strong style="color:#67e8f9">Track Bet</strong> on any pick card to start.</p>';
   document.getElementById('nhl-mybets-body').innerHTML=head+bcHtml+rowsHtml;
 }
 async function _nhlDeleteBet(id){
@@ -15847,7 +15847,7 @@ function _nhlPeriodDay(days,period,anchor){
   return {date:anchor,detail:detail,overflow_detail:overflow,period:period,dates:selected.map(function(d){return d.date;})};
 }
 function _nhlPeriodSelect(id,change){
-  return '<label style="color:#94a3b8;font-size:.72rem;font-weight:800">PERIOD <select id="'+id+'" onchange="'+change+'" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff"><option value="day">Day</option><option value="week">Week · last 7 days</option><option value="month">Month</option><option value="all">All Time</option></select></label>';
+  return '<label style="color:#ffffff;font-size:.72rem;font-weight:800">PERIOD <select id="'+id+'" onchange="'+change+'" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff"><option value="day">Day</option><option value="week">Week · last 7 days</option><option value="month">Month</option><option value="all">All Time</option></select></label>';
 }
 function _nhlPeriodCaption(period,anchor){
   var bounds=_nhlPeriodBounds(period,anchor);
@@ -15987,8 +15987,8 @@ async function loadNhlTrackRecord(manualGrade,requestedSystem){
   if(['A','B','C','D'].indexOf(system)<0)system='A';
   var body=document.getElementById('nhlTrkBody');
   var ovfBody=document.getElementById('nhlOvfBody');
-  if(body) body.innerHTML='<p style="color:#94a3b8;padding:24px">Loading\u2026</p>';
-  if(ovfBody) ovfBody.innerHTML='<p style="color:#94a3b8;padding:24px">Loading\u2026</p>';
+  if(body) body.innerHTML='<p style="color:#ffffff;padding:24px">Loading\u2026</p>';
+  if(ovfBody) ovfBody.innerHTML='<p style="color:#ffffff;padding:24px">Loading\u2026</p>';
   try{
     // Hub-hosted snapshots include a read-only Track Record payload.  That
     // keeps results visible even when the live Render service is waking up or
@@ -16099,7 +16099,7 @@ function openNhlHotColdRecord(){
   }
   var systems=[['A','A · NEW']];
   if(window.IS_ADMIN)systems=systems.concat([['B','B · OLD'],['C','C · FORM+ENV'],['D','D · TOP PLAYERS']]);
-  m.innerHTML='<div style="background:#0b1222;border:1px solid #9a3412;border-radius:14px;max-width:960px;width:100%;padding:18px;color:#e2e8f0">'
+  m.innerHTML='<div style="background:#0b1222;border:1px solid #9a3412;border-radius:14px;max-width:960px;width:100%;padding:18px;color:#ffffff">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h2 style="font-size:1.1rem;margin:0;color:#f8fafc">&#128293; Hot / Cold Record</h2>'
     +'<div><button type="button" class="hc-btn" onclick="_nhlHcRecLoad(true)">Grade &amp; Get Results</button> <button type="button" class="hc-btn" style="background:#7f1d1d;border-color:#f87171;color:#fff" onclick="document.getElementById(&quot;nhlHcRecModal&quot;).style.display=&quot;none&quot;">&#10005; Close</button></div></div>'
     +'<div class="hc-note" style="margin-bottom:10px">Separate record for every Hot, Double Hot, Cold and Double Cold category (Shots, Points, Goals, Assists, PP Points, Plus/Minus, Saves). Top 10 and Overflow (ranks 11–20) are saved before puck drop on each official run. These plays are not counted in the Track Record, NHL Overflow or 80–100% Locks records. Profit and ROI use only the saved sportsbook price; unpriced plays count W/L only.</div>'
@@ -16109,10 +16109,10 @@ function openNhlHotColdRecord(){
     +grp('View','tab',_nhlHcRecTab,[['cat','By Category'],['list','Full List']])
     +grp('System','sys',_nhlHcRecSystem,systems)+'</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px">'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">PERIOD <select id="nhlHcRecPeriod" onchange="_nhlHcRecSet(&quot;period&quot;)" style="'+sel+'">'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">PERIOD <select id="nhlHcRecPeriod" onchange="_nhlHcRecSet(&quot;period&quot;)" style="'+sel+'">'
     +[['day','Day'],['week','Week &#183; last 7 days'],['month','Month'],['all','All Time']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_nhlHcRecPeriod?' selected':'')+'>'+o[1]+'</option>';}).join('')
     +'</select></label>'
-    +'<label style="color:#94a3b8;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlHcRecDate" value="'+_nhlHcRecAnchor+'" onchange="_nhlHcRecSet(&quot;period&quot;)" style="'+sel+';padding:6px;'+(_nhlHcRecPeriod==='all'?'display:none':'')+'"></label>'
+    +'<label style="color:#ffffff;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlHcRecDate" value="'+_nhlHcRecAnchor+'" onchange="_nhlHcRecSet(&quot;period&quot;)" style="'+sel+';padding:6px;'+(_nhlHcRecPeriod==='all'?'display:none':'')+'"></label>'
     +'<span id="nhlHcRecCaption" style="color:#fdba74;font-size:.8rem;font-weight:800"></span></div>'
     +'<div id="nhlHcRecSummary"></div><div id="nhlHcRecBody"><div class="hc-note">Loading&#8230;</div></div></div>';
   if(_nhlHcRec&&_nhlHcRec.system===_nhlHcRecSystem)renderNhlHotColdRecord();
@@ -16181,10 +16181,10 @@ function renderNhlHotColdRecord(){
   function card(label,t,accent){
     var plc=t.pl>=0?'#4ade80':'#f87171';
     return '<div style="border:1px solid #1e293b;border-left:3px solid '+accent+';border-radius:10px;padding:10px 12px;background:#0f172a">'
-      +'<div style="color:#94a3b8;font-size:.68rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase">'+label+'</div>'
-      +'<div style="font-size:1.1rem;font-weight:900;color:#fff;margin-top:3px"><span style="color:#4ade80">'+t.w+'</span>-<span style="color:#f87171">'+t.l+'</span>'+(t.rate!=null?' <span style="color:#94a3b8;font-size:.8rem">('+t.rate.toFixed(1)+'%)</span>':'')+'</div>'
+      +'<div style="color:#ffffff;font-size:.68rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase">'+label+'</div>'
+      +'<div style="font-size:1.1rem;font-weight:900;color:#fff;margin-top:3px"><span style="color:#4ade80">'+t.w+'</span>-<span style="color:#f87171">'+t.l+'</span>'+(t.rate!=null?' <span style="color:#ffffff;font-size:.8rem">('+t.rate.toFixed(1)+'%)</span>':'')+'</div>'
       +'<div style="font-family:monospace;font-size:.78rem;color:'+plc+';font-weight:800">'+(t.priced?money(t.pl)+' · ROI '+(t.roi>=0?'+':'')+t.roi.toFixed(1)+'%':'No priced plays')+'</div>'
-      +'<div style="color:#64748b;font-size:.68rem">'+t.priced+' priced · $'+t.staked.toFixed(2)+' staked'+(t.push?' · '+t.push+' push':'')+(t.v?' · '+t.v+' void':'')+(t.pend?' · <span style="color:#93c5fd">'+t.pend+' pending</span>':'')+'</div></div>';
+      +'<div style="color:#ffffff;font-size:.68rem">'+t.priced+' priced · $'+t.staked.toFixed(2)+' staked'+(t.push?' · '+t.push+' push':'')+(t.v?' · '+t.v+' void':'')+(t.pend?' · <span style="color:#93c5fd">'+t.pend+' pending</span>':'')+'</div></div>';
   }
   if(!all.length){
     if(sumEl)sumEl.innerHTML='';
@@ -16196,12 +16196,12 @@ function renderNhlHotColdRecord(){
   var t=tally(shown),plc=t.pl>=0?'#4ade80':'#f87171';
   var html='<div style="background:#1a0f08;border:1px solid #7c2d12;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:12px">'
     +'<span style="color:#fdba74;font-weight:900">'+_nhlTrackSystemLabel(_nhlHcRecSystem)+' · '+(_nhlHcRecTier==='MAIN'?'Top 10':_nhlHcRecTier==='OVF'?'Overflow 11–20':'Top 10 + Overflow')+'</span>'
-    +'<span style="font-size:1.05rem;font-weight:900;color:#fff"><span style="color:#4ade80">'+t.w+'</span>/<span style="color:#f87171">'+(t.w+t.l)+'</span>'+(t.rate!=null?' <span style="color:#94a3b8;font-size:.85rem;font-weight:600">('+t.rate.toFixed(1)+'%)</span>':'')+'</span>'
-    +'<label style="display:flex;align-items:center;gap:6px;color:#cbd5e1;font-size:.76rem;font-weight:700">Bet size ($)<input type="number" min="0.01" step="0.01" value="'+stake.toFixed(2)+'" onchange="_nhlTrkSetStake(this)" style="width:82px;background:#0b1120;border:1px solid #7c2d12;border-radius:7px;padding:6px 8px;color:#fff;font-weight:800"></label>'
+    +'<span style="font-size:1.05rem;font-weight:900;color:#fff"><span style="color:#4ade80">'+t.w+'</span>/<span style="color:#f87171">'+(t.w+t.l)+'</span>'+(t.rate!=null?' <span style="color:#ffffff;font-size:.85rem;font-weight:600">('+t.rate.toFixed(1)+'%)</span>':'')+'</span>'
+    +'<label style="display:flex;align-items:center;gap:6px;color:#ffffff;font-size:.76rem;font-weight:700">Bet size ($)<input type="number" min="0.01" step="0.01" value="'+stake.toFixed(2)+'" onchange="_nhlTrkSetStake(this)" style="width:82px;background:#0b1120;border:1px solid #7c2d12;border-radius:7px;padding:6px 8px;color:#fff;font-weight:800"></label>'
     +'<span style="font-family:monospace;font-weight:800;color:'+plc+'">Net '+money(t.pl)+'</span>'
     +(t.roi!=null?'<span style="font-family:monospace;font-weight:700;color:'+plc+'">ROI '+(t.roi>=0?'+':'')+t.roi.toFixed(1)+'%</span>':'')
     +(t.pend?'<span style="color:#facc15;font-size:.8rem;font-weight:800">'+t.pend+' pending</span>':'')
-    +'<span style="color:#64748b;font-size:.8rem">$'+stake.toFixed(2)+'/play · '+t.priced+' priced plays</span></div>';
+    +'<span style="color:#ffffff;font-size:.8rem">$'+stake.toFixed(2)+'/play · '+t.priced+' priced plays</span></div>';
   html+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:12px">'
     +_nhlWinOrder([['Top 10',tally(mainRows),'#f97316'],['Overflow 11–20',tally(ovfRows),'#f59e0b']],function(c){return c[1];}).map(function(c){return card(c[0],c[1],c[2]);}).join('')
     +_nhlWinOrder([['HOT','🔥 Hot','#ef4444'],['DHOT','🔥🔥 Double Hot','#dc2626'],['COLD','❄️ Cold','#38bdf8'],['DOUBLE','❄️❄️ Double Cold','#818cf8']].map(function(f){
@@ -16224,9 +16224,9 @@ function renderNhlTrackDay(){
   var isReplay=!!replayDay;
   var sumEl=document.getElementById('nhlTrkSummary'),bodyEl=document.getElementById('nhlTrkBody');
   if(!sumEl||!bodyEl) return;
-  if(period!=='day'&&!savedDay){sumEl.innerHTML='<p style="color:#94a3b8;padding:12px">No saved official results for '+_nhlPeriodCaption(period,selDate)+'. Historical replays remain separate.</p>';bodyEl.innerHTML='';return;}
+  if(period!=='day'&&!savedDay){sumEl.innerHTML='<p style="color:#ffffff;padding:12px">No saved official results for '+_nhlPeriodCaption(period,selDate)+'. Historical replays remain separate.</p>';bodyEl.innerHTML='';return;}
   if(selDate&&!dayData){
-     sumEl.innerHTML='<div style="padding:12px;text-align:center"><p style="color:#facc15;margin:0 0 10px">No saved '+_nhlTrackSystemLabel(_nhlTrkSystem)+' pick snapshot exists for '+selDate+'.</p><p style="color:#94a3b8;font-size:.78rem;margin:0">Choose that date above and click <b style="color:#67e8f9">Get Picks</b> to show its historical pick board and replay Track Record.</p></div>';
+     sumEl.innerHTML='<div style="padding:12px;text-align:center"><p style="color:#facc15;margin:0 0 10px">No saved '+_nhlTrackSystemLabel(_nhlTrkSystem)+' pick snapshot exists for '+selDate+'.</p><p style="color:#ffffff;font-size:.78rem;margin:0">Choose that date above and click <b style="color:#67e8f9">Get Picks</b> to show its historical pick board and replay Track Record.</p></div>';
     bodyEl.innerHTML='';
     return;
   }
@@ -16236,7 +16236,7 @@ function renderNhlTrackDay(){
   var decided=rows.filter(function(r){return r.result==='WIN'||r.result==='LOSS';});
   var _withOdds=decided.filter(function(r){return r.odds!=null&&String(r.odds).trim()!==''&&String(r.odds)!=='0';});
   if(!rows.length&&selDate){
-    sumEl.innerHTML='<p style="color:#94a3b8;padding:12px;text-align:center">No saved player picks for '+selDate+'.</p>';
+    sumEl.innerHTML='<p style="color:#ffffff;padding:12px;text-align:center">No saved player picks for '+selDate+'.</p>';
     bodyEl.innerHTML='';return;
   }
   var stake=_nhlTrkStake();
@@ -16252,19 +16252,19 @@ function renderNhlTrackDay(){
   var plColor=netPL>=0?'#4ade80':'#f87171';
   var replayNote=isReplay?'<div style="margin-bottom:12px;padding:10px 12px;border:1px solid rgba(56,189,248,.35);border-radius:10px;background:rgba(14,116,144,.1);color:#bae6fd;font-size:.76rem;font-weight:700">'+(dayData.note||'Historical replay only — excluded from the official Track Record.')+'</div>':'';
   var voidNotes=isReplay&&voids&&dayData.summary&&dayData.summary.void_reasons
-    ?'<div style="margin:-4px 0 14px;padding:10px 12px;border-radius:10px;background:#111827;color:#cbd5e1;font-size:.76rem"><b style="color:#facc15">'+voids+' void call'+(voids===1?'':'s')+'</b> — '+dayData.summary.void_reasons.map(function(v){return v.count+'× '+v.reason;}).join(' · ')+'</div>'
+    ?'<div style="margin:-4px 0 14px;padding:10px 12px;border-radius:10px;background:#111827;color:#ffffff;font-size:.76rem"><b style="color:#facc15">'+voids+' void call'+(voids===1?'':'s')+'</b> — '+dayData.summary.void_reasons.map(function(v){return v.count+'× '+v.reason;}).join(' · ')+'</div>'
     :'';
    sumEl.innerHTML=replayNote+'<div style="background:#0f172a;border-radius:12px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-bottom:14px">'
      +'<span style="color:#93c5fd;font-weight:900">'+_nhlTrackSystemLabel(_nhlTrkSystem)+'</span>'
     +'<span style="font-size:1.05rem;font-weight:900;color:#fff"><span style="color:#4ade80">'+wins+'</span>/<span style="color:#f87171">'+(wins+losses)+'</span>'
-    +(rate!=null?' <span style="color:#94a3b8;font-size:.85rem;font-weight:600">('+rate.toFixed(1)+'%)</span>':'')+'</span>'
-    +'<label style="display:flex;align-items:center;gap:6px;color:#cbd5e1;font-size:.76rem;font-weight:700">Bet size ($)<input id="nhl-trk-stake" type="number" min="0.01" step="0.01" value="'+stake.toFixed(2)+'" onchange="_nhlTrkSetStake(this)" style="width:82px;background:#0b1120;border:1px solid #334155;border-radius:7px;padding:6px 8px;color:#fff;font-weight:800"></label>'
+    +(rate!=null?' <span style="color:#ffffff;font-size:.85rem;font-weight:600">('+rate.toFixed(1)+'%)</span>':'')+'</span>'
+    +'<label style="display:flex;align-items:center;gap:6px;color:#ffffff;font-size:.76rem;font-weight:700">Bet size ($)<input id="nhl-trk-stake" type="number" min="0.01" step="0.01" value="'+stake.toFixed(2)+'" onchange="_nhlTrkSetStake(this)" style="width:82px;background:#0b1120;border:1px solid #334155;border-radius:7px;padding:6px 8px;color:#fff;font-weight:800"></label>'
     +'<span style="font-family:monospace;font-weight:800;color:'+plColor+'">Net '+(netPL>=0?'+$':'-$')+Math.abs(netPL).toFixed(2)+'</span>'
     +(roi!=null?'<span style="font-family:monospace;font-weight:700;color:'+plColor+'">ROI '+(roi>=0?'+':'')+roi.toFixed(1)+'%</span>':'')
       +(pushes?'<span style="color:#facc15;font-size:.8rem;font-weight:800">'+pushes+' push</span>':'')
-      +(voids?'<span style="color:#94a3b8;font-size:.8rem;font-weight:800">'+voids+' void</span>':'')
+      +(voids?'<span style="color:#ffffff;font-size:.8rem;font-weight:800">'+voids+' void</span>':'')
      +(pending?'<span style="color:#facc15;font-size:.8rem;font-weight:800">'+pending+' pending</span>':'')
-    +'<span style="color:#475569;font-size:.8rem">$'+stake.toFixed(2)+'/play \u00b7 '+_withOdds.length+' priced plays</span>'
+    +'<span style="color:#ffffff;font-size:.8rem">$'+stake.toFixed(2)+'/play \u00b7 '+_withOdds.length+' priced plays</span>'
       +'</div>'+voidNotes;
   bodyEl.innerHTML=(isReplay&&dayData.gp?_nhlGpHtml(dayData.gp):'')
      +(_nhlTrkTabMode==='cat'?_nhlTrkCatHtml(rows,stake):_nhlTrkListHtml(rows));
@@ -16282,9 +16282,9 @@ function renderNhlOverflowDay(){
   var isReplay=!!replayDay;
   var sumEl=document.getElementById('nhlOvfSummary'),bodyEl=document.getElementById('nhlOvfBody');
   if(!sumEl||!bodyEl)return;
-  if(period!=='day'&&!savedDay){sumEl.innerHTML='<p style="color:#94a3b8;padding:12px">No saved official overflow results for '+_nhlPeriodCaption(period,selDate)+'. Historical replays remain separate.</p>';bodyEl.innerHTML='';return;}
+  if(period!=='day'&&!savedDay){sumEl.innerHTML='<p style="color:#ffffff;padding:12px">No saved official overflow results for '+_nhlPeriodCaption(period,selDate)+'. Historical replays remain separate.</p>';bodyEl.innerHTML='';return;}
   if(selDate&&!dayData){
-     sumEl.innerHTML='<div style="padding:12px;text-align:center"><p style="color:#facc15;margin:0 0 10px">No saved '+_nhlTrackSystemLabel(_nhlTrkSystem)+' overflow snapshot exists for '+selDate+'.</p><p style="color:#94a3b8;font-size:.78rem;margin:0">Choose that date above and click <b style="color:#fbbf24">Get Picks</b> to show its historical overflow replay.</p></div>';
+     sumEl.innerHTML='<div style="padding:12px;text-align:center"><p style="color:#facc15;margin:0 0 10px">No saved '+_nhlTrackSystemLabel(_nhlTrkSystem)+' overflow snapshot exists for '+selDate+'.</p><p style="color:#ffffff;font-size:.78rem;margin:0">Choose that date above and click <b style="color:#fbbf24">Get Picks</b> to show its historical overflow replay.</p></div>';
     bodyEl.innerHTML='';
     return;
   }
@@ -16294,7 +16294,7 @@ function renderNhlOverflowDay(){
   var decided=rows.filter(function(r){return r.result==='WIN'||r.result==='LOSS';});
   var withOdds=decided.filter(function(r){return r.odds!=null&&String(r.odds).trim()!==''&&String(r.odds)!=='0';});
   if(!rows.length&&selDate){
-    sumEl.innerHTML='<p style="color:#94a3b8;padding:12px;text-align:center">No ranks 11–20 overflow picks were recorded for '+selDate+'.</p>';
+    sumEl.innerHTML='<p style="color:#ffffff;padding:12px;text-align:center">No ranks 11–20 overflow picks were recorded for '+selDate+'.</p>';
     bodyEl.innerHTML='';
     return;
   }
@@ -16313,20 +16313,20 @@ function renderNhlOverflowDay(){
    sumEl.innerHTML=replayNote+'<div style="background:#1c1408;border:1px solid #5b3d12;border-radius:12px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-bottom:14px">'
      +'<span style="color:#fbbf24;font-weight:900">'+_nhlTrackSystemLabel(_nhlTrkSystem)+'</span>'
     +'<span style="font-size:1.05rem;font-weight:900;color:#fff"><span style="color:#4ade80">'+wins+'</span>/<span style="color:#f87171">'+(wins+losses)+'</span>'
-    +(rate!=null?' <span style="color:#94a3b8;font-size:.85rem;font-weight:600">('+rate.toFixed(1)+'%)</span>':'')+'</span>'
-    +'<label style="display:flex;align-items:center;gap:6px;color:#cbd5e1;font-size:.76rem;font-weight:700">Bet size ($)<input type="number" min="0.01" step="0.01" value="'+stake.toFixed(2)+'" onchange="_nhlTrkSetStake(this)" style="width:82px;background:#0b1120;border:1px solid #78350f;border-radius:7px;padding:6px 8px;color:#fff;font-weight:800"></label>'
+    +(rate!=null?' <span style="color:#ffffff;font-size:.85rem;font-weight:600">('+rate.toFixed(1)+'%)</span>':'')+'</span>'
+    +'<label style="display:flex;align-items:center;gap:6px;color:#ffffff;font-size:.76rem;font-weight:700">Bet size ($)<input type="number" min="0.01" step="0.01" value="'+stake.toFixed(2)+'" onchange="_nhlTrkSetStake(this)" style="width:82px;background:#0b1120;border:1px solid #78350f;border-radius:7px;padding:6px 8px;color:#fff;font-weight:800"></label>'
     +'<span style="font-family:monospace;font-weight:800;color:'+plColor+'">Net '+(netPL>=0?'+$':'-$')+Math.abs(netPL).toFixed(2)+'</span>'
     +(roi!=null?'<span style="font-family:monospace;font-weight:700;color:'+plColor+'">ROI '+(roi>=0?'+':'')+roi.toFixed(1)+'%</span>':'')
     +(pushes?'<span style="color:#facc15;font-size:.8rem;font-weight:800">'+pushes+' push</span>':'')
-    +(voids?'<span style="color:#94a3b8;font-size:.8rem;font-weight:800">'+voids+' void</span>':'')
+    +(voids?'<span style="color:#ffffff;font-size:.8rem;font-weight:800">'+voids+' void</span>':'')
     +(pending?'<span style="color:#facc15;font-size:.8rem;font-weight:800">'+pending+' pending</span>':'')
-    +'<span style="color:#64748b;font-size:.8rem">$'+stake.toFixed(2)+'/play · '+withOdds.length+' priced plays</span>'
+    +'<span style="color:#ffffff;font-size:.8rem">$'+stake.toFixed(2)+'/play · '+withOdds.length+' priced plays</span>'
     +'</div>';
   bodyEl.innerHTML=_nhlOvfTabMode==='cat'?_nhlTrkCatHtml(rows,stake):_nhlTrkListHtml(rows,true);
   sumEl.innerHTML='<div style="color:#fbbf24;font-size:.76rem;font-weight:800;margin-bottom:8px">'+_nhlPeriodCaption(period,selDate)+'</div>'+sumEl.innerHTML;
 }
  function _nhlTrkCatHtml(allRows,stake){
-  if(!allRows.length) return '<p style="color:#475569;padding:20px;text-align:center">No graded picks yet.</p>';
+  if(!allRows.length) return '<p style="color:#ffffff;padding:20px;text-align:center">No graded picks yet.</p>';
   var cats={},catOrder=['Shots on Goal','Points','Power Play Points','Assists','Goals','Goalie Saves','NHL Overflow','80-100% Locks'];
   catOrder=catOrder.concat(_NHL_FORM_TYPES.map(function(form){return form.label;})).filter(function(c,i,a){return a.indexOf(c)===i;});
   allRows.forEach(function(r){
@@ -16380,10 +16380,10 @@ function renderNhlOverflowDay(){
     }
      var s=stats(list);
     var plColor=s.pl>=0?'#4ade80':'#f87171';
-     var record='<span style="color:#64748b;font-size:.68rem">Book</span> '+s.w+' / '+(s.w+s.l);
+     var record='<span style="color:#ffffff;font-size:.68rem">Book</span> '+s.w+' / '+(s.w+s.l);
       if(s.modelW+s.modelL) record+=' <span style="color:#93c5fd;font-size:.68rem">· Model '+s.modelW+'/'+(s.modelW+s.modelL)+' ('+s.modelRate.toFixed(1)+'%)</span>';
     if(s.push) record+=' <span style="color:#facc15;font-size:.68rem">· '+s.push+' push</span>';
-    if(s.voids) record+=' <span style="color:#94a3b8;font-size:.68rem">· '+s.voids+' void</span>';
+    if(s.voids) record+=' <span style="color:#ffffff;font-size:.68rem">· '+s.voids+' void</span>';
       var ungradedModel=s.ungradedModel;
      if(ungradedModel) record+=' <span style="color:#93c5fd;font-size:.68rem">· '+ungradedModel+' ungraded model-only</span>';
     if(s.pending) record+=' <span style="color:#facc15;font-size:.68rem">· '+s.pending+' pending</span>';
@@ -16392,8 +16392,8 @@ function renderNhlOverflowDay(){
      var shownRateColor=s.rate==null?'#93c5fd':(s.rate>=70?'#4ade80':(s.rate>=55?'#facc15':'#f87171'));
      var shownRateWidth=shownRate==null?0:shownRate;
     return '<tr>'
-      +'<td style="color:#e2e8f0;font-weight:700">'+catLabel(cat,side)+'</td>'
-      +'<td style="font-family:monospace;color:#cbd5e1;font-weight:800">'+record+'</td>'
+      +'<td style="color:#ffffff;font-weight:700">'+catLabel(cat,side)+'</td>'
+      +'<td style="font-family:monospace;color:#ffffff;font-weight:800">'+record+'</td>'
        +'<td><span class="nhl-trk-bar-wrap"><span class="nhl-trk-bar" style="display:block;width:'+shownRateWidth+'%;background:'+shownRateColor+'"></span></span> <span style="color:'+shownRateColor+';font-family:monospace;font-weight:800">'+shownRateText+'</span></td>'
       +'<td style="font-family:monospace;color:'+plColor+';font-weight:800">'+money(s.pl)+'</td>'
       +'<td style="font-family:monospace;color:'+plColor+';font-weight:800">'+(s.roi!=null?(s.roi>=0?'+':'')+s.roi.toFixed(1)+'%':'—')+'</td>'
@@ -16412,7 +16412,7 @@ function renderNhlOverflowDay(){
   return html+'</tbody></table></div>';
 }
  function _nhlTrkListHtml(allRows,showRank,showRankStats){
-  if(!allRows.length) return '<p style="color:#475569;padding:20px;text-align:center">No graded picks yet.</p>';
+  if(!allRows.length) return '<p style="color:#ffffff;padding:20px;text-align:center">No graded picks yet.</p>';
   var stake=_nhlTrkStake();
    var catOrder=['Shots on Goal','Points','Power Play Points','Assists','Goals','Goalie Saves','NHL Overflow','80-100% Locks'];
    catOrder=catOrder.concat(_NHL_FORM_TYPES.map(function(form){return form.label;})).filter(function(c,i,a){return a.indexOf(c)===i;});
@@ -16446,7 +16446,7 @@ function renderNhlOverflowDay(){
      var meta=w+'W · '+l+'L'+(push?' · '+push+'P':'')+(voids?' · '+voids+'V':'')+(pending?' · '+pending+' pending':'');
      var rows=list.map(function(r){
        var rowProfit=_nhlTrkProfit(r,stake),result=(r.result||'PENDING').toUpperCase();
-       var resultClass=result.toLowerCase(),plColor=result==='WIN'?'#4ade80':(result==='LOSS'?'#f87171':'#94a3b8');
+       var resultClass=result.toLowerCase(),plColor=result==='WIN'?'#4ade80':(result==='LOSS'?'#f87171':'#ffffff');
        var odds=r.odds!=null&&String(r.odds).trim()!==''?(r.odds>0?'+':'')+r.odds:'—';
         var sc=r.schedule_context||{},pw=r.player_workload||{},ctx=[];
         if(sc.weekday)ctx.push(sc.weekday);
@@ -16461,11 +16461,11 @@ function renderNhlOverflowDay(){
         if(ctx.length)note+='<br><span style="color:#93c5fd">'+ctx.join(' · ')+'</span>';
        return '<tr>'
          +(showRank?'<td style="color:#fbbf24;font-family:monospace;font-weight:900">#'+(r.rank!=null?r.rank:'—')+'</td>':'')
-          +'<td style="color:#f8fafc;font-weight:850;font-size:.82rem">'+r.name+(r.date?'<div style="color:#94a3b8;font-size:.68rem">'+r.date+'</div>':'')+'</td>'
-         +'<td style="color:#94a3b8;font-weight:800">'+r.team+'</td>'
-          +'<td style="color:#e2e8f0;font-weight:800">'+((cat==='80-100% Locks'||cat==='NHL Overflow')&&r.stat_key?('<span style="color:#fbbf24">'+({shots:'Shots on Goal',points:'Points (1+)',goals:'Goals (1+)',assists:'Assists (1+)',pp_points:'Power Play Points (1+)',plus_minus:'Plus/Minus',saves:'Goalie Saves'}[String(r.stat_key).toLowerCase()]||r.stat_key)+'</span> '):'')+(r.side||'')+(r.line!=null?' '+r.line:(r.model_line!=null?' model '+r.model_line:' —'))+'</td>'
-         +'<td style="font-family:monospace;color:#cbd5e1;font-weight:700">'+odds+_nhlBookBadge(r,side)+'</td>'
-         +'<td style="color:#cbd5e1;font-weight:700">'+((r.actual!=null)?r.actual:'—')+'</td>'
+          +'<td style="color:#f8fafc;font-weight:850;font-size:.82rem">'+r.name+(r.date?'<div style="color:#ffffff;font-size:.68rem">'+r.date+'</div>':'')+'</td>'
+         +'<td style="color:#ffffff;font-weight:800">'+r.team+'</td>'
+          +'<td style="color:#ffffff;font-weight:800">'+((cat==='80-100% Locks'||cat==='NHL Overflow')&&r.stat_key?('<span style="color:#fbbf24">'+({shots:'Shots on Goal',points:'Points (1+)',goals:'Goals (1+)',assists:'Assists (1+)',pp_points:'Power Play Points (1+)',plus_minus:'Plus/Minus',saves:'Goalie Saves'}[String(r.stat_key).toLowerCase()]||r.stat_key)+'</span> '):'')+(r.side||'')+(r.line!=null?' '+r.line:(r.model_line!=null?' model '+r.model_line:' —'))+'</td>'
+         +'<td style="font-family:monospace;color:#ffffff;font-weight:700">'+odds+_nhlBookBadge(r,side)+'</td>'
+         +'<td style="color:#ffffff;font-weight:700">'+((r.actual!=null)?r.actual:'—')+'</td>'
          +'<td><span class="nhl-trk-result '+resultClass+'">'+result+'</span></td>'
          +'<td style="font-family:monospace;font-weight:900;color:'+plColor+'">'+(rowProfit!=null?money(rowProfit):'—')+'</td>'
           +'<td class="nhl-trk-note">'+note+'</td>'
@@ -16483,7 +16483,7 @@ function renderNhlOverflowDay(){
    return order.map(groupBlock).join('');
 }
 function _nhlGpResult(r, key){
-  var v=r&&r[key]; if(!v) return '<span style="color:#64748b">PENDING</span>';
+  var v=r&&r[key]; if(!v) return '<span style="color:#ffffff">PENDING</span>';
   var c=v==='WIN'?'#4ade80':v==='LOSS'?'#f87171':'#facc15';
   return '<span style="color:'+c+';font-weight:900">'+v+'</span>';
 }
@@ -16500,25 +16500,25 @@ function _nhlGpHtml(gp){
     var totalPick=r.ouRec&&r.ouRec!=='PUSH'
       ?r.ouRec+(r.bookTotal!=null?' '+r.bookTotal:''):'—';
     return '<tr>'
-      +'<td style="color:#cbd5e1;font-weight:700">'+r.awayTeam+' @ '+r.homeTeam+'</td>'
-      +'<td style="color:#e2e8f0">'+(r.pickTeam||'—')+'</td>'
-      +'<td style="color:#94a3b8">'+actual+'</td>'
+      +'<td style="color:#ffffff;font-weight:700">'+r.awayTeam+' @ '+r.homeTeam+'</td>'
+      +'<td style="color:#ffffff">'+(r.pickTeam||'—')+'</td>'
+      +'<td style="color:#ffffff">'+actual+'</td>'
       +'<td>'+_nhlGpResult(r,'mlResult')+'</td>'
-      +'<td style="color:#cbd5e1">'+totalPick+'</td>'
-      +'<td style="color:#94a3b8">'+(r.actualTotal!=null?r.actualTotal:'—')+'</td>'
+      +'<td style="color:#ffffff">'+totalPick+'</td>'
+      +'<td style="color:#ffffff">'+(r.actualTotal!=null?r.actualTotal:'—')+'</td>'
       +'<td>'+_nhlGpResult(r,'ouResult')+'</td>'
       +'</tr>';
   }).join('');
   return '<div style="background:linear-gradient(135deg,rgba(14,116,144,.16),rgba(6,95,70,.12));border:1px solid rgba(45,212,191,.28);border-radius:12px;padding:14px 16px;margin-bottom:14px">'
     +'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
     +'<div><div style="font-weight:900;font-size:1rem;color:#5eead4">🔮 Game Predictor Record</div>'
-    +'<div style="font-size:.72rem;color:#94a3b8;margin-top:3px">Read-only model results · no stake tracking</div></div>'
-    +'<div style="font-size:.7rem;color:#64748b">'+detail.length+' game'+(detail.length===1?'':'s')+'</div></div>'
+    +'<div style="font-size:.72rem;color:#ffffff;margin-top:3px">Read-only model results · no stake tracking</div></div>'
+    +'<div style="font-size:.7rem;color:#ffffff">'+detail.length+' game'+(detail.length===1?'':'s')+'</div></div>'
     +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'
-      +'<div style="background:#0f172a;border-radius:8px;padding:8px 12px;color:#e2e8f0;font-size:.8rem"><b style="color:#5eead4">ML</b> '+(gp.mlWins||0)+'-'+(gp.mlLosses||0)+'-'+(gp.mlPushes||0)+' <span style="color:#94a3b8">('+mlRate+')</span></div>'
-      +'<div style="background:#0f172a;border-radius:8px;padding:8px 12px;color:#e2e8f0;font-size:.8rem"><b style="color:#fbbf24">Projected Total</b> '+(gp.ouWins||0)+'-'+(gp.ouLosses||0)+'-'+(gp.ouPushes||0)+' <span style="color:#94a3b8">('+ouRate+')</span></div>'
+      +'<div style="background:#0f172a;border-radius:8px;padding:8px 12px;color:#ffffff;font-size:.8rem"><b style="color:#5eead4">ML</b> '+(gp.mlWins||0)+'-'+(gp.mlLosses||0)+'-'+(gp.mlPushes||0)+' <span style="color:#ffffff">('+mlRate+')</span></div>'
+      +'<div style="background:#0f172a;border-radius:8px;padding:8px 12px;color:#ffffff;font-size:.8rem"><b style="color:#fbbf24">Projected Total</b> '+(gp.ouWins||0)+'-'+(gp.ouLosses||0)+'-'+(gp.ouPushes||0)+' <span style="color:#ffffff">('+ouRate+')</span></div>'
     +'</div>'
-    +(mlTotal||ouTotal?'<div style="font-size:.7rem;color:#64748b;margin-top:7px">ML W-L-P · total O/U W-L-P · hit rates exclude pushes</div>':'')
+    +(mlTotal||ouTotal?'<div style="font-size:.7rem;color:#ffffff;margin-top:7px">ML W-L-P · total O/U W-L-P · hit rates exclude pushes</div>':'')
     +(rows?'<div style="overflow-x:auto;margin-top:12px"><table class="nhl-trk-tbl"><thead><tr><th>Matchup</th><th>ML Pick</th><th>Score</th><th>ML</th><th>Total Pick</th><th>Total</th><th>O/U</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'')
     +'</div>';
 }
@@ -16554,11 +16554,11 @@ function _nhlGpDateLabel(dt){
 function _nhlGpPct(w,l){var n=(w||0)+(l||0);return n?Math.round((w||0)/n*100)+'%':'—';}
 function _nhlGpWlp(w,l,p){
   return '<span style="color:#4ade80;font-weight:900">'+(w||0)+'W</span>'
-    +'<span style="color:#64748b"> - </span><span style="color:#f87171;font-weight:900">'+(l||0)+'L</span>'
+    +'<span style="color:#ffffff"> - </span><span style="color:#f87171;font-weight:900">'+(l||0)+'L</span>'
     +((p||0)?'<span style="color:#facc15;font-weight:800"> - '+p+'P</span>':'');
 }
 function _nhlGpResult(v){
-  if(!v) return '<span style="color:#64748b;font-weight:800">PENDING</span>';
+  if(!v) return '<span style="color:#ffffff;font-weight:800">PENDING</span>';
   var c=v==='WIN'?'#4ade80':(v==='LOSS'?'#f87171':'#facc15');
   return '<span style="color:'+c+';font-weight:900">'+v+'</span>';
 }
@@ -16610,48 +16610,48 @@ function _nhlGpSummary(a){
     {w:a.tw,l:a.tl,html:'<div style="flex:1;min-width:220px;background:#071f17;border:1px solid rgba(52,211,153,.28);border-radius:12px;padding:14px;text-align:center">'
     +'<div style="color:#6ee7b7;font-size:.66rem;font-weight:900;letter-spacing:.08em">TEAM WIN / LOSS</div>'
     +'<div style="font-size:1.15rem;margin-top:5px">'+_nhlGpWlp(a.tw,a.tl,a.tp)+'</div>'
-    +'<div style="color:#94a3b8;font-size:.74rem;margin-top:4px">'+_nhlGpPct(a.tw,a.tl)+' hit rate</div></div>'},
+    +'<div style="color:#ffffff;font-size:.74rem;margin-top:4px">'+_nhlGpPct(a.tw,a.tl)+' hit rate</div></div>'},
     {w:a.ow,l:a.ol,html:'<div style="flex:1;min-width:220px;background:#07192b;border:1px solid rgba(56,189,248,.28);border-radius:12px;padding:14px;text-align:center">'
     +'<div style="color:#7dd3fc;font-size:.66rem;font-weight:900;letter-spacing:.08em">PROJECTED TOTAL O/U</div>'
     +'<div style="font-size:1.15rem;margin-top:5px">'+_nhlGpWlp(a.ow,a.ol,a.op)+'</div>'
-    +'<div style="color:#94a3b8;font-size:.74rem;margin-top:4px">'+_nhlGpPct(a.ow,a.ol)+' hit rate</div></div>'}],function(c){return c;});
+    +'<div style="color:#ffffff;font-size:.74rem;margin-top:4px">'+_nhlGpPct(a.ow,a.ol)+' hit rate</div></div>'}],function(c){return c;});
   return '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px">'+cards.map(function(c){return c.html;}).join('')+'</div>'
-    +'<div style="font-size:.64rem;color:#64748b;margin:-5px 0 12px">Accuracy only · no stake or ROI accounting · pushes excluded from hit rates</div>';
+    +'<div style="font-size:.64rem;color:#ffffff;margin:-5px 0 12px">Accuracy only · no stake or ROI accounting · pushes excluded from hit rates</div>';
 }
 function _nhlGpSplits(a){
-  function tile(label,w,l){return '<div style="flex:1;min-width:125px;background:#0a1120;border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center"><div style="color:#94a3b8;font-size:.58rem;font-weight:800">'+label+'</div><div style="margin-top:4px">'+_nhlGpWlp(w,l,0)+'</div><div style="color:#64748b;font-size:.64rem;margin-top:2px">'+_nhlGpPct(w,l)+'</div></div>';}
+  function tile(label,w,l){return '<div style="flex:1;min-width:125px;background:#0a1120;border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center"><div style="color:#ffffff;font-size:.58rem;font-weight:800">'+label+'</div><div style="margin-top:4px">'+_nhlGpWlp(w,l,0)+'</div><div style="color:#ffffff;font-size:.64rem;margin-top:2px">'+_nhlGpPct(w,l)+'</div></div>';}
   return '<div style="font-size:.64rem;color:#a78bfa;font-weight:900;letter-spacing:.08em;margin:10px 0 6px">PREDICTOR SPLITS</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap">'+_nhlWinOrder([['HOME TEAM PICKS',a.homeW,a.homeL],['AWAY TEAM PICKS',a.awayW,a.awayL],['OVER CALLS',a.overW,a.overL],['UNDER CALLS',a.underW,a.underL]],function(t){return {w:t[1],l:t[2]};}).map(function(t){return tile(t[0],t[1],t[2]);}).join('')+'</div>';
 }
 function _nhlGpGamesHtml(games){
-  if(!games||!games.length) return '<p style="color:#64748b;padding:18px;text-align:center">No saved games for this date.</p>';
+  if(!games||!games.length) return '<p style="color:#ffffff;padding:18px;text-align:center">No saved games for this date.</p>';
   var rows=games.map(function(g){
     var final=(g.actual_home!=null&&g.actual_away!=null)
       ?g.away_abbr+' '+g.actual_away+' &mdash; '+g.home_abbr+' '+g.actual_home:'Pending';
     var mlOdds=g.pick===g.home_abbr?g.home_ml:g.away_ml;
     var total=(g.total_pick&&g.book_total!=null)?g.total_pick+' '+g.book_total:'No total call';
-    return '<tr><td style="color:#e2e8f0;font-weight:800">'+g.away_abbr+' @ '+g.home_abbr+'</td>'
-      +'<td style="color:#94a3b8">'+final+'</td><td style="color:#cbd5e1">'+(g.pick||'—')
+    return '<tr><td style="color:#ffffff;font-weight:800">'+g.away_abbr+' @ '+g.home_abbr+'</td>'
+      +'<td style="color:#ffffff">'+final+'</td><td style="color:#ffffff">'+(g.pick||'—')
       +(g.pick_prob!=null?' ('+g.pick_prob+'%)':'')+(mlOdds!=null?' · '+(mlOdds>0?'+':'')+mlOdds:'')+_nhlBookBadge({odds:mlOdds,book:g.pick===g.home_abbr?g.home_ml_book:g.away_ml_book})+'</td>'
-      +'<td>'+_nhlGpResult(g.team_result)+'</td><td style="color:#cbd5e1">'+total+'<span style="display:block;font-size:.65rem;color:#93c5fd">'+_nhlEsc(g.book_total==null?'MODEL · UNPRICED':(_nhlBookName({book:g.total_book})||'Book unavailable'))+'</span></td>'
-      +'<td style="color:#94a3b8">'+(g.actual_total!=null?g.actual_total:'—')+'</td><td>'+_nhlGpResult(g.ou_result)+'</td></tr>';
+      +'<td>'+_nhlGpResult(g.team_result)+'</td><td style="color:#ffffff">'+total+'<span style="display:block;font-size:.65rem;color:#93c5fd">'+_nhlEsc(g.book_total==null?'MODEL · UNPRICED':(_nhlBookName({book:g.total_book})||'Book unavailable'))+'</span></td>'
+      +'<td style="color:#ffffff">'+(g.actual_total!=null?g.actual_total:'—')+'</td><td>'+_nhlGpResult(g.ou_result)+'</td></tr>';
   }).join('');
   return '<div style="overflow-x:auto"><table class="nhl-trk-tbl"><thead><tr><th>Matchup</th><th>Final</th><th>ML Pick</th><th>ML</th><th>Total Call</th><th>Total</th><th>O/U</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 function _nhlGpToolbar(){
   var tabs=[['daily','Day'],['weekly','Week · last 7 days'],['monthly','Month'],['alltime','All Time']];
-  return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><label style="color:#94a3b8;font-size:.75rem">PERIOD <select onchange="_nhlGpSetTab(this.value)" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff">'+tabs.map(function(t){return '<option value="'+t[0]+'"'+(_nhlGpRecordTab===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select></label><label style="color:#94a3b8;font-size:.75rem">DATE <input type="date" value="'+(_nhlGpRecordDate||_nhlGpToday())+'" onchange="_nhlGpRecordDate=this.value;_nhlGpRender()" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff"></label></div>';
+  return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><label style="color:#ffffff;font-size:.75rem">PERIOD <select onchange="_nhlGpSetTab(this.value)" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff">'+tabs.map(function(t){return '<option value="'+t[0]+'"'+(_nhlGpRecordTab===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select></label><label style="color:#ffffff;font-size:.75rem">DATE <input type="date" value="'+(_nhlGpRecordDate||_nhlGpToday())+'" onchange="_nhlGpRecordDate=this.value;_nhlGpRender()" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff"></label></div>';
 }
 function _nhlGpRender(){
   var head=document.getElementById('nhlGpRecordHead'),body=document.getElementById('nhlGpRecordBody');if(!head||!body)return;
   var daily=(_nhlGpRecordData&&_nhlGpRecordData.daily)||[];
   head.innerHTML=_nhlGpToolbar();
-  if(!daily.length){body.innerHTML='<p style="color:#94a3b8;padding:18px">No Game Predictor record has been graded yet. A day is banked after its games are final.</p>';return;}
+  if(!daily.length){body.innerHTML='<p style="color:#ffffff;padding:18px">No Game Predictor record has been graded yet. A day is banked after its games are final.</p>';return;}
   if(_nhlGpRecordTab==='daily'){
     var dt=_nhlGpRecordDate||daily[0].date;
     var day=_nhlGpDay(dt);
-    var picker='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:13px"><label style="color:#94a3b8;font-size:.78rem;font-weight:800">DATE <input type="date" value="'+dt+'" max="'+_nhlGpToday()+'" onchange="_nhlGpGotoDay(this.value)" style="margin-left:6px;background:#020617;border:1px solid #334155;color:#fff;border-radius:7px;padding:7px 9px"></label><button onclick="_nhlGpLoad(true)" style="background:#0e7490;color:#fff;border:none;border-radius:7px;padding:7px 12px;font-size:.76rem;font-weight:800;cursor:pointer">&#8635; Grade &amp; Get Results</button></div>';
-    if(!day){body.innerHTML=picker+'<p style="color:#94a3b8;padding:14px">No saved Game Predictor slate for '+_nhlGpDateLabel(dt)+'.</p>';return;}
+    var picker='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:13px"><label style="color:#ffffff;font-size:.78rem;font-weight:800">DATE <input type="date" value="'+dt+'" max="'+_nhlGpToday()+'" onchange="_nhlGpGotoDay(this.value)" style="margin-left:6px;background:#020617;border:1px solid #334155;color:#fff;border-radius:7px;padding:7px 9px"></label><button onclick="_nhlGpLoad(true)" style="background:#0e7490;color:#fff;border:none;border-radius:7px;padding:7px 12px;font-size:.76rem;font-weight:800;cursor:pointer">&#8635; Grade &amp; Get Results</button></div>';
+    if(!day){body.innerHTML=picker+'<p style="color:#ffffff;padding:14px">No saved Game Predictor slate for '+_nhlGpDateLabel(dt)+'.</p>';return;}
     var a=_nhlGpAggregate([day]);
     body.innerHTML=picker+_nhlGpSummary(a)+_nhlGpGamesHtml(day.games);
     return;
@@ -16663,7 +16663,7 @@ function _nhlGpRender(){
   }else if(_nhlGpRecordTab==='monthly'){
     var ym=today.slice(0,7);days=daily.filter(function(d){return d.date.slice(0,7)===ym;});
   }else days=daily.slice();
-  if(!days.length){body.innerHTML='<p style="color:#94a3b8;padding:18px">No graded Game Predictor days in this range yet.</p>';return;}
+  if(!days.length){body.innerHTML='<p style="color:#ffffff;padding:18px">No graded Game Predictor days in this range yet.</p>';return;}
   var all=[];days.forEach(function(d){all=all.concat(d.games||[]);});
   var ag=_nhlGpAggregate(days);
   var dayRows=days.map(function(d){var da=_nhlGpAggregate([d]);return '<tr><td>'+_nhlGpDateLabel(d.date)+'</td><td>'+_nhlGpWlp(da.tw,da.tl,da.tp)+'</td><td>'+_nhlGpPct(da.tw,da.tl)+'</td><td>'+_nhlGpWlp(da.ow,da.ol,da.op)+'</td><td>'+_nhlGpPct(da.ow,da.ol)+'</td><td>'+((d.games||[]).length)+'</td></tr>';}).join('');
@@ -16672,7 +16672,7 @@ function _nhlGpRender(){
 function _nhlGpSetTab(tab){_nhlGpRecordTab=tab;_nhlGpRender();}
 function _nhlGpGotoDay(dt){_nhlGpRecordDate=dt;_nhlGpRecordTab='daily';_nhlGpRender();}
 async function _nhlGpLoad(manual){
-  var body=document.getElementById('nhlGpRecordBody');if(body)body.innerHTML='<p style="color:#94a3b8;padding:20px">Loading Game Predictor record...</p>';
+  var body=document.getElementById('nhlGpRecordBody');if(body)body.innerHTML='<p style="color:#ffffff;padding:20px">Loading Game Predictor record...</p>';
   try{
     if(!manual&&window.__INITIAL_GP_RECORD__){_nhlGpRecordData=window.__INITIAL_GP_RECORD__;}
     else if(!manual&&window.__INITIAL_TRACK_RECORD__){_nhlGpRecordData=_nhlGpInitialFromTrack(window.__INITIAL_TRACK_RECORD__);}
@@ -16703,7 +16703,7 @@ function _nhlHistSetSystem(system){
   if(b){b.style.background=_nhlHistSystem==='B'?'#92400e':'#1e293b';b.style.borderColor=_nhlHistSystem==='B'?'#fbbf24':'#475569';}
   if(c){c.style.background=_nhlHistSystem==='C'?'#6d28d9':'#1e293b';c.style.borderColor=_nhlHistSystem==='C'?'#c4b5fd':'#475569';}
   if(d){d.style.background=_nhlHistSystem==='D'?'#1e3a8a':'#1e293b';d.style.borderColor=_nhlHistSystem==='D'?'#60a5fa':'#475569';}
-  if(e){e.style.background=_nhlHistSystem==='COMPARE'?'#065f46':'#1e293b';e.style.borderColor=_nhlHistSystem==='COMPARE'?'#34d399':'#475569';}
+  if(e){e.style.background=_nhlHistSystem==='COMPARE'?'#065f46':'#1e293b';e.style.borderColor=_nhlHistSystem==='COMPARE'?'#34d399':'#ffffff';}
   _nhlHistData=_nhlHistSystem==='B'?_nhlHistDataB:(_nhlHistSystem==='C'?_nhlHistDataC:(_nhlHistSystem==='D'?_nhlHistDataD:_nhlHistDataA));
   renderNhlHistoricalAnalysis();
 }
@@ -16749,7 +16749,7 @@ function _nhlRankStatsHtml(list,stake){
       return Number(r.rank)===rank&&hasOdds(r)&&(r.result==='WIN'||r.result==='LOSS');
     });
     if(!priced.length){
-      cells.push('<div style="padding:7px 6px;border:1px solid #1e293b;border-radius:7px;color:#475569;text-align:center"><b>#'+rank+'</b><br>—</div>');
+      cells.push('<div style="padding:7px 6px;border:1px solid #1e293b;border-radius:7px;color:#ffffff;text-align:center"><b>#'+rank+'</b><br>—</div>');
       continue;
     }
     var w=priced.filter(function(r){return r.result==='WIN';}).length,l=priced.length-w;
@@ -16758,11 +16758,11 @@ function _nhlRankStatsHtml(list,stake){
     var rateColor=rate>=70?'#4ade80':(rate>=55?'#facc15':'#f87171'),plColor=pl>=0?'#4ade80':'#f87171';
     cells.push('<div style="padding:7px 6px;border:1px solid #1e293b;border-radius:7px;text-align:center">'
       +'<b style="color:#fbbf24">#'+rank+'</b><br><strong style="color:'+rateColor+'">'+rate.toFixed(1)+'%</strong>'
-      +'<br><span style="color:#cbd5e1;font-family:monospace;font-size:.66rem">'+w+'-'+l+' · n='+priced.length+'</span>'
+      +'<br><span style="color:#ffffff;font-family:monospace;font-size:.66rem">'+w+'-'+l+' · n='+priced.length+'</span>'
       +'<br><span style="color:'+plColor+';font-family:monospace;font-size:.66rem">'+money(pl)+' · '+(roi>=0?'+':'')+roi.toFixed(1)+'% ROI</span></div>');
   }
   return '<div style="margin-top:12px;padding:10px;border:1px solid rgba(59,130,246,.25);border-radius:9px;background:#080f1f">'
-    +'<div style="color:#93c5fd;font-size:.68rem;font-weight:900;margin-bottom:7px">RANK PERFORMANCE VS ARCHIVED BOOK <span style="color:#64748b;font-weight:600">· model/unpriced excluded · $'+stake.toFixed(2)+'/play</span></div>'
+    +'<div style="color:#93c5fd;font-size:.68rem;font-weight:900;margin-bottom:7px">RANK PERFORMANCE VS ARCHIVED BOOK <span style="color:#ffffff;font-weight:600">· model/unpriced excluded · $'+stake.toFixed(2)+'/play</span></div>'
     +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px">'+cells.join('')+'</div></div>';
 }
 function _nhlHistView(data,systemLabel,accent){
@@ -16783,19 +16783,19 @@ function _nhlHistView(data,systemLabel,accent){
     ?(selectedMonth?new Date(selectedMonth+'-01T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'}):'Selected month')
     :_nhlHistPeriod==='season'?'2025–26 Season':_nhlPeriodCaption(_nhlHistPeriod,(document.getElementById('nhlHistDate')||{}).value||'2025-10-01');
   if(!days.length)return {
-    summary:'<div style="padding:14px;border:1px solid '+accent+';border-radius:10px;color:#cbd5e1;flex:1;min-width:270px"><b style="color:'+accent+'">'+systemLabel+'</b><br>No saved '+label+' replay results yet.</div>',
-    body:'<div style="padding:16px;color:#64748b">No saved '+systemLabel+' rows for '+label+'.</div>'
+    summary:'<div style="padding:14px;border:1px solid '+accent+';border-radius:10px;color:#ffffff;flex:1;min-width:270px"><b style="color:'+accent+'">'+systemLabel+'</b><br>No saved '+label+' replay results yet.</div>',
+    body:'<div style="padding:16px;color:#ffffff">No saved '+systemLabel+' rows for '+label+'.</div>'
   };
    var color=net>=0?'#4ade80':'#f87171';
-   var stakeInput='<label style="display:flex;align-items:center;gap:6px;color:#cbd5e1;font-size:.76rem;font-weight:700">Bet size ($)<input type="number" min="0.01" step="0.01" value="'+stake.toFixed(2)+'" onchange="_nhlTrkSetStake(this)" title="Shared across all NHL record boxes" style="width:82px;background:#0b1120;border:1px solid #1d4ed8;border-radius:7px;padding:6px 8px;color:#fff;font-weight:800"></label>';
+   var stakeInput='<label style="display:flex;align-items:center;gap:6px;color:#ffffff;font-size:.76rem;font-weight:700">Bet size ($)<input type="number" min="0.01" step="0.01" value="'+stake.toFixed(2)+'" onchange="_nhlTrkSetStake(this)" title="Shared across all NHL record boxes" style="width:82px;background:#0b1120;border:1px solid #1d4ed8;border-radius:7px;padding:6px 8px;color:#fff;font-weight:800"></label>';
   return {
     summary:'<div style="background:#0f172a;border:1px solid '+accent+';border-radius:12px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;flex:1;min-width:270px">'
     +'<span style="color:'+accent+';font-weight:900">'+systemLabel+'</span>'
     +'<span style="color:#93c5fd;font-weight:900">'+days.length+' saved date'+(days.length===1?'':'s')+'</span>'
-      +'<span style="font-size:1.05rem;font-weight:900;color:#fff"><span style="color:#64748b;font-size:.68rem">BOOK</span> <span style="color:#4ade80">'+wins+'</span>/<span style="color:#f87171">'+(wins+losses)+'</span>'+(rate!=null?' <span style="color:#94a3b8;font-size:.82rem">('+rate.toFixed(1)+'%)</span>':'')+'</span>'+stakeInput
+      +'<span style="font-size:1.05rem;font-weight:900;color:#fff"><span style="color:#ffffff;font-size:.68rem">BOOK</span> <span style="color:#4ade80">'+wins+'</span>/<span style="color:#f87171">'+(wins+losses)+'</span>'+(rate!=null?' <span style="color:#ffffff;font-size:.82rem">('+rate.toFixed(1)+'%)</span>':'')+'</span>'+stakeInput
     +'<span style="font-family:monospace;font-weight:800;color:'+color+'">Net '+(net>=0?'+$':'-$')+Math.abs(net).toFixed(2)+'</span>'
     +(roi!=null?'<span style="font-family:monospace;font-weight:800;color:'+color+'">ROI '+(roi>=0?'+':'')+roi.toFixed(1)+'%</span>':'')
-     +'<span style="color:#64748b;font-size:.76rem">'+priced.length+' priced · '+unpriced+' model/unpriced · '+overflow.length+' overflow</span></div>',
+     +'<span style="color:#ffffff;font-size:.76rem">'+priced.length+' priced · '+unpriced+' model/unpriced · '+overflow.length+' overflow</span></div>',
     body:_nhlHistTab==='cat'
      ?_nhlTrkCatHtml(rows,stake)
       :_nhlTrkListHtml(rows,true,true)
@@ -16829,7 +16829,7 @@ function renderNhlHistoricalAnalysis(){
 async function loadNhlHistoricalAnalysis(){
   window._nhlHistoricalAnalysisLoaded=true;
   var body=document.getElementById('nhlHistBody');
-  if(body)body.innerHTML='<p style="color:#94a3b8;padding:18px">Loading saved Historical Analysis…</p>';
+  if(body)body.innerHTML='<p style="color:#ffffff;padding:18px">Loading saved Historical Analysis…</p>';
   try{
     var rs=await Promise.all([
       fetch('/api/nhl/historical-analysis?system=A&token='+_nhlHistAuth(),{cache:'no-store'}),
@@ -16916,7 +16916,7 @@ function _nhlGoalCompareCard(title,stats,color){
   stats=stats||{};
   return '<div style="border:1px solid '+color+';border-radius:10px;padding:11px;background:#0b1120;min-width:220px;flex:1">'
     +'<div style="font-weight:900;color:'+color+';margin-bottom:7px">'+title+'</div>'
-    +'<div style="color:#e2e8f0;font-size:.78rem;line-height:1.7">'
+    +'<div style="color:#ffffff;font-size:.78rem;line-height:1.7">'
     +'All rows model test: <b>'+Number(stats.model_wins||0)+'-'+Number(stats.model_losses||0)+'</b> · <b>'+_nhlGoalComparePct(stats.model_hit_rate)+'</b><br>'
     +'Archived-price bets: <b>'+Number(stats.book_wins||0)+'-'+Number(stats.book_losses||0)+'</b> · <b>'+_nhlGoalComparePct(stats.book_hit_rate)+'</b><br>'
     +'Priced: '+Number(stats.priced||0)+' · Net <b>'+_nhlGoalCompareMoney(stats.profit)+'</b> · ROI <b>'+_nhlGoalComparePct(stats.roi)+'</b>'
@@ -16924,9 +16924,9 @@ function _nhlGoalCompareCard(title,stats,color){
 }
 function _nhlCompareCell(stats){
   stats=stats||{};
-  if(!Number(stats.rows||0))return '<span style="color:#475569">N/A</span>';
+  if(!Number(stats.rows||0))return '<span style="color:#ffffff">N/A</span>';
   return '<b>'+Number(stats.model_wins||0)+'-'+Number(stats.model_losses||0)+'</b> model · '+_nhlGoalComparePct(stats.model_hit_rate)
-    +'<br><span style="color:#94a3b8">'+Number(stats.book_wins||0)+'-'+Number(stats.book_losses||0)+' book · '+_nhlGoalComparePct(stats.roi)+' ROI</span>';
+    +'<br><span style="color:#ffffff">'+Number(stats.book_wins||0)+'-'+Number(stats.book_losses||0)+' book · '+_nhlGoalComparePct(stats.roi)+' ROI</span>';
 }
 var _nhlCoachTrackData=null,_nhlCoachTrackSystem='A';
 function _nhlSetCoachTrackSystem(system){
@@ -16935,8 +16935,8 @@ function _nhlSetCoachTrackSystem(system){
   var b=document.getElementById('nhlCoachTrkSys'+s),active=s===_nhlCoachTrackSystem;
   if(!b)return;
   b.style.background=active?(s==='A'?'#1d4ed8':s==='B'?'#92400e':s==='C'?'#6d28d9':'#1e3a8a'):'#1e293b';
-  b.style.borderColor=active?(s==='B'?'#fbbf24':s==='C'?'#c4b5fd':'#60a5fa'):'#475569';
-  b.style.color=active?'#fff':'#94a3b8';
+  b.style.borderColor=active?(s==='B'?'#fbbf24':s==='C'?'#c4b5fd':'#60a5fa'):'#ffffff';
+  b.style.color=active?'#fff':'#ffffff';
  });
 }
 async function loadNhlCoachTrack(){
@@ -16944,7 +16944,7 @@ async function loadNhlCoachTrack(){
  var requestId=window.__nhlCoachTrackRequest=(window.__nhlCoachTrackRequest||0)+1;
  _nhlCoachTrackData=null;
  var summary=document.getElementById('nhlCoachTrackSummary');if(summary)summary.innerHTML='';
- if(body)body.innerHTML='<p style="color:#94a3b8">'+(source==='official'?'Grading saved Coach picks and loading results…':'Loading Coach results…')+'</p>';
+ if(body)body.innerHTML='<p style="color:#ffffff">'+(source==='official'?'Grading saved Coach picks and loading results…':'Loading Coach results…')+'</p>';
  try{var r=await fetch('/api/nhl/coach-track?source='+encodeURIComponent(source)+'&date_str='+encodeURIComponent(date)+'&period='+encodeURIComponent(_nhlPeriodValue('nhlCoachTrkPeriod'))+'&system='+encodeURIComponent(_nhlCoachTrackSystem)+'&grade='+(source==='official'?'true':'false'));var d=await r.json();if(requestId!==window.__nhlCoachTrackRequest)return;if(!r.ok)throw new Error(d.detail||'Coach record unavailable');_nhlCoachTrackData=d;renderNhlCoachTrack();}
  catch(e){if(body&&requestId===window.__nhlCoachTrackRequest)body.innerHTML='<p style="color:#f87171">'+_nhlEsc(e.message||'Coach record unavailable')+'</p>';}
 }
@@ -16961,13 +16961,13 @@ function renderNhlCoachTrack(){
   tot[k]={w:w,l:l,p:p,v:v,net:net,priced:priced};
   var rate=w+l?100*w/(w+l):null,roi=priced?100*net/(priced*stake):null;
   var trs=rows.map(function(x){var r=String(x.result||'PENDING').toUpperCase(),hasPrice=x.odds!=null&&String(x.odds).trim()!==''&&String(x.odds)!=='0',pl=(hasPrice&&(r==='WIN'||r==='LOSS'))?_nhlCalcProfit(x.odds,stake,r):null,ap=x.app_probability==null?'—':(Number(x.app_probability)*100).toFixed(1)+'%',ip=x.implied_probability==null?'—':(Number(x.implied_probability)*100).toFixed(1)+'%',ed=x.coach_edge==null?'—':Number(x.coach_edge).toFixed(1)+' pts';return '<tr><td>'+_nhlEsc(x.date)+'</td><td><b>'+_nhlEsc(x.name)+'</b><br><small>'+_nhlEsc(x.team||'')+'</small></td><td>'+_nhlEsc(x.category)+'<br><b>'+_nhlEsc(x.side)+' '+_nhlEsc(x.line)+'</b></td><td>'+(hasPrice?_nhlEsc(x.odds):'—')+_nhlBookBadge(x,x.side)+'</td><td>'+_nhlEsc(x.actual)+'</td><td style="color:'+(r==='WIN'?'#4ade80':r==='LOSS'?'#f87171':'#fbbf24')+'">'+r+'<br><small>'+(pl==null?'—':_nhlMoney(pl))+'</small></td><td><small>App '+ap+'<br>Implied '+ip+'<br>Edge '+ed+'</small></td></tr>';}).join('');
-  html+='<details style="border:1px solid #26334a;border-radius:10px;margin:8px 0;background:#0f172a"><summary style="cursor:pointer;padding:13px;color:#fff"><b>'+_nhlEsc(k)+'</b><span style="float:right;color:#94a3b8">'+w+'W · '+l+'L'+(p?' · '+p+'P':'')+(v?' · '+v+'V':'')+(pend?' · '+pend+' pending':'')+' · '+(rate==null?'—':rate.toFixed(1)+'%')+' · <b style="color:'+(net>=0?'#4ade80':'#f87171')+'">'+_nhlMoney(net)+'</b> · '+(roi==null?'—':roi.toFixed(1)+'% ROI')+'</span></summary><div style="overflow-x:auto"><table class="trk-tbl"><thead><tr><th>Date</th><th>Player</th><th>Market</th><th>Odds/Book</th><th>Actual</th><th>Result/P&L</th><th>Probabilities</th></tr></thead><tbody>'+trs+'</tbody></table></div></details>';
+  html+='<details style="border:1px solid #26334a;border-radius:10px;margin:8px 0;background:#0f172a"><summary style="cursor:pointer;padding:13px;color:#fff"><b>'+_nhlEsc(k)+'</b><span style="float:right;color:#ffffff">'+w+'W · '+l+'L'+(p?' · '+p+'P':'')+(v?' · '+v+'V':'')+(pend?' · '+pend+' pending':'')+' · '+(rate==null?'—':rate.toFixed(1)+'%')+' · <b style="color:'+(net>=0?'#4ade80':'#f87171')+'">'+_nhlMoney(net)+'</b> · '+(roi==null?'—':roi.toFixed(1)+'% ROI')+'</span></summary><div style="overflow-x:auto"><table class="trk-tbl"><thead><tr><th>Date</th><th>Player</th><th>Market</th><th>Odds/Book</th><th>Actual</th><th>Result/P&L</th><th>Probabilities</th></tr></thead><tbody>'+trs+'</tbody></table></div></details>';
  });
  if(sum)sum.innerHTML=[['Top 10',ten],['Overflow 11–20',ovf]].map(function(h){var t=tot[h[1]]||{w:0,l:0,p:0,v:0,net:0,priced:0},roi=t.priced?100*t.net/(t.priced*stake):null;return '<div class="trk-summary">'+h[0]+': <b>'+t.w+'W · '+t.l+'L'+(t.p?' · '+t.p+'P':'')+(t.v?' · '+t.v+' VOID':'')+'</b> · Net <b style="color:'+(t.net>=0?'#4ade80':'#f87171')+'">'+_nhlMoney(t.net)+'</b> · '+(roi==null?'—':roi.toFixed(1)+'% ROI')+'</div>';}).join('');
  var notices=(_nhlCoachTrackData.gradingWarnings||[]).map(function(w){return '<p style="color:#fbbf24">'+_nhlEsc(w)+'</p>';}).join('');
  var pendingTotal=all.filter(function(x){return ['WIN','LOSS','PUSH','VOID'].indexOf(String(x.result||'PENDING').toUpperCase())<0;}).length;
- if(pendingTotal&&_nhlCoachTrackData.source==='official')notices+='<p style="color:#94a3b8">'+pendingTotal+' saved category entries remain pending. Their games are unfinished or a verified final player stat is not available yet. Completed plays are shown below; Get Results retries pending entries.</p>';
- body.innerHTML=notices+(html||'<p style="color:#94a3b8">No saved Coach or historical W/L rows for System '+_nhlEsc(_nhlCoachTrackSystem)+' on this date. Historical dates require a saved A/B/C/D Historical Analysis replay.</p>');
+ if(pendingTotal&&_nhlCoachTrackData.source==='official')notices+='<p style="color:#ffffff">'+pendingTotal+' saved category entries remain pending. Their games are unfinished or a verified final player stat is not available yet. Completed plays are shown below; Get Results retries pending entries.</p>';
+ body.innerHTML=notices+(html||'<p style="color:#ffffff">No saved Coach or historical W/L rows for System '+_nhlEsc(_nhlCoachTrackSystem)+' on this date. Historical dates require a saved A/B/C/D Historical Analysis replay.</p>');
 }
 </script>
 <!-- Standalone NHL Game Predictor Record -->
@@ -16975,11 +16975,11 @@ function renderNhlCoachTrack(){
   <div class="card" style="padding:20px 22px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:10px;flex-wrap:wrap">
       <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:#fff">&#128302; NHL Game Predictor Record</h2>
-      <button onclick="_nhlRecClose()" style="background:#1e293b;border:none;color:#94a3b8;border-radius:8px;padding:7px 11px;font-size:.9rem;cursor:pointer">&#215;</button>
+      <button onclick="_nhlRecClose()" style="background:#1e293b;border:none;color:#ffffff;border-radius:8px;padding:7px 11px;font-size:.9rem;cursor:pointer">&#215;</button>
     </div>
-    <p style="color:#64748b;font-size:.74rem;margin:0 0 14px">Permanent pre-game model accuracy. Team winner and projected total are tracked separately; no stake or ROI accounting.</p>
+    <p style="color:#ffffff;font-size:.74rem;margin:0 0 14px">Permanent pre-game model accuracy. Team winner and projected total are tracked separately; no stake or ROI accounting.</p>
     <div id="nhlGpRecordHead"></div>
-    <div id="nhlGpRecordBody"><p style="color:#94a3b8;padding:18px">Open GP Record to load results.</p></div>
+    <div id="nhlGpRecordBody"><p style="color:#ffffff;padding:18px">Open GP Record to load results.</p></div>
   </div>
 </div>
 <!-- NHL Track Record — opens from the top-right menu -->
@@ -16989,8 +16989,8 @@ function renderNhlCoachTrack(){
       <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:#fff">&#127942; NHL Track Record</h2>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-      <label style="color:#94a3b8;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em">Date</label>
-      <input type="date" id="nhlTrkDate" style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 11px;color:#e2e8f0;font-size:.85rem;outline:none">
+      <label style="color:#ffffff;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em">Date</label>
+      <input type="date" id="nhlTrkDate" style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 11px;color:#ffffff;font-size:.85rem;outline:none">
       <select id="nhlTrkPeriod" onchange="renderNhlTrackDay()" aria-label="Track Record period" style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px;color:#fff"><option value="day">Day</option><option value="week">Week · last 7 days</option><option value="month">Month</option><option value="all">All Time</option></select>
       <span id="nhlTrkDayName" style="color:#34d399;font-weight:700;font-size:.9rem"></span>
       <button onclick="loadNhlTrackRecord(true)" style="background:#065f46;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:.82rem">&#8635; Grade &amp; Get Results</button>
@@ -16998,12 +16998,12 @@ function renderNhlCoachTrack(){
       <button id="nhlTrkBtnList" onclick="nhlTrkSetTab('list')" style="background:#1e293b;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:.82rem">Full List</button>
     </div>
      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 14px">
-       <span style="color:#94a3b8;font-size:.7rem;font-weight:900;letter-spacing:.08em">SYSTEM</span>
+       <span style="color:#ffffff;font-size:.7rem;font-weight:900;letter-spacing:.08em">SYSTEM</span>
        <button id="nhlTrkSystemA" onclick="_nhlSetTrackSystem('A')" style="background:#1d4ed8;color:#fff;border:2px solid #60a5fa;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">A · NEW</button>
        <button class="admin-only" id="nhlTrkSystemB" onclick="_nhlSetTrackSystem('B')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">B · OLD</button>
        <button class="admin-only" id="nhlTrkSystemC" onclick="_nhlSetTrackSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
        <button class="admin-only" id="nhlTrkSystemD" onclick="_nhlSetTrackSystem('D')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
-       <span style="color:#64748b;font-size:.68rem">A is public; B/C/D are admin comparison records</span>
+       <span style="color:#ffffff;font-size:.68rem">A is public; B/C/D are admin comparison records</span>
      </div>
     <div id="nhlTrkSummary"></div>
     <div id="nhlTrkBody"></div>
@@ -17013,23 +17013,23 @@ function renderNhlCoachTrack(){
 <div id="nhl-coach-track-section" style="display:none;max-width:960px;margin:0 auto 0;padding:0 16px 40px">
   <div class="card" style="padding:20px 22px;border-color:rgba(139,92,246,.35)">
     <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;color:#fff;margin:0 0 6px">NHL Edge Coach Track Record</h2>
-    <p style="color:#94a3b8;font-size:.74rem;margin:0 0 14px">Detailed Coach results by System A/B/C/D. Historical W/L remains isolated from the official record and does not require odds.</p>
+    <p style="color:#ffffff;font-size:.74rem;margin:0 0 14px">Detailed Coach results by System A/B/C/D. Historical W/L remains isolated from the official record and does not require odds.</p>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-      <label style="color:#94a3b8;font-size:.72rem;font-weight:800">RECORD <select id="nhlCoachTrkSource" style="background:#0f172a;border:1px solid #7c3aed;border-radius:8px;padding:7px;color:#fff"><option value="official">Official Coach</option><option value="historical">Historical Edge Coach</option></select></label>
-      <label style="color:#94a3b8;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlCoachTrkDate" onchange="loadNhlCoachTrack()" style="background:#0f172a;border:1px solid #7c3aed;border-radius:8px;padding:7px;color:#fff"></label>
+      <label style="color:#ffffff;font-size:.72rem;font-weight:800">RECORD <select id="nhlCoachTrkSource" style="background:#0f172a;border:1px solid #7c3aed;border-radius:8px;padding:7px;color:#fff"><option value="official">Official Coach</option><option value="historical">Historical Edge Coach</option></select></label>
+      <label style="color:#ffffff;font-size:.72rem;font-weight:800">DATE <input type="date" id="nhlCoachTrkDate" onchange="loadNhlCoachTrack()" style="background:#0f172a;border:1px solid #7c3aed;border-radius:8px;padding:7px;color:#fff"></label>
       <select id="nhlCoachTrkPeriod" onchange="loadNhlCoachTrack()" aria-label="Edge Coach record period" style="background:#0f172a;border:1px solid #7c3aed;border-radius:8px;padding:7px;color:#fff"><option value="day">Day</option><option value="week">Week · last 7 days</option><option value="month">Month</option><option value="all">All Time</option></select>
-      <label style="color:#94a3b8;font-size:.72rem;font-weight:800">BET $ <input type="number" id="nhlCoachTrkStake" value="100.00" min=".01" step="5" oninput="renderNhlCoachTrack()" style="width:92px;background:#0f172a;border:1px solid #7c3aed;border-radius:8px;padding:7px;color:#fff"></label>
+      <label style="color:#ffffff;font-size:.72rem;font-weight:800">BET $ <input type="number" id="nhlCoachTrkStake" value="100.00" min=".01" step="5" oninput="renderNhlCoachTrack()" style="width:92px;background:#0f172a;border:1px solid #7c3aed;border-radius:8px;padding:7px;color:#fff"></label>
       <button onclick="loadNhlCoachTrack()" style="background:#6d28d9;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer">Get Results</button>
     </div>
     <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:-2px 0 14px">
-      <span style="color:#94a3b8;font-size:.68rem;font-weight:900;letter-spacing:.06em">SYSTEM</span>
+      <span style="color:#ffffff;font-size:.68rem;font-weight:900;letter-spacing:.06em">SYSTEM</span>
       <button id="nhlCoachTrkSysA" onclick="_nhlSetCoachTrackSystem('A')" style="background:#1d4ed8;border:1px solid #60a5fa;color:#fff;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">A · NEW</button>
-      <button id="nhlCoachTrkSysB" onclick="_nhlSetCoachTrackSystem('B')" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">B · OLD</button>
-      <button id="nhlCoachTrkSysC" onclick="_nhlSetCoachTrackSystem('C')" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">C · FORM+ENV</button>
-      <button id="nhlCoachTrkSysD" onclick="_nhlSetCoachTrackSystem('D')" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
+      <button id="nhlCoachTrkSysB" onclick="_nhlSetCoachTrackSystem('B')" style="background:#1e293b;border:1px solid #475569;color:#ffffff;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">B · OLD</button>
+      <button id="nhlCoachTrkSysC" onclick="_nhlSetCoachTrackSystem('C')" style="background:#1e293b;border:1px solid #475569;color:#ffffff;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">C · FORM+ENV</button>
+      <button id="nhlCoachTrkSysD" onclick="_nhlSetCoachTrackSystem('D')" style="background:#1e293b;border:1px solid #475569;color:#ffffff;border-radius:7px;padding:6px 12px;font-size:.68rem;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
     </div>
     <div id="nhlCoachTrackSummary"></div>
-    <div id="nhlCoachTrackBody"><p style="color:#94a3b8">Choose a date and get results.</p></div>
+    <div id="nhlCoachTrackBody"><p style="color:#ffffff">Choose a date and get results.</p></div>
   </div>
 </div>
 <!-- NHL Historical Analysis — replay archive, never official -->
@@ -17039,12 +17039,12 @@ function renderNhlCoachTrack(){
       <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:#fff">&#128338; NHL Historical Analysis</h2>
       <span style="background:#172554;color:#bfdbfe;border:1px solid #1d4ed8;border-radius:999px;padding:5px 10px;font-size:.65rem;font-weight:900">REPLAY ONLY</span>
     </div>
-    <p style="color:#94a3b8;font-size:.74rem;margin:0 0 14px">Saved point-in-time replay results with archived sportsbook lines where available. Month and season totals stay isolated from Official, Overflow, Locks, and Game Predictor records.</p>
+    <p style="color:#ffffff;font-size:.74rem;margin:0 0 14px">Saved point-in-time replay results with archived sportsbook lines where available. Month and season totals stay isolated from Official, Overflow, Locks, and Game Predictor records.</p>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-      <label style="color:#94a3b8;font-size:.72rem;font-weight:800">SEASON</label>
-      <select id="nhlHistSeason" style="background:#0f172a;border:1px solid #1d4ed8;border-radius:8px;padding:7px 11px;color:#e2e8f0"><option value="2025-26">2025–26</option></select>
-      <label style="color:#94a3b8;font-size:.72rem;font-weight:800">VIEW</label>
-      <select onchange="_nhlHistSetPeriod(this.value)" style="background:#0f172a;border:1px solid #1d4ed8;border-radius:8px;padding:7px 11px;color:#e2e8f0">
+      <label style="color:#ffffff;font-size:.72rem;font-weight:800">SEASON</label>
+      <select id="nhlHistSeason" style="background:#0f172a;border:1px solid #1d4ed8;border-radius:8px;padding:7px 11px;color:#ffffff"><option value="2025-26">2025–26</option></select>
+      <label style="color:#ffffff;font-size:.72rem;font-weight:800">VIEW</label>
+      <select onchange="_nhlHistSetPeriod(this.value)" style="background:#0f172a;border:1px solid #1d4ed8;border-radius:8px;padding:7px 11px;color:#ffffff">
         <option value="day">Day</option>
         <option value="week">Week · last 7 days</option>
         <option value="month" selected>Month</option>
@@ -17052,7 +17052,7 @@ function renderNhlCoachTrack(){
         <option value="season">Season</option>
       </select>
       <input type="date" id="nhlHistDate" value="2025-10-01" onchange="renderNhlHistoricalAnalysis()" style="display:none;background:#0f172a;border:1px solid #1d4ed8;border-radius:8px;padding:7px;color:#fff" aria-label="Historical record date">
-      <select id="nhlHistMonth" onchange="renderNhlHistoricalAnalysis()" style="background:#0f172a;border:1px solid #1d4ed8;border-radius:8px;padding:7px 11px;color:#e2e8f0">
+      <select id="nhlHistMonth" onchange="renderNhlHistoricalAnalysis()" style="background:#0f172a;border:1px solid #1d4ed8;border-radius:8px;padding:7px 11px;color:#ffffff">
         <option value="2025-10">October 2025</option>
       </select>
       <button onclick="loadNhlHistoricalAnalysis()" style="background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer;font-size:.78rem">&#8635; Refresh Data</button>
@@ -17060,7 +17060,7 @@ function renderNhlCoachTrack(){
       <button id="nhlHistBtnList" onclick="_nhlHistSetTab('list')" style="background:#1e293b;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer;font-size:.78rem">Full List</button>
     </div>
     <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:0 0 14px">
-      <span class="admin-only" style="color:#94a3b8;font-size:.7rem;font-weight:900">SHOW</span>
+      <span class="admin-only" style="color:#ffffff;font-size:.7rem;font-weight:900">SHOW</span>
       <button class="admin-only" id="nhlHistSystemA" onclick="_nhlHistSetSystem('A')" style="background:#1d4ed8;color:#fff;border:2px solid #60a5fa;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">A · NEW</button>
       <button class="admin-only" id="nhlHistSystemB" onclick="_nhlHistSetSystem('B')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">B · OLD</button>
       <button class="admin-only" id="nhlHistSystemC" onclick="_nhlHistSetSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
@@ -17068,7 +17068,7 @@ function renderNhlCoachTrack(){
       <button class="admin-only" id="nhlHistSystemCompare" onclick="_nhlHistSetSystem('COMPARE')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:9px 15px;font-weight:900;cursor:pointer">COMPARE A vs B vs C vs D</button>
     </div>
     <div id="nhlHistSummary"></div>
-    <div id="nhlHistBody"><p style="color:#94a3b8;padding:18px">Loading saved Historical Analysis…</p></div>
+    <div id="nhlHistBody"><p style="color:#ffffff;padding:18px">Loading saved Historical Analysis…</p></div>
   </div>
 </div>
 <!-- NHL Overflow Track Record — ranks 11-20 only -->
@@ -17077,10 +17077,10 @@ function renderNhlCoachTrack(){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:10px;flex-wrap:wrap">
       <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:#fff">&#11088; NHL Overflow Track Record</h2>
     </div>
-    <p style="color:#94a3b8;font-size:.74rem;margin:0 0 14px">Ranks 11–20 from every existing NHL player-prop category and side. These plays are kept out of the main Top 10 Track Record.</p>
+    <p style="color:#ffffff;font-size:.74rem;margin:0 0 14px">Ranks 11–20 from every existing NHL player-prop category and side. These plays are kept out of the main Top 10 Track Record.</p>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-      <label style="color:#94a3b8;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em">Date</label>
-      <input type="date" id="nhlOvfDate" style="background:#0f172a;border:1px solid #78350f;border-radius:8px;padding:7px 11px;color:#e2e8f0;font-size:.85rem;outline:none">
+      <label style="color:#ffffff;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em">Date</label>
+      <input type="date" id="nhlOvfDate" style="background:#0f172a;border:1px solid #78350f;border-radius:8px;padding:7px 11px;color:#ffffff;font-size:.85rem;outline:none">
       <select id="nhlOvfPeriod" onchange="renderNhlOverflowDay()" aria-label="Overflow record period" style="background:#0f172a;border:1px solid #78350f;border-radius:8px;padding:7px;color:#fff"><option value="day">Day</option><option value="week">Week · last 7 days</option><option value="month">Month</option><option value="all">All Time</option></select>
       <span id="nhlOvfDayName" style="color:#fbbf24;font-weight:700;font-size:.9rem"></span>
       <button onclick="loadNhlTrackRecord(true)" style="background:#b45309;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:.82rem">&#8635; Grade &amp; Get Results</button>
@@ -17088,12 +17088,12 @@ function renderNhlCoachTrack(){
       <button id="nhlOvfBtnList" onclick="nhlOvfSetTab('list')" style="background:#1e293b;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:.82rem">Full List</button>
     </div>
      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 14px">
-       <span style="color:#94a3b8;font-size:.7rem;font-weight:900;letter-spacing:.08em">SYSTEM</span>
+       <span style="color:#ffffff;font-size:.7rem;font-weight:900;letter-spacing:.08em">SYSTEM</span>
        <button id="nhlOvfSystemA" onclick="_nhlSetTrackSystem('A')" style="background:#1d4ed8;color:#fff;border:2px solid #60a5fa;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">A · NEW</button>
        <button class="admin-only" id="nhlOvfSystemB" onclick="_nhlSetTrackSystem('B')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">B · OLD</button>
        <button class="admin-only" id="nhlOvfSystemC" onclick="_nhlSetTrackSystem('C')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">C · FORM+ENV</button>
        <button class="admin-only" id="nhlOvfSystemD" onclick="_nhlSetTrackSystem('D')" style="background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:8px 13px;font-weight:900;cursor:pointer">D · TOP PLAYERS</button>
-       <span style="color:#64748b;font-size:.68rem">same selected system as the main record</span>
+       <span style="color:#ffffff;font-size:.68rem">same selected system as the main record</span>
      </div>
     <div id="nhlOvfSummary"></div>
     <div id="nhlOvfBody"></div>
@@ -21406,33 +21406,33 @@ _NHL_GSIM_UI = r"""
 .ngs-card{background:#0b1220;border:1px solid #1e293b;border-radius:14px;padding:18px 20px;margin-bottom:14px}
 .ngs h2{font-family:'Playfair Display',serif;font-size:1.35rem;font-weight:700;color:#fff;margin:0}
 .ngs-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.ngs-note{color:#94a3b8;font-size:.74rem;line-height:1.45;margin:8px 0}
-.ngs-btn{background:#1e293b;border:1px solid #334155;color:#e2e8f0;border-radius:8px;padding:7px 12px;font-size:.78rem;font-weight:800;cursor:pointer}
+.ngs-note{color:#ffffff;font-size:.74rem;line-height:1.45;margin:8px 0}
+.ngs-btn{background:#1e293b;border:1px solid #334155;color:#ffffff;border-radius:8px;padding:7px 12px;font-size:.78rem;font-weight:800;cursor:pointer}
 .ngs-btn.go{background:#0e7490;border-color:#0e7490;color:#fff}
 .ngs-in{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px 8px;color:#fff;color-scheme:dark}
 .ngs-g{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:14px;margin:12px 0}
 .ngs-mu{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ngs-tm{display:flex;align-items:center;gap:8px;font-weight:900;color:#f1f5f9;font-size:.95rem}
 .ngs-tm img{width:34px;height:34px}
-.ngs-mid{text-align:center;color:#94a3b8;font-size:.7rem}
+.ngs-mid{text-align:center;color:#ffffff;font-size:.7rem}
 .ngs-mid b{display:block;color:#fff;font-size:1.25rem;letter-spacing:.02em}
 .ngs-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:10px 0 4px;background:#1e293b}
 .ngs-bar span{display:block;height:100%}
 .ngs-pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:10px}
-.ngs-p{background:#020617;border:1px solid #1e293b;border-radius:9px;padding:9px 10px;font-size:.74rem;color:#cbd5e1}
-.ngs-p .k{color:#64748b;font-size:.6rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.ngs-p{background:#020617;border:1px solid #1e293b;border-radius:9px;padding:9px 10px;font-size:.74rem;color:#ffffff}
+.ngs-p .k{color:#ffffff;font-size:.6rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
 .ngs-p .v{color:#fff;font-weight:900;font-size:.92rem;margin:2px 0}
-.ngs-pos{color:#34d399}.ngs-neg{color:#f87171}.ngs-mut{color:#64748b}
+.ngs-pos{color:#34d399}.ngs-neg{color:#f87171}.ngs-mut{color:#ffffff}
 .ngs-tag{display:inline-block;border-radius:5px;padding:2px 7px;font-size:.6rem;font-weight:900;letter-spacing:.05em;margin-left:4px}
 .ngs-tbl{width:100%;border-collapse:collapse;font-size:.72rem;margin:6px 0 10px}
-.ngs-tbl th,.ngs-tbl td{padding:5px 6px;border-bottom:1px solid #1e293b;text-align:left;color:#cbd5e1}
-.ngs-tbl th{color:#64748b;font-size:.6rem;text-transform:uppercase}
-.ngs-h{color:#e2e8f0;font-size:.78rem;font-weight:900;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em}
-.ngs-dist{display:grid;grid-template-columns:90px 1fr 46px;gap:6px;align-items:center;font-size:.7rem;color:#cbd5e1;margin:3px 0}
+.ngs-tbl th,.ngs-tbl td{padding:5px 6px;border-bottom:1px solid #1e293b;text-align:left;color:#ffffff}
+.ngs-tbl th{color:#ffffff;font-size:.6rem;text-transform:uppercase}
+.ngs-h{color:#ffffff;font-size:.78rem;font-weight:900;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em}
+.ngs-dist{display:grid;grid-template-columns:90px 1fr 46px;gap:6px;align-items:center;font-size:.7rem;color:#ffffff;margin:3px 0}
 .ngs-dist i{display:block;height:8px;border-radius:4px;background:#0e7490}
 .ngs-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
 .ngs-tile{background:#020617;border:1px solid #1e293b;border-radius:10px;padding:12px}
-.ngs-tile .t{color:#94a3b8;font-size:.66rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.ngs-tile .t{color:#ffffff;font-size:.66rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
 .ngs-tile .n{color:#fff;font-weight:900;font-size:1.2rem;margin:4px 0}
 @media(max-width:600px){.ngs-tm img{width:26px;height:26px}.ngs-tm{font-size:.82rem}.ngs-card{padding:14px}}
 </style>
@@ -21444,7 +21444,7 @@ _NHL_GSIM_UI = r"""
   </div>
   <p class="ngs-note">Plays every game 10,000 times: goals for each team around opponent-adjusted home/road scoring, last-10 form, back-to-backs and posted starting goalies, with late empty-net goals, 3-on-3 overtime and shootouts. Gives moneyline, puck line and total calls. Separate from the Game Predictor; its pregame calls go to their own Sim Record.</p>
   <div class="ngs-row">
-    <label style="color:#94a3b8;font-size:.74rem;font-weight:800">DATE <input type="date" id="nhlGsimDate" class="ngs-in"></label>
+    <label style="color:#ffffff;font-size:.74rem;font-weight:800">DATE <input type="date" id="nhlGsimDate" class="ngs-in"></label>
     <button type="button" class="ngs-btn go" id="nhlGsimRun" onclick="runNhlGameSim()">&#127922; Run Sims</button>
     <button type="button" class="ngs-btn" onclick="openNhlSimRecord()">&#128202; Sim Record</button>
   </div>
@@ -21459,9 +21459,9 @@ _NHL_GSIM_UI = r"""
   </div>
   <p class="ngs-note">Pregame simulator calls saved before puck drop and graded after finals. Profit uses only the genuine saved sportsbook price for each call; calls without a price count in W/L only. Preseason games and dates simulated after the fact are never tracked.</p>
   <div class="ngs-row">
-    <label style="color:#94a3b8;font-size:.74rem;font-weight:800">PERIOD <select id="nhlGsimPeriod" class="ngs-in" onchange="_nhlGsimRecRender()"><option value="today">Day</option><option value="week">Week</option><option value="month">Month</option><option value="all" selected>All</option></select></label>
-    <label style="color:#94a3b8;font-size:.74rem;font-weight:800">DATE <input type="date" id="nhlGsimRecDate" class="ngs-in" onchange="_nhlGsimRecRender()"></label>
-    <label style="color:#94a3b8;font-size:.74rem;font-weight:800">STAKE $ <input type="number" id="nhlGsimStake" class="ngs-in" value="100" min="1" step="1" style="width:80px" oninput="_nhlGsimRecRender()"></label>
+    <label style="color:#ffffff;font-size:.74rem;font-weight:800">PERIOD <select id="nhlGsimPeriod" class="ngs-in" onchange="_nhlGsimRecRender()"><option value="today">Day</option><option value="week">Week</option><option value="month">Month</option><option value="all" selected>All</option></select></label>
+    <label style="color:#ffffff;font-size:.74rem;font-weight:800">DATE <input type="date" id="nhlGsimRecDate" class="ngs-in" onchange="_nhlGsimRecRender()"></label>
+    <label style="color:#ffffff;font-size:.74rem;font-weight:800">STAKE $ <input type="number" id="nhlGsimStake" class="ngs-in" value="100" min="1" step="1" style="width:80px" oninput="_nhlGsimRecRender()"></label>
     <button type="button" class="ngs-btn go" onclick="loadNhlSimRecord()">&#8635; Grade &amp; Refresh</button>
   </div>
   <div id="nhlGsimRecBody"><p class="ngs-note">Loading...</p></div>
@@ -21483,7 +21483,7 @@ function pickBox(k,p,lbl){
   var ed=p.edge==null?'<span class="ngs-mut">No book price &middot; W/L only</span>':'Edge <b class="'+(p.edge>0?'ngs-pos':'ngs-neg')+'">'+sgn(p.edge)+' pts</b> vs '+pct(p.implied)+' implied';
   return '<div class="ngs-p"><div class="k">'+k+'</div><div class="v">'+esc(lbl)+'</div><div>Sim <b style="color:#fff">'+pct(p.prob)+'</b>'+(p.odds!=null?' &middot; '+odds(p.odds)+(p.book?' <span class="ngs-mut">'+esc(p.book)+'</span>':''):'')+'</div><div>'+ed+'</div></div>';
 }
-function resTag(r){if(!r)return '';var c=r.result==='WIN'?'#065f46':(r.result==='LOSS'?'#7f1d1d':'#334155');return '<span class="ngs-tag" style="background:'+c+';color:#fff">'+r.result+'</span>';}
+function resTag(r){if(!r)return '';var c=r.result==='WIN'?'#065f46':(r.result==='LOSS'?'#7f1d1d':'#ffffff');return '<span class="ngs-tag" style="background:'+c+';color:#fff">'+r.result+'</span>';}
 function dist(rows,max){return rows.map(function(r){var w=max?Math.round((r.pct||0)/max*100):0;return '<div class="ngs-dist"><span>'+esc(r.label)+(r.has_line?' &#9668;':'')+'</span><i style="width:'+w+'%;background:'+(r.side==='away'?'#7c3aed':'#0e7490')+'"></i><span>'+pct(r.pct)+'</span></div>';}).join('');}
 function gameCard(g,i){
   var s=g.sim,H=g.homeTeam,A=g.awayTeam;
@@ -21492,10 +21492,10 @@ function gameCard(g,i){
   var pk=s.picks||{},r=g.result||{};
   var tags='';
   if(g.savedSim)tags+='<span class="ngs-tag" style="background:#1e3a8a;color:#bfdbfe">SAVED PREGAME SIM</span>';
-  if(g.retro)tags+='<span class="ngs-tag" style="background:#334155;color:#cbd5e1">AFTER-THE-FACT &middot; NOT TRACKED</span>';
+  if(g.retro)tags+='<span class="ngs-tag" style="background:#334155;color:#ffffff">AFTER-THE-FACT &middot; NOT TRACKED</span>';
   var h='<div class="ngs-g">'+head;
   h+='<div class="ngs-bar"><span style="width:'+s.awayWinPct+'%;background:#7c3aed"></span><span style="width:'+s.homeWinPct+'%;background:#0e7490"></span></div>';
-  h+='<div class="ngs-row" style="justify-content:space-between;font-size:.74rem;color:#cbd5e1"><span>'+esc(A)+' <b style="color:#fff">'+pct(s.awayWinPct)+'</b></span><span class="ngs-mut">Avg score '+esc(A)+' '+s.avgAway+' - '+s.avgHome+' '+esc(H)+' &middot; total '+s.avgTotal+'</span><span><b style="color:#fff">'+pct(s.homeWinPct)+'</b> '+esc(H)+'</span></div>';
+  h+='<div class="ngs-row" style="justify-content:space-between;font-size:.74rem;color:#ffffff"><span>'+esc(A)+' <b style="color:#fff">'+pct(s.awayWinPct)+'</b></span><span class="ngs-mut">Avg score '+esc(A)+' '+s.avgAway+' - '+s.avgHome+' '+esc(H)+' &middot; total '+s.avgTotal+'</span><span><b style="color:#fff">'+pct(s.homeWinPct)+'</b> '+esc(H)+'</span></div>';
   h+='<div class="ngs-note" style="margin:6px 0 0">After 60 min: '+esc(A)+' '+pct(s.regAwayPct)+' &middot; tie '+pct(s.regTiePct)+' &middot; '+esc(H)+' '+pct(s.regHomePct)+' &middot; OT '+pct(s.otPct)+' &middot; Shootout '+pct(s.soPct)+' &middot; One-goal game '+pct(s.oneGoalPct)+tags+'</div>';
   h+='<div class="ngs-pk">';
   var w=pk.winner;h+=pickBox('Moneyline',w,w?w.pick+' ML':'')+(r.winner?'':'');
@@ -21514,7 +21514,7 @@ function report(g){
   var pk=s.picks||{};
   if(pk.ats)h+='<div class="ngs-note">Puck line: '+esc(g.homeTeam)+' '+line(g.book.home_spread)+' covers '+pct(pk.ats.home_cover_pct)+' &middot; '+esc(g.awayTeam)+' '+line(-g.book.home_spread)+' covers '+pct(pk.ats.away_cover_pct)+'</div>';
   if(pk.ou)h+='<div class="ngs-note">Total '+pk.ou.line+': Over '+pct(pk.ou.over_pct)+' &middot; Under '+pct(pk.ou.under_pct)+(pk.ou.push_pct?' &middot; Push '+pct(pk.ou.push_pct):'')+'</div>';
-  if(s.factors)h+='<div class="ngs-h">What drives the sim (expected goals)</div><table class="ngs-tbl"><tr><th>Factor</th><th>'+esc(g.awayTeam)+'</th><th>'+esc(g.homeTeam)+'</th><th>Detail</th></tr>'+s.factors.map(function(f,j){return '<tr><td>'+esc(f.name)+'</td><td>'+(j?sgn(f.away):f.away)+'</td><td>'+(j?sgn(f.home):f.home)+'</td><td style="color:#94a3b8">'+esc(f.note)+'</td></tr>';}).join('')+'<tr><td><b>Expected goals</b></td><td><b>'+s.expAway+'</b></td><td><b>'+s.expHome+'</b></td><td style="color:#94a3b8">Before late-game, OT and shootout goals are simulated</td></tr></table>';
+  if(s.factors)h+='<div class="ngs-h">What drives the sim (expected goals)</div><table class="ngs-tbl"><tr><th>Factor</th><th>'+esc(g.awayTeam)+'</th><th>'+esc(g.homeTeam)+'</th><th>Detail</th></tr>'+s.factors.map(function(f,j){return '<tr><td>'+esc(f.name)+'</td><td>'+(j?sgn(f.away):f.away)+'</td><td>'+(j?sgn(f.home):f.home)+'</td><td style="color:#ffffff">'+esc(f.note)+'</td></tr>';}).join('')+'<tr><td><b>Expected goals</b></td><td><b>'+s.expAway+'</b></td><td><b>'+s.expHome+'</b></td><td style="color:#ffffff">Before late-game, OT and shootout goals are simulated</td></tr></table>';
   if(g.savedSim)h+='<div class="ngs-note">This game has started, so the card shows the saved pregame sim'+(g.savedAt?' from '+esc(g.savedAt.replace('T',' ').replace('Z',' UTC')):'')+'.</div>';
   return h;
 }
@@ -21560,12 +21560,12 @@ window._nhlGsimRecRender=function(){
     if(x.result==='WIN')a.w++;else if(x.result==='LOSS')a.l++;else a.p++;
     if(x.profit!=null){a.pr++;a.profit+=x.profit*k;}
     var key=m+'|'+(x.bucket||'');bk[key]=bk[key]||{m:m,b:x.bucket||'-',w:0,l:0};if(x.result==='WIN')bk[key].w++;else if(x.result==='LOSS')bk[key].l++;});});});
-  var h='<div class="ngs-tiles">'+winSort(Object.keys(M),function(m){return agg[m];}).map(function(m){var a=agg[m],n=a.w+a.l;return '<div class="ngs-tile"><div class="t">'+M[m]+'</div><div class="n">'+a.w+'-'+a.l+(a.p?'-'+a.p:'')+'</div><div style="font-size:.74rem;color:#cbd5e1">Hit rate '+(n?(a.w/n*100).toFixed(1)+'%':'-')+'</div><div style="font-size:.74rem;color:#cbd5e1">Profit <b class="'+(a.profit>=0?'ngs-pos':'ngs-neg')+'">'+(a.profit>=0?'+':'-')+'$'+Math.abs(a.profit).toFixed(2)+'</b> <span class="ngs-mut">('+a.pr+' priced)</span></div></div>';}).join('')+'</div>';
+  var h='<div class="ngs-tiles">'+winSort(Object.keys(M),function(m){return agg[m];}).map(function(m){var a=agg[m],n=a.w+a.l;return '<div class="ngs-tile"><div class="t">'+M[m]+'</div><div class="n">'+a.w+'-'+a.l+(a.p?'-'+a.p:'')+'</div><div style="font-size:.74rem;color:#ffffff">Hit rate '+(n?(a.w/n*100).toFixed(1)+'%':'-')+'</div><div style="font-size:.74rem;color:#ffffff">Profit <b class="'+(a.profit>=0?'ngs-pos':'ngs-neg')+'">'+(a.profit>=0?'+':'-')+'$'+Math.abs(a.profit).toFixed(2)+'</b> <span class="ngs-mut">('+a.pr+' priced)</span></div></div>';}).join('')+'</div>';
   var bl=winSort(Object.keys(bk).sort().map(function(x){return bk[x];}),function(r){return r;});
   if(bl.length)h+='<div class="ngs-h">By sim confidence</div><table class="ngs-tbl"><tr><th>Market</th><th>Sim %</th><th>W-L</th><th>Hit %</th></tr>'+bl.map(function(r){var n=r.w+r.l;return '<tr><td>'+M[r.m]+'</td><td>'+esc(r.b)+'</td><td>'+r.w+'-'+r.l+'</td><td>'+(n?(r.w/n*100).toFixed(1)+'%':'-')+'</td></tr>';}).join('')+'</table>';
   if(!days.length)h+='<p class="ngs-note">No saved sims in this period yet. Sims are saved automatically after each picks run.</p>';
   days.forEach(function(d){
-    h+='<div class="ngs-h">'+esc(d.date)+(d.locked?'':' <span class="ngs-tag" style="background:#334155;color:#cbd5e1">OPEN</span>')+'</div><table class="ngs-tbl"><tr><th>Game</th><th>Final</th><th>Moneyline</th><th>Puck line</th><th>Total</th></tr>';
+    h+='<div class="ngs-h">'+esc(d.date)+(d.locked?'':' <span class="ngs-tag" style="background:#334155;color:#ffffff">OPEN</span>')+'</div><table class="ngs-tbl"><tr><th>Game</th><th>Final</th><th>Moneyline</th><th>Puck line</th><th>Total</th></tr>';
     function cell(x,lbl){if(!x)return '<td class="ngs-mut">-</td>';var p=x.profit==null?'<span class="ngs-mut"> W/L only</span>':' <span class="'+(x.profit>=0?'ngs-pos':'ngs-neg')+'">'+(x.profit>=0?'+':'-')+'$'+Math.abs(x.profit*k).toFixed(2)+'</span>';return '<td>'+esc(lbl)+' '+pct(x.prob)+(x.odds!=null?' ('+odds(x.odds)+')':'')+' '+resTag(x)+p+'</td>';}
     (d.games||[]).forEach(function(g){h+='<tr><td>'+esc(g.away)+' @ '+esc(g.home)+'</td><td>'+g.away_score+'-'+g.home_score+'</td>'+cell(g.winner,g.winner?g.winner.pick:'')+cell(g.ats,g.ats?g.ats.pick+' '+line(g.ats.line):'')+cell(g.ou,g.ou?g.ou.pick+' '+g.ou.line:'')+'</tr>';});
     (d.pending||[]).forEach(function(g){var p=g.picks||{};h+='<tr><td>'+esc(g.away)+' @ '+esc(g.home)+'</td><td class="ngs-mut">Pending</td><td>'+(p.winner?esc(p.winner.pick)+' '+pct(p.winner.prob):'-')+'</td><td>'+(p.ats?esc(p.ats.pick)+' '+line(p.ats.line)+' '+pct(p.ats.prob):'-')+'</td><td>'+(p.ou?esc(p.ou.pick)+' '+p.ou.line+' '+pct(p.ou.prob):'-')+'</td></tr>';});
@@ -22673,34 +22673,34 @@ def _nhl_track_record_payload(system: str = "A", analytics: bool = False,
 
 
 _NHL_TEAM_STATS_UI = r"""<style>
-.nts-wrap{margin:14px 0;padding:12px;background:#111318;border:1px solid #3a2f12;border-radius:10px;color:#e5e7eb}
+.nts-wrap{margin:14px 0;padding:12px;background:#111318;border:1px solid #3a2f12;border-radius:10px;color:#ffffff}
 .nts-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
 .nts-title{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24}
-.nts-sub{font-size:.62rem;color:#94a3b8}
+.nts-sub{font-size:.62rem;color:#ffffff}
 .nts-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
-.nts-tab{background:#1a1d24;border:1px solid #2d323c;color:#cbd5e1;border-radius:6px;padding:4px 8px;font-size:.66rem;font-weight:700;cursor:pointer}
+.nts-tab{background:#1a1d24;border:1px solid #2d323c;color:#ffffff;border-radius:6px;padding:4px 8px;font-size:.66rem;font-weight:700;cursor:pointer}
 .nts-tab[aria-pressed=true]{background:#fbbf24;color:#1a1305;border-color:#fbbf24}
 .nts-sel{display:none;width:100%;background:#1a1d24;color:#f3f4f6;border:1px solid #fbbf24;border-radius:6px;padding:6px;font-size:.78rem;margin-bottom:8px}
 .nts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:5px}
-.nts-chip{display:flex;justify-content:space-between;gap:6px;align-items:center;background:#1a1d24;border:1px solid #2d323c;border-radius:6px;color:#e5e7eb;padding:5px 7px;font-size:.7rem;cursor:pointer;text-align:left}
+.nts-chip{display:flex;justify-content:space-between;gap:6px;align-items:center;background:#1a1d24;border:1px solid #2d323c;border-radius:6px;color:#ffffff;padding:5px 7px;font-size:.7rem;cursor:pointer;text-align:left}
 .nts-chip:hover,.nts-chip:focus-visible{border-color:#fbbf24;outline:none}
-.nts-rk{color:#94a3b8;font-size:.6rem;min-width:22px}
+.nts-rk{color:#ffffff;font-size:.6rem;min-width:22px}
 .nts-ab{font-weight:800;flex:1}
 .nts-val{color:#fbbf24;font-weight:700;font-variant-numeric:tabular-nums}
-.nts-na{color:#6b7280;font-weight:600}
+.nts-na{color:#ffffff;font-weight:600}
 .nts-msg{font-size:.72rem;color:#fca5a5;padding:6px 0}
 .nts-btn{background:#fbbf24;color:#1a1305;border:0;border-radius:6px;padding:4px 10px;font-weight:800;font-size:.68rem;cursor:pointer;margin-left:6px}
 .nts-sk{height:90px;border-radius:8px;background:#1a1d24;opacity:.7}
 .nts-ov{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:100000;display:flex;align-items:center;justify-content:center;padding:10px}
-.nts-modal{background:#14161c;border:1px solid #fbbf24;border-radius:12px;max-width:520px;width:100%;max-height:92dvh;overflow:auto;padding:14px;position:relative;color:#e5e7eb}
+.nts-modal{background:#14161c;border:1px solid #fbbf24;border-radius:12px;max-width:520px;width:100%;max-height:92dvh;overflow:auto;padding:14px;position:relative;color:#ffffff}
 .nts-modal h3{padding-right:55px}
-.nts-x{position:absolute;top:8px;right:8px;background:#1a1d24;border:1px solid #2d323c;color:#e5e7eb;border-radius:6px;padding:4px 9px;cursor:pointer;font-size:.72rem}
+.nts-x{position:absolute;top:8px;right:8px;background:#1a1d24;border:1px solid #2d323c;color:#ffffff;border-radius:6px;padding:4px 9px;cursor:pointer;font-size:.72rem}
 .nts-tbl{width:100%;border-collapse:collapse;font-size:.74rem;margin-top:8px}
 .nts-tbl th,.nts-tbl td{padding:5px 4px;border-bottom:1px solid #262a33;text-align:right}
-.nts-tbl th:first-child,.nts-tbl td:first-child{text-align:left;color:#94a3b8}
+.nts-tbl th:first-child,.nts-tbl td:first-child{text-align:left;color:#ffffff}
 .nts-more{margin-top:8px;font-size:.7rem}.nts-more summary{cursor:pointer;color:#fbbf24}
-.nts-note{font-size:.66rem;color:#94a3b8;margin-top:6px}
-.nps-box{margin:10px 0;padding:8px 10px;background:#111318;border:1px solid #3a2f12;border-radius:8px;font-size:.7rem;color:#cbd5e1}
+.nts-note{font-size:.66rem;color:#ffffff;margin-top:6px}
+.nps-box{margin:10px 0;padding:8px 10px;background:#111318;border:1px solid #3a2f12;border-radius:8px;font-size:.7rem;color:#ffffff}
 .nps-box b{color:#fbbf24}
 .nps-row{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
 @media(max-width:640px){.nts-tabs{display:none}.nts-sel{display:block}.nts-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}.nts-chip{padding:5px 4px;gap:3px;font-size:.64rem}.nts-rk{min-width:17px;font-size:.55rem}.nts-ov{align-items:flex-end;padding:0}.nts-modal{border-radius:12px 12px 0 0}}
@@ -22766,16 +22766,16 @@ function _nhlPpHotDots(games){
 function _nhlPpHotCard(t,need){
   var venueTxt=t.venue==='HOME'?'Home':'Away';
   var vsLbl=(t.venue==='HOME'?'vs ':'@ ')+t.opponent;
-  if(t.unavailable)return '<div style="border:1px solid #334155;border-radius:10px;padding:10px 12px;margin-bottom:8px;color:#94a3b8;font-size:.78rem"><b style="color:#f8fafc">'+_nhlPpHotEsc(t.team)+'</b> '+_nhlPpHotEsc(vsLbl)+' &#183; history unavailable, press Refresh.</div>';
+  if(t.unavailable)return '<div style="border:1px solid #334155;border-radius:10px;padding:10px 12px;margin-bottom:8px;color:#ffffff;font-size:.78rem"><b style="color:#f8fafc">'+_nhlPpHotEsc(t.team)+'</b> '+_nhlPpHotEsc(vsLbl)+' &#183; history unavailable, press Refresh.</div>';
   var ok1=t.last5_hits>=need,ok2=t.vs_hits>=need;
-  function pill(ok,txt){return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:800;background:'+(ok?'#14532d':'#334155')+';color:'+(ok?'#86efac':'#cbd5e1')+'">'+txt+'</span>';}
+  function pill(ok,txt){return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:800;background:'+(ok?'#14532d':'#334155')+';color:'+(ok?'#86efac':'#ffffff')+'">'+txt+'</span>';}
   return '<div style="border:1px solid '+(t.qualified?'#dc2626':'#334155')+';border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#0b1220">'
-    +'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px"><b style="color:#f8fafc;font-size:.95rem">'+_nhlPpHotEsc(t.team)+'</b><span style="color:#94a3b8;font-size:.78rem">'+_nhlPpHotEsc(vsLbl)+' &#183; '+venueTxt+' tonight</span>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px"><b style="color:#f8fafc;font-size:.95rem">'+_nhlPpHotEsc(t.team)+'</b><span style="color:#ffffff;font-size:.78rem">'+_nhlPpHotEsc(vsLbl)+' &#183; '+venueTxt+' tonight</span>'
     +(t.qualified?'<span style="margin-left:auto;background:#dc2626;color:#fff;border-radius:999px;padding:2px 8px;font-size:.7rem;font-weight:800">&#9889; HOT PP</span>':'')+'</div>'
-    +'<div style="font-size:.74rem;color:#cbd5e1;margin-bottom:4px">'+pill(ok1,t.last5_hits+'/'+t.last5_games+' last '+t.last5_games)+' <span style="color:#94a3b8">'+t.last5_ppg+' PPG on '+t.last5_ppo+' PP</span></div>'
+    +'<div style="font-size:.74rem;color:#ffffff;margin-bottom:4px">'+pill(ok1,t.last5_hits+'/'+t.last5_games+' last '+t.last5_games)+' <span style="color:#ffffff">'+t.last5_ppg+' PPG on '+t.last5_ppo+' PP</span></div>'
     +'<div style="margin-bottom:6px">'+_nhlPpHotDots(t.last5)+'</div>'
-    +'<div style="font-size:.74rem;color:#cbd5e1;margin-bottom:4px">'+pill(ok2,t.vs_hits+'/'+t.vs_games+' last '+t.vs_games+' '+_nhlPpHotEsc(vsLbl)+' ('+venueTxt+')')+' <span style="color:#94a3b8">'+t.vs_ppg+' PPG on '+t.vs_ppo+' PP</span></div>'
-    +'<div>'+(t.vs_games?_nhlPpHotDots(t.vs_opp):'<span style="color:#94a3b8;font-size:.72rem">No previous '+venueTxt.toLowerCase()+' meetings found.</span>')+'</div></div>';
+    +'<div style="font-size:.74rem;color:#ffffff;margin-bottom:4px">'+pill(ok2,t.vs_hits+'/'+t.vs_games+' last '+t.vs_games+' '+_nhlPpHotEsc(vsLbl)+' ('+venueTxt+')')+' <span style="color:#ffffff">'+t.vs_ppg+' PPG on '+t.vs_ppo+' PP</span></div>'
+    +'<div>'+(t.vs_games?_nhlPpHotDots(t.vs_opp):'<span style="color:#ffffff;font-size:.72rem">No previous '+venueTxt.toLowerCase()+' meetings found.</span>')+'</div></div>';
 }
 function nhlPpHotMount(force){
   var el=document.getElementById('nhl-pp-hot');
@@ -22786,13 +22786,13 @@ function nhlPpHotMount(force){
   function draw(d){
     var need=d.need||3,span=d.span||5;
     var hot=d.teams.filter(function(t){return t.qualified;}),rest=d.teams.filter(function(t){return !t.qualified;});
-    var h='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><span style="color:#cbd5e1;font-size:.78rem">'+_nhlPpHotEsc(d.date)+' &#183; Power-play goal in '+need+'+ of last '+span+' games <b>and</b> '+need+'+ of last '+span+' vs tonight&#39;s opponent at the same venue (any season).</span>'
+    var h='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><span style="color:#ffffff;font-size:.78rem">'+_nhlPpHotEsc(d.date)+' &#183; Power-play goal in '+need+'+ of last '+span+' games <b>and</b> '+need+'+ of last '+span+' vs tonight&#39;s opponent at the same venue (any season).</span>'
       +'<button type="button" class="hc-btn" style="margin-left:auto" onclick="nhlPpHotMount(true)">&#8635; Refresh</button></div>';
     h+='<div style="font-size:.8rem;font-weight:800;color:#f87171;margin:6px 0">&#9889; Hot Power Play Teams ('+hot.length+')</div>';
     h+=hot.length?hot.map(function(t){return _nhlPpHotCard(t,need);}).join(''):'<div class="no-picks">No team meets both rules tonight.</div>';
-    if(rest.length)h+='<details style="margin-top:12px"><summary style="cursor:pointer;color:#94a3b8;font-size:.78rem;font-weight:700">All other teams tonight ('+rest.length+')</summary><div style="margin-top:8px">'+rest.map(function(t){return _nhlPpHotCard(t,need);}).join('')+'</div></details>';
+    if(rest.length)h+='<details style="margin-top:12px"><summary style="cursor:pointer;color:#ffffff;font-size:.78rem;font-weight:700">All other teams tonight ('+rest.length+')</summary><div style="margin-top:8px">'+rest.map(function(t){return _nhlPpHotCard(t,need);}).join('')+'</div></details>';
     if(d.unavailable&&d.unavailable.length)h+='<div class="hc-note" style="color:#fbbf24;margin-top:8px">History unavailable for '+_nhlPpHotEsc(d.unavailable.join(', '))+'. Press Refresh to retry.</div>';
-    h+='<div class="hc-note" style="margin-top:8px;color:#94a3b8;font-size:.7rem">Green = scored a PP goal that game. Regular-season games (playoff games also count in the playoffs). Display only; not tracked. Source: NHL.com.</div>';
+    h+='<div class="hc-note" style="margin-top:8px;color:#ffffff;font-size:.7rem">Green = scored a PP goal that game. Regular-season games (playoff games also count in the playoffs). Display only; not tracked. Source: NHL.com.</div>';
     el.innerHTML=h;
   }
   if(!force&&_nhlPpHotCache[date]){draw(_nhlPpHotCache[date]);return;}
@@ -22942,7 +22942,7 @@ function nhlOppRanksMount(p,overlay){
         var ranked=d.teams.map(function(t){return {t:t,v:_ntsVal(t,s)};}).filter(function(r){return r.v!==null;}).sort(function(a,b){return b.v-a.v;});
         var idx=-1;ranked.forEach(function(r,i){if(r.t.abbr===opp)idx=i;});
         var hot=focus.indexOf(s.k)>=0;
-        var val=v===null||idx<0?'<span class="nts-na">N/A</span>':'<b style="color:'+(hot?'#fbbf24':'#e2e8f0')+'">#'+(idx+1)+'</b> of '+ranked.length+' · '+_ntsEsc(_ntsFmt(v,s));
+        var val=v===null||idx<0?'<span class="nts-na">N/A</span>':'<b style="color:'+(hot?'#fbbf24':'#ffffff')+'">#'+(idx+1)+'</b> of '+ranked.length+' · '+_ntsEsc(_ntsFmt(v,s));
         return '<div class="nps-row"'+(hot?' style="background:rgba(251,191,36,.08);border-radius:4px;padding:3px 4px"':'')+'><span>'+(hot?'★ ':'')+_ntsEsc(opp)+' '+_ntsEsc(s.l)+'</span><span>'+val+'</span></div>';
       }).join('');
       box('<div class="nts-note" style="margin-top:2px">★ = most relevant to '+_ntsEsc(market)+'.</div>'+rows
@@ -23048,21 +23048,21 @@ _NHL_DAY_REPORT_UI = r"""
 .ndr{max-width:960px;margin:0 auto;padding:0 16px 40px}
 .ndr .ndr-card{padding:20px 22px}
 .ndr h2{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:#fff;margin:0}
-.ndr h3{color:#e2e8f0;font-size:.9rem;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.08em}
+.ndr h3{color:#ffffff;font-size:.9rem;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.08em}
 .ndr-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.ndr label{color:#94a3b8;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;display:flex;flex-direction:column;gap:3px}
-.ndr select,.ndr input{background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 10px;color:#e2e8f0;font-size:.85rem;min-height:36px}
+.ndr label{color:#ffffff;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;display:flex;flex-direction:column;gap:3px}
+.ndr select,.ndr input{background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 10px;color:#ffffff;font-size:.85rem;min-height:36px}
 .ndr button{background:#1e293b;color:#fff;border:2px solid #475569;border-radius:9px;padding:7px 13px;font-weight:800;cursor:pointer;font-size:.8rem;min-height:36px}
 .ndr button[aria-pressed=true]{background:#1d4ed8;border-color:#60a5fa}
 .ndr button:disabled{opacity:.45;cursor:not-allowed}
 .ndr button:focus-visible,.ndr select:focus-visible,.ndr input:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}
-.ndr-note{color:#94a3b8;font-size:.74rem;margin:4px 0 10px;line-height:1.45}
+.ndr-note{color:#ffffff;font-size:.74rem;margin:4px 0 10px;line-height:1.45}
 .ndr-warn{color:#fbbf24}.ndr-err{color:#f87171}.ndr-wrap{overflow-x:auto}
 .ndr-tbl{width:100%;border-collapse:collapse;font-size:.8rem}
-.ndr-tbl th{padding:7px 9px;text-align:left;font-size:.68rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #1e293b;white-space:nowrap}
-.ndr-tbl td{padding:7px 9px;border-bottom:1px solid #0f172a;color:#e2e8f0;white-space:nowrap}
+.ndr-tbl th{padding:7px 9px;text-align:left;font-size:.68rem;color:#ffffff;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #1e293b;white-space:nowrap}
+.ndr-tbl td{padding:7px 9px;border-bottom:1px solid #0f172a;color:#ffffff;white-space:nowrap}
 .ndr-tbl td.l{white-space:normal}
-.ndr-tbl td.ndr-pos{color:#4ade80}.ndr-tbl td.ndr-neg{color:#f87171}.ndr-mut{color:#94a3b8}
+.ndr-tbl td.ndr-pos{color:#4ade80}.ndr-tbl td.ndr-neg{color:#f87171}.ndr-mut{color:#ffffff}
 .ndr-cov{border:1px solid #26334a;border-radius:10px;padding:10px 12px;background:#0f172a;margin:10px 0}
 .ndr-skel{height:14px;border-radius:6px;background:#1e293b;margin:10px 0;animation:ndrp 1.2s ease-in-out infinite}
 @keyframes ndrp{50%{opacity:.4}}
@@ -27812,58 +27812,58 @@ _T3_UI = r"""
 <style>
 #t3Ov{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
 #t3Ov.open{display:block}
-#t3Panel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#t3Panel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .t3-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
 .t3-title{font-weight:800;font-size:1.1rem;color:#fff}
-.t3-close{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.t3-close{background:#1e293b;color:#ffffff;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
 .t3-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
-.t3-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.t3-tab{background:#111827;color:#ffffff;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
 .t3-tab.on{background:#10b981;color:#04130d;border-color:#10b981}
 .t3-mode.on{background:#6366f1;color:#fff;border-color:#6366f1}
 .t3-tk{border-top:1px dashed #23314d;margin-top:8px;padding-top:6px}
 .t3-catbtn{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#475569;text-underline-offset:3px}.t3-catbtn:hover{color:#6ee7b7}
-.t3-tk-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.76rem;color:#cbd5e1;font-weight:700}
+.t3-tk-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.76rem;color:#ffffff;font-weight:700}
 .t3-tk-h b{color:#a5b4fc}
 .t3-body{padding:14px 18px 22px}
-.t3-note{font-size:.76rem;color:#94a3b8;margin:0 0 12px;line-height:1.45}
+.t3-note{font-size:.76rem;color:#ffffff;margin:0 0 12px;line-height:1.45}
 .t3-group{font-size:1rem;font-weight:800;color:#fbbf24;margin:16px 0 8px;letter-spacing:.02em}
 .t3-size{border:1px solid #1f2a44;border-radius:12px;margin:0 0 14px;background:#0f172a}
 .t3-size-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #1f2a44;flex-wrap:wrap}
 .t3-size-h b{color:#34d399;font-size:.95rem}
-.t3-size-h span{font-size:.72rem;color:#94a3b8}
+.t3-size-h span{font-size:.72rem;color:#ffffff}
 .t3-lock{font-size:.68rem;color:#fbbf24;border:1px solid #92400e;border-radius:999px;padding:2px 8px}
 .t3-par{padding:10px 14px;border-bottom:1px solid #162036}
 .t3-par:last-child{border-bottom:none}
 .t3-cat{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .t3-cat-n{font-weight:800;color:#fff;font-size:.9rem}
-.t3-cat-n small{color:#94a3b8;font-weight:600;font-size:.72rem;margin-left:6px}
+.t3-cat-n small{color:#ffffff;font-weight:600;font-size:.72rem;margin-left:6px}
 .t3-roi{font-weight:800;font-size:.9rem}
 .t3-pos{color:#34d399}.t3-neg{color:#f87171}
-.t3-hist{font-size:.72rem;color:#94a3b8;margin:3px 0 7px}
+.t3-hist{font-size:.72rem;color:#ffffff;margin:3px 0 7px}
 .t3-legs{width:100%;border-collapse:collapse;font-size:.78rem}
 .t3-legs td{padding:5px 6px;border-top:1px solid #162036;vertical-align:top}
 .t3-legs td.r{text-align:right;white-space:nowrap}
-.t3-legs .nm{font-weight:700;color:#e2e8f0}
-.t3-legs .sub{color:#94a3b8;font-size:.7rem}
+.t3-legs .nm{font-weight:700;color:#ffffff}
+.t3-legs .sub{color:#ffffff;font-size:.7rem}
 .t3-started{color:#fbbf24;font-size:.66rem;font-weight:700;margin-left:4px}
-.t3-tot{display:flex;justify-content:flex-end;gap:14px;font-size:.76rem;color:#cbd5e1;margin-top:6px;flex-wrap:wrap}
+.t3-tot{display:flex;justify-content:flex-end;gap:14px;font-size:.76rem;color:#ffffff;margin-top:6px;flex-wrap:wrap}
 .t3-bank-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;margin:10px 0 12px}
 .t3-bank-field{display:flex;flex-direction:column;gap:5px}
-.t3-bank-field label{font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:.04em}
+.t3-bank-field label{font-size:11px;font-weight:800;color:#ffffff;letter-spacing:.04em}
 .t3-bank-field input{width:130px;background:#111827;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:7px 10px;font-size:14px;font-weight:800}
 .t3-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin:0 0 14px}
 .t3-kpi{background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:11px 13px}
-.t3-kpi-l{font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.t3-kpi-l{font-size:10px;font-weight:800;color:#ffffff;text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
 .t3-kpi-v{font-size:18px;font-weight:900;color:#f8fafc;line-height:1.2}
-.t3-kpi-s{font-size:11px;color:#94a3b8;margin-top:3px;font-weight:700}
-.t3-empty{font-size:.78rem;color:#64748b;padding:10px 14px}
+.t3-kpi-s{font-size:11px;color:#ffffff;margin-top:3px;font-weight:700}
+.t3-empty{font-size:.78rem;color:#ffffff;padding:10px 14px}
 .t3-tbl{width:100%;border-collapse:collapse;font-size:.8rem;margin-bottom:10px}
 .t3-tbl th,.t3-tbl td{padding:7px 8px;border-bottom:1px solid #1f2a44;text-align:left}
 .t3-tbl th{color:#818cf8;font-size:.66rem;text-transform:uppercase;letter-spacing:.08em}
 .t3-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
 .t3-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px}
 .t3-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
-.t3-WIN{background:#064e3b;color:#6ee7b7}.t3-LOSS{background:#7f1d1d;color:#fecaca}.t3-PUSH,.t3-PENDING{background:#334155;color:#e2e8f0}
+.t3-WIN{background:#064e3b;color:#6ee7b7}.t3-LOSS{background:#7f1d1d;color:#fecaca}.t3-PUSH,.t3-PENDING{background:#334155;color:#ffffff}
 @media (max-width:600px){#t3Ov{padding:8px 4px}.t3-body{padding:10px}.t3-legs .bk{display:none}}
 </style>
 <div id="t3Ov" role="dialog" aria-modal="true" aria-labelledby="t3Title" onclick="if(event.target===this)closeT3Roi()">
@@ -27907,7 +27907,7 @@ function monthButtons(id,months,selected,select,dowSel,dowSelect,slates,slateSel
   var node=document.getElementById(id);if(!node)return;
   node.innerHTML='';
   var css='background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer';
-  function wrap(label,sel){var l=document.createElement('label');l.style.cssText='display:inline-flex;align-items:center;gap:6px;color:#cbd5e1;font-size:12px;font-weight:800;margin-right:12px';l.appendChild(document.createTextNode(label));l.appendChild(sel);node.appendChild(l);}
+  function wrap(label,sel){var l=document.createElement('label');l.style.cssText='display:inline-flex;align-items:center;gap:6px;color:#ffffff;font-size:12px;font-weight:800;margin-right:12px';l.appendChild(document.createTextNode(label));l.appendChild(sel);node.appendChild(l);}
   var m=document.createElement('select');m.setAttribute('aria-label','Month');m.style.cssText=css;
   [''].concat(months||[]).forEach(function(value){var o=document.createElement('option');o.value=value;o.textContent=monthName(value);if(value===selected)o.selected=true;m.appendChild(o);});
   m.onchange=function(){select(m.value);};
@@ -27956,20 +27956,20 @@ window.MPA_BANK=(function(){
   (function css(){
     if(document.getElementById('mpabCss'))return;
     var s=document.createElement('style');s.id='mpabCss';
-    s.textContent='.mpab{background:linear-gradient(160deg,#0f1b33,#0b1220);border:1px solid #2b3a58;border-radius:12px;padding:12px 14px;margin:0 0 12px;color:#e2e8f0;font-family:system-ui,sans-serif}'+
+    s.textContent='.mpab{background:linear-gradient(160deg,#0f1b33,#0b1220);border:1px solid #2b3a58;border-radius:12px;padding:12px 14px;margin:0 0 12px;color:#ffffff;font-family:system-ui,sans-serif}'+
       '.mpab-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}'+
-      '.mpab-f{display:flex;flex-direction:column;gap:4px}.mpab-f label{font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#94a3b8}'+
-      '.mpab-in{display:flex;align-items:center;background:#0b1220;border:1px solid #475569;border-radius:8px;padding:0 8px}.mpab-in span{color:#94a3b8;font-weight:800}'+
+      '.mpab-f{display:flex;flex-direction:column;gap:4px}.mpab-f label{font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#ffffff}'+
+      '.mpab-in{display:flex;align-items:center;background:#0b1220;border:1px solid #475569;border-radius:8px;padding:0 8px}.mpab-in span{color:#ffffff;font-weight:800}'+
       '.mpab-in input{width:120px;background:transparent;border:0;color:#fff;font-size:16px;font-weight:800;padding:8px 6px;outline:none}.mpab-in input:disabled{color:#6ee7b7;cursor:not-allowed}'+
-      '.mpab-btn{background:#172238;border:1px solid #475569;color:#e2e8f0;border-radius:8px;padding:9px 13px;font-weight:800;font-size:13px;cursor:pointer}'+
-      '.mpab-btn.lock{background:#10b981;border-color:#10b981;color:#041b13}.mpab-btn.locked{background:#064e3b;border-color:#10b981;color:#6ee7b7}.mpab-btn.wf{background:#f59e0b;border-color:#f59e0b;color:#1a1204}.mpab-btn.ss{background:#172238;border-color:#475569;color:#cbd5e1}.mpab-btn.ss.on{background:#10b981;border-color:#10b981;color:#041b13}'+
+      '.mpab-btn{background:#172238;border:1px solid #475569;color:#ffffff;border-radius:8px;padding:9px 13px;font-weight:800;font-size:13px;cursor:pointer}'+
+      '.mpab-btn.lock{background:#10b981;border-color:#10b981;color:#041b13}.mpab-btn.locked{background:#064e3b;border-color:#10b981;color:#6ee7b7}.mpab-btn.wf{background:#f59e0b;border-color:#f59e0b;color:#1a1204}.mpab-btn.ss{background:#172238;border-color:#475569;color:#ffffff}.mpab-btn.ss.on{background:#10b981;border-color:#10b981;color:#041b13}'+
       '.mpab-sep{width:1px;align-self:stretch;background:#2b3a58;margin:0 4px}'+
-      '.mpab-st{font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.5}.mpab-st b{color:#e2e8f0}.mpab-ok{color:#6ee7b7!important}.mpab-warn{color:#fbbf24!important}'+
-      '.mpab-sz{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.mpab-chip{background:#0b1220;border:1px solid #2b3a58;border-radius:999px;padding:3px 10px;font-size:12px;color:#cbd5e1}.mpab-chip b{color:#fff}'+
+      '.mpab-st{font-size:12px;color:#ffffff;margin-top:8px;line-height:1.5}.mpab-st b{color:#ffffff}.mpab-ok{color:#6ee7b7!important}.mpab-warn{color:#fbbf24!important}'+
+      '.mpab-sz{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.mpab-chip{background:#0b1220;border:1px solid #2b3a58;border-radius:999px;padding:3px 10px;font-size:12px;color:#ffffff}.mpab-chip b{color:#fff}'+
       '.mpab-banner{margin-top:10px;background:#451a03;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:12px;color:#fde68a;font-weight:700}'+
       '.mpab-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0 0 12px}'+
-      '.mpab-kpi{background:#0f172a;border:1px solid #243047;border-radius:10px;padding:9px 11px}.mpab-kpi span{display:block;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:#94a3b8}'+
-      '.mpab-kpi b{display:block;font-size:17px;font-weight:900;color:#f8fafc;margin-top:3px}.mpab-kpi small{display:block;font-size:11px;color:#94a3b8;margin-top:2px}'+
+      '.mpab-kpi{background:#0f172a;border:1px solid #243047;border-radius:10px;padding:9px 11px}.mpab-kpi span{display:block;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:#ffffff}'+
+      '.mpab-kpi b{display:block;font-size:17px;font-weight:900;color:#f8fafc;margin-top:3px}.mpab-kpi small{display:block;font-size:11px;color:#ffffff;margin-top:2px}'+
       '.mpab-kpi b.p{color:#34d399}.mpab-kpi b.n{color:#f87171}.mpab-lbl{font-size:12px;font-weight:800;color:#c7d2fe;margin:4px 0 6px}'+
       '@media(max-width:600px){.mpab-in input{width:96px}.mpab-sep{display:none}}';
     (document.head||document.documentElement).appendChild(s);
@@ -28733,32 +28733,32 @@ _EA_UI = r"""
 <style>
 #eaOv{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
 #eaOv.open{display:block}
-#eaPanel{max-width:960px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;overflow:hidden}
+#eaPanel{max-width:960px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;overflow:hidden}
 .ea-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;z-index:2}
 .ea-title{font-weight:800;font-size:1.08rem;color:#fff}
-.ea-close{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.ea-close{background:#1e293b;color:#ffffff;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
 .ea-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap;align-items:center}
-.ea-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.ea-tab{background:#111827;color:#ffffff;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
 .ea-tab.on{background:#10b981;color:#04130d;border-color:#10b981}
 .ea-resbtn{margin-left:auto;background:#1e3a5f;color:#93c5fd;border:1px solid #3b82f6;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;font-size:.8rem}
 .ea-body{padding:14px 18px 22px}
-.ea-note{color:#94a3b8;font-size:.82rem;margin:0 0 12px;line-height:1.45}
+.ea-note{color:#ffffff;font-size:.82rem;margin:0 0 12px;line-height:1.45}
 .ea-card{background:#111827;border:1px solid #1f2a44;border-radius:10px;padding:11px 13px;margin-bottom:10px}
 .ea-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
-.ea-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;color:#e2e8f0;display:flex;justify-content:space-between;gap:8px}
+.ea-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;color:#ffffff;display:flex;justify-content:space-between;gap:8px}
 .ea-hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .ea-tag{font-size:.75rem;color:#fbbf24;font-weight:700}
 .ea-kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
 .ea-kpi{background:#111827;border:1px solid #1f2a44;border-radius:9px;padding:9px 11px}
-.ea-kpi span{display:block;color:#94a3b8;font-size:.7rem;text-transform:uppercase;font-weight:700}
+.ea-kpi span{display:block;color:#ffffff;font-size:.7rem;text-transform:uppercase;font-weight:700}
 .ea-kpi b{font-size:1.05rem;color:#fff}
 .ea-legs{width:100%;border-collapse:collapse;font-size:.83rem}
 .ea-legs td{padding:5px 4px;border-top:1px solid #1e293b}
 .ea-legs .r{text-align:right;white-space:nowrap}
-.ea-sub{color:#94a3b8;font-size:.72rem}
+.ea-sub{color:#ffffff;font-size:.72rem}
 .ea-pos{color:#4ade80}.ea-neg{color:#f87171}
 .ea-res{display:inline-block;padding:2px 7px;border-radius:999px;font-size:.7rem;font-weight:800}
-.ea-WIN{background:rgba(34,197,94,.18);color:#4ade80}.ea-LOSS{background:rgba(248,113,113,.18);color:#f87171}.ea-PENDING{background:rgba(148,163,184,.18);color:#cbd5e1}.ea-PUSH{background:rgba(251,191,36,.18);color:#fbbf24}
+.ea-WIN{background:rgba(34,197,94,.18);color:#4ade80}.ea-LOSS{background:rgba(248,113,113,.18);color:#f87171}.ea-PENDING{background:rgba(148,163,184,.18);color:#ffffff}.ea-PUSH{background:rgba(251,191,36,.18);color:#fbbf24}
 </style>
 <div id="eaOv" onclick="if(event.target===this)closeEA()">
   <div id="eaPanel">
@@ -28794,11 +28794,11 @@ function paint(){
     var st=(window.MPA_BANK&&window.MPA_BANK.stakeFor)?window.MPA_BANK.stakeFor('ea_'+EA.kind,nLeg,d.stake||10):(d.stake||10);
     var strip=(window.MPA_BANK&&window.MPA_BANK.todayStrip)?window.MPA_BANK.todayStrip({id:'ea_'+EA.kind,date:d.date,tickets:tks.length,risk:tks.length*st,flatDef:d.stake||10}):'';
     var h=strip+'<p class="ea-note">'+esc(d.desc||'')+'</p>';
-    if(!tks.length){body.innerHTML=h+'<div class="ea-card" style="color:#94a3b8;text-align:center">No qualifying plays found for today&#39;s slate.</div>';return;}
+    if(!tks.length){body.innerHTML=h+'<div class="ea-card" style="color:#ffffff;text-align:center">No qualifying plays found for today&#39;s slate.</div>';return;}
     tks.forEach(function(t,i){
       var pay=st*((Number(t.dec)||1)-1);
       h+='<div class="ea-card"><div class="ea-hdr"><b>#'+(i+1)+' '+esc(t.board||t.section||'Play')+(t.locked?' <span style="color:#fbbf24;font-size:.72rem">LOCKED</span>':'')+'</b>'
-        +'<span style="font-size:.8rem;color:#cbd5e1">Odds <b>'+esc(odds(t.parlay_odds))+'</b> &middot; Bet '+money(st)+' &middot; Pays '+money(pay)+'</span></div>'
+        +'<span style="font-size:.8rem;color:#ffffff">Odds <b>'+esc(odds(t.parlay_odds))+'</b> &middot; Bet '+money(st)+' &middot; Pays '+money(pay)+'</span></div>'
         +(t.tag?'<div class="ea-tag" style="margin-bottom:6px">'+esc(t.tag)+'</div>':'')
         +legsTbl(t.legs,false)+'</div>';
     });
@@ -28832,7 +28832,7 @@ function paint(){
           dpe++;totPe++;totBet+=st;pendBet+=st;
         }
         cards+='<div class="ea-card"><div class="ea-hdr"><b>'+esc(t.board||t.section||'Play')+'</b>'
-          +'<span style="display:flex;align-items:center;gap:8px;font-size:.8rem;color:#cbd5e1">'
+          +'<span style="display:flex;align-items:center;gap:8px;font-size:.8rem;color:#ffffff">'
           +(t.parlay_odds!=null?'<span>Odds <b>'+esc(odds(t.parlay_odds))+'</b> &middot; Bet '+money(st)+'</span>':'<span>Bet '+money(st)+'</span>')
           +'<span class="ea-res ea-'+esc(res)+'">'+esc(res)+(tNet!=null?' ('+money(tNet)+')':'')+'</span></span></div>'
           +(t.tag?'<div class="ea-tag" style="margin-bottom:6px">'+esc(t.tag)+'</div>':'')
@@ -28844,14 +28844,14 @@ function paint(){
     var baseSt=B.stakeFor?B.stakeFor('ea_'+EA.kind,sampleLegs,d.stake||10):(d.stake||10);
     var h=(B.recordStrip?B.recordStrip({id:'ea_'+EA.kind,stake:baseSt,w:totW,l:totL,pe:totPe,bet:totBet,decBet:decBet,pendBet:pendBet,ret:totRet,net:totNet,roi:roi}):'');
     if(!days.length){
-      body.innerHTML=h+'<div class="ea-card" style="color:#94a3b8;text-align:center;margin-top:12px">No saved pregame plays yet. Open Today&#39;s Plays on a game day to start tracking.</div>';
+      body.innerHTML=h+'<div class="ea-card" style="color:#ffffff;text-align:center;margin-top:12px">No saved pregame plays yet. Open Today&#39;s Plays on a game day to start tracking.</div>';
       return;
     }
     body.innerHTML=h+'<div style="margin-top:12px">'+dayBlocks.join('')+'</div>';
   }
 }
 function load(){
-  var body=document.getElementById('eaBody');if(body)body.innerHTML='<div style="padding:24px;text-align:center;color:#94a3b8">Loading...</div>';
+  var body=document.getElementById('eaBody');if(body)body.innerHTML='<div style="padding:24px;text-align:center;color:#ffffff">Loading...</div>';
   if(window.MPA_BANK&&window.MPA_BANK.register)window.MPA_BANK.register('ea_'+EA.kind,paint);
   var url='/api/edge-angles/'+encodeURIComponent(EA.kind)+(EA.tab==='record'?'/record':'');
   fetch(url,{credentials:'include',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){EA.data=d;paint();})
@@ -29338,20 +29338,20 @@ _BP_UI = r"""
 <style>
 #bpOv{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
 #bpOv.open{display:block}
-#bpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#bpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .bp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
 .bp-title{font-weight:800;font-size:1.1rem;color:#fff}
-.bp-btn{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.bp-btn{background:#1e293b;color:#ffffff;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
 .bp-body{padding:14px 18px 22px}
-.bp-note{font-size:.76rem;color:#94a3b8;margin:0 0 10px;line-height:1.45}
+.bp-note{font-size:.76rem;color:#ffffff;margin:0 0 10px;line-height:1.45}
 .bp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#0f172a;border:1px solid #1f2a44;border-radius:12px;padding:12px 14px;margin-bottom:12px}
-.bp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#94a3b8;font-weight:700}
+.bp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#ffffff;font-weight:700}
 .bp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
-.bp-ctl .chk{flex-direction:row;align-items:center;gap:6px;color:#e2e8f0}
+.bp-ctl .chk{flex-direction:row;align-items:center;gap:6px;color:#ffffff}
 .bp-ctl input[type=date]{background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:5px 8px;font-size:.86rem;font-weight:700;color-scheme:dark}
 .bp-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin:0 0 14px}
 .bp-kpi{background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:11px 13px}
-.bp-kpi span{display:block;font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.07em;font-weight:800;margin-bottom:5px}
+.bp-kpi span{display:block;font-size:10px;color:#ffffff;text-transform:uppercase;letter-spacing:.07em;font-weight:800;margin-bottom:5px}
 .bp-kpi b{font-size:18px;font-weight:900;color:#f8fafc;line-height:1.2}
 .bp-warn{border-radius:10px;padding:9px 12px;font-size:.8rem;font-weight:700;margin-bottom:10px}
 .bp-warn.red{background:#450a0a;border:1px solid #b91c1c;color:#fecaca}
@@ -29359,36 +29359,36 @@ _BP_UI = r"""
 .bp-size{border:1px solid #1f2a44;border-radius:12px;margin:0 0 14px;background:#0f172a}
 .bp-size-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #1f2a44;flex-wrap:wrap}
 .bp-size-h b{color:#34d399;font-size:.95rem}
-.bp-size-h span{font-size:.72rem;color:#94a3b8}
+.bp-size-h span{font-size:.72rem;color:#ffffff}
 .bp-tk{padding:10px 14px;border-bottom:1px solid #162036}
 .bp-tk:last-child{border-bottom:none}
 .bp-tk.off{opacity:.55}
 .bp-cat{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .bp-cat-n{font-weight:800;color:#fff;font-size:.9rem}
-.bp-cat-n small{color:#94a3b8;font-weight:600;font-size:.72rem;margin-left:6px}
+.bp-cat-n small{color:#ffffff;font-weight:600;font-size:.72rem;margin-left:6px}
 .bp-stake{font-weight:800;font-size:.92rem;color:#34d399;white-space:nowrap}
-.bp-hist{font-size:.72rem;color:#94a3b8;margin:3px 0 7px}
+.bp-hist{font-size:.72rem;color:#ffffff;margin:3px 0 7px}
 .bp-tag{display:inline-block;font-size:.68rem;font-weight:800;border-radius:999px;padding:2px 8px;margin-top:4px}
-.bp-tag.skip{background:#334155;color:#e2e8f0}.bp-tag.cap{background:#7c2d12;color:#fed7aa}.bp-tag.st{background:#713f12;color:#fde68a}
+.bp-tag.skip{background:#334155;color:#ffffff}.bp-tag.cap{background:#7c2d12;color:#fed7aa}.bp-tag.st{background:#713f12;color:#fde68a}
 .bp-legs{width:100%;border-collapse:collapse;font-size:.78rem}
 .bp-legs td{padding:5px 6px;border-top:1px solid #162036;vertical-align:top}
 .bp-legs td.r{text-align:right;white-space:nowrap}
-.bp-legs .nm{font-weight:700;color:#e2e8f0}
-.bp-legs .sub{color:#94a3b8;font-size:.7rem}
-.bp-tot{display:flex;justify-content:flex-end;gap:14px;font-size:.76rem;color:#cbd5e1;margin-top:6px;flex-wrap:wrap}
-.bp-empty{font-size:.78rem;color:#64748b;padding:10px 14px}
+.bp-legs .nm{font-weight:700;color:#ffffff}
+.bp-legs .sub{color:#ffffff;font-size:.7rem}
+.bp-tot{display:flex;justify-content:flex-end;gap:14px;font-size:.76rem;color:#ffffff;margin-top:6px;flex-wrap:wrap}
+.bp-empty{font-size:.78rem;color:#ffffff;padding:10px 14px}
 .bp-rules{background:#0f172a;border:1px solid #1f2a44;border-radius:12px;margin-top:6px}
 .bp-rules summary{cursor:pointer;padding:10px 14px;font-weight:800;color:#fbbf24;font-size:.86rem}
-.bp-rules ul,.bp-rules ol{margin:0;padding:0 18px 12px 34px;font-size:.78rem;color:#cbd5e1;line-height:1.5}
+.bp-rules ul,.bp-rules ol{margin:0;padding:0 18px 12px 34px;font-size:.78rem;color:#ffffff;line-height:1.5}
 .bp-tbl{width:calc(100% - 28px);margin:0 14px 12px;border-collapse:collapse;font-size:.76rem}
 .bp-tbl th,.bp-tbl td{padding:5px 7px;border-bottom:1px solid #1f2a44;text-align:left}
 .bp-tbl th{color:#818cf8;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
 .bp-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
-.bp-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.bp-tab{background:#111827;color:#ffffff;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
 .bp-tab.on{background:#f59e0b;color:#1a1204;border-color:#f59e0b}
 .bp-tag.sv{background:#064e3b;color:#6ee7b7}.bp-tag.lk{background:#1e3a8a;color:#bfdbfe}
 .bp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
-.bp-WIN{background:#064e3b;color:#6ee7b7}.bp-LOSS{background:#7f1d1d;color:#fecaca}.bp-PUSH,.bp-PENDING{background:#334155;color:#e2e8f0}
+.bp-WIN{background:#064e3b;color:#6ee7b7}.bp-LOSS{background:#7f1d1d;color:#fecaca}.bp-PUSH,.bp-PENDING{background:#334155;color:#ffffff}
 .bp-pos{color:#34d399}.bp-neg{color:#f87171}
 .bp-catbtn{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#475569;text-underline-offset:3px}.bp-catbtn:hover{color:#fcd34d}
 .bp-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
@@ -29397,9 +29397,9 @@ _BP_UI = r"""
 .bp-cat-det{margin:12px 0;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:2px 10px 6px}
 .bp-cat-sum{cursor:pointer;color:#fbbf24;font-size:.88rem;font-weight:900;padding:10px 4px;list-style:none;display:flex;justify-content:space-between;align-items:center}
 .bp-cat-sum::-webkit-details-marker{display:none}
-.bp-cat-sum::before{content:"\25B6\00A0";font-size:.72rem;color:#94a3b8;margin-right:4px}
+.bp-cat-sum::before{content:"\25B6\00A0";font-size:.72rem;color:#ffffff;margin-right:4px}
 .bp-cat-det[open] .bp-cat-sum::before{content:"\25BC\00A0"}
-.bp-cat-sum span{color:#94a3b8;font-size:.76rem;font-weight:700}
+.bp-cat-sum span{color:#ffffff;font-size:.76rem;font-weight:700}
 .bp-cat-sum span:first-child{color:#fbbf24;font-size:.88rem;font-weight:900}
 .bp-rt{width:100%;border-collapse:collapse;font-size:.78rem;margin-bottom:10px}
 .bp-rt th,.bp-rt td{padding:6px 7px;border-bottom:1px solid #1f2a44;text-align:left}
@@ -31081,28 +31081,28 @@ async def roi_category_history(key: str = "", size: int = 1, method: str = "top"
 
 _RC_UI = r"""
 <style>
-#rcOv{position:fixed;inset:0;z-index:10090;background:rgba(0,0,0,.82);display:none;overflow-y:auto;padding:20px 10px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif}
+#rcOv{position:fixed;inset:0;z-index:10090;background:rgba(0,0,0,.82);display:none;overflow-y:auto;padding:20px 10px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif}
 #rcOv.open{display:block}
 #rcPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #334155;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .rc-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
-.rc-title{font-weight:800;font-size:1.05rem;color:#fff}.rc-title small{display:block;color:#94a3b8;font-weight:600;font-size:.74rem;margin-top:3px}
-#rcOv button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.rc-title{font-weight:800;font-size:1.05rem;color:#fff}.rc-title small{display:block;color:#ffffff;font-weight:600;font-size:.74rem;margin-top:3px}
+#rcOv button{background:#1e293b;color:#ffffff;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
 #rcOv button.on{background:#10b981;border-color:#10b981;color:#04130d}
-.rc-body{padding:14px 18px 22px}.rc-note{font-size:.76rem;color:#94a3b8;margin:0 0 10px;line-height:1.45}
+.rc-body{padding:14px 18px 22px}.rc-note{font-size:.76rem;color:#ffffff;margin:0 0 10px;line-height:1.45}
 .rc-sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .rc-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:7px 11px;min-width:96px}
-.rc-kpi span{display:block;font-size:.62rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:700}.rc-kpi b{font-size:1rem;color:#fff}
+.rc-kpi span{display:block;font-size:.62rem;color:#ffffff;text-transform:uppercase;letter-spacing:.06em;font-weight:700}.rc-kpi b{font-size:1rem;color:#fff}
 .rc-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .rc-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
 .rc-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .rc-tk{padding:8px 12px;border-top:1px solid #162036}
-.rc-tk-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.78rem;font-weight:700;color:#cbd5e1;margin-bottom:4px}
+.rc-tk-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.78rem;font-weight:700;color:#ffffff;margin-bottom:4px}
 .rc-legs{width:100%;border-collapse:collapse;font-size:.78rem}
 .rc-legs td{padding:5px 6px;border-top:1px solid #162036;vertical-align:top}.rc-legs td.r{text-align:right;white-space:nowrap}
-.rc-legs .nm{font-weight:700;color:#e2e8f0}.rc-legs .sub{color:#94a3b8;font-size:.7rem}
+.rc-legs .nm{font-weight:700;color:#ffffff}.rc-legs .sub{color:#ffffff;font-size:.7rem}
 .rc-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
-.rc-WIN{background:#064e3b;color:#6ee7b7}.rc-LOSS{background:#7f1d1d;color:#fecaca}.rc-PUSH,.rc-PENDING{background:#334155;color:#e2e8f0}
-.rc-pos{color:#34d399}.rc-neg{color:#f87171}.rc-empty{font-size:.8rem;color:#64748b;padding:10px 0}
+.rc-WIN{background:#064e3b;color:#6ee7b7}.rc-LOSS{background:#7f1d1d;color:#fecaca}.rc-PUSH,.rc-PENDING{background:#334155;color:#ffffff}
+.rc-pos{color:#34d399}.rc-neg{color:#f87171}.rc-empty{font-size:.8rem;color:#ffffff;padding:10px 0}
 @media (max-width:600px){#rcOv{padding:6px 3px}.rc-body{padding:10px}.rc-legs .bk{display:none}}
 </style>
 <div id="rcOv" role="dialog" aria-modal="true" aria-labelledby="rcTitle" onclick="if(event.target===this)closeRoiCat()">
@@ -31209,35 +31209,35 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('rcOv').
 
 _R30_UI = r"""
 <style>
-#r30Ov{display:none;position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.84);overflow-y:auto;padding:20px 10px;color:#e2e8f0;font-family:system-ui,sans-serif}
+#r30Ov{display:none;position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.84);overflow-y:auto;padding:20px 10px;color:#ffffff;font-family:system-ui,sans-serif}
 #r30Ov.open{display:block}
 #r30Panel{max-width:1250px;margin:auto;background:#0b1220;border:1px solid #334155;border-radius:12px}
 .r30-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;border-bottom:1px solid #334155;flex-wrap:wrap}
 .r30-controls{display:flex;flex-wrap:wrap;gap:8px;padding:12px 15px 0;align-items:center}
-#r30Ov button,#r30Stake{background:#172238;border:1px solid #475569;color:#e2e8f0;border-radius:7px;padding:8px 12px}
+#r30Ov button,#r30Stake{background:#172238;border:1px solid #475569;color:#ffffff;border-radius:7px;padding:8px 12px}
 #r30Ov button{cursor:pointer}#r30Ov button.on{background:#10b981;border-color:#10b981;color:#041b13;font-weight:800}
-#r30Ov button:disabled{opacity:.5;cursor:wait}#r30Body{padding:15px}.r30-note{color:#94a3b8;font-size:12px;line-height:1.6}
+#r30Ov button:disabled{opacity:.5;cursor:wait}#r30Body{padding:15px}.r30-note{color:#ffffff;font-size:12px;line-height:1.6}
 .r30-scroll{overflow-x:auto;margin:12px 0 20px}.r30-table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
 .r30-table th,.r30-table td{text-align:right;padding:9px 8px;border-bottom:1px solid #243047}
 .r30-table th{color:#a5b4fc}.r30-table th:nth-child(2),.r30-table td:nth-child(2){text-align:left;white-space:normal;min-width:215px}
-.r30-table td small{display:block;color:#94a3b8;margin-top:4px}.r30-pos{color:#34d399}.r30-neg{color:#f87171}
+.r30-table td small{display:block;color:#ffffff;margin-top:4px}.r30-pos{color:#34d399}.r30-neg{color:#f87171}
 .r30-sort{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:800;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.r30-sort.on{color:#6ee7b7}
 .r30-category{border:0!important;background:none!important;padding:0!important;text-align:left;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .r30-detail{padding:12px;border:1px solid #334155;border-radius:8px;margin-bottom:15px}
 .sp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0 16px}
 .sp-kpi{background:linear-gradient(160deg,#111c33,#0b1220);border:1px solid #2b3a58;border-radius:12px;padding:12px 14px}
 .sp-kpi.sp-best{border-color:#10b981;box-shadow:0 0 0 1px #10b98155 inset}.sp-kpi.sp-worst{border-color:#ef4444aa}
-.sp-kpi h4{margin:0 0 4px;font-size:13px;color:#c7d2fe;letter-spacing:.3px}.sp-kpi .sp-sub{color:#94a3b8;font-size:11px}
-.sp-kpi .sp-big{font-size:26px;font-weight:900;margin:6px 0 2px}.sp-kpi .sp-row{display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;margin-top:3px}
-.sp-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 6px}.sp-tools label{display:inline-flex;gap:6px;align-items:center;color:#cbd5e1;font-size:12px;font-weight:800}
+.sp-kpi h4{margin:0 0 4px;font-size:13px;color:#c7d2fe;letter-spacing:.3px}.sp-kpi .sp-sub{color:#ffffff;font-size:11px}
+.sp-kpi .sp-big{font-size:26px;font-weight:900;margin:6px 0 2px}.sp-kpi .sp-row{display:flex;justify-content:space-between;font-size:12px;color:#ffffff;margin-top:3px}
+.sp-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 6px}.sp-tools label{display:inline-flex;gap:6px;align-items:center;color:#ffffff;font-size:12px;font-weight:800}
 .sp-tools select{background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:7px 9px;font-weight:700;cursor:pointer}
 .sp-table td.sp-c{padding:4px;vertical-align:top;text-align:center;min-width:132px}.sp-table th.sp-h{text-align:center;min-width:132px}
-.sp-btn{display:block;width:100%;background:#0f172a!important;border:1px solid #243047!important;border-radius:9px!important;padding:7px 8px!important;text-align:center;cursor:pointer;color:#e2e8f0}
+.sp-btn{display:block;width:100%;background:#0f172a!important;border:1px solid #243047!important;border-radius:9px!important;padding:7px 8px!important;text-align:center;cursor:pointer;color:#ffffff}
 .sp-btn:hover{border-color:#64748b!important}.sp-best .sp-btn{border-color:#10b981!important;background:#062a20!important}.sp-worst .sp-btn{border-color:#ef444499!important;background:#2a0f12!important}
-.sp-roi{display:block;font-size:16px;font-weight:900}.sp-line{display:block;font-size:11px;color:#cbd5e1;margin-top:2px}
+.sp-roi{display:block;font-size:16px;font-weight:900}.sp-line{display:block;font-size:11px;color:#ffffff;margin-top:2px}
 .sp-bar{display:block;height:4px;background:#1e293b;border-radius:3px;margin-top:5px;overflow:hidden}.sp-bar i{display:block;height:100%;background:#38bdf8}
-.sp-none{color:#475569}.sp-chip{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#064e3b;color:#6ee7b7;border:1px solid #10b981}
-.sp-chip.sp-flat{background:#1e293b;color:#94a3b8;border-color:#334155}
+.sp-none{color:#ffffff}.sp-chip{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#064e3b;color:#6ee7b7;border:1px solid #10b981}
+.sp-chip.sp-flat{background:#1e293b;color:#ffffff;border-color:#334155}
 @media(max-width:600px){#r30Ov{padding:5px}.r30-head{padding:12px}.r30-controls{padding:10px 10px 0}#r30Body{padding:10px}}
 </style>
 <div id="r30Ov" role="dialog" aria-modal="true" aria-labelledby="r30Title" onclick="if(event.target===this)closeRoi30()">
@@ -31247,7 +31247,7 @@ _R30_UI = r"""
 <div class="r30-controls" id="r30Months" aria-label="ROI month"></div>
 <div class="r30-controls" aria-label="Betting method"><button type="button" id="r30Top" class="on" onclick="r30Method('top')">Top Picks</button><button type="button" id="r30Top2" onclick="r30Method('top2')">Start at #2</button><button type="button" id="r30Mix" onclick="r30Method('mix')">Mix (#1 / #2)</button><button type="button" id="r30Full" onclick="r30Method('full')">Full Category</button></div>
 <div class="r30-controls" aria-label="Ticket size"><button type="button" data-r30-size="1" class="on" onclick="r30Size(1)">Singles</button><button type="button" data-r30-size="2" onclick="r30Size(2)">2 Legs</button><button type="button" data-r30-size="3" onclick="r30Size(3)">3 Legs</button><button type="button" data-r30-size="4" onclick="r30Size(4)">4 Legs</button><button type="button" data-r30-size="5" onclick="r30Size(5)">5 Legs</button><label>Amount per ticket $ <input id="r30Stake" type="number" min="0.01" step="0.01" value="500" inputmode="decimal" style="width:105px" oninput="r30Amount()"></label></div>
-<div class="r30-controls" id="r30FindRow" aria-label="Find any category"><label style="display:inline-flex;align-items:center;gap:6px;color:#cbd5e1;font-size:12px;font-weight:800">Find any category <input id="r30FindQ" type="search" placeholder="Type a name, e.g. Cold Points" autocomplete="off" style="background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;width:220px;max-width:100%" onfocus="r30FindLoad()" oninput="r30FindFilter()"></label><select id="r30FindSel" aria-label="Category" style="background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer;max-width:min(620px,100%)" onfocus="r30FindLoad()" onmousedown="r30FindLoad()" onchange="r30FindPick(this.value)"><option value="">Click to load every category</option></select><span id="r30FindMsg" class="r30-note"></span></div>
+<div class="r30-controls" id="r30FindRow" aria-label="Find any category"><label style="display:inline-flex;align-items:center;gap:6px;color:#ffffff;font-size:12px;font-weight:800">Find any category <input id="r30FindQ" type="search" placeholder="Type a name, e.g. Cold Points" autocomplete="off" style="background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;width:220px;max-width:100%" onfocus="r30FindLoad()" oninput="r30FindFilter()"></label><select id="r30FindSel" aria-label="Category" style="background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer;max-width:min(620px,100%)" onfocus="r30FindLoad()" onmousedown="r30FindLoad()" onchange="r30FindPick(this.value)"><option value="">Click to load every category</option></select><span id="r30FindMsg" class="r30-note"></span></div>
 <div id="r30FindOut" style="padding:10px 15px 0"></div>
 <div id="r30Body" aria-live="polite"></div>
 </div></div>
@@ -31269,7 +31269,7 @@ function monthButtons(id,months,selected,select,dowSel,dowSelect,slates,slateSel
   var node=document.getElementById(id);if(!node)return;
   node.innerHTML='';
   var css='background:#111827;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer';
-  function wrap(label,sel){var l=document.createElement('label');l.style.cssText='display:inline-flex;align-items:center;gap:6px;color:#cbd5e1;font-size:12px;font-weight:800;margin-right:12px';l.appendChild(document.createTextNode(label));l.appendChild(sel);node.appendChild(l);}
+  function wrap(label,sel){var l=document.createElement('label');l.style.cssText='display:inline-flex;align-items:center;gap:6px;color:#ffffff;font-size:12px;font-weight:800;margin-right:12px';l.appendChild(document.createTextNode(label));l.appendChild(sel);node.appendChild(l);}
   var m=document.createElement('select');m.setAttribute('aria-label','Month');m.style.cssText=css;
   [''].concat(months||[]).forEach(function(value){var o=document.createElement('option');o.value=value;o.textContent=monthName(value);if(value===selected)o.selected=true;m.appendChild(o);});
   m.onchange=function(){select(m.value);};
@@ -31498,13 +31498,13 @@ _PLC_UI = r"""
 .mpa-pl-btn:hover{color:#38bdf8}
 #ladderOverlay,#nhlLadOv,#nflLadOv{z-index:10200!important}
 #mpaPlOv{position:fixed;inset:0;z-index:10210;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px}
-#mpaPlOv .box{background:#0b1220;border:1px solid #334155;border-radius:14px;max-width:400px;width:100%;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#mpaPlOv .box{background:#0b1220;border:1px solid #334155;border-radius:14px;max-width:400px;width:100%;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 #mpaPlOv .hd{display:flex;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid #1f2a44}
-#mpaPlOv .hd b{font-size:1.02rem;color:#fff}#mpaPlOv .hd small{display:block;color:#94a3b8;font-size:.76rem;margin-top:3px}
-#mpaPlOv .x{background:none;border:0;color:#94a3b8;font-size:1.4rem;cursor:pointer;line-height:1}
+#mpaPlOv .hd b{font-size:1.02rem;color:#fff}#mpaPlOv .hd small{display:block;color:#ffffff;font-size:.76rem;margin-top:3px}
+#mpaPlOv .x{background:none;border:0;color:#ffffff;font-size:1.4rem;cursor:pointer;line-height:1}
 #mpaPlOv .bd{padding:12px 16px 16px;font-size:.84rem}
 #mpaPlOv .rw{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1f2a44}
-#mpaPlOv .rw span{color:#94a3b8}#mpaPlOv .nt{color:#94a3b8;font-size:.74rem;margin-top:10px;line-height:1.45}
+#mpaPlOv .rw span{color:#ffffff}#mpaPlOv .nt{color:#ffffff;font-size:.74rem;margin-top:10px;line-height:1.45}
 </style>
 <script>
 (function(){
@@ -31775,10 +31775,10 @@ window.mpaPlFocus=function(i,ok,b){
   var html='<div style="margin:0 0 10px;padding:10px 12px;border:1px solid #f59e0b;border-radius:10px;background:rgba(245,158,11,.10)">'
     +'<div style="font-size:.62rem;letter-spacing:.08em;font-weight:800;color:#fbbf24;text-transform:uppercase">Category you opened</div>'
     +'<div style="font-weight:800;color:#fff;font-size:.95rem;margin-top:2px">'+esc2(title)+'</div>'
-    +(sub?'<div style="color:#94a3b8;font-size:.72rem">'+esc2(sub)+'</div>':'')
+    +(sub?'<div style="color:#ffffff;font-size:.72rem">'+esc2(sub)+'</div>':'')
     +'<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px;font-size:.82rem">'
-    +(play.trim()?'<span><span style="color:#94a3b8">Play </span><b style="color:#fff">'+esc2(play)+'</b></span>':'')
-    +'<span><span style="color:#94a3b8">Book price </span>'+(od?'<b style="color:#4ade80">'+esc2(od)+'</b>'+(bk?' <span style="color:#cbd5e1">'+esc2(bk)+'</span>':''):'<b style="color:#fbbf24">No book price saved</b>')+'</span>'
+    +(play.trim()?'<span><span style="color:#ffffff">Play </span><b style="color:#fff">'+esc2(play)+'</b></span>':'')
+    +'<span><span style="color:#ffffff">Book price </span>'+(od?'<b style="color:#4ade80">'+esc2(od)+'</b>'+(bk?' <span style="color:#ffffff">'+esc2(bk)+'</span>':''):'<b style="color:#fbbf24">No book price saved</b>')+'</span>'
     +'</div></div>';
   window.__mpaPlFocus={n:i.n,html:html,t:Date.now()};
   injectFocus();
@@ -32262,25 +32262,25 @@ _CP_UI = r"""
 <style>
 #cpOv{position:fixed;inset:0;z-index:10055;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
 #cpOv.open{display:block}
-#cpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#cpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .cp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
 .cp-title{font-weight:800;font-size:1.1rem;color:#fff}
-.cp-btn{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.cp-btn{background:#1e293b;color:#ffffff;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
 .cp-btn.pri{background:#a78bfa;color:#140b2e;border-color:#a78bfa}
 .cp-btn:disabled{opacity:.55;cursor:default}
 .cp-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
-.cp-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.cp-tab{background:#111827;color:#ffffff;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
 .cp-tab.on{background:#a78bfa;color:#140b2e;border-color:#a78bfa}
 .cp-body{padding:14px 18px 22px}
-.cp-note{font-size:.76rem;color:#94a3b8;margin:0 0 10px;line-height:1.45}
+.cp-note{font-size:.76rem;color:#ffffff;margin:0 0 10px;line-height:1.45}
 .cp-warn{background:#2d1f0b;border:1px solid #854d0e;color:#fde68a;border-radius:10px;padding:9px 12px;font-size:.78rem;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .cp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#0f172a;border:1px solid #1f2a44;border-radius:12px;padding:12px 14px;margin-bottom:12px}
-.cp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#94a3b8;font-weight:700}
+.cp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#ffffff;font-weight:700}
 .cp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
 .cp-ctl select{background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.86rem;font-weight:700}
 .cp-sum{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .cp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:110px}
-.cp-kpi span{display:block;font-size:.64rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.cp-kpi span{display:block;font-size:.64rem;color:#ffffff;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 .cp-kpi b{font-size:1.05rem;color:#fff}
 .cp-t{width:100%;border-collapse:collapse;font-size:.8rem}
 .cp-t th,.cp-t td{padding:7px 7px;border-bottom:1px solid #1f2a44;text-align:left;vertical-align:top}
@@ -32289,27 +32289,27 @@ _CP_UI = r"""
 .cp-nm{font-weight:800;color:#fff}
 .cp-nm-btn{background:none;border:0;padding:0;margin:0;color:#c4b5fd;font-weight:800;font-size:inherit;font-family:inherit;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:rgba(196,181,253,.45);text-underline-offset:2px}
 .cp-nm-btn:hover{color:#fff;text-decoration-color:#fff}
-.cp-sub{color:#94a3b8;font-size:.7rem}
+.cp-sub{color:#ffffff;font-size:.7rem}
 .cp-bd summary{cursor:pointer;color:#c4b5fd;font-weight:700;font-size:.74rem}
-.cp-bd ul{margin:4px 0 0;padding-left:16px;font-size:.7rem;color:#cbd5e1}
+.cp-bd ul{margin:4px 0 0;padding-left:16px;font-size:.7rem;color:#ffffff}
 .cp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
-.cp-WIN{background:#064e3b;color:#6ee7b7}.cp-LOSS{background:#7f1d1d;color:#fecaca}.cp-PUSH,.cp-PENDING{background:#334155;color:#e2e8f0}
+.cp-WIN{background:#064e3b;color:#6ee7b7}.cp-LOSS{background:#7f1d1d;color:#fecaca}.cp-PUSH,.cp-PENDING{background:#334155;color:#ffffff}
 .cp-st{background:#713f12;color:#fde68a;font-weight:800;font-size:.66rem;border-radius:999px;padding:1px 7px}
 .cp-sv{background:#064e3b;color:#6ee7b7;font-weight:800;font-size:.64rem;border-radius:999px;padding:1px 7px;margin-left:4px}
 .cp-pos{color:#34d399}.cp-neg{color:#f87171}
 .cp-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
 .cp-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .cp-day .cp-t{margin:0 0 6px}
-.cp-empty{font-size:.8rem;color:#64748b;padding:12px 4px}
+.cp-empty{font-size:.8rem;color:#ffffff;padding:12px 4px}
 #cpWhyOv{position:fixed;inset:0;z-index:10065;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:28px 12px}
 #cpWhyOv.open{display:block}
-#cpWhyBox{max-width:680px;margin:0 auto;background:#0b1220;border:1px solid #334155;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 24px 70px rgba(0,0,0,.75);overflow:hidden}
+#cpWhyBox{max-width:680px;margin:0 auto;background:#0b1220;border:1px solid #334155;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 24px 70px rgba(0,0,0,.75);overflow:hidden}
 .cp-why-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 16px;border-bottom:1px solid #1f2a44;background:#0f172a}
 .cp-why-bd{padding:14px 16px 18px}
 .cp-why-pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
-.cp-why-pill{background:#111827;border:1px solid #273449;border-radius:8px;padding:6px 10px;font-size:.75rem;color:#cbd5e1}
+.cp-why-pill{background:#111827;border:1px solid #273449;border-radius:8px;padding:6px 10px;font-size:.75rem;color:#ffffff}
 .cp-why-pill b{color:#fff}
-.cp-sig{display:inline-block;background:#1e293b;color:#cbd5e1;border-radius:6px;padding:1px 6px;font-size:.66rem;margin:2px 3px 0 0;white-space:nowrap}
+.cp-sig{display:inline-block;background:#1e293b;color:#ffffff;border-radius:6px;padding:1px 6px;font-size:.66rem;margin:2px 3px 0 0;white-space:nowrap}
 @media (max-width:600px){#cpOv{padding:8px 4px}.cp-body{padding:10px}.cp-t .hm{display:none}#cpWhyOv{padding:12px 6px}}
 </style>
 <div id="cpOv" role="dialog" aria-modal="true" aria-labelledby="cpTitle" onclick="if(event.target===this)closeConsensus()">
@@ -32440,7 +32440,7 @@ function parlayRow(t,idx,stake,graded,meta){
     var v=t.result==='WIN'?stake*(t.payDec-1):(t.result==='LOSS'?-stake:0);
     pl='<td class="r '+cls(v)+'">'+(t.result==='PENDING'?'-':money(v))+'</td>';
   }
-  return '<tr><td style="white-space:nowrap;font-weight:700;color:#94a3b8">#'+(idx+1)+'</td>'
+  return '<tr><td style="white-space:nowrap;font-weight:700;color:#ffffff">#'+(idx+1)+'</td>'
     +'<td>'+legLine(t.l1,graded,meta)+legLine(t.l2,graded,meta)+(t.started&&!graded?'<span class="cp-st">Started</span>':'')+'</td>'
     +'<td class="r" style="font-weight:800;white-space:nowrap">'+am(t.amOdds)+'</td>'
     +(graded?'<td class="r"><span class="cp-res cp-'+esc(t.result)+'">'+esc(t.result)+'</span></td>'+pl:'<td class="r">$'+stake.toFixed(2)+'</td>')+'</tr>';
@@ -32627,21 +32627,21 @@ async def nhl_player_lines(date_str: str, name: str):
 _NHL_LINES_UI = r"""
 <style>
 .nal-box{margin:0 0 10px;padding:10px 12px;border:1px solid #1f2a44;border-radius:10px;background:#0f172a}
-.nal-box>b{font-size:.78rem;color:#e2e8f0}.nal-sub{font-size:.66rem;color:#94a3b8;margin-left:4px}
+.nal-box>b{font-size:.78rem;color:#ffffff}.nal-sub{font-size:.66rem;color:#ffffff;margin-left:4px}
 .nal-mkt{margin-top:8px;border-top:1px solid #1e293b;padding-top:6px}
-.nal-mkt summary{cursor:pointer;font-size:.74rem;font-weight:800;color:#cbd5e1}
+.nal-mkt summary{cursor:pointer;font-size:.74rem;font-weight:800;color:#ffffff}
 .nal-tbl{width:100%;border-collapse:collapse;font-size:.72rem;margin-top:5px}
-.nal-tbl th{text-align:left;color:#94a3b8;font-weight:700;padding:3px 5px;border-bottom:1px solid #1e293b}
-.nal-tbl td{padding:3px 5px;border-bottom:1px solid #111a2e;color:#e2e8f0}
+.nal-tbl th{text-align:left;color:#ffffff;font-weight:700;padding:3px 5px;border-bottom:1px solid #1e293b}
+.nal-tbl td{padding:3px 5px;border-bottom:1px solid #111a2e;color:#ffffff}
 .nal-tbl tr.nal-on td{background:rgba(16,185,129,.12)}
 .nal-tbl .nal-ln{font-weight:800}.nal-chip{font-size:.6rem;font-weight:800;color:#6ee7b7;margin-left:4px}
-.nal-note{font-size:.68rem;color:#94a3b8;margin-top:5px}
+.nal-note{font-size:.68rem;color:#ffffff;margin-top:5px}
 </style>
 <script>
 (function(){
 var MAP={'Shots on Goal':'Shots on Goal','Points (1+)':'Points','Assists (1+)':'Assists','Goals (1+)':'Goals','Power Play Points (1+)':'Power Play Points','Goalie Saves':'Goalie Saves'};
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function odds(v){if(v==null||v==='')return '<span style="color:#64748b">-</span>';var n=Number(v);return esc(n>0?'+'+n:String(n));}
+function odds(v){if(v==null||v==='')return '<span style="color:#ffffff">-</span>';var n=Number(v);return esc(n>0?'+'+n:String(n));}
 function best(rows,k){var b=null;rows.forEach(function(r){if(r[k]!=null&&(b==null||r[k]>b))b=r[k];});return b;}
 window.nhlAllLinesMount=function(p,overlay){
   if(!p||!overlay)return;
@@ -33482,10 +33482,10 @@ _TPP_UI = r"""
 <style>
 #tppOv{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
 #tppOv.open{display:block}
-#tppPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#tppPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .tpp-kpis{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .tpp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:110px}
-.tpp-kpi span{display:block;font-size:.66rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em}
+.tpp-kpi span{display:block;font-size:.66rem;color:#ffffff;text-transform:uppercase;letter-spacing:.06em}
 .tpp-kpi b{font-size:.98rem;color:#fff}
 @media (max-width:600px){#tppOv{padding:8px 4px}}
 </style>
@@ -34089,46 +34089,46 @@ _NBTP_UI = r"""
 <style>
 #nbtpOv{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
 #nbtpOv.open{display:block}
-#nbtpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#nbtpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .nbtp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2;flex-wrap:wrap}
 .nbtp-title{font-weight:800;font-size:1.1rem;color:#fff}
-.nbtp-btn{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.nbtp-btn{background:#1e293b;color:#ffffff;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
 .nbtp-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
-.nbtp-tab{background:#111827;color:#94a3b8;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.nbtp-tab{background:#111827;color:#ffffff;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
 .nbtp-tab.on{background:#10b981;color:#052e16;border-color:#10b981}
 .nbtp-body{padding:14px 18px 22px}
 .nbtp-banner{border-radius:12px;padding:11px 14px;margin-bottom:12px;background:#0f172a;border:1px solid #1f2a44;border-left:4px solid #10b981}
 .nbtp-banner b{font-size:.94rem;color:#fff}
-.nbtp-banner p{margin:4px 0 0;font-size:.78rem;color:#cbd5e1;line-height:1.45}
+.nbtp-banner p{margin:4px 0 0;font-size:.78rem;color:#ffffff;line-height:1.45}
 .nbtp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#0f172a;border:1px solid #1f2a44;border-radius:12px;padding:12px 14px;margin-bottom:12px}
-.nbtp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#94a3b8;font-weight:700}
+.nbtp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#ffffff;font-weight:700}
 .nbtp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
-.nbtp-ctl .chk{flex-direction:row;align-items:center;gap:6px;color:#e2e8f0;cursor:pointer}
+.nbtp-ctl .chk{flex-direction:row;align-items:center;gap:6px;color:#ffffff;cursor:pointer}
 .nbtp-kpis{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .nbtp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:118px}
-.nbtp-kpi span{display:block;font-size:.64rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.nbtp-kpi span{display:block;font-size:.64rem;color:#ffffff;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 .nbtp-kpi b{font-size:1.02rem;color:#fff}
 .nbtp-size{border:1px solid #1f2a44;border-radius:12px;margin:0 0 14px;background:#0f172a}
 .nbtp-size-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #1f2a44;flex-wrap:wrap}
 .nbtp-size-h b{color:#34d399;font-size:.94rem}
-.nbtp-size-h span{font-size:.74rem;color:#94a3b8}
+.nbtp-size-h span{font-size:.74rem;color:#ffffff}
 .nbtp-tk{padding:10px 14px;border-bottom:1px solid #162036}
 .nbtp-tk:last-child{border-bottom:none}
 .nbtp-cat{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .nbtp-cat-n{font-weight:800;color:#fff;font-size:.88rem}
-.nbtp-cat-n small{color:#94a3b8;font-weight:600;font-size:.72rem;margin-left:6px}
+.nbtp-cat-n small{color:#ffffff;font-weight:600;font-size:.72rem;margin-left:6px}
 .nbtp-stake{font-weight:800;font-size:.9rem;color:#34d399;white-space:nowrap}
-.nbtp-hist{font-size:.72rem;color:#94a3b8;margin:3px 0 7px}
+.nbtp-hist{font-size:.72rem;color:#ffffff;margin:3px 0 7px}
 .nbtp-legs{width:100%;border-collapse:collapse;font-size:.78rem}
 .nbtp-legs td{padding:5px 6px;border-top:1px solid #162036;vertical-align:top}
 .nbtp-legs td.r{text-align:right;white-space:nowrap}
-.nbtp-legs .nm{font-weight:700;color:#e2e8f0}
-.nbtp-legs .sub{color:#94a3b8;font-size:.7rem}
-.nbtp-tot{display:flex;justify-content:flex-end;gap:14px;font-size:.76rem;color:#cbd5e1;margin-top:6px;flex-wrap:wrap}
-.nbtp-empty{font-size:.78rem;color:#94a3b8;padding:10px 14px}
+.nbtp-legs .nm{font-weight:700;color:#ffffff}
+.nbtp-legs .sub{color:#ffffff;font-size:.7rem}
+.nbtp-tot{display:flex;justify-content:flex-end;gap:14px;font-size:.76rem;color:#ffffff;margin-top:6px;flex-wrap:wrap}
+.nbtp-empty{font-size:.78rem;color:#ffffff;padding:10px 14px}
 .nbtp-badge{display:inline-block;padding:1px 6px;border-radius:999px;font-size:.64rem;font-weight:800;margin-left:5px;vertical-align:middle}
 .nbtp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
-.nbtp-WIN{background:#064e3b;color:#6ee7b7}.nbtp-LOSS{background:#7f1d1d;color:#fecaca}.nbtp-PUSH,.nbtp-PENDING{background:#334155;color:#e2e8f0}
+.nbtp-WIN{background:#064e3b;color:#6ee7b7}.nbtp-LOSS{background:#7f1d1d;color:#fecaca}.nbtp-PUSH,.nbtp-PENDING{background:#334155;color:#ffffff}
 .nbtp-pos{color:#34d399}.nbtp-neg{color:#f87171}
 .nbtp-rt{width:100%;border-collapse:collapse;font-size:.78rem;margin-bottom:12px}
 .nbtp-rt th,.nbtp-rt td{padding:6px 7px;border-bottom:1px solid #1f2a44;text-align:left}
@@ -34888,21 +34888,21 @@ _DMP_UI = r"""
 <style>
 #dmpOv{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
 #dmpOv.open{display:block}
-#dmpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#e2e8f0;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#dmpPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .dmp-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:700;letter-spacing:.03em;margin-left:6px}
 .dmp-best{background:#052e16;color:#4ade80;border:1px solid #166534}
 .dmp-worst{background:#450a0a;color:#f87171;border:1px solid #991b1b}
-.dmp-neu{background:#1e293b;color:#cbd5e1;border:1px solid #334155}
+.dmp-neu{background:#1e293b;color:#ffffff;border:1px solid #334155}
 .dmp-tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:.68rem;font-weight:700;background:#172554;color:#93c5fd;margin-left:6px}
 .dmp-tkt{background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-top:8px}
 .dmp-tkt-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:.82rem}
 .dmp-tbl{width:100%;border-collapse:collapse;font-size:.78rem}
 .dmp-tbl th,.dmp-tbl td{padding:5px 6px;border-top:1px solid #1e293b;text-align:left}
-.dmp-tbl th{color:#94a3b8;font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;border-top:none}
+.dmp-tbl th{color:#ffffff;font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;border-top:none}
 .dmp-started{color:#facc15;font-size:.68rem;font-weight:700;margin-left:5px}
 .dmp-res-WIN{color:#4ade80;font-weight:700}
 .dmp-res-LOSS{color:#f87171;font-weight:700}
-.dmp-res-PUSH{color:#94a3b8;font-weight:700}
+.dmp-res-PUSH{color:#ffffff;font-weight:700}
 .dmp-res-PENDING{color:#facc15;font-weight:700}
 @media(max-width:640px){#dmpOv{padding:8px 4px}}
 </style>
@@ -34970,11 +34970,11 @@ _DMP_UI = r"""
 
         (it.tickets||[]).forEach(function(t){
           if(!t.ready){
-            h+='<div class="dmp-tkt"><div class="dmp-tkt-h"><b>'+t.legs_n+'-Leg Parlay</b><span style="color:#94a3b8">No qualifying '+t.legs_n+'-Leg ticket today ('+t.available+' priced plays available from #'+it.start_rank+')</span></div></div>';
+            h+='<div class="dmp-tkt"><div class="dmp-tkt-h"><b>'+t.legs_n+'-Leg Parlay</b><span style="color:#ffffff">No qualifying '+t.legs_n+'-Leg ticket today ('+t.available+' priced plays available from #'+it.start_rank+')</span></div></div>';
             return;
           }
           if(!window.MPA_BANK.ticketOk(t)){
-            h+='<div class="dmp-tkt"><div class="dmp-tkt-h"><b>'+t.legs_n+'-Leg Parlay</b><span style="color:#94a3b8">Filtered out by Sweet Spot Odds (-150 to +120)</span></div></div>';
+            h+='<div class="dmp-tkt"><div class="dmp-tkt-h"><b>'+t.legs_n+'-Leg Parlay</b><span style="color:#ffffff">Filtered out by Sweet Spot Odds (-150 to +120)</span></div></div>';
             return;
           }
           var tst=window.MPA_BANK.stakeFor('dmp',t.legs_n,stake());
@@ -34990,7 +34990,7 @@ _DMP_UI = r"""
             var mu=(lg.team||'')+(lg.opp?(' vs '+lg.opp):'');
             h+='<tr><td>#'+(lg.board_rank||'')+'</td><td><b>'+esc(lg.name)+'</b>'+(lg.started?'<span class="dmp-started">STARTED</span>':'')+'</td>'
               +'<td>'+esc(mu)+'</td><td>'+esc(sideTxt+lineTxt+(lg.market||''))+'</td>'
-              +'<td><b>'+esc(fmtOdds(lg.odds))+'</b></td><td style="color:#94a3b8">'+esc(lg.book||'-')+'</td></tr>';
+              +'<td><b>'+esc(fmtOdds(lg.odds))+'</b></td><td style="color:#ffffff">'+esc(lg.book||'-')+'</td></tr>';
           });
           h+='</tbody></table></div>';
         });
@@ -35084,7 +35084,7 @@ _DMP_UI = r"""
   function load(){
     var b=el('dmpBody');
     if(!b)return;
-    b.innerHTML='<div style="padding:28px;text-align:center;color:#94a3b8">Loading Daily Master Plan ('+(S.tab==='today'?'Today&rsquo;s Picks':'Track Record')+')...</div>';
+    b.innerHTML='<div style="padding:28px;text-align:center;color:#ffffff">Loading Daily Master Plan ('+(S.tab==='today'?'Today&rsquo;s Picks':'Track Record')+')...</div>';
     var url=S.tab==='today'?('/api/daily-master-plan?mode='+encodeURIComponent(S.mode)):('/api/daily-master-plan/record?mode='+encodeURIComponent(S.mode));
     fetch(url,{cache:'no-store'})
       .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
@@ -35112,7 +35112,7 @@ _DMP_UI = r"""
     if(el('dmpTabToday'))el('dmpTabToday').classList.remove('on');
     if(el('dmpTabRec'))el('dmpTabRec').classList.add('on');
     var b=el('dmpBody');
-    if(b)b.innerHTML='<div style="padding:28px;text-align:center;color:#94a3b8">Settling Start at #'+esc(S.mode)+' Track Record...</div>';
+    if(b)b.innerHTML='<div style="padding:28px;text-align:center;color:#ffffff">Settling Start at #'+esc(S.mode)+' Track Record...</div>';
     fetch('/api/daily-master-plan/results?mode='+encodeURIComponent(S.mode),{method:'POST',cache:'no-store'})
       .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
       .then(function(d){if(d&&d.error)throw new Error(d.error);S.last=d;S.lastTab='record';paint();})
@@ -35953,33 +35953,33 @@ _SLG_UI = """
 <style>
 #slgOv{position:fixed;inset:0;z-index:10065;display:none;background:rgba(2,6,23,.86);overflow-y:auto;padding:18px 12px 48px}
 #slgOv.open{display:block}
-#slgPanel{max-width:1160px;margin:0 auto;background:#0b1220;border:1px solid #1e293b;border-radius:14px;color:#e2e8f0;box-shadow:0 24px 64px rgba(0,0,0,.6)}
+#slgPanel{max-width:1160px;margin:0 auto;background:#0b1220;border:1px solid #1e293b;border-radius:14px;color:#ffffff;box-shadow:0 24px 64px rgba(0,0,0,.6)}
 .slg-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b;background:#0f172a}
-.slg-btn{background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-size:.76rem;font-weight:700;cursor:pointer}
+.slg-btn{background:#1e293b;color:#ffffff;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-size:.76rem;font-weight:700;cursor:pointer}
 .slg-btn.on{background:#16a34a;border-color:#22c55e;color:#fff}
 .slg-sec{margin:14px 16px;background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px 14px}
 .slg-day{margin:0 16px 8px;background:#0f172a;border:1px solid #1f2a44;border-radius:10px}
-.slg-day summary{cursor:pointer;padding:10px 14px;font-weight:700;font-size:.84rem;color:#e2e8f0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.slg-day summary{cursor:pointer;padding:10px 14px;font-weight:700;font-size:.84rem;color:#ffffff;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .slg-rtkt{background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .slg-rtkt-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid rgba(30,41,59,.7);font-size:.82rem;color:#f8fafc}
 .slg-rleg{display:grid;grid-template-columns:minmax(130px,1.4fr) minmax(110px,1.1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(30,41,59,.45);font-size:.78rem}
 .slg-rbadge{display:inline-block;font-weight:800;font-size:.66rem;border-radius:6px;padding:2px 7px}
-.slg-rfoot{text-align:right;font-size:.74rem;color:#94a3b8;padding-top:6px}
-.slg-rfoot b{color:#e2e8f0}
+.slg-rfoot{text-align:right;font-size:.74rem;color:#ffffff;padding-top:6px}
+.slg-rfoot b{color:#ffffff}
 @media(max-width:680px){.slg-rleg{grid-template-columns:1fr auto}}
 .slg-sec-h{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .slg-tcard{background:#090f1c;border:1px solid #1e293b;border-radius:10px;padding:11px 13px;margin-bottom:10px}
 .slg-th{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .slg-pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.72rem;font-weight:800}
 .slg-bk{background:#14532d;color:#86efac;border:1px solid #22c55e}
-.slg-excl{background:#581c87;color:#e9d5ff;border:1px solid #a855f7}
+.slg-excl{background:#581c87;color:#ffffff;border:1px solid #a855f7}
 .slg-gap{background:#78350f;color:#fde68a;border:1px solid #f59e0b}
-.slg-neu{background:#1e293b;color:#cbd5e1;border:1px solid #334155}
+.slg-neu{background:#1e293b;color:#ffffff;border:1px solid #334155}
 .slg-tbl{width:100%;border-collapse:collapse;font-size:.78rem}
-.slg-tbl th{text-align:left;color:#94a3b8;font-size:.69rem;text-transform:uppercase;padding:5px 7px;border-bottom:1px solid #1e293b}
+.slg-tbl th{text-align:left;color:#ffffff;font-size:.69rem;text-transform:uppercase;padding:5px 7px;border-bottom:1px solid #1e293b}
 .slg-tbl td{padding:6px 7px;border-bottom:1px solid rgba(30,41,59,.55)}
 .slg-comp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:7px;border-top:1px dashed #1e293b;font-size:.71rem}
-.slg-cchip{padding:2px 8px;border-radius:6px;background:#111c32;border:1px solid #1e293b;color:#94a3b8}
+.slg-cchip{padding:2px 8px;border-radius:6px;background:#111c32;border:1px solid #1e293b;color:#ffffff}
 .slg-cchip.win{background:#052e16;border-color:#22c55e;color:#86efac;font-weight:700}
 </style>
 <div id="slgOv" role="dialog" aria-modal="true" aria-labelledby="slgTitle" onclick="if(event.target===this)closeSportsbookGaps()">
@@ -36031,17 +36031,17 @@ _SLG_UI = """
   function paintToday(){
     window.MPA_BANK.register('slg',slgPaint);
     var d=S.data,b=el('slgBody'),st=stake();
-    if(!d){b.innerHTML='<div style="padding:26px;text-align:center;color:#94a3b8">No data yet.</div>';return;}
+    if(!d){b.innerHTML='<div style="padding:26px;text-align:center;color:#ffffff">No data yet.</div>';return;}
     var tixN=0,riskTot=0;
     (d.groups||[]).forEach(function(g){if(S.size&&g.size!==S.size)return;var ts=g.tickets||[];tixN+=ts.length;riskTot+=ts.length*window.MPA_BANK.stakeFor('slg',g.size,st);});
     var dowLabel=((S.scope==='dow')?(d.dow+' Top 3'):'All-Time Top 3')+(S.sort==='win'?' by Win %':' by ROI');
     var h='<div style="padding:10px 16px 0">'+window.MPA_BANK.todayStrip({id:'slg',date:d.date,tickets:tixN,risk:riskTot,flatDef:st,inputId:'slgStake'})+'</div>';
-    h+='<div style="padding:4px 16px 2px;font-size:.78rem;color:#94a3b8">Comparing all Canadian sportsbooks on <b style="color:#f8fafc">'+esc(d.date)+' ('+esc(d.dow)+')</b> &middot; '+esc(dowLabel)+' &middot; '+esc(d.quotes_count)+' player-stat book quotes loaded. Picks the book with the best line gaps (highest line on Unders, lowest on Overs), full-ticket coverage, and best payout odds.</div>';
+    h+='<div style="padding:4px 16px 2px;font-size:.78rem;color:#ffffff">Comparing all Canadian sportsbooks on <b style="color:#f8fafc">'+esc(d.date)+' ('+esc(d.dow)+')</b> &middot; '+esc(dowLabel)+' &middot; '+esc(d.quotes_count)+' player-stat book quotes loaded. Picks the book with the best line gaps (highest line on Unders, lowest on Overs), full-ticket coverage, and best payout odds.</div>';
     (d.groups||[]).forEach(function(g){
       if(S.size&&g.size!==S.size)return;
       h+='<div class="slg-sec"><div class="slg-sec-h"><b style="font-size:.95rem;color:#f8fafc">'+esc(g.label)+' &mdash; Top '+esc((g.tickets||[]).length)+'</b></div>';
       if(!(g.tickets||[]).length){
-        h+='<div style="color:#64748b;font-size:.8rem;padding:8px 0">No qualifying '+esc(g.label)+' with full Canadian book coverage today.</div></div>';
+        h+='<div style="color:#ffffff;font-size:.8rem;padding:8px 0">No qualifying '+esc(g.label)+' with full Canadian book coverage today.</div></div>';
         return;
       }
       g.tickets.forEach(function(t){
@@ -36049,11 +36049,11 @@ _SLG_UI = """
         var pay=(tst*Number(t.dec_mult||1)).toFixed(2),prof=(tst*(Number(t.dec_mult||1)-1)).toFixed(2);
         var gapBadge=Number(t.total_gap||0)>0?'<span class="slg-pill slg-gap">+'+Number(t.total_gap).toFixed(1)+' Line Gap</span>':'';
         var exclBadge=t.exclusive?'<span class="slg-pill slg-excl">ONLY ON '+esc(t.best_book.toUpperCase())+'</span>':'';
-        h+='<div class="slg-tcard"><div class="slg-th"><div><b>#'+t.rank+' '+esc(t.category)+'</b> <span style="color:#94a3b8;font-size:.75rem">('+esc(t.section)+' &middot; '+t.cat_wins+'-'+t.cat_losses+' '+Number(t.cat_win_pct).toFixed(1)+'% &middot; ROI +'+(Number(t.cat_roi).toFixed(1))+'%)</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="slg-pill slg-bk">Best Book: '+esc(t.best_book)+' ('+esc(t.comb_odds_str)+')</span>'+exclBadge+gapBadge+'<span style="font-size:.76rem;color:#86efac;font-weight:700">Bet $'+tst.toFixed(2)+' &middot; Pays $'+pay+' (+$'+prof+')</span></div></div>';
+        h+='<div class="slg-tcard"><div class="slg-th"><div><b>#'+t.rank+' '+esc(t.category)+'</b> <span style="color:#ffffff;font-size:.75rem">('+esc(t.section)+' &middot; '+t.cat_wins+'-'+t.cat_losses+' '+Number(t.cat_win_pct).toFixed(1)+'% &middot; ROI +'+(Number(t.cat_roi).toFixed(1))+'%)</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="slg-pill slg-bk">Best Book: '+esc(t.best_book)+' ('+esc(t.comb_odds_str)+')</span>'+exclBadge+gapBadge+'<span style="font-size:.76rem;color:#86efac;font-weight:700">Bet $'+tst.toFixed(2)+' &middot; Pays $'+pay+' (+$'+prof+')</span></div></div>';
         h+='<table class="slg-tbl"><thead><tr><th>#</th><th>Player</th><th>Matchup</th><th>Pick</th><th>Odds</th><th>Line Gap vs Other Books</th></tr></thead><tbody>';
         (t.legs||[]).forEach(function(lg){
-          var gtxt=Number(lg.line_gap||0)>0?('<span style="color:#fde68a;font-weight:700">+'+Number(lg.line_gap).toFixed(1)+' edge</span> <span style="color:#94a3b8">vs '+esc(lg.worse_vs)+'</span>'):'<span style="color:#64748b">Same line</span>';
-          h+='<tr><td>#'+lg.rank+'</td><td><b>'+esc(lg.player)+'</b></td><td style="color:#94a3b8">'+esc(lg.matchup)+'</td><td style="color:'+(lg.side==='OVER'?'#4ade80':'#f87171')+';font-weight:700">'+esc(lg.side)+' '+esc(lg.line)+' '+esc(lg.category)+'</td><td><b>'+esc(lg.odds)+'</b> <span style="color:#64748b;font-size:.7rem">'+esc(lg.book)+'</span></td><td>'+gtxt+'</td></tr>';
+          var gtxt=Number(lg.line_gap||0)>0?('<span style="color:#fde68a;font-weight:700">+'+Number(lg.line_gap).toFixed(1)+' edge</span> <span style="color:#ffffff">vs '+esc(lg.worse_vs)+'</span>'):'<span style="color:#ffffff">Same line</span>';
+          h+='<tr><td>#'+lg.rank+'</td><td><b>'+esc(lg.player)+'</b></td><td style="color:#ffffff">'+esc(lg.matchup)+'</td><td style="color:'+(lg.side==='OVER'?'#4ade80':'#f87171')+';font-weight:700">'+esc(lg.side)+' '+esc(lg.line)+' '+esc(lg.category)+'</td><td><b>'+esc(lg.odds)+'</b> <span style="color:#ffffff;font-size:.7rem">'+esc(lg.book)+'</span></td><td>'+gtxt+'</td></tr>';
         });
         h+='</tbody></table><div class="slg-comp">';
         (t.comparisons||[]).forEach(function(c){
@@ -36069,10 +36069,10 @@ _SLG_UI = """
   function paintGaps(){
     var d=S.data,b=el('slgBody');
     var list=(d&&d.biggest_gaps)||[];
-    if(!list.length){b.innerHTML='<div style="padding:26px;text-align:center;color:#94a3b8">No 0.5+ sportsbook line gaps found on today&#39;s boards yet.</div>';return;}
+    if(!list.length){b.innerHTML='<div style="padding:26px;text-align:center;color:#ffffff">No 0.5+ sportsbook line gaps found on today&#39;s boards yet.</div>';return;}
     var h='<div class="slg-sec"><div class="slg-sec-h"><b style="font-size:.95rem;color:#f8fafc">Top '+list.length+' Biggest Single-Leg Line Gaps Today ('+esc(d.date)+')</b></div><table class="slg-tbl"><thead><tr><th>Player</th><th>Play</th><th>Gap</th><th>Best Book</th><th>Worst Book</th><th>All Canadian Books</th></tr></thead><tbody>';
     list.forEach(function(g){
-      h+='<tr><td><b>'+esc(g.player)+'</b> <span style="color:#64748b;font-size:.7rem">'+esc(g.team)+' vs '+esc(g.opp)+'</span></td><td style="color:'+(g.side==='OVER'?'#4ade80':'#f87171')+';font-weight:700">'+esc(g.side)+' '+esc(g.category)+'</td><td><span class="slg-pill slg-gap">+'+Number(g.gap).toFixed(1)+'</span></td><td><b style="color:#86efac">'+esc(g.best_book)+'</b> '+esc(g.best_line)+' ('+esc(g.best_odds)+')</td><td style="color:#fca5a5">'+esc(g.worst_book)+' '+esc(g.worst_line)+' ('+esc(g.worst_odds)+')</td><td style="color:#94a3b8;font-size:.7rem">'+esc(g.all_books)+'</td></tr>';
+      h+='<tr><td><b>'+esc(g.player)+'</b> <span style="color:#ffffff;font-size:.7rem">'+esc(g.team)+' vs '+esc(g.opp)+'</span></td><td style="color:'+(g.side==='OVER'?'#4ade80':'#f87171')+';font-weight:700">'+esc(g.side)+' '+esc(g.category)+'</td><td><span class="slg-pill slg-gap">+'+Number(g.gap).toFixed(1)+'</span></td><td><b style="color:#86efac">'+esc(g.best_book)+'</b> '+esc(g.best_line)+' ('+esc(g.best_odds)+')</td><td style="color:#fca5a5">'+esc(g.worst_book)+' '+esc(g.worst_line)+' ('+esc(g.worst_odds)+')</td><td style="color:#ffffff;font-size:.7rem">'+esc(g.all_books)+'</td></tr>';
     });
     h+='</tbody></table></div>';
     b.innerHTML=h;
@@ -36080,7 +36080,7 @@ _SLG_UI = """
   function paintRec(){
     window.MPA_BANK.register('slg',slgPaint);
     var r=S.rec,b=el('slgBody'),st=stake();
-    if(!r){b.innerHTML='<div style="padding:26px;text-align:center;color:#94a3b8">Loading Track Record...</div>';return;}
+    if(!r){b.innerHTML='<div style="padding:26px;text-align:center;color:#ffffff">Loading Track Record...</div>';return;}
     var w=0,l=0,pu=0,pe=0,betNum=0,decBet=0,pendBet=0,retNum=0,netNum=0;
     (r.by_size||[]).forEach(function(s){
       var ss=window.MPA_BANK.stakeFor('slg',s.size,st);
@@ -36099,7 +36099,7 @@ _SLG_UI = """
     });
     h+='</tbody></table>';
     if((r.by_book||[]).length){
-      h+='<div style="margin-top:12px"><b style="font-size:.82rem;color:#cbd5e1">By Winning Sportsbook</b><div class="slg-comp">';
+      h+='<div style="margin-top:12px"><b style="font-size:.82rem;color:#ffffff">By Winning Sportsbook</b><div class="slg-comp">';
       r.by_book.forEach(function(bk){
         h+='<span class="slg-cchip">'+esc(bk.book)+': '+bk.wins+'-'+bk.losses+' ('+Number(bk.win_pct).toFixed(1)+'%, '+(bk.roi>=0?'+':'')+Number(bk.roi).toFixed(1)+'%)</span>';
       });
@@ -36117,17 +36117,17 @@ _SLG_UI = """
         var rb=res==='WIN'?'background:#064e3b;color:#6ee7b7':(res==='LOSS'?'background:#7f1d1d;color:#fca5a5':'background:#334155;color:#fde68a');
         var nc=net>=0?'#4ade80':'#f87171';
         var szLbl=sz===1?'Single':(sz+'-Leg');
-        h+='<div class="slg-rtkt"><div class="slg-rtkt-h"><span><b>'+szLbl+' &middot; '+esc(tk.category)+'</b> <small style="color:#94a3b8">#'+esc(tk.rank)+' &middot; '+esc(tk.best_book||'')+'</small></span>'
+        h+='<div class="slg-rtkt"><div class="slg-rtkt-h"><span><b>'+szLbl+' &middot; '+esc(tk.category)+'</b> <small style="color:#ffffff">#'+esc(tk.rank)+' &middot; '+esc(tk.best_book||'')+'</small></span>'
           +'<span><span class="slg-rbadge" style="'+rb+'">'+esc(res)+'</span>'+(res==='WIN'||res==='LOSS'?' <b style="color:'+nc+'">'+(net>=0?'+':'-')+'$'+Math.abs(net).toFixed(2)+'</b>':'')+'</span></div>';
         (tk.legs||[]).forEach(function(lg){
           var lr=lg.result||'PENDING';
           var lrb=lr==='WIN'?'background:#064e3b;color:#6ee7b7':(lr==='LOSS'?'background:#7f1d1d;color:#fca5a5':'background:#334155;color:#fde68a');
           var sd=(lg.side||'').toUpperCase()==='UNDER'?'U':'O';
           var mu=lg.matchup||((lg.team&&lg.opp)?(lg.team+' vs '+lg.opp):(lg.team||''));
-          h+='<div class="slg-rleg"><div><b style="color:#f8fafc">'+esc(lg.player||lg.name||'')+'</b>'+(mu?'<div style="font-size:.7rem;color:#64748b">'+esc(mu)+'</div>':'')+'</div>'
-            +'<div style="color:#e2e8f0">'+esc(lg.stat||lg.category||'')+' <b>'+sd+' '+esc(lg.line!=null?lg.line:'')+'</b></div>'
-            +'<div style="text-align:right"><div style="color:#cbd5e1;font-weight:700">'+esc(lg.odds||'')+'</div><div style="font-size:.68rem;color:#64748b">'+esc(tk.best_book||'')+'</div></div>'
-            +'<div style="text-align:right"><span class="slg-rbadge" style="'+lrb+'">'+esc(lr)+'</span>'+(lg.actual!=null&&lg.actual!==''?'<div style="font-size:.68rem;color:#94a3b8;margin-top:2px">actual '+esc(lg.actual)+'</div>':'')+'</div></div>';
+          h+='<div class="slg-rleg"><div><b style="color:#f8fafc">'+esc(lg.player||lg.name||'')+'</b>'+(mu?'<div style="font-size:.7rem;color:#ffffff">'+esc(mu)+'</div>':'')+'</div>'
+            +'<div style="color:#ffffff">'+esc(lg.stat||lg.category||'')+' <b>'+sd+' '+esc(lg.line!=null?lg.line:'')+'</b></div>'
+            +'<div style="text-align:right"><div style="color:#ffffff;font-weight:700">'+esc(lg.odds||'')+'</div><div style="font-size:.68rem;color:#ffffff">'+esc(tk.best_book||'')+'</div></div>'
+            +'<div style="text-align:right"><span class="slg-rbadge" style="'+lrb+'">'+esc(lr)+'</span>'+(lg.actual!=null&&lg.actual!==''?'<div style="font-size:.68rem;color:#ffffff;margin-top:2px">actual '+esc(lg.actual)+'</div>':'')+'</div></div>';
         });
         h+='<div class="slg-rfoot">Parlay odds <b>'+esc(tk.comb_odds_str||'')+'</b> &nbsp; Bet <b>$'+tkSt.toFixed(2)+'</b> &nbsp; Return <b>$'+ret.toFixed(2)+'</b></div></div>';
       });
@@ -36140,7 +36140,7 @@ _SLG_UI = """
   function load(refresh,settle){
     var b=el('slgBody');if(!b)return;
     var reqId=++_slgReq,wantTab=S.tab;
-    b.innerHTML='<div style="padding:28px;text-align:center;color:#94a3b8">Loading Sportsbook Line Gaps...</div>';
+    b.innerHTML='<div style="padding:28px;text-align:center;color:#ffffff">Loading Sportsbook Line Gaps...</div>';
     var url=(wantTab==='record')?('/api/sportsbook-gaps/record?scope='+encodeURIComponent(S.scope)+'&sort_by='+encodeURIComponent(S.sort)+(settle?'&settle=1':'')):('/api/sportsbook-gaps?scope='+encodeURIComponent(S.scope)+'&sort_by='+encodeURIComponent(S.sort)+(refresh?'&refresh=1':''));
     fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(d){
       if(d&&d.error)throw new Error(d.error);
@@ -36220,16 +36220,16 @@ body.pbx-lock #nba-bet-modal{z-index:10025!important}
 .pbx-th b{font-size:1.05rem}.pbx-th span{font-size:1.6rem;font-weight:900;color:#fbbf24}
 .pbx-leg{border-top:1px solid #263247;padding:10px 0;margin-top:8px}.pbx-leg.locked{border-top-color:#f59e0b}
 .pbx-leg .top{display:flex;justify-content:space-between;gap:8px}.pbx .pbx-leg .who{background:none;padding:0;font-size:1.1rem;font-weight:900;text-align:left}
-.pbx-leg .odds{font-size:1.1rem}.pbx-leg .mid{font-size:1rem;font-weight:700;margin-top:2px}.pbx-leg .meta{font-size:.85rem;color:#d5ddea;margin-top:2px}
+.pbx-leg .odds{font-size:1.1rem}.pbx-leg .mid{font-size:1rem;font-weight:700;margin-top:2px}.pbx-leg .meta{font-size:.85rem;color:#ffffff;margin-top:2px}
 .pbx .ov{color:#4ade80;font-weight:900}.pbx .un{color:#f87171;font-weight:900}.pbx-sides .ov,.pbx-sides .un{color:#fff}
 .pbx-leg .acts{display:flex;gap:6px;margin-top:7px}.pbx-leg .acts button{background:#23304a;border-radius:7px;padding:5px 9px;font-size:.85rem;font-weight:700}
 .pbx-pay{display:flex;gap:18px;align-items:flex-end;border-top:1px solid #263247;padding-top:10px}
 .pbx-pay small{display:block;font-size:.85rem}.pbx-pay b{font-size:1.3rem;color:#4ade80}.pbx-pay button{margin-left:auto;background:#23304a;border-radius:8px;padding:8px 14px;font-weight:800}
 .pbx-stake{display:block;margin-top:12px;font-weight:800}.pbx-stake input{display:block;width:130px;margin-top:5px}
-.pbx-fine{margin-top:8px;font-size:.82rem;color:#d5ddea}
+.pbx-fine{margin-top:8px;font-size:.82rem;color:#ffffff}
 .pbx-find{width:100%;box-sizing:border-box;margin-bottom:10px}
 .pbx-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,.8fr) 70px 44px;gap:8px;align-items:center;padding:10px 4px;border-bottom:1px solid #263247}
-.pbx-row b,.pbx-row span{font-size:1.02rem}.pbx-row small{display:block;font-size:.83rem;color:#d5ddea}
+.pbx-row b,.pbx-row span{font-size:1.02rem}.pbx-row small{display:block;font-size:.83rem;color:#ffffff}
 .pbx-row button{width:40px;height:40px;border-radius:50%;background:#2563eb;font-size:1.4rem;font-weight:900}.pbx-row button:disabled{background:#16a34a;cursor:default}
 .pbx .pbx-jump{display:none}
 @media(max-width:900px){.pbx-body{grid-template-columns:1fr}.pbx aside{position:static;max-height:none}.pbx .pbx-jump{display:block;position:sticky;bottom:6px;width:100%;margin-top:12px;background:#2563eb;border-radius:12px;padding:13px;font-size:1.05rem;font-weight:900}}
@@ -36623,71 +36623,71 @@ _MPA_NBACARD_UI = r"""<style>
 .nbc-top{display:flex;align-items:center;gap:12px;margin-bottom:10px;padding-right:30px}
 .nbc-hs{position:relative;width:62px;height:62px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2a3445,#141922);border:2px solid var(--acc);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .nbc-hs-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:2}
-.nbc-ini{font-family:'Playfair Display',serif;font-weight:800;font-size:1.2rem;color:#9ca3af;z-index:1}
+.nbc-ini{font-family:'Playfair Display',serif;font-weight:800;font-size:1.2rem;color:#ffffff;z-index:1}
 .nbc-logo{position:absolute;right:-5px;bottom:-4px;width:25px;height:25px;z-index:3;background:#0f0f0f;border:1px solid #2a2a2a;border-radius:50%;padding:2px;object-fit:contain}
 .nbc-id{flex:1;min-width:0}
 .nbc-name{font-weight:900;color:#fff;font-size:1.05rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nbc-meta{font-size:.76rem;color:#9ca3af;margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.nbc-meta b{color:#e5e7eb}
-.nbc-meta2{font-size:.68rem;color:#6b7280;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbc-meta{font-size:.76rem;color:#ffffff;margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.nbc-meta b{color:#ffffff}
+.nbc-meta2{font-size:.68rem;color:#ffffff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nbc-loc{font-size:.6rem;font-weight:900;letter-spacing:.06em;padding:2px 6px;border-radius:5px}
 .nbc-loc.home{background:rgba(74,222,128,.12);color:#4ade80;border:1px solid rgba(74,222,128,.3)}
 .nbc-loc.away{background:rgba(96,165,250,.12);color:#60a5fa;border:1px solid rgba(96,165,250,.3)}
-.nbc-pos{font-size:.6rem;font-weight:900;padding:2px 6px;border-radius:5px;background:#1f2937;color:#e5e7eb;border:1px solid #374151}
+.nbc-pos{font-size:.6rem;font-weight:900;padding:2px 6px;border-radius:5px;background:#1f2937;color:#ffffff;border:1px solid #374151}
 .nbc-tagrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .nbc-mkt{font-size:.74rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);padding:3px 9px;border-radius:6px;border:1px solid var(--acc);background:rgba(255,255,255,.03)}
 .nbc-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid;border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .nbc-hero-l{min-width:0}
 .nbc-verdict{font-weight:900;font-size:1.25rem;letter-spacing:.01em;line-height:1.1}
-.nbc-hero-sub{font-size:.7rem;color:#9ca3af;margin-top:3px}
+.nbc-hero-sub{font-size:.7rem;color:#ffffff;margin-top:3px}
 .nbc-hero-r{display:flex;flex-direction:column;gap:3px;align-items:flex-end;flex:0 0 auto}
 .nbc-px{display:flex;align-items:center;gap:6px;font-size:.78rem}
-.nbc-px span{color:#6b7280;font-weight:800;font-size:.66rem}
+.nbc-px span{color:#ffffff;font-weight:800;font-size:.66rem}
 .nbc-px b{font-family:monospace;color:#fbbf24;font-weight:900;font-size:.88rem}
-.nbc-px-none{color:#6b7280;font-size:.7rem;font-weight:700}
+.nbc-px-none{color:#ffffff;font-size:.7rem;font-weight:700}
 .nbc-tiles{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
 .nbc-tile{background:#141414;border:1px solid #232323;border-radius:9px;padding:7px 8px;text-align:center;min-width:0}
-.nbc-tile .k{font-size:.56rem;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;font-weight:800;line-height:1.25}
+.nbc-tile .k{font-size:.56rem;color:#ffffff;text-transform:uppercase;letter-spacing:.04em;font-weight:800;line-height:1.25}
 .nbc-tile .v{font-weight:900;font-size:.92rem;margin-top:3px;color:#f3f4f6}
-.nbc-tile .v small{font-size:.66rem;color:#9ca3af;font-weight:700}
-.nbc-dim{color:#4b5563}
+.nbc-tile .v small{font-size:.66rem;color:#ffffff;font-weight:700}
+.nbc-dim{color:#ffffff}
 .nbc-form{margin-bottom:10px}
-.nbc-form-k{font-size:.62rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;font-weight:800;margin-bottom:5px}
-.nbc-form-k b{color:#e2e8f0}
+.nbc-form-k{font-size:.62rem;color:#ffffff;text-transform:uppercase;letter-spacing:.05em;font-weight:800;margin-bottom:5px}
+.nbc-form-k b{color:#ffffff}
 .nbc-chips{display:flex;flex-wrap:wrap;gap:4px}
 .nbc-chips span{min-width:26px;text-align:center;font-size:.74rem;font-weight:900;padding:3px 6px;border-radius:6px;border:1px solid}
-.nbc-why{background:#15130b;border:1px solid rgba(253,184,39,.22);border-radius:8px;padding:7px 9px;margin-bottom:10px;font-size:.72rem;line-height:1.4;color:#cbd5e1}
+.nbc-why{background:#15130b;border:1px solid rgba(253,184,39,.22);border-radius:8px;padding:7px 9px;margin-bottom:10px;font-size:.72rem;line-height:1.4;color:#ffffff}
 .nbc-why b{color:#fff}
 .nbc-why-k{color:#FDB827;font-weight:900;text-transform:uppercase;letter-spacing:.06em;margin-right:6px;font-size:.62rem}
 .nbc-sigs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
 .nbc-sig{font-size:.66rem;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid;white-space:nowrap}
 .nbc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #222;padding-top:10px}
 .nbc-score{font-family:'Playfair Display',serif;font-weight:900;font-size:1.3rem;line-height:1;display:flex;align-items:baseline;gap:6px}
-.nbc-score small{font-family:'Source Sans Pro',sans-serif;font-size:.6rem;color:#6b7280;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
-.nbc-tap{background:none;border:1px solid #333;color:#9ca3af;border-radius:8px;padding:6px 11px;font-size:.72rem;font-weight:800;cursor:pointer;transition:all .2s}
+.nbc-score small{font-family:'Source Sans Pro',sans-serif;font-size:.6rem;color:#ffffff;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.nbc-tap{background:none;border:1px solid #333;color:#ffffff;border-radius:8px;padding:6px 11px;font-size:.72rem;font-weight:800;cursor:pointer;transition:all .2s}
 .nbc-tap:hover{border-color:var(--acc);color:var(--acc)}
 #nhlLadOv.lad-ov{position:fixed;inset:0;background:rgba(2,6,23,.84);z-index:10030;display:flex;align-items:center;justify-content:center;padding:14px;backdrop-filter:blur(4px)}
-.nba-pc{background:linear-gradient(170deg,#111827,#0a0f1c);border:1px solid #334155;border-top:3px solid;border-radius:18px;max-width:600px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 24px 80px rgba(0,0,0,.7);color:#e2e8f0;text-align:left}
+.nba-pc{background:linear-gradient(170deg,#111827,#0a0f1c);border:1px solid #334155;border-top:3px solid;border-radius:18px;max-width:600px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 24px 80px rgba(0,0,0,.7);color:#ffffff;text-align:left}
 .nba-pc-hd{display:flex;align-items:center;gap:14px;padding:18px 18px 14px;background:radial-gradient(ellipse at top left,rgba(99,102,241,.18),transparent 65%)}
-.nba-pc-hs{position:relative;width:68px;height:68px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2a3445,#141922);border:2px solid;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.25rem;color:#94a3b8}
+.nba-pc-hs{position:relative;width:68px;height:68px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2a3445,#141922);border:2px solid;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.25rem;color:#ffffff}
 .nba-pc-hs .face{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .nba-pc-hs .team{position:absolute;right:-5px;bottom:-4px;width:27px;height:27px;background:#0b1220;border:1px solid #334155;border-radius:50%;padding:2px;object-fit:contain}
 .nba-pc-name{color:#fff;font-size:1.22rem;font-weight:900;line-height:1.15}
-.nba-pc-meta{color:#cbd5e1;font-size:.8rem;font-weight:700;margin-top:4px}
+.nba-pc-meta{color:#ffffff;font-size:.8rem;font-weight:700;margin-top:4px}
 .nba-pc-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .nba-pc-badge{font-size:.68rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#a5b4fc;border:1px solid rgba(165,180,252,.45);background:rgba(99,102,241,.12);padding:3px 8px;border-radius:6px}
-.nba-pc-x{align-self:flex-start;background:#1e293b;border:0;color:#cbd5e1;width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:1.1rem;flex-shrink:0}
+.nba-pc-x{align-self:flex-start;background:#1e293b;border:0;color:#ffffff;width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:1.1rem;flex-shrink:0}
 .nba-pc-bd{padding:4px 18px 18px}
 .nba-pc-k{color:#c4b5fd;font-size:.66rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
-.nba-pc-dim{color:#94a3b8;font-size:.7rem}
-.nba-pc-sub{color:#cbd5e1;font-size:.8rem;margin-top:2px}.nba-pc-sub b{color:#fbbf24;font-family:monospace;font-size:.92rem}
+.nba-pc-dim{color:#ffffff;font-size:.7rem}
+.nba-pc-sub{color:#ffffff;font-size:.8rem;margin-top:2px}.nba-pc-sub b{color:#fbbf24;font-family:monospace;font-size:.92rem}
 .nba-pc-play{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid;border-radius:14px;padding:13px 15px}
 .nba-pc-edge{text-align:center;border:1px solid;border-radius:12px;padding:8px 12px}.nba-pc-edge b{display:block;font-size:1.35rem;line-height:1}.nba-pc-edge span{font-size:.62rem;font-weight:900}
 .nba-pc-edge.up{color:#4ade80;border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.1)}.nba-pc-edge.down{color:#f87171;border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.1)}
 .nba-pc-sec,.nba-sl{margin-top:12px;background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px}
 .nba-pc-bar{position:relative;height:12px;background:#1e293b;border-radius:999px}
 .nba-pc-bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#4338ca,#818cf8);border-radius:999px}
-.nba-pc-bar em{position:absolute;top:-4px;bottom:-4px;width:3px;background:#f8fafc;border-radius:2px}
+::placeholder{color:#ffffff!important;opacity:.85}.nba-pc-bar em{position:absolute;top:-4px;bottom:-4px;width:3px;background:#f8fafc;border-radius:2px}
 .nba-pc-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .nba-pc-tile{background:#0f172a;border:1px solid #1e293b;border-radius:11px;padding:10px;text-align:center}.nba-pc-tile .v{font-weight:900;font-size:1.05rem}
 .nba-pc-chips{display:flex;flex-wrap:wrap;gap:5px}
@@ -36698,11 +36698,11 @@ _MPA_NBACARD_UI = r"""<style>
 .nba-sl-line{display:flex;align-items:center;justify-content:center;gap:18px}
 .nba-sl-line button{width:40px;height:40px;border-radius:50%;background:#2563eb;color:#fff;border:0;font-size:1.4rem;font-weight:900;cursor:pointer}
 .nba-sl-val{min-width:110px;text-align:center;font-size:1.9rem;font-weight:900;color:#fff;line-height:1.1}
-.nba-sl-val small{display:block;font-size:.62rem;color:#fbbf24;letter-spacing:.08em}.nba-sl-val small.alt{color:#94a3b8}
+.nba-sl-val small{display:block;font-size:.62rem;color:#fbbf24;letter-spacing:.08em}.nba-sl-val small.alt{color:#ffffff}
 .nba-sl input[type=range]{width:100%;margin:10px 0;accent-color:#3b82f6;height:28px;cursor:pointer}
 .nba-sl-row{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;padding:7px 0;border-top:1px solid #1e293b;font-weight:900;font-size:.95rem;text-align:center}
-.nba-sl-row>span:first-child{text-align:left;color:#cbd5e1;font-size:.82rem}
-.nba-sl-row.head{font-size:.78rem;border-top:0}.nba-sl-row small{font-size:.72rem;opacity:.85}.nba-sl-none{color:#64748b}
+.nba-sl-row>span:first-child{text-align:left;color:#ffffff;font-size:.82rem}
+.nba-sl-row.head{font-size:.78rem;border-top:0}.nba-sl-row small{font-size:.72rem;opacity:.85}.nba-sl-none{color:#ffffff}
 .nbc-full{flex:1;background:#2563eb;border:0;color:#fff;border-radius:9px;padding:10px 12px;font-size:.84rem;font-weight:800;cursor:pointer;font-family:inherit}
 .nbc-full:hover{background:#1d4ed8}
 .nbc-tiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -36719,14 +36719,14 @@ _MPA_NBACARD_UI = r"""<style>
 var E=function(s){return _nhlEsc(String(s==null?'':s));};
 var S={},sn=0,REG={},rn=0,cur=null;
 function clr(v){return v>=80?'#4ade80':v>=65?'#fbbf24':'#f87171';}
-function dclr(d){return d==='OVER'?'#4ade80':d==='UNDER'?'#f87171':'#9ca3af';}
+function dclr(d){return d==='OVER'?'#4ade80':d==='UNDER'?'#f87171':'#ffffff';}
 function num(v){return v==null||v===''||!isFinite(Number(v))?null:Number(v);}
 function am(o){var n=num(o);if(n==null||n===0)return '';return n>0?'+'+n:String(n);}
 function vals(list){return (list||[]).map(function(g){return num(g&&(g.v!=null?g.v:g.value));}).filter(function(v){return v!=null;});}
 function r1(v){return Math.round(v*10)/10;}
 function mean(a){return a.length?r1(a.reduce(function(x,v){return x+v;},0)/a.length):null;}
 function counts(a,line){return {over:a.filter(function(v){return v>line;}).length,under:a.filter(function(v){return v<line;}).length,n:a.length};}
-function sgn(g){return g>0?'#4ade80':g<0?'#f87171':'#94a3b8';}
+function sgn(g){return g>0?'#4ade80':g<0?'#f87171':'#ffffff';}
 function tag(k,v){return '<div class="nbc-tile"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>';}
 function rate(h,t,r){if(!Number(t))return '—';var x=num(r);if(x==null)x=r1(Number(h)/Number(t)*100);return '<span style="color:'+clr(x)+'">'+Math.round(Number(h))+'/'+t+'</span> <small>'+r1(x)+'%</small>';}
 function ini(n){return String(n||'').split(/ +/).map(function(w){return w.charAt(0);}).join('').slice(0,2).toUpperCase();}
@@ -36768,7 +36768,7 @@ function warnBadges(p){
 }
 // One board card for every kind of NHL player pick.
 function shell(o){
-  var p=o.p,side=o.side,color=side?dclr(side):'#9ca3af',l=loc(p),pr=o.prob;
+  var p=o.p,side=o.side,color=side?dclr(side):'#ffffff',l=loc(p),pr=o.prob;
   var id=reg(o),open=' onclick="openNhlLadder(&#39;'+id+'&#39;)"';
   var btnOff=p.savedSnapshot?' disabled title="Game logs were not stored with these selections"':open;
   var tip=tipTxt(p),line=lineOf(p),real=p.realLine!=null;
@@ -36786,7 +36786,7 @@ function shell(o){
       '<div class="nbc-verdict" style="color:'+color+'">'+(side&&line!=null?side+' '+E(line):'NO CONSENSUS')+'</div>'+
       '<div class="nbc-hero-sub">'+(real?'Book line '+E(p.realLine):'Model line '+E(line)+' · no book line')+' · '+E(o.mktName||p.mkt)+'</div></div><div class="nbc-hero-r">'+px+'</div></div>'+
     (o.tiles.length?'<div class="nbc-tiles three">'+o.tiles.join('')+'</div>':'')+
-    '<div class="nbc-foot"><div class="nbc-score" style="color:'+(pr==null?'#64748b':clr(pr))+'">'+(pr==null?'—':r1(pr)+'%')+'<small>hit rate</small></div>'+
+    '<div class="nbc-foot"><div class="nbc-score" style="color:'+(pr==null?'#ffffff':clr(pr))+'">'+(pr==null?'—':r1(pr)+'%')+'<small>hit rate</small></div>'+
       '<button type="button" class="nbc-full"'+btnOff+'>Full Player Card</button></div></div>'+(o.bet||'')+'</div>';
 }
 function mainCard(p,i,side){
@@ -36931,10 +36931,10 @@ function paintCat(){
   if(v.historyOnly&&!focus)side='';
   var own=num(v.realLine!=null?v.realLine:v.dispLine),line=focus&&num(focus.line)!=null?num(focus.line):own;
   var real=v.realLine!=null||!!(focus&&am(focus.odds));
-  var color=side?dclr(side):'#9ca3af',l=loc(p),V=l?' '+l:'';
+  var color=side?dclr(side):'#ffffff',l=loc(p),V=l?' '+l:'';
   var recent=vals(v.glog),oppL=oppGames(cat),opp=vals(oppL);
   var hit=function(x){if(!side||line==null||x==null)return null;return side==='UNDER'?x<line:x>line;};
-  var chips=function(list){return list.length?list.map(function(g){var h=hit(num(g.v)),c=h==null?'#cbd5e1':(h?'#4ade80':'#f87171');
+  var chips=function(list){return list.length?list.map(function(g){var h=hit(num(g.v)),c=h==null?'#ffffff':(h?'#4ade80':'#f87171');
     return '<span class="nba-pc-chip" title="'+E(g.d||g.date||'')+'" style="color:'+c+';border-color:'+c+'55;background:'+c+'14">'+E(g.v)+'</span>';}).join(''):'<span class="nba-pc-dim">No qualifying games</span>';};
   var same=line===own;
   var vsH=null,vsT=Number(v.totA||0);
@@ -36950,7 +36950,7 @@ function paintCat(){
     '<div style="color:'+color+';font-size:1.45rem;font-weight:900;line-height:1.15">'+(side&&line!=null?side+' '+E(line):'NO CONSENSUS')+'</div><div class="nba-pc-sub">'+playSub+'</div></div>'+
     (edge==null?'':'<div class="nba-pc-edge '+(edge>=0?'up':'down')+'"><b>'+(edge>=0?'+':'')+edge.toFixed(1)+'%</b><span>EDGE</span></div>')+'</div>';
   if(pr!=null){
-    body+='<div class="nba-pc-sec"><div style="display:flex;justify-content:space-between;font-size:.74rem;font-weight:800;margin-bottom:7px"><span style="color:#a5b4fc">APP HIT RATE '+side+' '+pr.toFixed(1)+'%</span><span style="color:#cbd5e1">'+(implied==null?'':'BOOK IMPLIED '+implied.toFixed(1)+'%')+'</span></div>'+
+    body+='<div class="nba-pc-sec"><div style="display:flex;justify-content:space-between;font-size:.74rem;font-weight:800;margin-bottom:7px"><span style="color:#a5b4fc">APP HIT RATE '+side+' '+pr.toFixed(1)+'%</span><span style="color:#ffffff">'+(implied==null?'':'BOOK IMPLIED '+implied.toFixed(1)+'%')+'</span></div>'+
       '<div class="nba-pc-bar"><i style="width:'+pr.toFixed(1)+'%"></i>'+(implied==null?'':'<em style="left:calc('+implied.toFixed(1)+'% - 1px)"></em>')+'</div>'+
       (implied==null?'':'<div class="nba-pc-dim" style="margin-top:7px">White marker = sportsbook break-even. Bar past the marker = edge.</div>')+'</div>';
   }
