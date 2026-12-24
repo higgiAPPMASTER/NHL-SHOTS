@@ -32,6 +32,7 @@ logging.getLogger("uvicorn.error").info("NHL startup: loading application module
 
 import httpx
 from fastapi import FastAPI, HTTPException, status, Request
+from functools import lru_cache
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from jose import jwt as jose_jwt
 
@@ -23287,6 +23288,161 @@ _DASHBOARD_FALLBACK_HTML = """<!doctype html>
 </body></html>"""
 
 
+# ── Charcoal & Gold theme ────────────────────────────────────────────────
+# One pass over the finished page so menus, records and pop-ups all match.
+_TH_COL = re.compile(r"(?<![&\x00\w#])(?:#[0-9a-fA-F]{8}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})(?![\w-])|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[\d.]+\s*)?\)")
+_TH_DECL = re.compile(r"(?<![\w-])(background(?:-color|-image)?|border(?:-[a-z]+)*|color|outline(?:-color)?|--[\w-]+)(\s*:\s*)([^;{}\"'<>\n]*)")
+_TH_EXACT = {"201c16": "#1b1b1d", "2c261d": "#27272a", "17140f": "#121213", "3d3426": "#36363b",
+             "4a3f2e": "#43434a", "d99a2b": "#d4a53a",
+             "065f46": "#36363b", "047857": "#36363b", "0d9488": "#36363b", "b45309": "#36363b", "c2410c": "#36363b"}
+_TH_GOLD = "212,165,58"
+
+
+def _th_parse(c):
+    if c[0] == "#":
+        h = c[1:]
+        if len(h) == 3:
+            h = "".join(ch * 2 for ch in h)
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+        a = int(h[6:8], 16) / 255 if len(h) == 8 else 1.0
+    else:
+        v = [float(x) for x in re.findall(r"[\d.]+", c)]
+        r, g, b = v[:3]
+        a = v[3] if len(v) > 3 else 1.0
+    mx, mn = max(r, g, b), min(r, g, b)
+    d, light = mx - mn, (mx + mn) / 510
+    hue = sat = 0.0
+    if d:
+        hue = (((g - b) / d) % 6 if mx == r else (b - r) / d + 2 if mx == g else (r - g) / d + 4) * 60
+        sat = d / (255 - abs(mx + mn - 255))
+    return r, g, b, a, hue, sat, light
+
+
+def _th_out(value, a):
+    if a >= 1:
+        return "\x00" + value
+    r, g, b = (int(value[i:i + 2], 16) for i in (1, 3, 5))
+    return "\x00rgba(%d,%d,%d,%g)" % (r, g, b, a)
+
+
+def _th_map(c, role, selected=False, filled=False):
+    r, g, b, a, hue, sat, light = _th_parse(c)
+    if a == 0:
+        return c
+    brown = "%02x%02x%02x" % (int(r), int(g), int(b))
+    if brown in _TH_EXACT:
+        return _th_out(_TH_EXACT[brown], a)
+    cool = 185 <= hue <= 345 and sat >= .2 and light <= .95 and not (hue > 320 and sat > .6 and light > .3)
+    orange = 14 <= hue <= 50 and sat > .75 and .38 < light < .68
+    if role == "background":
+        if a < .5:
+            return "\x00rgba(%s,%g)" % (_TH_GOLD, a) if (cool or orange) else c
+        if orange:
+            return _th_out("#36363b" if selected else "#d4a53a", a)
+        if cool:
+            return _th_out("#121213" if light < .075 else "#27272a" if light < .35 else "#36363b", a)
+        warm_dark = 20 <= hue <= 50 and sat >= .15 and light < .2
+        if light < .36 and (sat < .2 or warm_dark):
+            if light < .055:
+                return c
+            return _th_out("#121213" if light < .075 else "#1b1b1d" if light < .14 else "#27272a", a)
+        return c
+    if role == "border":
+        if orange:
+            return _th_out("#d4a53a", a)
+        if (cool and light < .45) or (sat < .2 and .08 <= light < .42 and a >= .5) or (200 <= hue <= 240 and sat >= .08 and light < .66):
+            return "\x00rgba(%s,.35)" % _TH_GOLD
+        if cool:
+            return _th_out("#d4a53a", a)
+        return c
+    if role == "accent":
+        if cool or orange:
+            return _th_out("#d4a53a", a)
+        return c
+    # text
+    if light < .3 and (filled or selected):
+        return "\x00#ffffff"
+    if cool and light >= .3:
+        return _th_out("#e8e2d4", a)
+    return c
+
+
+def _th_role(prop):
+    if prop.startswith("background"):
+        return "background"
+    if prop.startswith("border") or prop.startswith("outline"):
+        return "border"
+    if prop.startswith("--"):
+        return "accent"
+    return "text"
+
+
+def _th_block(body, selector=""):
+    selected = bool(re.search(r"\.(on|active|is-on|selected|sel)(?![\w-])|aria-(pressed|selected)", selector))
+    filled = False
+    for m in _TH_DECL.finditer(body):
+        if m.group(1).startswith("background"):
+            for c in _TH_COL.findall(m.group(3)):
+                p = _th_parse(c)
+                cool = 185 <= p[4] <= 345 and p[5] >= .2 and p[6] >= .4
+                orange = 20 <= p[4] <= 50 and p[5] > .75 and .38 < p[6] < .68
+                if p[3] >= .5 and (cool or (orange and selected)):
+                    filled = True
+
+    def one(m):
+        role = _th_role(m.group(1))
+        return m.group(1) + m.group(2) + _TH_COL.sub(
+            lambda x: _th_map(x.group(0), role, selected, filled and role == "text"), m.group(3))
+    return _TH_DECL.sub(one, body)
+
+
+def _th_loose(m):
+    """Colours kept in script variables: judge the role from the words just before."""
+    text, start = m.string, m.start()
+    before = text[max(0, start - 90):start]
+    if not re.search(r"(['\"(]|[:,?=]\s*)$", before):
+        return m.group(0)
+    words = re.findall(r"(background|border|color|accent|bg)", before, re.I)
+    last = words[-1].lower() if words else ""
+    p = _th_parse(m.group(0))
+    if last in ("background", "bg") or (last not in ("color", "border", "accent") and p[6] < .35):
+        return _th_map(m.group(0), "background")
+    if last == "border":
+        return _th_map(m.group(0), "border")
+    if p[6] < .3:
+        return _th_map(m.group(0), "background") if p[5] >= .2 else m.group(0)
+    return _th_map(m.group(0), "text")
+
+
+@lru_cache(maxsize=4)
+def _nhl_theme(page):
+    page = re.sub(r"<style[^>]*>.*?</style>",
+                  lambda s: re.sub(r"([^{}>]*)\{([^{}]*)\}",
+                                   lambda m: m.group(1) + "{" + _th_block(m.group(2), m.group(1)) + "}",
+                                   s.group(0)),
+                  page, flags=re.S)
+    page = _TH_DECL.sub(lambda m: _th_block(m.group(0)), page)
+    page = _TH_COL.sub(_th_loose, page)
+    page = page.replace("\x00", "")
+    return page.replace("</body>", _TH_FINISH + "</body>", 1) if "</body>" in page else page
+
+
+_TH_FINISH = """<style>
+.logo span{color:#f59e0b!important}
+#frankAiCard#frankAiCard#frankAiCard .frank-ai-head{background:linear-gradient(135deg,#3a3a3e,#1f1f22)!important;border-bottom-color:#d4a53a!important}
+.nhl-menu-item{--c:#d4a53a!important}
+#nhlLivePlaysBtn#nhlLivePlaysBtn{background:#27272a!important;color:#ffffff!important;border:1px solid #d4a53a!important;box-shadow:none!important}
+.btn-run:hover{background:#e0b552}
+#nhlRunAllBtn{color:#ffffff!important}
+#nhlGoalieRefreshBtn,#nhlTrkBtnCat,#nhlOvfBtnCat,button[onclick="loadNhlTrackRecord(true)"]{border:1px solid #d4a53a!important}
+#nhlGoalieRefreshBtn{color:#ffffff!important}
+button.lock{background:#36363b!important;color:#ffffff!important;border:1px solid #d4a53a!important}
+button.on{background:#36363b!important;color:#ffffff!important;border:1px solid #d4a53a!important}
+button.pbx-build{color:#121213!important}
+.gp{background:#1b1b1d!important;border:2px solid #d4a53a!important}
+</style>"""
+
+
 def _render_dashboard_shell(is_admin: bool) -> str:
     """Render the member page without allowing a template error to become 500."""
     try:
@@ -23302,7 +23458,7 @@ def _render_dashboard_shell(is_admin: bool) -> str:
         )
         if rendered == page:
             raise RuntimeError("NHL dashboard HTML is missing its closing head tag")
-        return rendered
+        return _nhl_theme(rendered)
     except Exception:
         logger.exception("NHL dashboard HTML render failed; serving recovery page")
         return _DASHBOARD_FALLBACK_HTML
@@ -37321,89 +37477,6 @@ COACH_BIGGER = """<style>
 """
 HTML = (lambda h, i: h[:i] + COACH_BIGGER + h[i:])(HTML, HTML.rindex("</body>"))
 
-COACH_NO_BLUE = """<script>
-/* Edge Coach: every blue shade becomes soft brown. Sport banners keep their colour. */
-(function(){
-  var COACH=/ncx|frank|nfl-coach|nflCoach|nba-coach|nbaCoach|coachBig/i, HEAD=/ncx-head|frank-ai-head/;
-  var COL=/rgba?[(][^)]*[)]|#[0-9a-fA-F]{8}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}(?![0-9a-fA-F])/g;
-  function swap(c){
-    var r,g,b,a=1,h=c.slice(1);
-    if(c.charAt(0)==='#'){
-      if(h.length===3)h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
-      r=parseInt(h.slice(0,2),16);g=parseInt(h.slice(2,4),16);b=parseInt(h.slice(4,6),16);
-      if(h.length===8)a=parseInt(h.slice(6),16)/255;
-    }else{
-      var v=c.match(/[0-9.]+/g);if(!v||v.length<3)return c;
-      r=+v[0];g=+v[1];b=+v[2];if(v.length>3)a=+v[3];
-    }
-    var mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx+mn)/510;
-    if(!d||l>.95)return c;
-    var hue=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;hue*=60;
-    var sat=d/(255-Math.abs(mx+mn-255));
-    if(hue<185||hue>265||sat<.2)return c;
-    var n=l<.11?'23,20,15':l<.3?'44,38,29':l<.55?'61,52,38':'232,213,176';
-    return a<1?'rgba('+n+','+a+')':'rgb('+n+')';
-  }
-  function fix(style){
-    var t=style.cssText;if(!t)return;
-    var filled=false,parts=t.split(';').map(function(d){
-      if(d.trim().indexOf('background')!==0)return d;
-      return d.replace(COL,function(c){
-        var x=swap(c),m=x!==c&&x.match(/^rgba?[(](232,213,176|61,52,38)(?:,([0-9.]+))?[)]/);
-        if(m&&(m[2]===undefined||+m[2]>=.5)){filled=true;return x.replace('232,213,176','61,52,38');}
-        return x;
-      });
-    });
-    var n=parts.map(function(d){
-      var p=d.split(':')[0].trim();
-      if(p.indexOf('background')===0)return d;
-      if(p!=='color')return d.replace(COL,swap);
-      return d.replace(COL,function(c){
-        var x=swap(c);
-        if(x===c)return filled&&/^(#000|#111|rgb[(](0, ?0, ?0|17, ?17, ?17)[)])/.test(c)?'rgb(255,255,255)':c;
-        if(/^rgba?[(](23,20,15|44,38,29)/.test(x))return filled?'rgb(255,255,255)':c;
-        return x;
-      });
-    }).join(';');
-    if(n!==t)style.cssText=n;
-  }
-  function rules(list){
-    for(var i=0;i<list.length;i++){
-      var r=list[i];
-      if(r.cssRules&&!r.selectorText){rules(r.cssRules);continue;}
-      if(r.selectorText&&COACH.test(r.selectorText)&&!HEAD.test(r.selectorText))fix(r.style);
-    }
-  }
-  function sheets(){
-    for(var i=0;i<document.styleSheets.length;i++){try{rules(document.styleSheets[i].cssRules);}catch(e){}}
-  }
-  function inCoach(el){
-    for(;el&&el.nodeType===1;el=el.parentNode){
-      var k=(el.id||'')+' '+(el.getAttribute('class')||'');
-      if(HEAD.test(k))return false;
-      if(COACH.test(k))return true;
-    }
-    return false;
-  }
-  function el(e){
-    if(e.nodeType!==1)return;
-    var list=[e].concat([].slice.call(e.querySelectorAll('[style]')));
-    list.forEach(function(x){if(x.getAttribute('style')&&inCoach(x))fix(x.style);});
-  }
-  function start(){
-    sheets();el(document.body);
-    new MutationObserver(function(ms){
-      ms.forEach(function(m){
-        if(m.type==='attributes'){var x=m.target;if(x.getAttribute('style')&&inCoach(x))fix(x.style);return;}
-        [].forEach.call(m.addedNodes,function(n){if(n.nodeName==='STYLE')sheets();else el(n);});
-      });
-    }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['style']});
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
-})();
-</script>
-"""
-HTML = (lambda h, i: h[:i] + COACH_NO_BLUE + h[i:])(HTML, HTML.rindex("</body>"))
 
 # Edge Coach stays unseen until it is in its final spot, so it never flashes in the old one
 COACH_HOLD_CSS = """<style>html:not(.coach-ready) #frankAiCard{opacity:0!important;pointer-events:none!important}</style>
@@ -37413,139 +37486,20 @@ document.addEventListener('DOMContentLoaded',function(){document.documentElement
 </script>
 """
 HTML = HTML.replace("<head>", "<head>" + COACH_HOLD_CSS, 1)
-PAGE_BROWN = """<script>
-/* Everything below Edge Coach gets the same soft brown and gold look. */
+PAGE_WIDTH_JS = """<script>
+/* everything below and above Edge Coach lines up with it */
 (function(){
-  var COL=/rgba?[(][^)]*[)]|#[0-9a-fA-F]{8}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}(?![0-9a-fA-F])/g;
-  var names={},count=0,vars=document.createElement('style'),rootDefs=[];
-  vars.id='brnVars';
-  function v(n){
-    if(!names[n])names[n]='--brn'+(count++);
-    return names[n];
-  }
-  function writeVars(){
-    var t=Object.keys(names).map(function(n){return names[n]+':'+n;}).concat(rootDefs).join(';');
-    var css='.brn{'+t+'}';
-    if(vars.textContent!==css)vars.textContent=css;
-  }
-  function parse(c){
-    var r,g,b,a=1,h=c.slice(1);
-    if(c.charAt(0)==='#'){
-      if(h.length===3)h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
-      r=parseInt(h.slice(0,2),16);g=parseInt(h.slice(2,4),16);b=parseInt(h.slice(4,6),16);
-      if(h.length===8)a=parseInt(h.slice(6),16)/255;
-    }else{
-      var p=c.match(/[0-9.]+/g);if(!p||p.length<3)return null;
-      r=+p[0];g=+p[1];b=+p[2];if(p.length>3)a=+p[3];
-    }
-    var mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx+mn)/510,hue=0,sat=0;
-    if(d){hue=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;hue*=60;sat=d/(255-Math.abs(mx+mn-255));}
-    return {l:l,h:hue,s:sat,a:a};
-  }
-  function tint(rgb,a){return a<1?'rgba('+rgb+','+a+')':'rgb('+rgb+')';}
-  function blue(k){return k.h>=185&&k.h<=265&&k.s>=.2&&k.l<=.95;}
-  function orange(k){return k.h>=22&&k.h<=48&&k.s>.75&&k.l>.38&&k.l<.66&&k.a>.6;}
-  function fill(k){return blue(k)&&k.l>=.4&&k.a>=.5;}
-  function pick(prop,c,onOrange){
-    var k=parse(c);if(!k||k.a===0)return null;
-    if(prop.indexOf('background')===0){
-      if(orange(k)||fill(k))return tint('61,52,38',k.a);
-      if(blue(k))return tint(k.l<.06?'32,28,22':k.l<.3?'44,38,29':k.l<.55?'61,52,38':'232,213,176',k.a);
-      if(k.s<.2&&k.l>=.055&&k.l<.27&&k.a>.5)return tint('44,38,29',k.a);
-      return null;
-    }
-    if(prop.indexOf('border')===0){
-      if(orange(k))return tint('217,154,43',k.a);
-      if((blue(k)&&k.l<.45)||(k.s<.2&&k.l>=.08&&k.l<.42&&k.a>.5))return 'rgba(245,158,11,.35)';
-      if(blue(k))return tint('217,154,43',k.a);
-      return null;
-    }
-    if(prop==='box-shadow'||prop==='text-shadow')return null;
-    if(onOrange&&prop==='color'&&k.l<.25)return 'rgb(255,255,255)';
-    if(blue(k)&&k.l>=.3)return tint('232,213,176',k.a);
-    return null;
-  }
-  function rewrite(style,isRoot){
-    var text=style.cssText;if(!text||text.indexOf('url(')>=0)return;
-    var decls=text.split(';'),onOrange=false,changed=false;
-    decls.forEach(function(d){
-      var i=d.indexOf(':');if(i<0||d.slice(0,i).trim().indexOf('background')!==0)return;
-      (d.match(COL)||[]).forEach(function(c){var k=parse(c);if(k&&(orange(k)||fill(k)))onOrange=true;});
-    });
-    var out=decls.map(function(d){
-      var i=d.indexOf(':');if(i<0||d.indexOf('var(--brn')>=0)return d;
-      var prop=d.slice(0,i).trim(),val=d.slice(i+1);
-      if(prop.indexOf('--')===0&&isRoot){
-        var role=/bg|card|panel|surface/i.test(prop)?'background':/border|line/i.test(prop)?'border':'color';
-        var m=val.replace(COL,function(c){return pick(role,c,false)||c;});
-        if(m!==val)rootDefs.push(prop+':'+m.trim());
-        return d;
-      }
-      var next=val.replace(COL,function(c){var n=pick(prop,c,onOrange);if(!n)return c;return 'var('+v(n)+','+c+')';});
-      if(next!==val){changed=true;return d.slice(0,i+1)+next;}
-      return d;
-    });
-    if(changed)style.cssText=out.join(';');
-  }
-  function rules(list){
-    for(var i=0;i<list.length;i++){
-      var r=list[i];
-      if(r.cssRules&&!r.selectorText){rules(r.cssRules);continue;}
-      if(!r.selectorText||/ncx-head|frank-ai-head|(^|[ ,])nav([ .:,]|$)|[.]brn/.test(r.selectorText))continue;
-      rewrite(r.style,/^(:root|html|body)$/.test(r.selectorText));
-    }
-  }
-  var done=new WeakSet();
-  function sheets(){
-    [].forEach.call(document.styleSheets,function(s){
-      if(s.ownerNode===vars||done.has(s))return;
-      try{rules(s.cssRules);done.add(s);}catch(e){}
-    });
-  }
-  function floating(e){
-    var s=getComputedStyle(e);
-    return s.position==='fixed'&&e.offsetWidth<90&&e.offsetHeight<200;
-  }
   function mark(){
-    var node=document.getElementById('coachBig');
-    while(node&&node!==document.body){
-      for(var s=node.nextElementSibling;s;s=s.nextElementSibling){
-        if(!/^(SCRIPT|STYLE|NAV|HEADER)$/.test(s.tagName)&&!s.classList.contains('brn')&&!floating(s))s.classList.add('brn');
-      }
-      node=node.parentElement;
-    }
     var cb=document.getElementById('coachBig');if(!cb)return;
     for(var n=cb.nextElementSibling;n;n=n.nextElementSibling){
-      if(/^(SCRIPT|STYLE|NAV|HEADER)$/.test(n.tagName)||n.classList.contains('brnw'))continue;
-      if(!/fixed|absolute/.test(getComputedStyle(n).position))n.classList.add('brnw');
+      if(/^(SCRIPT|STYLE|NAV|HEADER)$/.test(n.tagName))continue;
+      if(!/fixed|absolute/.test(getComputedStyle(n).position)){n.classList.add('brnw');n.classList.add('brn');}
     }
     for(var p=cb.previousElementSibling;p;p=p.previousElementSibling){if(p.classList.contains('card'))p.classList.add('gp');}
   }
-  function inline(e){
-    if(e.nodeType!==1)return;
-    var list=[e].concat([].slice.call(e.querySelectorAll('[style]')));
-    list.forEach(function(x){if(x.getAttribute('style')&&!x.closest('nav,.ncx-head,.frank-ai-head'))rewrite(x.style,false);});
-  }
-  function start(){
-    document.head.appendChild(vars);
-    sheets();inline(document.body);mark();writeVars();
-    new MutationObserver(function(ms){
-      var added=false;
-      ms.forEach(function(m){
-        if(m.type==='attributes'){inline(m.target.getAttribute('style')?m.target:document.createTextNode(''));return;}
-        [].forEach.call(m.addedNodes,function(n){
-          if(n===vars)return;
-          if(n.nodeName==='STYLE')sheets();else inline(n);
-          if(n.nodeType===1&&(n.parentNode===document.body||!n.closest('.brn')))added=true;
-        });
-      });
-      if(added)mark();
-      writeVars();
-    }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['style']});
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+  document.addEventListener('DOMContentLoaded',mark);window.addEventListener('load',mark);
 })();
 </script>
 """
-HTML = (lambda h, i: h[:i] + PAGE_BROWN + h[i:])(HTML, HTML.rindex("</body>"))
+HTML = (lambda h, i: h[:i] + PAGE_WIDTH_JS + h[i:])(HTML, HTML.rindex("</body>"))
 HTML = (lambda h, i: h[:i] + COACH_SHOW_JS + h[i:])(HTML, HTML.rindex("</body>"))
