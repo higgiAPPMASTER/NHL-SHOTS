@@ -9882,7 +9882,8 @@ nav{position:fixed;top:0;width:100%;background:rgba(10,10,10,.95);backdrop-filte
 .date-row{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:20px}
 .date-row label{color:#fff;font-weight:600;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase}
 .date-row input{background:#0a0a0a;color:#fff;border:1px solid #2a2a2a;border-radius:10px;padding:10px 16px;font-size:.95rem;font-family:'Source Sans Pro',sans-serif;cursor:pointer;outline:none;transition:border .2s}
-.date-row input:focus{border-color:#f59e0b}
+.date-row input#datePicker{border:2px solid rgba(245,158,11,.65);color-scheme:dark}
+.date-row input#datePicker:hover,.date-row input#datePicker:focus{border-color:rgba(245,158,11,.85)}
 .btn-run{background:#f59e0b;color:#000;border:none;border-radius:8px;padding:14px 52px;font-size:.95rem;font-weight:700;font-family:'Source Sans Pro',sans-serif;cursor:pointer;transition:all .2s}
 .btn-run:hover{background:#fbbf24;transform:translateY(-1px);box-shadow:0 4px 20px rgba(245,158,11,.35)}
 .btn-run:disabled{background:#2a2a2a;color:#ffffff;cursor:not-allowed;transform:none;box-shadow:none}
