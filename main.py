@@ -10737,7 +10737,7 @@ function _nhlTogglePastDates(force){
           <option value="">All games · load a board to choose</option>
         </select>
       </label>
-      <button type="button" id="frankGeneratePicks" onclick="generateFrankSelected()" title="Generate standard-line picks from the selected saved board; no typed question needed" class="ncx-gen">Generate Picks</button>
+      <button type="button" id="frankGeneratePicks" onclick="generateFrankSelected()" title="Generate standard-line picks from the selected saved board; no typed question needed" class="ncx-gen">&#9889; Top 10 &middot; Each Selected Market</button>
     </div>
     <div class="frank-ai-row">
       <span class="ncx-ask-ico">&#128172;</span>
@@ -12035,12 +12035,14 @@ async function generateFrankSelected(){
     var input=document.getElementById('frankAiInput');
     if(!input)throw new Error('Coach controls are unavailable. Reload the page and try again.');
     input.value=question;
+    window.__MPK_EACH__=!!window.mpaMkt;
     await askFrank();
   }catch(error){
     _frankCommit('<div class="frank-ai-summary">'+_frankEsc(error.message||'Could not generate the selected picks.')+'</div>');
   }finally{
+    window.__MPK_EACH__=false;
     controls.forEach(function(control,i){control.disabled=disabled[i];});
-    if(button){button.disabled=false;button.textContent='Generate Picks';button.removeAttribute('aria-busy');}
+    if(button){button.disabled=false;button.textContent='\u26A1 Top 10 \u00B7 Each Selected Market';button.removeAttribute('aria-busy');}
   }
 }
 // Best play per game plus best play per team, grouped by matchup. Rows arrive
@@ -12688,7 +12690,7 @@ async function askNhlSeasonConsistency(){
       if(answer)answer.innerHTML='<div class="frank-ai-summary">'+_frankEsc(data.stage||'Scanning Season Consistency')+(data.total?' · '+Number(data.done||0)+' / '+Number(data.total)+' histories':'')+' · '+Number(data.elapsed_seconds||0)+' seconds. Click again to cancel.</div>';
       await new Promise(function(r){setTimeout(r,1500);});
     }
-    var rows=(Array.isArray(data.picks)?data.picks:[]).filter(function(p){return typeof _frankPosOk==='function'?_frankPosOk(p):true;});
+    var rows=(Array.isArray(data.picks)?data.picks:[]).filter(function(p){if(window.mpaMkt&&!window.mpaMkt.ok(_frankMarketKey(p.market)))return false;return typeof _frankPosOk==='function'?_frankPosOk(p):true;});
     var html='<div class="frank-ai-question">'+_frankEsc(title)+' · '+_frankEsc(gameLabel)+' · '+_frankEsc(_frankSystemLabel(system))+'</div>'
       +'<div class="frank-ai-summary">Players clearing one specific OVER line in <b>70%+ of their games this full season</b> (10+ skater games / 8+ goalie starts), priced <b>-200 or better</b> (standard + alternate lines, 1 best category per player).'+(data.captureStatus?' <span style="color:#34d399">'+_frankEsc(data.captureStatus)+'</span>':'')+'</div>';
     if(!rows.length){
@@ -12770,6 +12772,7 @@ async function askNhlBestAltOver(){
       +'<div class="frank-ai-summary"><b style="color:#f87171">High-risk plays.</b> For Shots on Goal and Points, each genuine sportsbook alternate Over line above the player&#39;s standard book line is tested against his last '+'10 meetings with today&#39;s opponent (any venue, minimum '+_frankEsc(rules.minMeetings||3)+'). The highest alt line he cleared in '+_frankEsc(rules.vsRate||60)+'%+ of those meetings is his Best Alt Over. Ranked by the vs-team hit rate; one play per player per market; no edge requirement (edge shown for reference). Real prices only, odds no shorter than -1000. The unfiltered Top 10 of each market is tracked in the Edge Coach record.</div>';
     [['shots','Shots on Goal'],['points','Points']].forEach(function(m){
       if(market&&market!==m[0])return;
+      if(window.mpaMkt&&!window.mpaMkt.ok(m[0]))return;
       var rows=(lists[m[0]]||[]).filter(function(p){return _frankPosOk(p);});
       html+='<div class="sec">Best Alt Over · '+m[1]+(rows.length?' · Top '+Math.min(10,rows.length)+' of '+rows.length+' qualified':'')+'</div>';
       if(!rows.length){html+='<div class="frank-ai-empty">No '+m[1]+' alternate Over above the book line clears '+_frankEsc(rules.vsRate||60)+'% vs today&#39;s opponent'+(game?' for this game':'')+'.</div>';return;}
@@ -12835,6 +12838,7 @@ async function askFrank(){
   }
   function _frankBaseMatch(p){
     if(category&&p.marketKey!==category)return false;
+    if(window.mpaMkt&&!f.market&&!window.mpaMkt.ok(p.marketKey))return false;
     if(game&&_nhlParlayGameKey(p.team,p.opponent)!==game)return false;
     if(selectedSide&&p.side!==selectedSide)return false;
     if(!_frankPosOk(Object.assign({market:p.market},p.source||{})))return false;
@@ -12872,6 +12876,13 @@ async function askFrank(){
     seenPlayers[player]=true;
     return true;
   });
+  if(window.__MPK_EACH__&&boardMode){
+    var each=window.mpaMkt.keys(),taken={};
+    rows=rows.filter(function(p){taken[p.marketKey]=(taken[p.marketKey]||0)+1;return each.indexOf(p.marketKey)>=0&&taken[p.marketKey]<=10;});
+    rows.sort(function(a,b){return each.indexOf(a.marketKey)-each.indexOf(b.marketKey)||a.boardOrder-b.boardOrder;});
+    _frankRender(question,rows,candidates.length,f.mode);
+    return;
+  }
   if(f.perTeam&&!window.__NHL_ALT_COACH_ACTIVE__){
     // Safest companion rows: genuine minus-odds app plays (-101 to -1000),
     // edge or not, ranked by highest app probability; one per player.
@@ -23455,6 +23466,83 @@ button.pbx-build{color:#121213!important}
 #frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-prow b{font-weight:900!important}
 #frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-prow small{font-weight:700!important}
 </style>"""
+
+_MKT_UI = r"""<style>
+.mpk{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0;width:100%}
+.mpk-btn{display:flex;align-items:center;gap:8px;cursor:pointer;background:#121213;border:1px solid rgb(212 165 58);border-radius:9px;padding:9px 14px;color:#fff;font:800 13px Arial,sans-serif}
+.mpk-btn span{color:rgb(212 165 58);text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+.mpk-go{margin-left:auto;cursor:pointer;background:linear-gradient(180deg,rgb(220 176 74),rgb(169 124 34));border:1px solid rgb(240 201 104);border-radius:9px;padding:10px 16px;color:#fff;font:900 13px Arial,sans-serif;text-shadow:0 1px 2px rgb(0 0 0 / .45)}
+.mpk-panel{display:none;width:100%;box-sizing:border-box;background:#1b1b1d;border:2px solid rgb(212 165 58);border-radius:12px;padding:14px}
+.mpk-panel.open{display:block}
+.mpk-head{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.mpk-head b{flex:1;color:#fff;font:900 14px Arial,sans-serif}
+.mpk-head button{cursor:pointer;background:#27272a;border:1px solid rgb(212 165 58 / .6);border-radius:8px;padding:6px 14px;color:#fff;font:800 12px Arial,sans-serif}
+.mpk-group{color:rgb(212 165 58);font:900 11px Arial,sans-serif;text-transform:uppercase;letter-spacing:.1em;margin:12px 0 6px}
+.mpk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.mpk-chip,#nflCoachCard#nflCoachCard .nfl-coach-market-list label{display:flex;align-items:center;justify-content:center;text-align:center;min-height:36px;box-sizing:border-box;cursor:pointer;padding:6px 8px;border-radius:8px;background:#121213!important;border:1px solid rgb(212 165 58 / .45)!important;color:#fff!important;font:800 12.5px Arial,sans-serif!important}
+.mpk-chip input,#nflCoachCard#nflCoachCard .nfl-coach-market-list input{position:absolute;opacity:0;width:1px;height:1px}
+.mpk-chip.on,#nflCoachCard#nflCoachCard .nfl-coach-market-list label:has(input:checked){background:linear-gradient(180deg,rgb(220 176 74),rgb(169 124 34))!important;border-color:rgb(240 201 104)!important;text-shadow:0 1px 2px rgb(0 0 0 / .45)}
+#nflCoachCard#nflCoachCard .nfl-coach-market-list label *{color:#fff!important}
+#nflCoachCard#nflCoachCard .ncx-pop-wide{background:#1b1b1d!important;border:2px solid rgb(212 165 58)!important}
+#nflCoachCard#nflCoachCard #nflCoachGenerateCategories{background:linear-gradient(180deg,rgb(220 176 74),rgb(169 124 34))!important;border-color:rgb(240 201 104)!important;color:#fff!important;text-shadow:0 1px 2px rgb(0 0 0 / .45)}
+</style>
+<script>
+window.mpaMkt=(function(){
+  var sel=null,opts=[],root,panel,label;
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+  function known(k){return opts.some(function(o){return o.k===k;});}
+  function keys(){return opts.map(function(o){return o.k;}).filter(function(k){return !sel||sel[k];});}
+  function draw(){
+    var n=keys().length;
+    label.textContent=!sel?'All '+opts.length:n?n+' of '+opts.length:'None';
+    var groups=[];opts.forEach(function(o){if(groups.indexOf(o.g)<0)groups.push(o.g);});
+    panel.innerHTML='<div class="mpk-head"><b>Pick your markets</b><button type="button" data-a="all">All</button><button type="button" data-a="none">Clear</button><button type="button" data-a="done">Done</button></div>'
+      +groups.map(function(g){return '<div class="mpk-group">'+esc(g)+'</div><div class="mpk-list">'+opts.filter(function(o){return o.g===g;}).map(function(o){
+        var on=!sel||sel[o.k];
+        return '<button type="button" class="mpk-chip'+(on?' on':'')+'" aria-pressed="'+(on?'true':'false')+'" data-k="'+esc(o.k)+'">'+esc(o.l)+'</button>';}).join('')+'</div>';}).join('');
+  }
+  function mount(anchor,list,go){
+    if(!anchor||root)return;
+    opts=list;
+    root=document.createElement('div');root.className='mpk';
+    root.innerHTML='<button type="button" class="mpk-btn" aria-expanded="false"><span>Markets</span><em style="font-style:normal"></em> &#9662;</button>'
+      +(go?'<button type="button" class="mpk-go">&#9889; Top 10 &middot; Each Selected Market</button>':'')+'<div class="mpk-panel"></div>';
+    anchor.parentNode.insertBefore(root,anchor);
+    panel=root.querySelector('.mpk-panel');label=root.querySelector('em');
+    function open(v){panel.classList.toggle('open',v);root.querySelector('.mpk-btn').setAttribute('aria-expanded',v?'true':'false');}
+    root.querySelector('.mpk-btn').onclick=function(){open(!panel.classList.contains('open'));};
+    if(go)root.querySelector('.mpk-go').onclick=function(){open(false);go();};
+    panel.onclick=function(e){
+      var b=e.target.closest('button');if(!b)return;
+      var a=b.getAttribute('data-a'),k=b.getAttribute('data-k');
+      if(a==='done'){open(false);return;}
+      if(a==='all')sel=null;
+      else if(a==='none')sel={};
+      else{
+        if(!sel){sel={};opts.forEach(function(o){sel[o.k]=true;});}
+        if(sel[k])delete sel[k];else sel[k]=true;
+        if(keys().length===opts.length)sel=null;
+      }
+      e.stopPropagation();draw();
+    };
+    draw();
+  }
+  return {mount:mount,keys:keys,narrowed:function(){return !!sel;},
+    ok:function(k){return !sel||!!sel[k]||!known(k);}};
+})();
+</script>"""
+_TH_FINISH += _MKT_UI
+_TH_FINISH += r"""<style>#frankAiCard .frank-f:has(#frankAiCategory){display:none!important}#frankAiCard .frank-filter .mpk{order:-1;margin:0}</style>
+<script>
+(function(){
+  var s=document.getElementById('frankAiCategory');if(!s)return;
+  var names={hot:'Hot',double:'Double Hot',cold:'Cold',funnel:'Funnels'};
+  var list=Array.prototype.filter.call(s.options,function(o){return o.value;}).map(function(o){
+    var v=o.value,g=/^double_cold/.test(v)?'Double Cold':/^double_hot/.test(v)?'Double Hot':/^hot_/.test(v)?'Hot':/^cold_/.test(v)?'Cold':/^funnel/.test(v)?'Funnels':'Markets';
+    return {k:v,l:o.text,g:g};});
+  window.mpaMkt.mount(s.closest('.frank-f'),list);
+})();
+</script>"""
 
 
 def _th_bright(m):
