@@ -16496,7 +16496,7 @@ function renderNhlOverflowDay(){
        return '<details class="nhl-trk-group" style="--trk-accent:'+accent+'">'
         +'<summary class="nhl-trk-group-head"><div class="nhl-trk-group-title">'
        +'<span class="nhl-trk-group-kicker">Category</span><span class="nhl-trk-group-name">'+cat+'</span><span class="nhl-trk-group-side">'+side+'</span></div>'
-        +'<div class="nhl-trk-group-summary"><span>'+meta+'</span><span class="nhl-trk-group-rate">'+(rate!=null?rate.toFixed(1)+'%':'—')+'</span><span class="nhl-trk-group-pl" style="color:'+(pl>=0?'#4ade80':'#f87171')+'">'+money(pl)+'</span><span class="nhl-trk-group-toggle" aria-hidden="true">+</span></div></summary>'
+        +'<div class="nhl-trk-group-summary"><span>'+meta+'</span><span class="nhl-trk-group-rate">'+(rate!=null?rate.toFixed(1)+'%':'—')+'</span><span class="nhl-trk-group-pl" style="color:'+(pl>=0?'#4ade80':'#f87171')+'">'+money(pl)+'</span><span>'+(function(){var n=priced.filter(function(r){return r.result==='WIN'||r.result==='LOSS';}).length;return n?(pl>=0?'+':'')+(100*pl/(n*stake)).toFixed(1)+'% ROI':'— ROI';})()+'</span><span class="nhl-trk-group-toggle" aria-hidden="true">+</span></div></summary>'
        +'<div class="nhl-trk-table-scroll"><table class="nhl-trk-tbl"><thead><tr>'
        +(showRank?'<th>Rank</th>':'')+'<th>Player</th><th>Team</th><th>Pick</th><th>Odds / Book</th><th>Actual</th><th>Result</th><th>P/L</th><th>Line / Note</th>'
          +'</tr></thead><tbody>'+rows+'</tbody></table></div>'
@@ -38488,3 +38488,133 @@ PAGE_WIDTH_JS = """<script>
 """
 HTML = (lambda h, i: h[:i] + PAGE_WIDTH_JS + h[i:])(HTML, HTML.rindex("</body>"))
 HTML = (lambda h, i: h[:i] + COACH_SHOW_JS + h[i:])(HTML, HTML.rindex("</body>"))
+
+# ─── Sort by Win % / ROI on the track records ────────────────────────────────
+_MPA_SORT_UI = r"""
+<style>
+.mpa-sortbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:8px 0;color:#ffffff;font-size:.74rem;font-weight:900}
+.mpa-sortbar button{background:#17140f;color:#ffffff;border:1px solid #c29530;border-radius:9px;padding:7px 13px;font-weight:900;font-size:.72rem;cursor:pointer}
+.mpa-sortbar button.on{background:#c29530;color:#17140f}
+th.mpa-sortable{cursor:pointer;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;user-select:none}
+th.mpa-sortable.on{color:#c29530!important}
+</style>
+<script>
+(function(){
+'use strict';
+var STATE={};
+function textOf(el){
+  var out=[],w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n;
+  while((n=w.nextNode()))out.push(n.nodeValue);
+  return out.join(' ').replace(/\u2212/g,'-').replace(/,/g,'');
+}
+function num(v){return v===''||v==null||isNaN(parseFloat(v))?null:parseFloat(v);}
+// win % and ROI of one category block, or null when it is not a category record
+function statsOf(el){
+  if(el.classList.contains('mpa-srow'))return {win:num(el.getAttribute('data-win')),roi:num(el.getAttribute('data-roi')),hasRoi:true};
+  if(el.tagName!=='DETAILS'||/-day(\s|$)/.test(el.className))return null;
+  var head=el.querySelector(':scope > summary');if(!head)return null;
+  var t=textOf(head);
+  if(/^[^A-Za-z0-9]*(\d{4}-\d{2}-\d{2}|(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*[ ,])/.test(t))return null;
+  var wl=t.match(/(\d+)\s*W\s*\S?\s*(\d+)\s*L/);if(!wl)return null;
+  var w=+wl[1],l=+wl[2],r=t.match(/ROI\s*([+-]?)\s*\$?\s*(\d+(?:\.\d+)?)\s*%|([+-]?\d+(?:\.\d+)?)\s*%\s*ROI/);
+  var roi=r?(r[2]!=null?parseFloat((r[1]||'')+r[2]):parseFloat(r[3])):null;
+  return {win:w+l?100*w/(w+l):null,roi:roi,hasRoi:/ROI/.test(t)};
+}
+function keyFor(el){
+  var p=el;while(p&&!p.id)p=p.parentElement;
+  return p?p.id:'list';
+}
+function sortList(parent,by){
+  var rows=Array.prototype.filter.call(parent.children,function(c){return c.hasAttribute('data-mord');});
+  if(!rows.length)return;
+  var mark=document.createComment('s');
+  var first=rows.slice().sort(function(a,b){return a.compareDocumentPosition(b)&4?-1:1;})[0];
+  parent.insertBefore(mark,first);
+  rows.sort(function(a,b){
+    var i=a.getAttribute('data-mord')-b.getAttribute('data-mord');
+    if(by==='default')return i;
+    var x=statsOf(a)||{},y=statsOf(b)||{};
+    var p=x[by]==null?-Infinity:x[by],q=y[by]==null?-Infinity:y[by];
+    return (p===q?0:(q>p?1:-1))||i;
+  });
+  rows.forEach(function(r){parent.insertBefore(r,mark);});
+  parent.removeChild(mark);
+}
+function enhanceList(parent){
+  var rows=Array.prototype.filter.call(parent.children,function(c){return statsOf(c);});
+  if(rows.length<2)return;
+  var bar=parent.querySelector(':scope > .mpa-sortbar');
+  if(bar&&rows.every(function(r){return r.hasAttribute('data-mord');}))return;
+  if(bar)bar.remove();
+  rows.forEach(function(r,i){r.setAttribute('data-mord',i);});
+  var key=keyFor(parent),hasRoi=rows.some(function(r){return statsOf(r).hasRoi;});
+  bar=document.createElement('div');bar.className='mpa-sortbar';bar.appendChild(document.createTextNode('Sort by:'));
+  [['win','Win %'],['roi','ROI'],['default','Default']].forEach(function(o){
+    if(o[0]==='roi'&&!hasRoi)return;
+    var b=document.createElement('button');b.type='button';b.textContent=o[1];
+    if((STATE[key]||'default')===o[0])b.className='on';
+    b.addEventListener('click',function(ev){
+      ev.preventDefault();ev.stopPropagation();STATE[key]=o[0];
+      Array.prototype.forEach.call(bar.querySelectorAll('button'),function(x){x.classList.toggle('on',x===b);});
+      sortList(parent,o[0]);
+    });
+    bar.appendChild(b);
+  });
+  parent.insertBefore(bar,rows[0]);
+  if(STATE[key]&&STATE[key]!=='default')sortList(parent,STATE[key]);
+}
+function colIndex(tr,th){var n=0;for(var i=0;i<tr.cells.length;i++){if(tr.cells[i]===th)return n;n+=tr.cells[i].colSpan||1;}return -1;}
+function cellAt(tr,col){var n=0;for(var i=0;i<tr.cells.length;i++){n+=tr.cells[i].colSpan||1;if(col<n)return tr.cells[i];}return null;}
+function sortTable(table,head,col){
+  Array.prototype.forEach.call(table.tBodies,function(body){
+    var groups=[];
+    Array.prototype.slice.call(body.rows).forEach(function(tr){
+      if(tr===head||!tr.querySelector('td'))return;
+      if(tr.cells.length===1&&(tr.cells[0].colSpan||1)>1&&groups.length){groups[groups.length-1].rows.push(tr);return;}
+      var cell=cellAt(tr,col),m=textOf(cell||tr).match(/([+-]?\d+(?:\.\d+)?)\s*%/);
+      groups.push({rows:[tr],pin:/^(total|overall|all\b)/i.test((tr.cells[0].textContent||'').trim()),
+        v:cell&&m?parseFloat(m[1]):-Infinity,i:groups.length});
+    });
+    groups.sort(function(a,b){return (a.pin-b.pin)||(a.v===b.v?0:(b.v>a.v?1:-1))||a.i-b.i;});
+    groups.forEach(function(g){g.rows.forEach(function(tr){body.appendChild(tr);});});
+  });
+}
+function enhanceTable(table){
+  if(table.getAttribute('data-msort')||table.classList.contains('r30-table'))return;
+  var head=null;
+  for(var i=0;i<table.rows.length&&i<3&&!head;i++)if(table.rows[i].querySelector('th'))head=table.rows[i];
+  if(!head||head.querySelector('button')||table.rows.length<3)return;
+  var label=function(th){return (th.textContent||'').replace(/[\u25B2\u25BC]/g,'').trim();};
+  var cells=Array.prototype.slice.call(head.cells);
+  if(!cells.some(function(c){return /^(record|w.l|roi)$/i.test(label(c));}))return;
+  var ths=cells.filter(function(c){return /^(win\s*%|win rate|hit rate|hit %|roi)$/i.test(label(c));});
+  if(!ths.length)return;
+  table.setAttribute('data-msort','1');
+  var sig=cells.map(label).join('|');
+  ths.forEach(function(th){
+    var name=label(th);th.classList.add('mpa-sortable');th.title='Sort by '+name+' (highest first)';
+    function apply(){
+      STATE[sig]=name;
+      ths.forEach(function(o){var on=o===th;o.classList.toggle('on',on);o.textContent=label(o)+(on?' \u25BC':'');});
+      sortTable(table,head,colIndex(head,th));
+    }
+    th.addEventListener('click',apply);
+    if(STATE[sig]===name)apply();
+  });
+}
+var queued=false;
+function scan(){
+  queued=false;
+  Array.prototype.forEach.call(document.querySelectorAll('table'),enhanceTable);
+  var parents=[];
+  Array.prototype.forEach.call(document.querySelectorAll('details,.mpa-srow'),function(el){
+    if(parents.indexOf(el.parentElement)<0&&statsOf(el))parents.push(el.parentElement);
+  });
+  parents.forEach(enhanceList);
+}
+new MutationObserver(function(){if(!queued){queued=true;setTimeout(scan,150);}}).observe(document.documentElement,{childList:true,subtree:true});
+scan();
+})();
+</script>
+"""
+HTML = (lambda h, i: h[:i] + _MPA_SORT_UI + h[i:])(HTML, HTML.rindex("</body>"))
