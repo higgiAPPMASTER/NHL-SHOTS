@@ -24556,8 +24556,6 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
             continue
         _per_game[_gk] = _per_game.get(_gk, 0) + 1
         ranked.append(_r)
-        if len(ranked) >= 10:
-            break
     if ranked:
         await asyncio.to_thread(_nhl_live_save_plays, ds, ranked)
     return JSONResponse({
@@ -24593,7 +24591,7 @@ def _nhl_live_sb_cfg():
 
 
 def _nhl_live_save_plays(ds: str, plays: list) -> int:
-    """Persist Top 10 live plays to dedicated Supabase mpa_track_ledger row
+    """Persist the biggest-edge live plays to dedicated Supabase mpa_track_ledger row
     (app='nhl_live_plays', category='live_plays_record', side='ALL'). Deduplicates by
     (player, market, side, line) so earlier live snapshots stay frozen."""
     if not plays:
@@ -24619,13 +24617,25 @@ def _nhl_live_save_plays(ds: str, plays: list) -> int:
     except Exception:
         pass
     seen = {_k(x) for x in existing if isinstance(x, dict)}
+    # Cap for the whole game, not per scan: at most 5 saved early and 5 saved
+    # late (10 per game). Plays arrive biggest edge first, so those go in first.
+    def _slot(r):
+        late = re.search(r"^p([3-9]|2 int)", str(r.get("clock") or ""), re.I)
+        return (tuple(sorted([str(r.get("team") or ""), str(r.get("opponent") or "")])), bool(late))
+    used = {}
+    for x in existing:
+        if isinstance(x, dict):
+            used[_slot(x)] = used.get(_slot(x), 0) + 1
     added = 0
-    for row in plays[:10]:
+    for row in plays:
         if not isinstance(row, dict):
             continue
         rk = _k(row)
         if rk in seen:
             continue
+        if used.get(_slot(row), 0) >= 5:
+            continue
+        used[_slot(row)] = used.get(_slot(row), 0) + 1
         seen.add(rk)
         existing.append({**row, "date": ds, "result": "PENDING", "actual": None, "profit": 0.0})
         added += 1
