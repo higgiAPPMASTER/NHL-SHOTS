@@ -23480,7 +23480,7 @@ _TH_FINISH += r"""<script>
     if(!box||!shown(bar))return;
     if(!box.__mpaWatch&&window.ResizeObserver){box.__mpaWatch=1;new ResizeObserver(place).observe(box);}
     t.style.marginTop='0px';
-    var y=window.pageYOffset,head=bar.getBoundingClientRect().bottom+y;
+    var y=window.pageYOffset,head=bar.offsetHeight; /* header is fixed: never add scroll to it */
     var top=t.getBoundingClientRect().top+y,bottom=box.getBoundingClientRect().bottom+y;
     var want=head+Math.max(0,(window.innerHeight-head-(bottom-top))/2);
     var move=Math.round(want-top);
