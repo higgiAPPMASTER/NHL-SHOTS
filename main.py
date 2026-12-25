@@ -24061,6 +24061,28 @@ def _cs_guard_dark(theme):
     return "<style>*,*::before,*::after{transition:none!important}</style>" + script
 
 
+# smooth opening: the page stays a plain background until it has settled, then fades in once
+_CS_OPEN = """<script>
+(function(){
+var d=document.documentElement,busy=0,done=false,loaded=false,quiet=0;
+d.classList.add('mpa-opening');
+var f=window.fetch;
+if(f)window.fetch=function(){var p=f.apply(this,arguments);if(!done){busy++;var end=function(){busy--;};p.then(end,end);}return p;};
+function show(){if(done)return;done=true;d.classList.remove('mpa-opening');d.classList.add('mpa-opened');setTimeout(function(){d.classList.remove('mpa-opened');},600);}
+addEventListener('load',function(){loaded=true;});
+var fonts=!(document.fonts&&document.fonts.ready);
+if(!fonts)document.fonts.ready.then(function(){fonts=true;});
+var t=setInterval(function(){if(done){clearInterval(t);return;}if(loaded&&fonts&&busy<=0){if(++quiet>=4)show();}else quiet=0;},60);
+setTimeout(show,3000);    // never stay blank longer than this
+})();
+</script>"""
+
+
+def _cs_open(theme):
+    return ("<style>html{background:#%s}html.mpa-opening body{opacity:0}html.mpa-opened body{animation:mpaOpen .35s ease-out}"
+            "@keyframes mpaOpen{from{opacity:0}to{opacity:1}}</style>" % theme[3]) + _CS_OPEN
+
+
 def _cs_page(page, choice):
     choice = str(choice or "")
     theme = _CS_TEAM.get(choice)
@@ -24082,7 +24104,7 @@ def _cs_page(page, choice):
     ui = (_CS_UI.replace("__DATA__", json.dumps(_CS)).replace("__TEAMS__", json.dumps(_CS_TEAMS))
           .replace("__NOW__", json.dumps(choice)).replace("__CUR__", json.dumps(theme)))
     # keep the sign-in part of the address so the reload after picking stays signed in
-    page = page.replace("<head>", "<head><script>window.__mpaQ=location.search;</script>", 1)
+    page = page.replace("<head>", "<head>" + _cs_open(theme) + "<script>window.__mpaQ=location.search;</script>", 1)
     return page.replace("</head>", ui + "</head>", 1)
 
 
