@@ -23726,8 +23726,13 @@ def _th_bright(m):
 _th_plain = _nhl_theme
 
 
+# gold trim on pop-up boxes and tables
+_GOLD_TRIM = '<style id="gold-trim">[id$="Ov"]>div:first-child,[id$="-modal"]>div:first-child,[id$="Modal"]>div:first-child,[id^="liveRecModal"]>div:first-child,#cpWhyOv>#cpWhyBox,#mpaPlOv .box,.lad-modal,.nts-modal,.pm-modal,.nfl-sheet,.dhc-wrap,#nflModalOv>div:first-child{border:2px solid #e3b341!important;box-shadow:0 0 18px rgba(227,179,65,.25)!important}[id$="Ov"]>div:first-child h1,[id$="Ov"]>div:first-child h2,[id$="Ov"]>div:first-child h3,[id$="Ov"]>div:first-child h4,[id$="-modal"]>div:first-child h1,[id$="-modal"]>div:first-child h2,[id$="-modal"]>div:first-child h3,[id$="-modal"]>div:first-child h4,[id$="Modal"]>div:first-child h1,[id$="Modal"]>div:first-child h2,[id$="Modal"]>div:first-child h3,[id$="Modal"]>div:first-child h4,[id^="liveRecModal"]>div:first-child h1,[id^="liveRecModal"]>div:first-child h2,[id^="liveRecModal"]>div:first-child h3,[id^="liveRecModal"]>div:first-child h4,#cpWhyOv>#cpWhyBox h1,#cpWhyOv>#cpWhyBox h2,#cpWhyOv>#cpWhyBox h3,#cpWhyOv>#cpWhyBox h4,#mpaPlOv .box h1,#mpaPlOv .box h2,#mpaPlOv .box h3,#mpaPlOv .box h4,.lad-modal h1,.lad-modal h2,.lad-modal h3,.lad-modal h4,.nts-modal h1,.nts-modal h2,.nts-modal h3,.nts-modal h4,.pm-modal h1,.pm-modal h2,.pm-modal h3,.pm-modal h4,.nfl-sheet h1,.nfl-sheet h2,.nfl-sheet h3,.nfl-sheet h4,.dhc-wrap h1,.dhc-wrap h2,.dhc-wrap h3,.dhc-wrap h4,#nflModalOv>div:first-child h1,#nflModalOv>div:first-child h2,#nflModalOv>div:first-child h3,#nflModalOv>div:first-child h4{color:#e3b341!important}table{border:1px solid #e3b341!important}table th{color:#e3b341!important;border-bottom:2px solid #e3b341!important}table td{border-bottom:1px solid rgba(227,179,65,.55)!important}table td:first-child{color:#e3b341!important;font-weight:800}</style>'
+
+
 def _nhl_theme(page):
-    return _TH_COL.sub(_th_bright, _th_plain(page))
+    themed = _TH_COL.sub(_th_bright, _th_plain(page))
+    return themed.replace("</head>", _GOLD_TRIM + "</head>", 1)
 
 
 
