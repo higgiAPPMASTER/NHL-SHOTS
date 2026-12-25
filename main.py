@@ -23451,6 +23451,9 @@ button.pbx-build{color:#121213!important}
 #frankAiCard#frankAiCard#frankAiCard#frankAiCard #frankSideUnder.active{color:#ffffff!important;border:1px solid rgb(212 165 58)!important;background:linear-gradient(180deg,rgb(176 65 74),rgb(133 37 46))!important;text-shadow:none!important}
 #frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.jw-all{color:#ffffff!important;border:1px solid rgb(240 201 104)!important;background:linear-gradient(180deg,rgb(220 176 74),rgb(169 124 34))!important;text-shadow:0 1px 2px rgb(0 0 0 / .45)!important}
 #frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.jw-all:hover,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.jw-all.is-on,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-pbtn.jw-all.active{filter:brightness(1.12);box-shadow:0 0 0 2px rgb(212 165 58 / .55)!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-prow b,#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-prow small{font-family:Arial,sans-serif!important;font-size:13.6px!important;letter-spacing:normal!important;line-height:1.3!important;white-space:normal!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-prow b{font-weight:900!important}
+#frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-prow small{font-weight:700!important}
 </style>"""
 
 
