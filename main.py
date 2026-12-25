@@ -23467,7 +23467,34 @@ button.pbx-build{color:#121213!important}
 #frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-prow b{font-weight:900!important}
 #frankAiCard#frankAiCard#frankAiCard#frankAiCard .ncx-prow small{font-weight:700!important}
 </style>"""
-_TH_FINISH += "<style>body .page>.app-hdr{margin-top:clamp(16px,11vh,120px)!important}</style>"
+_TH_FINISH += r"""<script>
+(function(){
+  /* Title + pick box sit in the middle of the screen, whatever their height. */
+  function shown(e){return e&&e.getClientRects().length>0;}
+  function place(){
+    var t=document.querySelector('.page>.app-hdr, main>.hero, main>div:first-child');
+    if(!shown(t))return;
+    var box=t.nextElementSibling;
+    while(box&&!(shown(box)&&box.querySelector('input[type=date]')))box=box.nextElementSibling;
+    var bar=document.querySelector('nav, header');
+    if(!box||!shown(bar))return;
+    if(!box.__mpaWatch&&window.ResizeObserver){box.__mpaWatch=1;new ResizeObserver(place).observe(box);}
+    t.style.marginTop='0px';
+    var y=window.pageYOffset,head=bar.getBoundingClientRect().bottom+y;
+    var top=t.getBoundingClientRect().top+y,bottom=box.getBoundingClientRect().bottom+y;
+    var want=head+Math.max(0,(window.innerHeight-head-(bottom-top))/2);
+    var move=Math.round(want-top);
+    if(move)t.style.marginTop=move+'px';
+  }
+  function start(){
+    place();setTimeout(place,600);setTimeout(place,2000);
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(place);
+    var w=window.innerWidth,h=window.innerHeight;
+    window.addEventListener('resize',function(){if(window.innerWidth!==w||Math.abs(window.innerHeight-h)>120){w=window.innerWidth;h=window.innerHeight;place();}});
+  }
+  if(document.readyState==='complete')start();else window.addEventListener('load',start);
+})();
+</script>"""
 
 _MKT_UI = r"""<style>
 .mpk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;width:100%}
