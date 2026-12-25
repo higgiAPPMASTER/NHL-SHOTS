@@ -24109,6 +24109,32 @@ def _cs_open(theme):
             "@keyframes mpaOpen{from{opacity:0}to{opacity:1}}</style>" % theme[3]) + _CS_OPEN
 
 
+# one name on screen: "Edge Coach". Only what is shown changes, so saved records keep their keys.
+_CS_NAME = r"""<script>
+(function(){
+var RE=/coach(\s+)edge/gi,SKIP=/^(SCRIPT|STYLE|TEXTAREA)$/,ATTRS=['title','placeholder','aria-label','data-label'];
+function name(m,gap){var w=m===m.toUpperCase()?['EDGE','COACH']:m===m.toLowerCase()?['edge','coach']:['Edge','Coach'];return w[0]+gap+w[1];}
+function has(s){RE.lastIndex=0;return !!s&&RE.test(s);}
+function text(n){var p=n.parentNode;if(p&&SKIP.test(p.nodeName))return;if(has(n.nodeValue))n.nodeValue=n.nodeValue.replace(RE,name);}
+function attrs(e){ATTRS.forEach(function(a){var v=e.getAttribute&&e.getAttribute(a);if(has(v))e.setAttribute(a,v.replace(RE,name));});}
+function walk(root){
+  if(root.nodeType===3){text(root);return;}
+  if(root.nodeType!==1||SKIP.test(root.nodeName))return;
+  attrs(root);
+  var w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT),n;
+  while((n=w.nextNode())){if(n.nodeType===3)text(n);else attrs(n);}
+}
+new MutationObserver(function(list){
+  list.forEach(function(m){
+    if(m.type==='characterData')text(m.target);
+    else if(m.type==='attributes')attrs(m.target);
+    else [].forEach.call(m.addedNodes,walk);
+  });
+}).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
+})();
+</script>"""
+
+
 def _cs_page(page, choice):
     choice = str(choice or "")
     theme = _CS_TEAM.get(choice)
@@ -24130,7 +24156,7 @@ def _cs_page(page, choice):
     ui = (_CS_UI.replace("__DATA__", json.dumps(_CS)).replace("__TEAMS__", json.dumps(_CS_TEAMS))
           .replace("__NOW__", json.dumps(choice)).replace("__CUR__", json.dumps(theme)))
     # keep the sign-in part of the address so the reload after picking stays signed in
-    page = page.replace("<head>", "<head>" + _cs_open(theme) + "<script>window.__mpaQ=location.search;</script>", 1)
+    page = page.replace("<head>", "<head>" + _cs_open(theme) + "<script>window.__mpaQ=location.search;</script>" + _CS_NAME, 1)
     return page.replace("</head>", ui + "</head>", 1)
 
 
