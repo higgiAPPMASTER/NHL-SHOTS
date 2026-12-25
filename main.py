@@ -4437,7 +4437,7 @@ async def get_shot_lines(
                         # player's line from all books (not whichever book
                         # answered first). Prices stay tied to that exact line.
                         try:
-                            _slg_record_book_quotes(r2.json().get("bookmakers", []))
+                            _slg_record_book_quotes(r2.json().get("bookmakers", []), target_date)
                         except Exception:
                             pass
                         cand = {}
@@ -31260,6 +31260,325 @@ async def roi30_lookup(mode: str = "top", size: int = 1, month: str = "", dow: s
                    status_code=503)
 
 
+_R30_CA_BOOKS = (
+    ("all_canada", "All Canada Books"),
+    ("draftkings", "DraftKings"),
+    ("fanduel", "FanDuel"),
+    ("betmgm", "BetMGM"),
+    ("caesars", "Caesars"),
+    ("betrivers", "BetRivers"),
+    ("bet365", "bet365"),
+    ("thescore", "theScore Bet"),
+    ("bet99", "Bet99"),
+    ("ballybet", "Bally Bet"),
+)
+_R30_CA_BOOK_LABELS = dict(_R30_CA_BOOKS)
+_R30_CA_SINGLE_SLUGS = {k for k, _ in _R30_CA_BOOKS if k != "all_canada"}
+
+
+def _r30_book_slug(raw) -> str:
+    return _slg_book_slug(raw)
+
+
+def _r30_book_match(raw, book: str) -> bool:
+    b = str(book or "").strip().lower()
+    if not b:
+        return True
+    slug = _r30_book_slug(raw)
+    if not slug:
+        return False
+    if b == "all_canada":
+        return slug in _R30_CA_SINGLE_SLUGS
+    return slug == b
+
+
+_R30_BQ_CACHE = {"ts": 0.0, "data": None}
+_R30_BQ_TTL = 90
+_R30_BOOK_LOCK = _t3_th.Lock()
+_R30_BOOK_RES_CACHE = {}
+_R30_BOOK_RES_TTL = 300
+
+
+def _r30_bq_stat(p) -> str:
+    return _slg_norm_stat(p.get("market") or p.get("stat") or p.get("category") or "")
+
+
+def _r30_bq_read_all() -> dict:
+    """Every saved day of per-book lines: {date: {player|stat: {book: [line, over, under]}}}."""
+    import base64, gzip
+    rows = _t3_read({"app": f"eq.{_T3_APP}", "category": "eq.__book_quotes__", "side": "eq.ALL",
+                     "select": "date,detail", "order": "date.desc"}) or []
+    out = {}
+    for r in rows:
+        detail = r.get("detail") or {}
+        packed = detail.get("bq_gz") if isinstance(detail, dict) else None
+        if not packed or not r.get("date"):
+            continue
+        try:
+            doc = json.loads(gzip.decompress(base64.b64decode(packed)).decode("utf-8"))
+        except Exception as exc:
+            print(f"[r30-bq] saved book lines unreadable for {r.get('date')}: {exc}")
+            continue
+        if isinstance(doc, dict) and isinstance(doc.get("quotes"), dict):
+            out[str(r["date"])] = doc["quotes"]
+    return out
+
+
+def _r30_bq_all(refresh: bool = False, needed: set = None) -> dict:
+    """Saved per-book lines, re-keyed by the ROI name rules.
+    Compact tuple storage + short TTL keeps 512 MB hosts well below OOM."""
+    import sys as _sys
+    now = _t3_time.time()
+    if (not refresh and _R30_BQ_CACHE["data"] is not None
+            and now - _R30_BQ_CACHE["ts"] < _R30_BQ_TTL):
+        return _R30_BQ_CACHE["data"]
+    raw = _r30_bq_read_all()
+    out = {}
+    for d, quotes in raw.items():
+        day = {}
+        for k, v in quotes.items():
+            nm, _, st = str(k).rpartition("|")
+            if not (nm and st and isinstance(v, dict)):
+                continue
+            nk = _sys.intern(f"{_t3_name(nm)}|{st}")
+            if needed is not None and nk not in needed:
+                continue
+            slot = day.setdefault(nk, {})
+            for sl, arr in v.items():
+                if isinstance(arr, (list, tuple)) and len(arr) >= 3:
+                    slot[_sys.intern(sl)] = (arr[0], arr[1], arr[2])
+        out[d] = day
+    raw.clear()
+    _R30_BQ_CACHE.update(ts=now, data=out)
+    return out
+
+
+def _r30_same_line(a, b) -> bool:
+    try:
+        return abs(float(a) - float(b)) < 1e-6
+    except (TypeError, ValueError):
+        return False
+
+
+def _r30_regrade(side, line, actual):
+    try:
+        a, ln = float(actual), float(line)
+    except (TypeError, ValueError):
+        return None
+    if a == ln:
+        return "PUSH"
+    return "WIN" if ((a > ln) if side == "OVER" else (a < ln)) else "LOSS"
+
+
+def _r30_book_quote(p, book, day):
+    """(line, odds, slug) for this saved play at the chosen book, or None."""
+    side = str(p.get("_side") or "").upper()
+    quotes = day.get(f"{_t3_name(p.get('name'))}|{_r30_bq_stat(p)}") or {}
+    slugs = sorted(_R30_CA_SINGLE_SLUGS) if book == "all_canada" else [book]
+    best = None
+    for sl in slugs:
+        v = quotes.get(sl)
+        if not isinstance(v, (list, tuple)) or len(v) < 3:
+            continue
+        o = _t3_odds(v[1] if side == "OVER" else v[2])
+        if o is None or o < -1000:
+            continue
+        if book == "all_canada" and not _r30_same_line(v[0], p.get("line")):
+            continue
+        if best is None or _t3_dec(o) > _t3_dec(best[1]):
+            best = (v[0], o, sl)
+    return best
+
+
+def _r30_book_rows(rows, date_str, book, bq):
+    """The SAME saved Top 10 players (same order), priced at the chosen book.
+    Days saved before book lines were captured can only use plays the app
+    originally priced at that book; others are unpriced at that book."""
+    day = bq.get(date_str)
+    out = []
+    for p in _t3_top(rows):
+        q = dict(p)
+        if day is None:
+            if not _r30_book_match(p.get("book"), book):
+                q["odds"] = None
+            out.append(q)
+            continue
+        hit = _r30_book_quote(p, book, day)
+        if hit is None:
+            if not (book == "all_canada" and _r30_book_match(p.get("book"), book)):
+                q["odds"] = None
+            out.append(q)
+            continue
+        ln, o, sl = hit
+        q["odds"] = int(o)
+        q["book"] = _R30_CA_BOOK_LABELS.get(sl, sl)
+        if not _r30_same_line(ln, p.get("line")):
+            q["line"] = ln
+            if _t3_result(p.get("result")) is not None:
+                rg = _r30_regrade(str(p.get("_side") or "").upper(), ln, p.get("actual"))
+                if rg is None:
+                    q["odds"] = None      # cannot grade this book's line; leave it out
+                else:
+                    q["result"] = rg
+        out.append(q)
+    return out
+
+
+def _r30_book_report_stream(boards, book, bq, n, full, min_n=None, start_rank=1,
+                            want_all=False, month="", dow="", slate="", counts=None):
+    """Stream one category at a time so we never duplicate all 211 categories in RAM."""
+    min_n = _T3_MIN_PARLAYS if min_n is None else min_n
+    merged = {}
+    for key, days in (boards or {}).items():
+        tickets = []
+        skipped = 0
+        for date_str in sorted(days):
+            if not _roi_day_ok(date_str, month, dow, slate, counts):
+                continue
+            day_rows = _r30_book_rows(days[date_str], date_str, book, bq)
+            for position, plays in _r30_tickets(day_rows, n, full, start_rank):
+                ticket = _r30_ticket(plays, date_str, position)
+                if ticket is None:
+                    skipped += 1
+                else:
+                    tickets.append(ticket)
+        if not tickets:
+            continue
+        parts = _t3_key_parts(key)
+        sig = (parts["group"], tuple(t["_signature"] for t in tickets))
+        if sig in merged:
+            merged[sig]["keys"].append(key)
+            continue
+        summary = _r30_summary(tickets)
+        merged[sig] = {
+            **parts, "keys": [key], "skipped": skipped, **summary,
+        }
+    groups = {}
+    for entry in merged.values():
+        groups.setdefault(entry["group"], []).append(entry)
+    ordered = []
+    for label in list(_T3_GROUPS) + [g for g in groups if g not in _T3_GROUPS]:
+        items = groups.get(label, [])
+        g_min = 0 if label == "System C" else min_n
+        qual = [c for c in items if (c.get("decided") or 0) >= g_min]
+        below = [c for c in items if (c.get("decided") or 0) < g_min]
+        qual.sort(key=lambda c: (-(float(c["roi"]) if c.get("roi") is not None else -1e9),
+                                 -float(c.get("net") or 0.0), -int(c.get("wins") or 0),
+                                 c.get("section", ""), c.get("board", ""), c.get("side", "")))
+        qual = _r30_dedup_entries(qual)
+        for i, c in enumerate(qual, 1):
+            c["rank"] = i
+        if want_all:
+            below.sort(key=lambda c: (-int(c.get("decided") or 0),
+                                      -(float(c["roi"]) if c.get("roi") is not None else -1e9),
+                                      c.get("section", ""), c.get("board", ""), c.get("side", "")))
+            for c in below:
+                c["rank"] = None
+            cats = qual + below
+        else:
+            cats = qual if label == "System C" else qual[:30]
+        ordered.append({"label": label, "qualified": len(qual), "below_minimum": len(below),
+                        "categories": cats})
+    return ordered
+
+
+def _r30_by_book(book: str, mode: str, size: int, month: str = "", dow: str = "",
+                 slate: str = "", refresh: bool = False, want_all: bool = False, grp: str = "") -> dict:
+    import gc as _gc
+    b = str(book or "all_canada").strip().lower()
+    if b not in _R30_CA_BOOK_LABELS:
+        b = "all_canada"
+    grp = grp or _T3_GROUPS[0]
+    ckey = (b, mode, size, month, dow, slate, bool(want_all), grp)
+    now = _t3_time.time()
+    if not refresh:
+        hit = _R30_BOOK_RES_CACHE.get(ckey)
+        if hit and now - hit[0] < _R30_BOOK_RES_TTL:
+            return hit[1]
+    with _R30_BOOK_LOCK:
+        now = _t3_time.time()
+        if refresh:
+            _R30_BOOK_RES_CACHE.clear()
+            _R30_BQ_CACHE.update(ts=0.0, data=None)
+            with _RC_LOCK:
+                _RC_STATE.clear()
+        else:
+            hit = _R30_BOOK_RES_CACHE.get(ckey)
+            if hit and now - hit[0] < _R30_BOOK_RES_TTL:
+                return hit[1]
+        boards = {k: v for k, v in _rc_boards().items() if _t3_key_parts(k)["group"] == grp}
+        bq = _r30_bq_all(refresh)
+        counts = _roi_slate_counts(boards) if slate else None
+        months = sorted({str(d)[:7] for days in boards.values() for d in days if len(str(d)) >= 7}, reverse=True)
+        bcounts = {k: 0 for k, _ in _R30_CA_BOOKS}
+        for days in boards.values():
+            for d, rows in days.items():
+                if not _roi_day_ok(d, month, dow, slate, counts):
+                    continue
+                day = bq.get(d)
+                for p in _t3_top(rows):
+                    if day is None:
+                        sl = _r30_book_slug(p.get("book"))
+                        if sl in _R30_CA_SINGLE_SLUGS:
+                            bcounts[sl] += 1
+                            bcounts["all_canada"] += 1
+                        continue
+                    any_ca = False
+                    for sl in _R30_CA_SINGLE_SLUGS:
+                        if _r30_book_quote(p, sl, day) is not None:
+                            bcounts[sl] += 1
+                            any_ca = True
+                    if any_ca or _r30_book_match(p.get("book"), "all_canada"):
+                        bcounts["all_canada"] += 1
+        min_n = 1 if (month or dow or slate) else None
+        if mode == "mix":
+            g1 = _r30_book_report_stream(boards, b, bq, size, False, min_n=min_n, start_rank=1,
+                                         want_all=want_all, month=month, dow=dow, slate=slate, counts=counts)
+            g2 = _r30_book_report_stream(boards, b, bq, size, False, min_n=min_n, start_rank=2,
+                                         want_all=want_all, month=month, dow=dow, slate=slate, counts=counts)
+            groups = _r30_mix_groups(g1, g2, cap=0 if want_all else 30)
+        else:
+            groups = _r30_book_report_stream(boards, b, bq, size, mode == "full", min_n=min_n,
+                                             start_rank=2 if mode == "top2" else 1, want_all=want_all,
+                                             month=month, dow=dow, slate=slate, counts=counts)
+        books_meta = [{"id": k, "label": lbl, "count": bcounts.get(k, 0)} for k, lbl in _R30_CA_BOOKS]
+        res = {
+            "mode": mode, "size": size, "month": month, "dow": dow, "slate": slate,
+            "book": b, "book_label": _R30_CA_BOOK_LABELS[b], "books": books_meta,
+            "book_lines_from": min(bq) if bq else "",
+            "months": months, "slates": _roi_slate_options(),
+            "min_tickets": 0 if grp == "System C" else (1 if min_n == 1 else _T3_MIN_PARLAYS), "system": _sys_code(grp),
+            "stake": _T3_STAKE, "updated": int(_t3_time.time()), "groups": groups,
+        }
+        if len(_R30_BOOK_RES_CACHE) >= 32:
+            _R30_BOOK_RES_CACHE.clear()
+        _R30_BOOK_RES_CACHE[ckey] = (_t3_time.time(), res)
+        _gc.collect()
+        return res
+
+
+@app.get("/api/top30-roi/by-book")
+async def roi30_by_book(book: str = "all_canada", mode: str = "top", size: int = 1,
+                        month: str = "", dow: str = "", slate: str = "", refresh: bool = False,
+                        want_all: bool = False, system: str = ""):
+    grp = _sys_require(system)
+    month = _roi_require_month(month)
+    dow = _roi_require_dow(dow)
+    slate = _roi_require_slate(slate)
+    from fastapi.responses import JSONResponse as _JR
+    if mode not in ("top", "top2", "mix", "full") or size not in _R30_SIZES:
+        return _JR({"detail": "Choose Top Picks or Full Category and a size from 1 to 5."}, status_code=400)
+    try:
+        payload = await asyncio.to_thread(_r30_by_book, book, mode, size, month, dow, slate, refresh, want_all, grp)
+        return _JR(payload, headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        import traceback as _tb_r30b
+        _tb_r30b.print_exc()
+        print(f"[top30-roi/by-book] failed: {exc!r}")
+        return _JR({"detail": f"Sportsbook ROI view unavailable ({type(exc).__name__}). Retry; no picks were changed."},
+                   status_code=503)
+
+
 @app.get("/api/top30-roi")
 async def roi30_categories(mode: str = "top", size: int = 1, refresh: bool = False,
                            category: str = "", month: str = "", dow: str = "", slate: str = "", system: str = ""):
@@ -31381,7 +31700,7 @@ def _rc_groups(rows, n, method):
     return _r30_tickets(rows, n, method == "full", start_rank=2 if method == "top2" else 1)
 
 
-def _rc_category(key, size, method, month="", dow="", slate=""):
+def _rc_category(key, size, method, month="", dow="", slate="", book=""):
     boards = _rc_boards()
     counts = _roi_slate_counts(boards) if slate else None
     rk, days = key, boards.get(key)
@@ -31403,12 +31722,14 @@ def _rc_category(key, size, method, month="", dow="", slate=""):
                 break
     if not days:
         raise LookupError("No saved results were found for this category yet.")
+    bq = _r30_bq_all() if book else {}
     out, skipped = [], 0
     for d in sorted(days, reverse=True):
         if not _roi_day_ok(d, month, dow, slate, counts):
             continue
         tickets = []
-        for pos, plays in _rc_groups(days[d], size, method):
+        day_rows = _r30_book_rows(days[d], d, book, bq) if book else days[d]
+        for pos, plays in _rc_groups(day_rows, size, method):
             t = _r30_ticket(plays, d, pos)
             if t is None:
                 skipped += 1
@@ -31430,7 +31751,8 @@ def _rc_category(key, size, method, month="", dow="", slate=""):
             out.append({"date": d, "tickets": tickets})
     return {"category": _t3_key_parts(rk), "key": rk, "method": method, "size": size,
             "stake": _T3_STAKE, "month": month, "dow": dow, "slate": slate,
-            "slate_label": _roi_slate_label(slate) if slate else "", "skipped": skipped, "days": out}
+            "slate_label": _roi_slate_label(slate) if slate else "", "skipped": skipped, "book": book,
+            "book_label": _R30_CA_BOOK_LABELS.get(str(book or "").lower(), ""), "days": out}
 
 
 # Saved category clicks: the daily rebuild also saves the day-by-day bets for
@@ -31506,14 +31828,14 @@ def _rc_saved_lookup(key, size, method, slate):
 
 @app.get("/api/roi-category")
 async def roi_category_history(key: str = "", size: int = 1, method: str = "top", month: str = "",
-                               dow: str = "", slate: str = ""):
+                               dow: str = "", slate: str = "", book: str = ""):
     month = _roi_require_month(month)
     dow = _roi_require_dow(dow)
     slate = _roi_require_slate(slate)
     from fastapi.responses import JSONResponse as _JR
     if not key or size not in (1, 2, 3, 4, 5) or method not in ("top", "top2", "full", "bank"):
         return _JR({"detail": "Choose a category, a method and a ticket size from 1 to 5."}, status_code=400)
-    if method in ("top", "full") and not month and not dow:
+    if method in ("top", "full") and not month and not dow and not book:
         try:
             hit = await asyncio.to_thread(_rc_saved_lookup, key, size, method, slate)
         except Exception as exc:
@@ -31522,7 +31844,7 @@ async def roi_category_history(key: str = "", size: int = 1, method: str = "top"
         if hit is not None:
             return _JR(hit, headers={"Cache-Control": "no-store"})
     try:
-        return _JR(await asyncio.to_thread(_rc_category, key, size, method, month, dow, slate),
+        return _JR(await asyncio.to_thread(_rc_category, key, size, method, month, dow, slate, book),
                    headers={"Cache-Control": "no-store"})
     except LookupError as exc:
         return _JR({"detail": str(exc)}, status_code=404)
@@ -31639,7 +31961,7 @@ window.openRoiCat=function(spec){
   if(!spec||!spec.keys||!spec.keys.length)return;
   show(spec);RC.data=null;var id=++RC.seq;
   el('rcBody').innerHTML='<div class="rc-empty">Loading every saved day for this category... (the first click can take up to a minute)</div>';
-  fetch('/api/roi-category?key='+encodeURIComponent(spec.keys[0])+'&size='+encodeURIComponent(spec.size||1)+'&method='+encodeURIComponent(spec.method||'top')+'&month='+encodeURIComponent(spec.month||'')+'&dow='+encodeURIComponent(spec.dow||'')+'&slate='+encodeURIComponent(spec.slate||''),{credentials:'include',cache:'no-store'})
+  fetch('/api/roi-category?key='+encodeURIComponent(spec.keys[0])+'&size='+encodeURIComponent(spec.size||1)+'&method='+encodeURIComponent(spec.method||'top')+'&month='+encodeURIComponent(spec.month||'')+'&dow='+encodeURIComponent(spec.dow||'')+'&slate='+encodeURIComponent(spec.slate||'')+(spec.book?'&book='+encodeURIComponent(spec.book):''),{credentials:'include',cache:'no-store'})
     .then(function(r){return mpaJ(r);})
     .then(function(j){if(id!==RC.seq)return;RC.data=j;try{render();}catch(e){console.error(e);el('rcBody').innerHTML='<div class="rc-empty">Could not display this category: '+esc(e.message)+'</div>';}})
     .catch(function(e){if(id!==RC.seq)return;el('rcBody').innerHTML='<div class="rc-empty">'+esc(e.message||'Unavailable right now.')+' <button type="button" data-rcretry="1">Retry</button></div>';});
@@ -31696,7 +32018,8 @@ _R30_UI = r"""
 <div id="r30Ov" role="dialog" aria-modal="true" aria-labelledby="r30Title" onclick="if(event.target===this)closeRoi30()">
 <div id="r30Panel">
 <div class="r30-head"><strong id="r30Title">Top 30 ROI Categories</strong><div><button type="button" id="r30Refresh" onclick="r30Load(true)">Refresh Rankings</button> <button type="button" id="r30Results" onclick="r30Load(false,true)">Get Results</button> <button type="button" onclick="closeRoi30()">Close</button></div></div>
-<div class="r30-controls" aria-label="View"><button type="button" id="r30ViewRank" class="on" onclick="r30View('rank')">Top 30 Rankings</button><button type="button" id="r30ViewSplit" onclick="r30View('splits')">Big vs Small Nights ROI</button></div>
+<div class="r30-controls" aria-label="View"><button type="button" id="r30ViewRank" class="on" onclick="r30View('rank')">Top 30 Rankings</button><button type="button" id="r30ViewSplit" onclick="r30View('splits')">Big vs Small Nights ROI</button><button type="button" id="r30ViewBooks" onclick="r30View('books')">&#127464;&#127462; By Sportsbook (Canada)</button></div>
+<div class="r30-controls" id="r30BookBar" style="display:none" aria-label="Canadian Sportsbook"></div>
 <div class="r30-controls" id="r30Months" aria-label="ROI month"></div>
 <div class="r30-controls" aria-label="Betting method"><button type="button" id="r30Top" class="on" onclick="r30Method('top')">Top Picks</button><button type="button" id="r30Top2" onclick="r30Method('top2')">Start at #2</button><button type="button" id="r30Mix" onclick="r30Method('mix')">Mix (#1 / #2)</button><button type="button" id="r30Full" onclick="r30Method('full')">Full Category</button></div>
 <div class="r30-controls" aria-label="Ticket size"><button type="button" data-r30-size="1" class="on" onclick="r30Size(1)">Singles</button><button type="button" data-r30-size="2" onclick="r30Size(2)">2 Legs</button><button type="button" data-r30-size="3" onclick="r30Size(3)">3 Legs</button><button type="button" data-r30-size="4" onclick="r30Size(4)">4 Legs</button><button type="button" data-r30-size="5" onclick="r30Size(5)">5 Legs</button><label>Amount per ticket $ <input id="r30Stake" type="number" min="0.01" step="0.01" value="500" inputmode="decimal" style="width:105px" oninput="r30Amount()"></label></div>
@@ -31764,7 +32087,9 @@ function headers(first,sortable){return '<tr><th>'+first+'</th><th>Category / Si
 function render(d){
   monthButtons('r30Months',d.months,MONTH,r30Month,DOW,r30Dow,d.slates,SLATE,r30Slate);
   var counts={1:'10 singles',2:'five 2-leg tickets: 1–2, 3–4, 5–6, 7–8, 9–10',3:'three 3-leg tickets: 1–3, 4–6, 7–9',4:'two 4-leg tickets: 1–4, 5–8',5:'two 5-leg tickets: 1–5, 6–10'};
-  var h='<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':d.mode==='mix'?'Mix (#1 / #2) compares #1 vs #2 for each category in this filter and shows whichever has the higher ROI (one row per category, badged #1 or #2).':d.mode==='top2'?'Start at #2 skips #1 and uses '+(d.size===1?'the #2 priced pick':'picks #2 to #'+(d.size+1)+' priced picks')+' from the category’s Top 10 each day, one ticket per category.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+(d.min_tickets===0?'No minimum or cap for System C: every category is shown as it builds.':(d.month||d.dow)?'No minimum for a selected month or day of week: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
+  if(VIEW==='books')renderBookBar(d.books);
+  var bk=(d.book_label?'<p class="r30-note" style="color:#6ee7b7;font-weight:700">&#127464;&#127462; Sportsbook: '+esc(d.book_label)+' — same saved Top 10 players in every category, priced with '+esc(d.book_label)+'\x27s own line and odds (a different line is graded against the player\x27s actual stat). A player that book did not price is unpriced for that day. '+(d.book_lines_from?'Every book\x27s lines are saved from '+esc(d.book_lines_from)+' on; earlier days only include plays originally priced at '+esc(d.book_label)+'.':'Book lines are saved from the next live run on; until then only plays originally priced at '+esc(d.book_label)+' are used.')+' Click any category to see the day-by-day plays.</p>':'');
+  var h=bk+'<p class="r30-note"><b>Running results: '+esc(periodName(d))+'. Rankings and daily totals use only this period.</b> '+(d.mode==='full'?'Full Category uses fixed groups in original order. A 10-pick category makes '+counts[d.size]+'. Incomplete groups are unused; a group with an unpriced pick is skipped whole.':d.mode==='mix'?'Mix (#1 / #2) compares #1 vs #2 for each category in this filter and shows whichever has the higher ROI (one row per category, badged #1 or #2).':d.mode==='top2'?'Start at #2 skips #1 and uses '+(d.size===1?'the #2 priced pick':'picks #2 to #'+(d.size+1)+' priced picks')+' from the category’s Top 10 each day, one ticket per category.':'Top Picks uses only '+(d.size===1?'the #1 priced pick':'the first '+d.size+' priced picks')+' from the category’s Top 10 each day, one ticket per category.')+' One play per player per category; Overs and Unders stay separate. Genuine odds must be −1000 or longer. '+(d.min_tickets===0?'No minimum or cap for System C: every category is shown as it builds.':(d.month||d.dow)?'No minimum for a selected month or day of week: every category with at least one decided ticket is ranked.':'At least '+d.min_tickets+' decided tickets required in the selected period; fewer than 30 categories may qualify.')+'  Identical system tickets are merged, never double counted.</p>';
   h+='<p class="r30-note">'+(R30SORT==='win'?'Ranking is Win % across all qualified categories.':'Ranking is ROI, not total profit.')+' $500 per ticket is the fixed comparison basis; changing the amount scales dollars only. Total Bet includes pending tickets; Total Return includes push refunds. Pending tickets are not losses. All-push refunds are excluded from ROI’s risked stake. Last calculated '+esc(new Date(d.updated*1000).toLocaleString())+'. Click any category to see every day it was bet: date, players, odds, result and profit.</p>';
   ((d.grading||{}).warnings||[]).forEach(function(w){h+='<p class="r30-note">'+esc(w)+'</p>';});
   h+='<div id="r30Detail"></div>';
@@ -31791,10 +32116,13 @@ function render(d){
   if(_needWinLoad&&typeof r30FindLoad==='function')r30FindLoad();
   el('r30Body').innerHTML=h;
 }
-var VIEW='rank',SPSORT='roi|',SPMIN='0',SPSHOW='all',SPNIGHT='';
+var VIEW='rank',BOOK='all_canada',SPSORT='roi|',SPMIN='0',SPSHOW='all',SPNIGHT='';
+function bookEndpoint(refresh){return '/api/top30-roi/by-book?book='+encodeURIComponent(BOOK)+'&mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE)+(refresh?'&refresh=true':'');}
+window.r30Book=function(b){if(SETTLING)return;BOOK=b||'all_canada';r30Load();};
+function renderBookBar(books){var bar=el('r30BookBar');if(!bar)return;if(VIEW!=='books'){bar.style.display='none';return;}bar.style.display='';var list=books&&books.length?books:[{id:'all_canada',label:'All Canada Books',count:null},{id:'draftkings',label:'DraftKings',count:null},{id:'fanduel',label:'FanDuel',count:null},{id:'betmgm',label:'BetMGM',count:null},{id:'caesars',label:'Caesars',count:null},{id:'betrivers',label:'BetRivers',count:null},{id:'bet365',label:'bet365',count:null},{id:'thescore',label:'theScore Bet',count:null},{id:'bet99',label:'Bet99',count:null},{id:'ballybet',label:'Bally Bet',count:null}];bar.innerHTML=list.map(function(x){return '<button type="button" class="'+(x.id===BOOK?'on':'')+'" onclick="r30Book(\''+esc(x.id)+'\')">'+esc(x.label)+(x.count!=null?' <span style="opacity:1;font-size:11px">('+x.count+')</span>':'')+'</button>';}).join('');}
 function rate(v){return v==null?'—':Number(v).toFixed(1)+'%';}
 function spEndpoint(refresh){return '/api/top30-roi/slates?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+(refresh?'&refresh=true':'');}
-function spSyncView(){if(el('r30FindRow')){el('r30FindRow').style.display=VIEW==='rank'?'':'none';el('r30FindOut').style.display=VIEW==='rank'?'':'none';}el('r30ViewRank').classList.toggle('on',VIEW==='rank');el('r30ViewSplit').classList.toggle('on',VIEW==='splits');el('r30Title').textContent=VIEW==='splits'?'Big vs Small Nights ROI':'Top 30 ROI Categories';}
+function spSyncView(){var showFind=(VIEW==='rank'||VIEW==='books');if(el('r30FindRow')){el('r30FindRow').style.display=showFind?'':'none';el('r30FindOut').style.display=showFind?'':'none';}if(el('r30BookBar')){el('r30BookBar').style.display=VIEW==='books'?'':'none';if(VIEW==='books'&&!el('r30BookBar').innerHTML)renderBookBar();}el('r30ViewRank').classList.toggle('on',VIEW==='rank');el('r30ViewSplit').classList.toggle('on',VIEW==='splits');if(el('r30ViewBooks'))el('r30ViewBooks').classList.toggle('on',VIEW==='books');el('r30Title').textContent=VIEW==='splits'?'Big vs Small Nights ROI':(VIEW==='books'?'Top 30 ROI — By Sportsbook (Canada)':'Top 30 ROI Categories');}
 window.r30View=function(v){if(SETTLING)return;VIEW=v;spSyncView();r30Load();};
 window.openSlateSplits=function(){VIEW='splits';spSyncView();window.openRoi30();};
 window.r30Sp=function(kind,v){if(kind==='night')SPNIGHT=v;else if(kind==='sort')SPSORT=v;else if(kind==='min')SPMIN=v;else SPSHOW=v;if(LAST&&VIEW==='splits')renderSplits(LAST);};
@@ -31869,10 +32197,10 @@ function renderSplits(d){
 window.r30Amount=function(){if(!el('r30Stake').checkValidity())return;try{localStorage.setItem(STAKE_KEY,String(amount()));}catch(e){}findRender();if(LAST){if(VIEW==='splits'){renderSplits(LAST);return;}render(LAST);if(FOCUS)showDetail(FOCUS);}};
 function showDetail(d){var h='<div class="r30-detail"><button type="button" onclick="r30CloseDetail()">Close daily breakdown</button><h3>'+esc(d.category.board)+' · '+esc(d.category.side)+'</h3><div class="r30-scroll"><table class="r30-table"><thead>'+headers('Date')+'</thead><tbody>';d.days.forEach(function(day){h+='<tr><td>'+esc(day.date)+'</td><td>'+day.tickets+' ticket'+(day.tickets===1?'':'s')+'</td>'+summaryCells(day)+'</tr>';});el('r30Detail').innerHTML=h+'</tbody></table></div></div>';}
 window.r30CloseDetail=function(){FOCUS=null;el('r30Detail').innerHTML='';};
-el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];var _spst=(sc.buckets||{})[sk];openRoiCat({keys:sc.keys,size:SIZE,method:(MODE==='mix'?(_spst&&_spst.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');findFill();findRender();if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var _gObj=LAST.groups[Number(b.dataset.r30Group)],_src=b.dataset.r30Src||'roi';var _arr=_src==='win'?(_gObj.categories_win||_gObj.categories):(_src==='fb'?(_gObj._win_fallback||_gObj.categories):_gObj.categories);var c=_arr&&_arr[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:(MODE==='mix'?(c.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
+el('r30Body').addEventListener('click',function(e){var sp=e.target.closest('[data-sp-k]');if(sp&&LAST&&VIEW==='splits'){var sg=LAST.groups[Number(sp.dataset.spG)],sc=sg&&sg.categories[Number(sp.dataset.spC)];if(!sc)return;var sk=sp.getAttribute('data-sp-k'),sn=(LAST.slates||[]).filter(function(x){return x[0]===sk;})[0];var _spst=(sc.buckets||{})[sk];openRoiCat({keys:sc.keys,size:SIZE,method:(MODE==='mix'?(_spst&&_spst.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:sk,stake:amount(),title:sc.board,sub:(LAST.groups.length>1?sg.label+' \u00b7 ':'')+sc.section+' \u00b7 '+sc.side+(sc.system?' \u00b7 System '+sc.system:'')+(sn&&sk?' \u00b7 '+sn[1]:'')});return;}var s=e.target.closest('[data-r30-sort]');if(s){R30SORT=s.getAttribute('data-r30-sort');findFill();findRender();if(LAST&&VIEW==='splits'){renderSplits(LAST);return;}if(LAST){render(LAST);if(FOCUS)showDetail(FOCUS);}return;}var b=e.target.closest('[data-r30-cat]');if(!b||!LAST)return;var _gObj=LAST.groups[Number(b.dataset.r30Group)],_src=b.dataset.r30Src||'roi';var _arr=_src==='win'?(_gObj.categories_win||_gObj.categories):(_src==='fb'?(_gObj._win_fallback||_gObj.categories):_gObj.categories);var c=_arr&&_arr[Number(b.dataset.r30Cat)];if(!c)return;openRoiCat({keys:c.keys,size:SIZE,method:(MODE==='mix'?(c.start_rank===2?'top2':'top'):MODE),month:MONTH,dow:DOW,slate:SLATE,book:(VIEW==='books'?BOOK:''),stake:amount(),title:c.board,sub:(VIEW==='books'&&LAST.book_label?LAST.book_label+' only \u00b7 ':'')+(LAST.groups.length>1?LAST.groups[Number(b.dataset.r30Group)].label+' \u00b7 ':'')+c.section+' \u00b7 '+c.side+(c.system?' \u00b7 System '+c.system:'')});});
 var FIND=null,FINDKEY='',FINDSEQ=0,FINDPEND='';
-function findSig(){return [MODE,SIZE,MONTH,DOW,SLATE,(typeof window.mpaSystem==='function'?window.mpaSystem():'')].join('|');}
-function findUrl(){return '/api/top30-roi/lookup?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE);}
+function findSig(){return [VIEW==='books'?'books:'+BOOK:'rank',MODE,SIZE,MONTH,DOW,SLATE,(typeof window.mpaSystem==='function'?window.mpaSystem():'')].join('|');}
+function findUrl(){return VIEW==='books'?(bookEndpoint(false)+'&want_all=true'):('/api/top30-roi/lookup?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE));}
 function findName(c){return c.board+' · '+c.side+(c.system?' · System '+c.system:'')+' · '+c.section;}
 function findFill(){
   var s=el('r30FindSel');if(!s)return;
@@ -31908,7 +32236,7 @@ function findRender(){
   o.innerHTML='<div class="r30-detail"><button type="button" onclick="r30FindClear()">Close</button> <b>'+esc(head)+'</b>'+((FIND.groups||[]).length>1?' · '+esc(g.label):'')+'<div class="r30-scroll"><table class="r30-table"><thead>'+headers('Rank')+'</thead><tbody><tr><td>'+rkCell+'</td><td><button type="button" class="r30-category" data-r30-find="'+i+'">'+esc(c.board)+r30MixBadge(FIND.mode,c.start_rank,FIND.size)+'</button><small>'+esc(c.section)+' · '+esc(c.side)+(c.system?' · System '+esc(c.system):'')+'</small><small>'+esc(c.first)+' to '+esc(c.last)+' · '+c.decided+' decided'+(c.skipped?' · '+c.skipped+' unpriced groups skipped':'')+'</small></td>'+summaryCells(c)+'</tr></tbody></table></div><p class="r30-note">Click the category name to see every day it was bet: date, players, odds, result and profit.</p></div>';
 }
 window.r30FindLoad=function(force){
-  if(VIEW!=='rank')return;var sig=findSig();
+  if(VIEW!=='rank'&&VIEW!=='books')return;var sig=findSig();
   if(!force&&FIND&&FIND.sig===sig)return;if(!force&&FINDPEND===sig)return;
   var id=++FINDSEQ;FINDPEND=sig;if(FIND&&FIND.sig!==sig)FIND=null;findFill();findRender();
   el('r30FindMsg').textContent='Loading every category for this view…';
@@ -31922,16 +32250,16 @@ function findAfter(force){if(FIND||FINDKEY||FINDPEND)r30FindLoad(!!force);}
 window.r30FindFilter=function(){r30FindLoad();findFill();};
 window.r30FindPick=function(v){var c=(v!==''&&FIND)?FIND.items[Number(v)]:null;FINDKEY=c&&c.keys?c.keys[0]:'';findRender();};
 window.r30FindClear=function(){FINDKEY='';var s=el('r30FindSel');if(s)s.value='';findRender();};
-el('r30FindOut').addEventListener('click',function(e){var b=e.target.closest('[data-r30-find]');if(!b||!FIND)return;var c=FIND.items[Number(b.getAttribute('data-r30-find'))];if(!c)return;openRoiCat({keys:c.keys,size:FIND.size,method:(FIND.mode==='mix'?(c.start_rank===2?'top2':'top'):FIND.mode),month:MONTH,dow:DOW,slate:SLATE,stake:amount(),title:c.board,sub:((FIND.groups||[]).length>1?c._g.label+' · ':'')+c.section+' · '+c.side+(c.system?' · System '+c.system:'')});});
+el('r30FindOut').addEventListener('click',function(e){var b=e.target.closest('[data-r30-find]');if(!b||!FIND)return;var c=FIND.items[Number(b.getAttribute('data-r30-find'))];if(!c)return;openRoiCat({keys:c.keys,size:FIND.size,method:(FIND.mode==='mix'?(c.start_rank===2?'top2':'top'):FIND.mode),month:MONTH,dow:DOW,slate:SLATE,book:(VIEW==='books'?BOOK:''),stake:amount(),title:c.board,sub:(VIEW==='books'&&FIND.book_label?FIND.book_label+' only \u00b7 ':'')+((FIND.groups||[]).length>1?c._g.label+' · ':'')+c.section+' · '+c.side+(c.system?' · System '+c.system:'')});});
 window.r30Load=function(refresh,settle){
   if(SETTLING)return;
-  var id=++SEQ,mode=MODE,size=SIZE,month=MONTH,dow=DOW,slate=SLATE,view=VIEW,spl=VIEW==='splits';
+  var id=++SEQ,mode=MODE,size=SIZE,month=MONTH,dow=DOW,slate=SLATE,view=VIEW,book=BOOK,spl=VIEW==='splits',bk=VIEW==='books';
   LAST=null;FOCUS=null;
   if(settle){SETTLING=true;el('r30Results').disabled=true;el('r30Refresh').disabled=true;}
   el('r30Body').innerHTML='<p class="r30-note">'+(settle?'Getting final results, then recalculating cumulative rankings. This may take a few minutes.':spl?'Splitting every category by night type from saved records. First load can take a minute.':'Calculating cumulative category ROI from saved records. First load can take a minute.')+'</p>';
   var url=settle?'/api/top30-roi/results?mode='+MODE+'&size='+SIZE+'&month='+encodeURIComponent(MONTH)+'&dow='+encodeURIComponent(DOW)+'&slate='+encodeURIComponent(SLATE):endpoint()+(refresh?'&refresh=true':'');
-  var job=spl?(settle?req(url,'POST').then(function(){return req(spEndpoint(true));}):req(spEndpoint(refresh))):req(url,settle?'POST':'GET');
-  job.then(function(d){if(id!==SEQ||MODE!==mode||SIZE!==size||MONTH!==month||DOW!==dow||SLATE!==slate||VIEW!==view)return;LAST=d;if(spl)renderSplits(d);else{render(d);findAfter(refresh||settle);}}).catch(function(e){if(id===SEQ)el('r30Body').innerHTML='<p class="r30-note">'+esc(e.message)+' <button type="button" onclick="r30Load(true)">Retry Rankings</button></p>';}).then(function(){if(settle){SETTLING=false;el('r30Results').disabled=false;el('r30Refresh').disabled=false;}});
+  var job=spl?(settle?req(url,'POST').then(function(){return req(spEndpoint(true));}):req(spEndpoint(refresh))):(bk?(settle?req(url,'POST').then(function(){return req(bookEndpoint(true));}):req(bookEndpoint(refresh))):req(url,settle?'POST':'GET'));
+  job.then(function(d){if(id!==SEQ||MODE!==mode||SIZE!==size||MONTH!==month||DOW!==dow||SLATE!==slate||VIEW!==view||(bk&&BOOK!==book))return;LAST=d;if(spl)renderSplits(d);else{render(d);findAfter(refresh||settle);}}).catch(function(e){if(id===SEQ)el('r30Body').innerHTML='<p class="r30-note">'+esc(e.message)+' <button type="button" onclick="r30Load(true)">Retry Rankings</button></p>';}).then(function(){if(settle){SETTLING=false;el('r30Results').disabled=false;el('r30Refresh').disabled=false;}});
 };
 window.r30Method=function(mode){if(SETTLING)return;MODE=mode;el('r30Top').classList.toggle('on',mode==='top');if(el('r30Top2'))el('r30Top2').classList.toggle('on',mode==='top2');if(el('r30Mix'))el('r30Mix').classList.toggle('on',mode==='mix');el('r30Full').classList.toggle('on',mode==='full');var lb=mode==='top2'?{1:'#2 Single',2:'2–3',3:'2–3–4',4:'2–3–4–5',5:'2–3–4–5–6'}:{1:'Singles',2:'2 Legs',3:'3 Legs',4:'4 Legs',5:'5 Legs'};document.querySelectorAll('[data-r30-size]').forEach(function(b){var k=Number(b.dataset.r30Size);if(lb[k])b.textContent=lb[k];});r30Load();};
 window.r30Size=function(size){if(SETTLING)return;SIZE=size;document.querySelectorAll('[data-r30-size]').forEach(function(b){b.classList.toggle('on',Number(b.dataset.r30Size)===size);});r30Load();};
@@ -35809,7 +36137,7 @@ def _slg_save_book_quotes(date_str: str, quotes: dict) -> None:
         print(f"[slg-bq] save error {date_str}: {exc}")
 
 
-def _slg_record_book_quotes(bookmakers) -> None:
+def _slg_record_book_quotes(bookmakers, date_str: str = "") -> None:
     """Capture genuine per-book standard lines from Odds API bookmakers payload."""
     if not isinstance(bookmakers, list) or not bookmakers:
         return
@@ -35860,7 +36188,7 @@ def _slg_record_book_quotes(bookmakers) -> None:
                 if tup[1] != "" or tup[2] != "":
                     batch.setdefault(f"{pl}|{st}", {})[sl] = tup
     if batch:
-        _slg_save_book_quotes(_t3_today(), batch)
+        _slg_save_book_quotes(str(date_str or "") or _t3_today(), batch)
 
 
 def _slg_leg_quotes(row: dict, day_quotes: dict) -> dict:
