@@ -23933,7 +23933,7 @@ function backdrop(e){
 function fix(){
   wait=0;
   var done=document.querySelectorAll('[data-cg]');
-  for(var i=0;i<done.length;i++){done[i].style.removeProperty('color');done[i].style.removeProperty('-webkit-text-fill-color');done[i].removeAttribute('data-cg');}
+  for(var i=0;i<done.length;i++){var o=done[i].__cg||[['',''],['','']];done[i].style.removeProperty('color');done[i].style.removeProperty('-webkit-text-fill-color');if(o[0][0])done[i].style.setProperty('color',o[0][0],o[0][1]);if(o[1][0])done[i].style.setProperty('-webkit-text-fill-color',o[1][0],o[1][1]);done[i].removeAttribute('data-cg');}
   var all=document.body.getElementsByTagName('*'),todo=[];
   for(var j=0;j<all.length;j++){
     var e=all[j],tag=e.tagName;
@@ -23953,7 +23953,7 @@ function fix(){
     if(ratio(fg,bg)>=3.2&&!dimOnFill)continue;
     todo.push([e,ratio([255,255,255],bg)>ratio([23,24,27],bg)?'#ffffff':'#17181b']);
   }
-  todo.forEach(function(t){t[0].setAttribute('data-cg','1');t[0].style.setProperty('color',t[1],'important');t[0].style.setProperty('-webkit-text-fill-color',t[1],'important');});
+  todo.forEach(function(t){var y=t[0].style;t[0].__cg=[[y.getPropertyValue('color'),y.getPropertyPriority('color')],[y.getPropertyValue('-webkit-text-fill-color'),y.getPropertyPriority('-webkit-text-fill-color')]];t[0].setAttribute('data-cg','1');t[0].style.setProperty('color',t[1],'important');t[0].style.setProperty('-webkit-text-fill-color',t[1],'important');});
 }
 function later(){if(!wait)wait=setTimeout(fix,150);}
 document.addEventListener('DOMContentLoaded',function(){fix();new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','open','hidden','aria-pressed','aria-selected']});});
@@ -24052,6 +24052,15 @@ document.addEventListener('click',function(){setTimeout(add,0);},true);
 </script>"""
 
 
+def _cs_guard_dark(theme):
+    """The same readability safety net for dark looks: hard-to-read writing turns white or black."""
+    r, g, b = (int(theme[3][i:i + 2], 16) for i in (0, 2, 4))
+    script = _CS_GUARD[_CS_GUARD.index("<script>"):]
+    script = script.replace("var out=[243,244,246];", "var out=[%d,%d,%d];" % (r, g, b))
+    script = script.replace("var stops=tag==='BUTTON'&&", "var stops=false&&")     # leave button fills alone
+    return "<style>*,*::before,*::after{transition:none!important}</style>" + script
+
+
 def _cs_page(page, choice):
     choice = str(choice or "")
     theme = _CS_TEAM.get(choice)
@@ -24068,6 +24077,8 @@ def _cs_page(page, choice):
         if light > .55 and sat < .55:          # silver / ice trims: black writing on the filled buttons
             extra = "".join(":not(#z%d)" % i for i in range(5))
             page = page.replace("</head>", "<style>.ncx-pbtn.jw-all" + extra + "{color:#111!important;text-shadow:none!important}</style></head>", 1)
+    if not choice.endswith(("-white", "-grey")):
+        page = page.replace("</head>", _cs_guard_dark(theme) + "</head>", 1)
     ui = (_CS_UI.replace("__DATA__", json.dumps(_CS)).replace("__TEAMS__", json.dumps(_CS_TEAMS))
           .replace("__NOW__", json.dumps(choice)).replace("__CUR__", json.dumps(theme)))
     # keep the sign-in part of the address so the reload after picking stays signed in
