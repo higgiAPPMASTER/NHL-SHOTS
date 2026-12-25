@@ -12879,7 +12879,7 @@ async function askFrank(){
   });
   if(window.__MPK_EACH__&&boardMode){
     var each=window.mpaMkt.keys(),taken={};
-    rows=rows.filter(function(p){taken[p.marketKey]=(taken[p.marketKey]||0)+1;return each.indexOf(p.marketKey)>=0&&taken[p.marketKey]<=10;});
+    rows=rows.filter(function(p){var k=p.marketKey+'|'+p.side;taken[k]=(taken[k]||0)+1;return each.indexOf(p.marketKey)>=0&&taken[k]<=10;});   // 10 Overs and 10 Unders
     rows.sort(function(a,b){return each.indexOf(a.marketKey)-each.indexOf(b.marketKey)||a.boardOrder-b.boardOrder;});
     _frankRender(question,rows,candidates.length,f.mode);
     return;
@@ -23682,6 +23682,32 @@ tr .mpk-sec{margin:4px 0 0}
 })();
 </script>"""
 _TH_FINISH += _MKT_UI
+_TH_FINISH += r"""<script>
+(function(){
+  var box=document.getElementById('frankAiAnswer');if(!box)return;
+  function shut(){
+    box.innerHTML='';box.style.display='none';
+    var q=document.getElementById('frankAiInput');
+    if(q)q.value='';
+    var a=q&&q.getClientRects().length?q:document.getElementById('frankAiCard');
+    if(a){var y=a.getBoundingClientRect().top+window.pageYOffset-window.innerHeight/3;window.scrollTo({top:Math.max(0,y),behavior:'smooth'});}
+  }
+  function btn(cls){
+    var d=document.createElement('div');d.className=cls;d.style.cssText='display:flex;justify-content:flex-end;margin:10px 0';
+    var b=document.createElement('button');b.type='button';b.innerHTML='&#10005; Close';
+    b.style.cssText='background:#17140f;color:#ffffff;border:1px solid #c29530;border-radius:9px;padding:8px 18px;font-size:.84rem;font-weight:800;cursor:pointer';
+    b.onclick=shut;d.appendChild(b);return d;
+  }
+  function add(){
+    if(!box.firstElementChild)return;
+    if(!box.querySelector(':scope>.coach-close-top'))box.insertBefore(btn('coach-close-top'),box.firstChild);
+    var end=box.querySelector(':scope>.coach-close-end');
+    if(box.querySelector('[data-mk]')||box.children.length>6){if(!end)box.appendChild(btn('coach-close-end'));else if(end!==box.lastElementChild)box.appendChild(end);}
+  }
+  new MutationObserver(add).observe(box,{childList:true});
+  add();
+})();
+</script>"""
 _TH_FINISH += r"""<style>#frankAiCard .frank-f:has(#frankAiCategory){display:none!important}#frankAiCard .frank-filter .mpk{order:-1;margin:0}</style>
 <script>
 (function(){
