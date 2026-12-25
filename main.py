@@ -32872,6 +32872,11 @@ function parseRow(txt){
     var le=lm.index+lm[0].length;
     out.cat=cleanCat(txt.slice(le,oc>le?oc:txt.length));
   }
+  // rows written as "OVER 31.5 Pts+Reb+Ast": the market follows the line
+  if(lm){
+    var mk=/^\s*(Power[ -]Play Points|PP Points|Plus\s*\/\s*Minus|Blocked Shots|Shots(?: on Goal)?|Goalie Saves|Saves|Points|Goals|Assists|Hits)/i.exec(txt.slice(lm.index+lm[0].length));
+    if(mk){out.cat=cleanCat(mk[1]);out.after=1;}
+  }
   return out;
 }
 window.mpaPlCtx=function(b,i){
