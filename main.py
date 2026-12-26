@@ -39275,3 +39275,35 @@ scan();
 </script>
 """
 HTML = (lambda h, i: h[:i] + _MPA_SORT_UI + h[i:])(HTML, HTML.rindex("</body>"))
+
+
+# ─── Android phone and tablet fit ───────────────────────────────────────────
+# Every rule is scoped to html.mpa-android, a class added only on Android
+# devices, so Windows and other PCs are not affected.
+_MPA_ANDROID = """<script>
+(function(){
+  var u=navigator.userAgent||'',touch=(navigator.maxTouchPoints||0)>0;
+  var on=/Android/i.test(u)||(touch&&/Linux (arm|aarch)/i.test(navigator.platform||''))||(touch&&/X11; Linux/.test(u));
+  if(on)document.documentElement.classList.add('mpa-android');
+})();
+</script>
+<style>
+/* Records & Tools menu: hang it from the right edge of the screen */
+html.mpa-android .nba-menu,html.mpa-android .nfl-menu,html.mpa-android .nhl-menu,html.mpa-android .mlb-menu{position:static!important}
+html.mpa-android .nba-menu-list,html.mpa-android .nfl-menu-list,html.mpa-android .nhl-menu-list,html.mpa-android .mlb-menu-list{position:absolute!important;top:100%!important;left:auto!important;right:8px!important;width:360px!important;max-width:calc(100vw - 16px)!important;min-width:0!important;box-sizing:border-box!important;max-height:calc(100vh - 160px)!important;max-height:calc(100dvh - 160px)!important;overflow-y:auto!important}
+/* Get Picks date row and Edge Coach tabs wrap onto new lines */
+html.mpa-android .date-row{flex-wrap:wrap!important;justify-content:center!important;max-width:100%!important}
+html.mpa-android .ncx-tabs,html.mpa-android .frank-tabs{flex-wrap:wrap!important;overflow:visible!important;max-width:100%!important}
+html.mpa-android .ncx-tabs>button,html.mpa-android .frank-tabs>button{flex:1 1 auto!important}
+html.mpa-android .mlb-coach-control-group,html.mpa-android .mlb-coach-control-content{flex-wrap:wrap!important;min-width:0!important;max-width:100%!important}
+html.mpa-android .mlb-coach-control-content>*{max-width:100%!important}
+@media(max-width:600px){
+/* Headers: keep the title and menu button on the screen */
+html.mpa-android nav .app-nav-logo,html.mpa-android nav.app-nav .app-nav-logo{font-size:1.15rem!important;white-space:nowrap!important}
+html.mpa-android nav.app-nav{padding-left:12px!important;padding-right:12px!important}
+html.mpa-android nav{padding-left:12px!important;padding-right:12px!important}
+html.mpa-android nav .logo,html.mpa-android nav .logo span{font-size:1.15rem!important;white-space:nowrap!important}
+}
+</style>
+"""
+HTML = HTML.replace("</head>", _MPA_ANDROID + "</head>", 1)
