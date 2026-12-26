@@ -3105,6 +3105,33 @@ async def _nhl_pp_published_units(games: List[Dict], target_date: str) -> Dict[s
         return dict(await asyncio.gather(*(fetch(team) for team in sorted(teams))))
 
 
+async def _nhl_d_is_last_game(client, team: str, source: str, selected_day) -> bool:
+    """True when the published lines are from the team's most recent game, so a
+    break in the schedule (holidays, All-Star) does not make them stale."""
+    found = re.match(r"\s*last game \((\d{4}-\d{2}-\d{2})\)", source.lower())
+    if not found:
+        return False
+    day = date.fromisoformat(found.group(1))
+    if not 0 < (selected_day - day).days <= 14:
+        return False
+    day += timedelta(days=1)
+    while day < selected_day:
+        response = await client.get(f"https://api-web.nhle.com/v1/schedule/{day.isoformat()}")
+        response.raise_for_status()
+        week = response.json().get("gameWeek") or []
+        if not week:
+            return False
+        for entry in week:
+            played_on = date.fromisoformat(entry["date"])
+            if day <= played_on < selected_day and any(
+                    team in ((g.get("homeTeam") or {}).get("abbrev"),
+                             (g.get("awayTeam") or {}).get("abbrev"))
+                    for g in entry.get("games") or []):
+                return False
+        day = date.fromisoformat(week[-1]["date"]) + timedelta(days=1)
+    return True
+
+
 async def _nhl_d_published_lines(games: List[Dict], target_date: str) -> Dict[str, Dict]:
     """Today's published even-strength line assignments; no TOI guess for live D."""
     teams = {team for game in games
@@ -3150,7 +3177,9 @@ async def _nhl_d_published_lines(games: List[Dict], target_date: str) -> Dict[st
                 updated = datetime.fromisoformat(
                     str(combination["updatedAt"]).replace("Z", "+00:00"))
                 age_days = (selected_day - updated.date()).days
-                if not -1 <= age_days <= 2:
+                if not -1 <= age_days <= 2 and not (
+                        age_days > 2
+                        and await _nhl_d_is_last_game(client, team, source, selected_day)):
                     raise ValueError("line-combinations update is not current")
                 if not isinstance(combination.get("players"), list):
                     raise ValueError("line-combinations players missing")
