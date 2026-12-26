@@ -8202,6 +8202,8 @@ async def _build_nhl_alt_coach(
     payload = _nhl_apply_injury_report(payload, injury_report)
     payload["bestAltOver"] = _nhl_bao_lists(payload.get("bestAltOverCandidates"))
     _nhl_alt_coach_cache_set(date_str, system, payload)
+    if rows or bao_rows or sc_rows:
+        await asyncio.to_thread(_nhl_save_alt_scan, date_str, system, payload)
     return payload
 
 
@@ -8271,6 +8273,45 @@ def _nhl_alt_coach_exact_rows(player, team, opponent, home_road, logs, stat_key,
 def _frank_market_key_py(label: str) -> str:
     return {"Shots on Goal": "shots", "Points (1+)": "points",
             "Assists (1+)": "assists", "Goalie Saves": "saves"}.get(label, "")
+
+
+def _nhl_save_alt_scan(date_str: str, system: str, payload: dict) -> bool:
+    """Keep the finished alternate scan so the Coach buttons open instantly,
+    even after a restart. Display storage only; never part of a record."""
+    stored = dict(payload, savedAt=datetime.utcnow().isoformat() + "Z")
+    return bool(_nhl_sb_upsert("mpa_track_ledger", [{
+        "app": _NHL_TRK_APP + "_live_boards", "date": date_str,
+        "category": "__alt_scan_" + system + "__", "side": "ALL",
+        "wins": 0, "losses": 0, "locked": False, "locked_at": None,
+        "detail": {"saved_at": stored["savedAt"], "board_gz": _nhl_pack_board(stored)},
+    }], on_conflict="app,date,category,side", retries=2))
+
+
+def _nhl_load_alt_scan(date_str: str, system: str) -> Optional[dict]:
+    """The last saved scan, limited to games that have not started."""
+    try:
+        rows = _nhl_sb_get("mpa_track_ledger", {
+            "app": f"eq.{_NHL_TRK_APP}_live_boards", "date": f"eq.{date_str}",
+            "category": f"eq.__alt_scan_{system}__", "select": "detail"})
+        payload = _nhl_saved_board_from_detail(rows[0]["detail"]) if rows else None
+        if not isinstance(payload, dict):
+            return None
+        teams = {t for g in (payload.get("games") or [])
+                 if _nhl_gp_is_pre_game({"startTime": g.get("startTime")})
+                 for t in (g.get("homeTeam"), g.get("awayTeam"))}
+        for key in ("candidates", "bestAltOverCandidates", "seasonConsistencyCandidates"):
+            payload[key] = [r for r in (payload.get(key) or []) if r.get("team") in teams]
+        best = {}
+        for row in payload["candidates"]:
+            pid = str(row.get("pid"))
+            if pid not in best or _nhl_alt_rank(row) > _nhl_alt_rank(best[pid]):
+                best[pid] = row
+        payload["picks"] = sorted(best.values(), key=_nhl_alt_rank, reverse=True)[:10]
+        payload["bestAltOver"] = _nhl_bao_lists(payload["bestAltOverCandidates"])
+        return payload
+    except Exception:
+        logger.exception("NHL saved alternate scan could not be read")
+        return None
 
 
 async def _warm_nhl_alt_coach(
@@ -12535,6 +12576,15 @@ function _frankCategoryChanged(){
   if(answer){answer.innerHTML='';answer.style.display='none';}
   window.__FRANK_LAST_ROWS__=[];
 }
+function _nhlAltRefreshParam(){
+  var on=window.__NHL_ALT_REFRESH__;window.__NHL_ALT_REFRESH__=false;
+  return on?'&refresh=true':'';
+}
+function _nhlAltSavedNote(data,fn){
+  if(!data||!data.savedAt)return '';
+  var when=new Date(data.savedAt).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  return '<div class="frank-ai-summary">Odds from your saved run: '+_frankEsc(when)+'. <button type="button" style="margin-left:8px;background:#111;color:#fff;border:1px solid #c29530;border-radius:7px;padding:6px 12px;font-weight:800;cursor:pointer" onclick="window.__NHL_ALT_REFRESH__=true;'+fn+'()">Refresh odds</button></div>';
+}
 async function askNhlAltCoach(forceSide){
   var btn=document.getElementById('nhlAltCoachBtn'),answer=document.getElementById('frankAiAnswer');
   if(window.__NHL_ALT_COACH_ABORT__){
@@ -12571,7 +12621,7 @@ async function askNhlAltCoach(forceSide){
     var selected=(dateEl&&dateEl.value)||new Date().toISOString().slice(0,10);
     var system=window.IS_ADMIN?(window.NHL_FRANK_SYSTEM||'A'):'A';
     var admin=new URLSearchParams(location.search).get('admin')||'';
-    var scanUrl='/api/nhl/coach-alternates?poll=true&date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&market='+encodeURIComponent(market)+'&game='+encodeURIComponent(game)+'&side='+encodeURIComponent(side)+'&token='+encodeURIComponent(token)+'&admin='+encodeURIComponent(admin);
+    var scanUrl='/api/nhl/coach-alternates?poll=true&date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&market='+encodeURIComponent(market)+'&game='+encodeURIComponent(game)+'&side='+encodeURIComponent(side)+'&token='+encodeURIComponent(token)+'&admin='+encodeURIComponent(admin)+_nhlAltRefreshParam();
     var data,scanId='',networkRetries=0;
     while(true){
       if(controller.signal.aborted)throw new DOMException('Cancelled','AbortError');
@@ -12607,12 +12657,14 @@ async function askNhlAltCoach(forceSide){
       window.__NHL_ALT_COACH_ACTIVE__=false;
       _frankCommit('<div><div class="frank-ai-question">Best Alt-Line Hit Rate · '+_frankEsc(marketLabel)+' · '+_frankEsc(side||'All sides')+' · '+_frankEsc(gameLabel)+'</div><div class="frank-ai-summary"><div class="frank-ai-empty">No priced alternate qualifies for this selection under the existing 85% app / 70% implied rules. Source coverage is shown below; a missing feed quote does not mean the sportsbook app has no alternate options.</div>'
         +(data.sourceSummary?'<div style="margin-top:10px">'+_frankEsc(data.sourceSummary)+'</div>':'')+'</div></div>');
+      if(answer)answer.insertAdjacentHTML('afterbegin',_nhlAltSavedNote(data,'askNhlAltCoach'));
       return;
     }
     window.__NHL_ALT_COACH_ACTIVE__=true;
     var input=document.getElementById('frankAiInput');
     if(input)input.value='Show the top 10 highest-hit-rate alternate-line '+(side?side.toLowerCase()+' ':'')+'plays in '+marketLabel+' for '+gameLabel+' at 85% model probability and 70% book probability or better';
     askFrank();
+    if(answer)answer.insertAdjacentHTML('afterbegin',_nhlAltSavedNote(data,'askNhlAltCoach'));
     if(data.captureStatus&&answer)answer.insertAdjacentHTML('beforeend',
       '<div class="frank-ai-summary">'+_frankEsc(data.captureStatus)+'</div>');
   }catch(e){
@@ -12801,7 +12853,7 @@ async function askNhlSeasonConsistency(){
     var selected=(dateEl&&dateEl.value)||new Date().toISOString().slice(0,10);
     var system=window.IS_ADMIN?(window.NHL_FRANK_SYSTEM||'A'):'A';
     var admin=new URLSearchParams(location.search).get('admin')||'';
-    var url='/api/nhl/coach-alternates?poll=true&mode=season_consistency&date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&market='+encodeURIComponent(market)+'&game='+encodeURIComponent(game)+'&token='+encodeURIComponent(token)+'&admin='+encodeURIComponent(admin);
+    var url='/api/nhl/coach-alternates?poll=true&mode=season_consistency&date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&market='+encodeURIComponent(market)+'&game='+encodeURIComponent(game)+'&token='+encodeURIComponent(token)+'&admin='+encodeURIComponent(admin)+_nhlAltRefreshParam();
     var data,scanId='',retries=0,started=Date.now();
     while(true){
       if(controller.signal.aborted)throw new DOMException('Cancelled','AbortError');
@@ -12843,7 +12895,7 @@ async function askNhlSeasonConsistency(){
           +'</div></div>';
       }).join('');
     }
-    _frankCommit(html);
+    _frankCommit(_nhlAltSavedNote(data,'askNhlSeasonConsistency')+html);
   }catch(e){
     var msg=e&&e.name==='AbortError'?'Season Consistency scan cancelled. Click again to reuse completed source data.':(e.message||'Season Consistency scan failed.');
     _frankCommit('<div class="frank-ai-summary" style="color:#f87171">'+_frankEsc(msg)+'</div>');
@@ -12877,7 +12929,7 @@ async function askNhlBestAltOver(){
     var selected=(dateEl&&dateEl.value)||new Date().toISOString().slice(0,10);
     var system=window.IS_ADMIN?(window.NHL_FRANK_SYSTEM||'A'):'A';
     var admin=new URLSearchParams(location.search).get('admin')||'';
-    var url='/api/nhl/coach-alternates?poll=true&mode=best_alt_over&date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&market='+encodeURIComponent(market)+'&game='+encodeURIComponent(game)+'&token='+encodeURIComponent(token)+'&admin='+encodeURIComponent(admin);
+    var url='/api/nhl/coach-alternates?poll=true&mode=best_alt_over&date_str='+encodeURIComponent(selected)+'&system='+encodeURIComponent(system)+'&market='+encodeURIComponent(market)+'&game='+encodeURIComponent(game)+'&token='+encodeURIComponent(token)+'&admin='+encodeURIComponent(admin)+_nhlAltRefreshParam();
     var data,scanId='',retries=0,started=Date.now();
     while(true){
       if(controller.signal.aborted)throw new DOMException('Cancelled','AbortError');
@@ -12912,7 +12964,7 @@ async function askNhlBestAltOver(){
     });
     if(data.captureStatus)html+='<div class="frank-ai-summary">'+_frankEsc(data.captureStatus)+'</div>';
     window.__FRANK_LAST_ROWS__=[];
-    _frankCommit(html);
+    _frankCommit(_nhlAltSavedNote(data,'askNhlBestAltOver')+html);
   }catch(e){
     var msg=e&&e.name==='AbortError'?'Best Alt Over scan cancelled. Click again to reuse completed source data.':(e.message||'Best Alt Over scan failed.');
     if(answer){answer.style.display='block';answer.innerHTML='<div class="frank-ai-summary"><div class="frank-ai-empty">'+_frankEsc(msg)+'</div></div>';}
@@ -25049,7 +25101,8 @@ async def api_nhl_coach_alternates(request: Request, date_str: str = "",
                                    token: str = "", system: str = "A",
                                    admin: str = "", market: str = "", game: str = "",
                                    side: str = "", poll: bool = False,
-                                   scan_id: str = "", mode: str = ""):
+                                   scan_id: str = "", mode: str = "",
+                                   refresh: bool = False):
     tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
     direct_admin = bool(admin) and admin == os.environ.get("INTERNAL_API_TOKEN", "__none__")
     if not (_verify_hub_token(tok) or direct_admin):
@@ -25077,7 +25130,12 @@ async def api_nhl_coach_alternates(request: Request, date_str: str = "",
     if side not in ("", "OVER", "UNDER"):
         raise HTTPException(status_code=400, detail="Invalid Edge Coach side")
     try:
-        if poll:
+        # The run's saved scan answers right away; only Refresh odds rescans.
+        saved = None if refresh else await asyncio.to_thread(
+            _nhl_load_alt_scan, selected_date.isoformat(), selected_system)
+        if saved is not None:
+            payload = await _nhl_refresh_injury_board(saved, selected_date.isoformat())
+        elif poll:
             key = f"poll|{selected_date.isoformat()}|{selected_system}"
             task = _NHL_ALT_COACH_INFLIGHT.get(key)
             if scan_id and (task is None or getattr(task, "_nhl_scan_id", "") != scan_id):
@@ -25126,12 +25184,15 @@ async def api_nhl_coach_alternates(request: Request, date_str: str = "",
         else:
             payload = await asyncio.wait_for(
                 _warm_nhl_alt_coach(selected_date.isoformat(), selected_system), timeout=120)
+        saved_at = payload.get("savedAt") if saved is not None else None
         if str(mode or "").lower() == "best_alt_over":
-            return JSONResponse(await _nhl_bao_response(
-                payload, selected_date.isoformat(), selected_system, market, game))
+            return JSONResponse({**await _nhl_bao_response(
+                payload, selected_date.isoformat(), selected_system, market, game),
+                "savedAt": saved_at})
         if str(mode or "").lower() == "season_consistency":
-            return JSONResponse(await _nhl_sc_response(
-                payload, selected_date.isoformat(), selected_system, market, game))
+            return JSONResponse({**await _nhl_sc_response(
+                payload, selected_date.isoformat(), selected_system, market, game),
+                "savedAt": saved_at})
         if (market or game or side) and not payload.get("error"):
             best = {}
             for row in payload.get("candidates", []):
