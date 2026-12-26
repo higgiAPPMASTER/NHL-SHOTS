@@ -11021,11 +11021,6 @@ document.addEventListener('DOMContentLoaded', function(){
       var data = window.__INITIAL_PICKS__;
       if (dp && data.date) dp.value = data.date;
       renderResults(data);
-      var st = document.getElementById('statusMsg');
-      if (st && data.picks) {
-        st.textContent = (data.qualified || 0) + ' players qualified -- ' +
-                         data.picks.length + ' top picks -- ' + (data.date || '');
-      }
     } catch (e) { console.error('snapshot render failed', e); }
   }
 
@@ -13051,7 +13046,7 @@ async function getPicks(){
         ?'HISTORICAL REPLAY — '+(data.comparisonSystem||'A New')+' for '+dt+'; not added to the official record'
         :(data.savedPickRecovery
           ?'SAVED SYSTEM '+data.system+' — '+data.savedPickCount+' original saved plays restored for '+dt+'; no model rerun'
-          :(data.qualified||0)+' players qualified -- '+data.picks.length+' top picks -- '+(data.date||''));
+          :'');
     }
   }catch(e){ if(st) st.textContent=''; alert(e.message||'Could not load picks. Please try again.'); }
   finally{if(pollTimer)clearInterval(pollTimer);btn.disabled=false;btn.textContent=orig;}
@@ -13108,7 +13103,7 @@ async function _nhlSelectLiveSystem(system){
   var summary=document.getElementById('statusMsg');
   if(summary)summary.textContent=board.savedPickRecovery
     ?'SAVED SYSTEM '+system+' · '+dt+' · '+board.savedPickCount+' original saved plays'
-    :'LIVE SYSTEM '+system+' · '+dt+' · '+(board.qualified||0)+' players qualified';
+    :'LIVE SYSTEM '+system+' · '+dt;
 }
 function _nhlPaintRunProgress(d){
   var wrap=document.getElementById('nhlRunAllProgress');
