@@ -15314,7 +15314,7 @@ function renderResults(d){
   var _preseason=!!d.preseason;
   var _liveSystem=String(d.system||'A').toUpperCase();
   var _liveLabel={A:'A · NEW',B:'B · OLD',C:'C · FORM+ENV',D:'D · TOP PLAYERS'}[_liveSystem]||'A · NEW';
-  document.getElementById('out').innerHTML = (_preseason?'<div style="margin:0 0 12px;padding:11px 14px;border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.22);border-radius:10px;color:#fde68a;font-size:.75rem;font-weight:900;letter-spacing:.04em">PRESEASON · TUNING / VIEW-ONLY · OFFICIAL RECORDS NOT WRITTEN</div>':'')+'<div class="mpa-hd"><div><div class="mpa-hd-t">&#127954; Browse All Picks</div><div class="mpa-hd-s">Search a player, or scroll down for every pick by category and game</div></div></div><div class="nhl-toolbar" id="nhlToolbar"><div class="nhl-lookup"><div class="nhl-lookup-label">Player lookup</div><div class="nhl-lookup-row"><input id="nhlSearch" type="search" autocomplete="off" placeholder="Search a player…" aria-label="Search NHL player" oninput="_nhlPaint(this.value)" onkeydown="if(event.key===\\'Enter\\'){nhlLookupPlayer();}"/><button type="button" class="nhl-lookup-btn" onclick="nhlLookupPlayer()">View stats</button></div><div id="nhlLookupHint" class="nhl-lookup-hint">Search the loaded slate, then view all available category history.</div></div></div><div id="nhlBody"></div>';
+  document.getElementById('out').innerHTML = (_preseason?'<div style="margin:0 0 12px;padding:11px 14px;border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.22);border-radius:10px;color:#fde68a;font-size:.75rem;font-weight:900;letter-spacing:.04em">PRESEASON · TUNING / VIEW-ONLY · OFFICIAL RECORDS NOT WRITTEN</div>':'')+'<div class="mpa-hd"><div><div class="mpa-hd-t">&#127954; Browse All Picks</div><div class="mpa-hd-s">Choose a game, market and Over or Under, or search a player</div></div><div class="mpa-find"><div class="mpa-find-row"><input id="nhlSearch" type="search" autocomplete="off" placeholder="&#128269; Search players" aria-label="Search NHL player" oninput="_nhlPaint(this.value);document.getElementById(&#39;nhlViewStats&#39;).hidden=!this.value.trim()" onkeydown="if(event.key===&#39;Enter&#39;){nhlLookupPlayer();}"/><button type="button" id="nhlViewStats" class="nhl-lookup-btn" hidden onclick="nhlLookupPlayer()">View stats</button></div><div id="nhlLookupHint" class="nhl-lookup-hint"></div></div></div><div id="nhlBody"></div>';
   if(window.IS_ADMIN){
     var loadedSystem=String(d.system||window.NHL_HIST_SYSTEM||'A').toUpperCase();
     if(['A','B','C','D'].indexOf(loadedSystem)>=0)window.NHL_FRANK_SYSTEM=loadedSystem;
@@ -15418,21 +15418,25 @@ function nhlLookupPlayer(){
 // ── Category board + menu panels ─────────────────────────────────────────
 window.__NHL_CAT__=window.__NHL_CAT__||{cat:'shots',side:'ALL'};
 var _NHL_CATS=[['shots','Shots'],['points','Points'],['pp','PP Points'],['assists','Assists'],['goals','Goals'],['saves','Saves'],['games','By Game']];
-function _nhlCatBoard(d,html,hcCount){
-  var counts={shots:(d.picks||[]).length+(d.shotUnders||[]).length,points:(d.ptsPicks||[]).length+(d.ptsUnders||[]).length,
-    pp:(d.ppPicks||[]).length+(d.ppUnders||[]).length,pm:(d.pmPicks||[]).length+(d.pmUnders||[]).length,
-    assists:(d.astPicks||[]).length+(d.astUnders||[]).length,goals:(d.goalPicks||[]).length+(d.goalUnders||[]).length,
-    saves:(d.savesPicks||[]).length+(d.savesUnders||[]).length,games:(d.savedPickRecovery&&!(d.games||[]).length)?'-':(d.games||[]).length};
-  var h='<div id="nhlCatBoard"><div class="chips nhl-cat-chips">';
-  _NHL_CATS.forEach(function(c){
-    h+='<div class="chip nhl-jump-chip nhl-cat-chip" data-cat="'+c[0]+'" onclick="_nhlCatPick(&#39;'+c[0]+'&#39;)" role="button" tabindex="0"><div class="val">'+counts[c[0]]+'</div><div class="lbl">'+c[1]+'</div></div>';
+function _nhlCatBoard(d,html,hcCount,games){
+  var st=window.__NHL_CAT__;
+  var logo=function(t){return '<span class="tm"><img src="https://assets.nhle.com/logos/nhl/svg/'+t+'_light.svg" alt="" onerror="this.style.visibility=&#39;hidden&#39;">'+t+'</span>';};
+  var h='<div id="nhlCatBoard"><div class="mpa-bx"><div class="mpa-bx-l first">Games<span>tap a game to see only its plays</span></div><div class="mpa-games">';
+  h+='<button type="button" class="mpa-gc all'+(st.game?'':' on')+'" onclick="_nhlCatGame(&#39;&#39;)"><b>All Games</b><small>'+games.length+' game'+(games.length!==1?'s':'')+'</small></button>';
+  games.forEach(function(g){
+    var key=g.awayTeam+'@'+g.homeTeam,t=g.startTime?new Date(g.startTime):null;
+    var when=t&&!isNaN(t)?t.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'TBD';
+    h+='<button type="button" class="mpa-gc'+(st.game===key?' on':'')+'" onclick="_nhlCatGame(&#39;'+key+'&#39;)"><span class="tms">'+logo(g.awayTeam)+logo(g.homeTeam)+'</span><span class="when">'+when+'</span></button>';
   });
-  h+='<div class="chip nhl-jump-chip" onclick="_nhlPanOpen(&#39;hc&#39;)" role="button" tabindex="0" title="Open Hot and Cold Players"><div class="val">'+hcCount+'</div><div class="lbl">Hot/Cold</div></div>';
-  h+='</div><div class="nhl-cat-tools"><div class="nhl-cat-side" id="nhlCatSide"><span>Show</span>'
-    +'<button type="button" data-side="ALL" onclick="_nhlCatSide(&#39;ALL&#39;)">Over + Under</button>'
-    +'<button type="button" data-side="OVER" onclick="_nhlCatSide(&#39;OVER&#39;)">Over Top 10</button>'
-    +'<button type="button" data-side="UNDER" onclick="_nhlCatSide(&#39;UNDER&#39;)">Under Top 10</button></div>'
-    +'<div id="nhlLookupSlot" class="nhl-lookup-slot"></div></div>';
+  h+='</div><div id="nhlCatSide"><div class="mpa-bx-l">Side<span>show just Overs or just Unders</span></div><div class="mpa-seg">'
+    +'<button type="button" data-side="ALL" onclick="_nhlCatSide(&#39;ALL&#39;)">Both</button>'
+    +'<button type="button" class="ov" data-side="OVER" onclick="_nhlCatSide(&#39;OVER&#39;)">&#11014; Over</button>'
+    +'<button type="button" class="un" data-side="UNDER" onclick="_nhlCatSide(&#39;UNDER&#39;)">&#11015; Under</button></div></div>';
+  h+='<div class="mpa-bx-l">Market<span>pick the stat you want to bet</span></div><div class="mpa-mk">';
+  _NHL_CATS.forEach(function(c){
+    h+='<button type="button" class="nhl-cat-chip" data-cat="'+c[0]+'" onclick="_nhlCatPick(&#39;'+c[0]+'&#39;)">'+c[1]+'</button>';
+  });
+  h+='<button type="button" onclick="_nhlPanOpen(&#39;hc&#39;)" title="Open Hot and Cold Players">Hot/Cold</button></div></div>';
   _NHL_CATS.forEach(function(c){
     var inner=html[c[0]]||'';
     if(inner.indexOf('class="sec"')<0&&inner.indexOf('no-picks')<0)inner+='<div class="no-picks">No qualifying '+c[1]+' plays on this board.</div>';
@@ -15453,6 +15457,10 @@ function _nhlCatApply(){
 }
 function _nhlCatPick(cat){window.__NHL_CAT__.cat=cat;_nhlCatApply();}
 function _nhlCatSide(side){window.__NHL_CAT__.side=side;_nhlCatApply();}
+function _nhlCatGame(key){
+  var st=window.__NHL_CAT__;st.game=(key&&st.game===key)?'':key;
+  var input=document.getElementById('nhlSearch');_nhlPaint(input?input.value:'');
+}
 var _NHL_PANS={streaks:'&#128293; Streaks vs Opponent &#183; Home / Away &#183; 100% only',funnel:'&#127919; Funnels &#183; Shots, Saves, Goals, Assists &amp; Points',locks:'&#128274; 80&#8211;100% Locks',gp:'&#128302; Game Predictor',hc:'&#128293; Hot and Cold Players',top30:'&#127954; Top 30 Point Per Game vs Team',outside:'&#127954; Point Per Game vs Team &#183; Outside Top 30',team:'&#128202; Team Rankings',pphot:'&#9889; Hot Power Play Teams'};
 function _nhlPanWrap(key,inner){
   return '<div class="nhl-pan" data-pan="'+key+'" onclick="if(event.target===this)_nhlPanClose()"><div class="nhl-pan-bar"><span class="nhl-pan-title">'+_NHL_PANS[key]+'</span><button type="button" class="nhl-pan-close" onclick="_nhlPanClose()" aria-label="Close">&#10005; Close</button></div><div class="nhl-pan-inner">'+(inner||'')+'</div></div>';
@@ -15481,8 +15489,10 @@ function _nhlPaint(q){
     }).join('');
   }
   q=(q||'').toLowerCase().trim();
+  var _game=null;
   function _f(a){
     var rows=(a||[]).filter(_nhlPositionMatches);
+    if(_game)rows=rows.filter(function(p){return p.team===_game.homeTeam||p.team===_game.awayTeam;});
     return q?rows.filter(function(p){return (p.name||'').toLowerCase().indexOf(q)>=0;}):rows;
   }
   function _ppRoleEligible(p){
@@ -15594,6 +15604,20 @@ function _nhlPaint(q){
     h+='</div>';
   });
   var _panLocks=h;h='';
+
+  // Games row: the board below shows the chosen game; menu panels stay full slate.
+  var _allGames=(raw.games||[]).filter(function(g){return g.awayTeam&&g.homeTeam;});
+  var _pick=_allGames.filter(function(g){return g.awayTeam+'@'+g.homeTeam===window.__NHL_CAT__.game;})[0];
+  if(!_pick)window.__NHL_CAT__.game='';
+  else{
+    _game=_pick;
+    [['picks','rest'],['ptsPicks','ptsRest'],['ppPicks','ppRest'],['astPicks','astRest'],['goalPicks','goalRest'],['savesPicks','savesRest'],
+     ['shotUnders','shotUndersRest'],['ptsUnders','ptsUndersRest'],['ppUnders','ppUndersRest'],['astUnders','astUndersRest'],['goalUnders','goalUndersRest'],['savesUnders','savesUndersRest']].forEach(function(k){
+      var all=_f((d[k[0]]||[]).concat(d[k[1]]||[]));
+      d[k[0]]=all.slice(0,10);d[k[1]]=all.slice(10);
+    });
+    d.games=[_pick];
+  }
 
   // SHOTS cards (OVER)
   h += '<div id="nhl-section-shots" class="nhl-scroll-anchor"></div><div class="sec">🏒 Top ' + ((d.picks||[]).length) + ' Shots on Goal — OVER</div>';
@@ -15783,7 +15807,7 @@ function _nhlPaint(q){
     });
   }
   _catCut('games','ALL');
-  h=_top+_nhlCatBoard(d,_catHtml,_hcCount)
+  h=_top+_nhlCatBoard(d,_catHtml,_hcCount,_allGames)
     +_nhlPanWrap('locks',_panLocks)+_nhlPanWrap('gp',_panGp)+_nhlPanWrap('hc',_panHc)
     +_nhlPanWrap('top30',_panTop30)+_nhlPanWrap('outside',_panOutside)+_nhlPanWrap('team',_panTeam)
     +_nhlPanWrap('funnel',_panFunnel)+_nhlPanWrap('streaks',_panStreaks)+_nhlPanWrap('pphot','<div id="nhl-pp-hot"></div>');
@@ -37331,6 +37355,33 @@ _MPA_HD_CSS = """<style>
 .mpa-hd .mpa-hd-s{font-size:.95rem;color:#ffffff;margin-top:4px}
 .mpa-hd input{font-size:1rem!important;padding:12px 16px!important;border:1px solid #c29530!important;border-radius:10px!important;width:280px!important;max-width:100%!important}
 @media(max-width:600px){.mpa-hd.mpa-hd{padding:16px!important;margin-top:26px!important}.mpa-hd .mpa-hd-t{font-size:1.35rem!important}.mpa-hd input{width:100%!important}}
+.mpa-bx{box-sizing:border-box;border:1px solid #c29530;border-radius:16px;background:linear-gradient(135deg,#1b1b1d,#141416);padding:16px;margin:0 0 18px;text-align:left}
+.mpa-bx-l{margin:14px 0 8px;color:#c29530;font-size:.9rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.mpa-bx-l.first{margin-top:0}
+.mpa-bx-l span{margin-left:8px;color:#ffffff;font-size:.78rem;font-weight:700;letter-spacing:0;text-transform:none}
+.mpa-seg,.mpa-mk{gap:3px;padding:4px;border:1px solid #c29530;border-radius:12px;background:#0b0b0b}
+.mpa-seg{display:inline-flex}
+.mpa-mk{display:flex;flex-wrap:wrap}
+.mpa-bx .mpa-seg button,.mpa-bx .mpa-mk button{border:0!important;border-radius:9px!important;background:transparent;color:#ffffff;font-family:inherit;font-size:.8rem;font-weight:800;padding:8px 16px;cursor:pointer;white-space:nowrap}
+.mpa-bx .mpa-mk button{flex:1 1 auto}
+.mpa-bx .mpa-seg button.ov{color:#4ade80}
+.mpa-bx .mpa-seg button.un{color:#f87171}
+.mpa-bx .mpa-seg button.on,.mpa-bx .mpa-seg button.active,.mpa-bx .mpa-mk button.on,.mpa-bx .mpa-mk button.active{background:#c29530!important;color:#111111!important}
+.mpa-games{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px}
+.mpa-gc{flex:0 0 auto;display:flex;align-items:center;gap:10px;background:#181818;border:1px solid #c29530;border-radius:12px;padding:8px 12px;color:#ffffff;font-family:inherit;cursor:pointer;text-align:left}
+.mpa-gc .tms{display:flex;flex-direction:column;gap:3px}
+.mpa-gc .tm{display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:800;line-height:1}
+.mpa-gc .tm img{width:18px;height:18px;object-fit:contain}
+.mpa-gc .when{align-self:flex-start;color:#c29530;font-size:.68rem;font-weight:800;white-space:nowrap}
+.mpa-gc.all{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:104px}
+.mpa-gc.all b{font-size:.86rem}
+.mpa-gc.all small{font-size:.68rem}
+.mpa-gc.on{background:#c29530;color:#111111}
+.mpa-gc.on .when{color:#111111}
+.mpa-find{flex:0 1 330px;min-width:220px}
+.mpa-find-row{display:flex;gap:8px;align-items:center}
+.mpa-find input{flex:1 1 auto;min-width:0;width:100%!important;background:#0b0b0b;color:#ffffff}
+.mpa-find .nhl-lookup-hint:empty{display:none}
 </style>"""
 HTML = HTML.replace("</body>", _MPA_HD_CSS + "</body>", 1)
 
