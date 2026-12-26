@@ -4367,6 +4367,7 @@ async def get_shot_lines(
         }
         goal_ou_lines: Dict[str, Dict] = {}
         goal_ou_reads_ok: List[bool] = []
+        fetch_failed: List[bool] = []
         async with httpx.AsyncClient(timeout=20) as c:
             if not live_odds_date:
                 (lines, pts_lines, ast_lines, sv_lines,
@@ -4386,6 +4387,8 @@ async def get_shot_lines(
                     f"{ODDS_API}/sports/{sport_key}/events",
                     params={"apiKey": api_key, "dateFormat": "iso"})
                 if r.status_code != 200:
+                    fetch_failed.append(True)
+                    print(f"[OddsAPI] {sport_key} events request failed: {r.status_code}")
                     continue
                 events = [
                     e for e in r.json()
@@ -4422,6 +4425,8 @@ async def get_shot_lines(
                                     "oddsFormat": "american"}),
                         return_exceptions=True,
                     )
+                    if not (isinstance(r2, httpx.Response) and r2.status_code == 200):
+                        fetch_failed.append(True)
                     goal_ou_reads_ok.append(
                         isinstance(r2, httpx.Response) and r2.status_code == 200)
                     if isinstance(r2, httpx.Response) and r2.status_code == 200:
@@ -4660,6 +4665,21 @@ async def get_shot_lines(
                         or any(alternate_lines.values())):
                     break  # found lines — no need to try next sport key
 
+        # A refresh that fails or comes back empty must not throw away the
+        # genuine lines already pulled for this slate (a later system run in
+        # the same batch would otherwise end up with no priced plays).
+        if live_odds_date and _oc and _nhl_odds_cache_has_books(_oc):
+            def _keep(new, key):
+                old = _oc.get(key) or {}
+                return {**old, **new} if fetch_failed else (new or old)
+            lines, pts_lines = _keep(lines, "lines"), _keep(pts_lines, "pts")
+            ast_lines, sv_lines = _keep(ast_lines, "ast"), _keep(sv_lines, "sv")
+            goal_lines = _bookable_goal_scorer_lines(_keep(goal_lines, "goals"))
+            pp_lines, pts_half = _keep(pp_lines, "pp"), _keep(pts_half, "pts_half")
+            std_ladder = _keep(std_ladder, "std_ladder")
+            alternate_lines = {**alternate_lines, **{
+                m: v for m, v in (_oc.get("alternates") or {}).items()
+                if not alternate_lines.get(m)}}
         print(f"[Lines] {len(lines)} shot | {len(pts_lines)} point | "
               f"{len(ast_lines)} assist | {len(sv_lines)} saves | {len(goal_lines)} goals lines from The Odds API")
         _NHL_STANDARD_PP_LINES[target_date] = pp_lines
@@ -4676,6 +4696,9 @@ async def get_shot_lines(
         return lines, pts_lines, ast_lines, sv_lines, goal_lines
     except Exception as e:
         print(f"[Lines] Odds API error: {e}")
+        if live_odds_date and _oc and _nhl_odds_cache_has_books(_oc):
+            return (_oc.get("lines", {}), _oc.get("pts", {}), _oc.get("ast", {}),
+                    _oc.get("sv", {}), _bookable_goal_scorer_lines(_oc.get("goals", {})))
         return {}, {}, {}, {}, {}
 
 
