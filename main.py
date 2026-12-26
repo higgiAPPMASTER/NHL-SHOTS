@@ -3077,7 +3077,10 @@ async def _nhl_pp_published_units(games: List[Dict], target_date: str) -> Dict[s
                     raise ValueError("offseason projection is not a current PP unit")
                 updated = datetime.fromisoformat(
                     str(combination["updatedAt"]).replace("Z", "+00:00"))
-                if not -1 <= (selected_day - updated.date()).days <= 2:
+                age_days = (selected_day - updated.date()).days
+                if not -1 <= age_days <= 2 and not (
+                        age_days > 2
+                        and await _nhl_d_is_last_game(client, team, source, selected_day)):
                     raise ValueError("PP unit update is not current")
                 if not isinstance(combination.get("players"), list):
                     raise ValueError("PP unit players missing")
