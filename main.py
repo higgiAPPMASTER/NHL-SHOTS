@@ -368,6 +368,7 @@ async def _nhl_shared_feed_scope():
             feeds = {
                 "client": client, "limit": asyncio.Semaphore(20),
                 "responses": {}, "inflight": {}, "log_keys": set(), "pp_roles": {},
+                "lines_lock": asyncio.Lock(),
                 "response_dir": pathlib.Path(folder),
             }
             token = _NHL_BATCH_FEEDS.set(feeds)
@@ -8639,6 +8640,18 @@ def _nhl_historical_replay_payload(result: dict) -> dict:
     }
 
 
+async def _nhl_run_shot_lines(target_date, games, historical_cache_only=False):
+    """One sportsbook pull at a time when systems run together; the next
+    system reuses the saved lines instead of hitting the rate limit."""
+    shared = _NHL_BATCH_FEEDS.get()
+    if shared is None:
+        return await get_shot_lines(
+            target_date, games, historical_cache_only=historical_cache_only)
+    async with shared["lines_lock"]:
+        return await get_shot_lines(
+            target_date, games, historical_cache_only=historical_cache_only)
+
+
 async def run_picks(
     target_date: str = None,
     simulate: bool = False,
@@ -8698,7 +8711,7 @@ async def run_picks(
     (sa_map, _lines_tuple, goalie_map, opponent_sf_map, injury_report,
      team_volume_map, c_env) = await asyncio.gather(
         get_team_sa_map(season),
-        get_shot_lines(
+        _nhl_run_shot_lines(
             target_date, games,
             historical_cache_only=historical_odds_cache_only),
         get_opp_goalie_svpct(season),
@@ -9752,6 +9765,7 @@ async def run_all_nhl_systems(target_date: str = None) -> dict:
             "OFFICIAL_CAPTURE" if capture_ok["B"] else "CAPTURE_FAILED")
 
     # Keep the verified schedule in RAM, not every completed system board.
+    from copy import deepcopy
     shared_games = a.get("games") or []
     shared_totals = {}
     for _gp in (a.get("game_predictions") or []):
@@ -9763,16 +9777,17 @@ async def run_all_nhl_systems(target_date: str = None) -> dict:
     systems["A"] = a
     systems["B"] = b
     a = b = None
-    for system in ("C", "D"):
-        _nhl_collect_run_memory()
-        _nhl_batch_phase(system, f"Generating System {system}", 30 if system == "C" else 57, 27)
+    _nhl_collect_run_memory()
+    _nhl_batch_phase("C+D", "Generating Systems C and D", 30, 54)
+
+    async def generate_one(system):
         try:
             systems[system] = await run_picks(
                 target_date,
                 persist_live_snapshot=False,
                 skip_game_predictor=True,
                 system=system,
-                shared_games=shared_games,
+                shared_games=deepcopy(shared_games),
                 shared_totals=shared_totals if system == "C" else None,
             )
         except Exception as exc:
@@ -9783,6 +9798,9 @@ async def run_all_nhl_systems(target_date: str = None) -> dict:
                 "picks": [],
                 "games": shared_games,
             }
+
+    await asyncio.gather(generate_one("C"), generate_one("D"))
+    _nhl_collect_run_memory()
 
     for system in ("C", "D"):
         _nhl_batch_phase(system, f"Saving System {system} pick snapshot", 84)
@@ -9799,10 +9817,10 @@ async def run_all_nhl_systems(target_date: str = None) -> dict:
 
     # All four player boards and snapshots must finish before optional
     # alternate Coach requests can spend their timeout budgets.
-    # Two systems at a time: they share the cached alternate source feed and
-    # histories, halving this phase without four concurrent memory peaks.
+    # All four at once (2 GB server): they share the cached alternate source
+    # feed and histories.
     _nhl_collect_run_memory()
-    coach_limit = asyncio.Semaphore(2)
+    coach_limit = asyncio.Semaphore(4)
 
     async def capture_one(system):
         async with coach_limit:
@@ -9817,21 +9835,25 @@ async def run_all_nhl_systems(target_date: str = None) -> dict:
             # back so final boards and the response keep all capture metadata.
             systems[system] = board_copy
 
+    async def save_top30():
+        # Top 30 PPG vs Team has its own separate record. Capture it with every
+        # live run so tracking never depends on someone opening the list.
+        if not preseason_slate and target_date == _nhl_record_today():
+            try:
+                _nhl_batch_note("Saving Top 30 PPG vs Team record snapshot")
+                top30 = await asyncio.wait_for(_nhl_top30_ppg_build(target_date), timeout=180)
+                _nhl_display_store(("top30-career-ppg-v4", target_date,
+                                    get_season_for_date(date.fromisoformat(target_date))), top30)
+                await asyncio.to_thread(_nhl_top30_capture, target_date, top30)
+            except Exception:
+                logger.exception("NHL Top 30 PPG record capture failed for %s", target_date)
+
+    top30_task = asyncio.create_task(save_top30())
     await asyncio.gather(*(capture_one(system) for system in ("A", "B", "C", "D")))
     _nhl_collect_run_memory()
     result = None
 
-    # Top 30 PPG vs Team has its own separate record. Capture it with every
-    # live run so tracking never depends on someone opening the list.
-    if not preseason_slate and target_date == _nhl_record_today():
-        try:
-            _nhl_batch_note("Saving Top 30 PPG vs Team record snapshot")
-            top30 = await asyncio.wait_for(_nhl_top30_ppg_build(target_date), timeout=90)
-            _nhl_display_store(("top30-career-ppg-v4", target_date,
-                                get_season_for_date(date.fromisoformat(target_date))), top30)
-            await asyncio.to_thread(_nhl_top30_capture, target_date, top30)
-        except Exception:
-            logger.exception("NHL Top 30 PPG record capture failed for %s", target_date)
+    await top30_task
 
     summary = {}
     for system, result in systems.items():
@@ -37097,7 +37119,8 @@ def _t3_run_save():
         _T3_RUN.on = True
         try:
             while True:
-                while _tm.time() - _T3_RUN_STATE["last"] < 90:
+                while (globals().get("_CRON_BUSY_NHL")
+                       or _tm.time() - _T3_RUN_STATE["last"] < 90):
                     _tm.sleep(5)
                 began = _tm.time()
                 try:
