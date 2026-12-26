@@ -6039,6 +6039,9 @@ def _nhl_history_profile(player: Dict, full_logs: List[Dict],
                      if line is not None and t_b else 0,
         "glog": [{"d": g.get("date"), "v": g.get(stat_key)}
                  for g in display if g.get(stat_key) is not None],
+        # Player card "Last N home/away": every opponent, never the vs-team list.
+        "recentGlog": [{"d": g.get("date"), "v": g.get(stat_key)}
+                       for g in recent if g.get(stat_key) is not None],
         "last5VenueStats": _nhl_last5_venue_stats(full_logs, target_date, hr),
         **_nhl_dow_season_stats(full_logs, stat_key, target_date),
     }
@@ -38610,7 +38613,7 @@ function paintCat(){
   var own=num(v.realLine!=null?v.realLine:v.dispLine),line=focus&&num(focus.line)!=null?num(focus.line):own;
   var real=v.realLine!=null||!!(focus&&am(focus.odds));
   var color=side?dclr(side):'#ffffff',l=loc(p),V=l?' '+l:'';
-  var recent=vals(v.glog),oppL=oppGames(cat),opp=vals(oppL);
+  var lastL=v.recentGlog||v.glog||[],recent=vals(lastL),oppL=oppGames(cat),opp=vals(oppL);
   var hit=function(x){if(!side||line==null||x==null)return null;return side==='UNDER'?x<line:x>line;};
   var chips=function(list){return list.length?list.map(function(g){var h=hit(num(g.v)),c=h==null?'#ffffff':(h?'#4ade80':'#f87171');
     return '<span class="nba-pc-chip" title="'+E(g.d||g.date||'')+'" style="color:'+c+';border-color:'+c+'55;background:'+c+'14">'+E(g.v)+'</span>';}).join(''):'<span class="nba-pc-dim">No qualifying games</span>';};
@@ -38633,10 +38636,10 @@ function paintCat(){
       (implied==null?'':'<div class="nba-pc-dim" style="margin-top:7px">White marker = sportsbook break-even. Bar past the marker = edge.</div>')+'</div>';
   }
   var t3=function(k,x){return '<div class="nba-pc-tile"><div class="nba-pc-k">'+k+'</div><div class="v">'+x+'</div></div>';};
-  var avg=num(v.avg)!=null?num(v.avg):mean(recent),n=recent.length||10;
+  var avg=!v.recentGlog&&num(v.avg)!=null?num(v.avg):mean(recent),n=recent.length||10;
   body+='<div class="nba-pc-three">'+t3('L'+n+' avg'+V,avg==null?'—':avg)+t3('L'+n+' vs line',recent.length&&side&&line!=null?recent.filter(hit).length+'/'+recent.length:'—')+t3('Vs opponent',vsH!=null?vsH+'/'+vsT:'—')+'</div>';
   body+=slider(line,[{label:'Last '+n+V,vals:recent},{label:'Vs '+E(p.opponent||'opponent')+V+' · last '+(opp.length||5),vals:opp}]);
-  body+='<div class="nba-pc-sec"><div class="nba-pc-k">Last '+n+V+' games</div><div class="nba-pc-chips">'+chips(v.glog||[])+'</div>'+
+  body+='<div class="nba-pc-sec"><div class="nba-pc-k">Last '+n+V+' games</div><div class="nba-pc-chips">'+chips(lastL)+'</div>'+
     '<div class="nba-pc-k" style="margin-top:12px">Opponent history · vs '+E(p.opponent||'')+V+'</div><div class="nba-pc-chips">'+chips(oppL)+'</div>'+
     (side?'<div class="nba-pc-dim" style="margin-top:9px"><span style="color:#4ade80">Green</span> = would have cashed · <span style="color:#f87171">Red</span> = missed</div>':'')+'</div>';
   var t=[],under=side==='UNDER',S2=under?'Under':'Over';
