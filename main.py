@@ -18684,6 +18684,13 @@ def _nhl_coach_form_backfill_once() -> None:
 
 
 async def _nhl_capture_daily_coach(date_str: str, board: dict, system: str):
+    await _nhl_capture_daily_coach_only(date_str, board, system)
+    # Save the ticket screens again now that the Coach picks exist.
+    if date_str == _t3_today() and str(board.get("coachCaptureStatus") or "").startswith("CAPTURE"):
+        _t3_run_save()
+
+
+async def _nhl_capture_daily_coach_only(date_str: str, board: dict, system: str):
     """Capture every preset automatically; never wait for a button click."""
     if board.get("preseason") or not board.get("officialCaptureAllowed", True):
         board["coachCaptureStatus"] = "VIEW_ONLY"
