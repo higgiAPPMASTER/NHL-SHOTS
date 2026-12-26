@@ -32939,6 +32939,99 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('r30Ov')
 
 HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<div class="nhl-menu-head systems" role="presentation">&#128176; Strategy &amp; Bank Systems</div>\n    <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
 HTML = HTML.replace("</body>", _R30_UI + "</body>", 1)
+
+_MATCHUP_UI = r"""<script>
+// Today's games read the same everywhere: the visiting team shows "AWAY @ HOME",
+// the home team shows "HOME vs AWAY", and a game on its own shows "AWAY @ HOME".
+(function(){
+var pairs={},codes=[],slate='',asked='',re=null,cache={};
+function today(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date());}catch(e){return '';}}
+function picked(){var d=document.getElementById('datePicker');return (d&&d.value)||today();}
+function load(){
+  var d=picked();if(!d||d===asked)return;asked=d;
+  var use=function(p){if(asked!==d)return;slate=d;pairs=p;codes=[];for(var a in p){codes.push(a,p[a]);}
+    var c=codes.join('|');re=c?new RegExp('(^|[^A-Za-z])('+c+')(\\s*)(vs\\.?|VS|Vs|at|@)(\\s+)('+c+')(?![A-Za-z])','g'):null;sweep(document.body);};
+  if(cache[d]){use(cache[d]);return;}
+  fetch('/api/nhl/slate-pairs?date='+encodeURIComponent(d)).then(function(r){return r.ok?r.json():null;})
+    .then(function(j){if(j&&j.pairs&&Object.keys(j.pairs).length){cache[d]=j.pairs;use(j.pairs);}else{asked='';}})
+    .catch(function(){asked='';});
+}
+var SKIP=/^(SCRIPT|STYLE|TEXTAREA|INPUT|NOSCRIPT)$/;
+function otherDay(el){
+  var row=el.closest&&el.closest('tr,li');var m=((row||el).textContent||'').match(/20\d\d-\d\d-\d\d/g);
+  return !!m&&m.indexOf(slate)<0;
+}
+function gameOnly(el,text){
+  var m=text.trim().match(/^([A-Z]{2,4}) (?:vs\.?|@) ([A-Z]{2,4})$/);if(!m)return false;
+  var box=el.closest('button,option,label,[class*="head"],[class*="game-chip"]');
+  if(!box||box.textContent.trim()!==text.trim())return false;
+  return pairs[m[2]]===m[1];   // written home first
+}
+function fix(node){
+  if(!re||!node||node.nodeType!==3)return;
+  var el=node.parentNode;
+  for(var up=0;el&&el.nodeType===1&&up<3;up++,el=el.parentNode){
+    if(SKIP.test(el.tagName)||el===document.body)return;
+    var text=el.textContent;if(text.length>400)return;
+    var start=0,w=document.createTreeWalker(el,4),t;
+    while((t=w.nextNode())&&t!==node)start+=t.nodeValue.length;
+    var end=start+node.nodeValue.length,m,edits=[];re.lastIndex=0;
+    while((m=re.exec(text))){
+      var a=m[2],sep=m[4],b=m[6],at=m.index+m[1].length+a.length+m[3].length;
+      var want=pairs[a]===b?'@':(pairs[b]===a?'vs':null);
+      if(!want||sep===want||at<start||at+sep.length>end)continue;
+      edits.push([at-start,sep.length,want]);
+    }
+    if(edits.length){
+      if(otherDay(el))return;
+      var v=node.nodeValue;
+      for(var i=edits.length-1;i>=0;i--)v=v.slice(0,edits[i][0])+edits[i][2]+v.slice(edits[i][0]+edits[i][1]);
+      keep(el);node.nodeValue=v;text=el.textContent;
+    }
+    if(gameOnly(el,text)&&!otherDay(el)){
+      var g=text.trim().match(/^([A-Z]{2,4}) \S+ ([A-Z]{2,4})$/);
+      keep(el);node.nodeValue=node.nodeValue.replace(text.trim(),g[2]+' @ '+g[1]);return;
+    }
+    if(edits.length)return;
+  }
+}
+// A dropdown option without a value uses its text as the value: keep the old one.
+function keep(el){var o=el.closest&&el.closest('option');if(o&&!o.hasAttribute('value'))o.setAttribute('value',o.textContent);}
+function sweep(root){
+  if(!re||!root)return;
+  if(root.nodeType===3){fix(root);return;}
+  if(root.nodeType!==1)return;
+  var w=document.createTreeWalker(root,4),list=[],t;while((t=w.nextNode()))list.push(t);
+  list.forEach(function(n){if(/vs|VS|Vs|at|@/.test(n.nodeValue))fix(n);});
+}
+new MutationObserver(function(ms){
+  ms.forEach(function(m){
+    if(m.type==='characterData')sweep(m.target);
+    else for(var i=0;i<m.addedNodes.length;i++)sweep(m.addedNodes[i]);
+  });
+}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+load();setInterval(load,1500);
+})();
+</script>"""
+
+
+@app.get("/api/nhl/slate-pairs")
+async def nhl_slate_pairs(date: str = ""):
+    """Visiting team -> home team for one slate (public schedule, display only)."""
+    day = str(date or "")[:10]
+    if len(day) != 10 or day.replace("-", "").isdigit() is False:
+        return {"pairs": {}}
+    try:
+        games = await get_today_games(day)
+    except Exception:
+        games = []
+    return {"pairs": {
+        str(g.get("awayTeam")).upper(): str(g.get("homeTeam")).upper()
+        for g in (games or [])
+        if str(g.get("awayTeam") or "").isalpha() and str(g.get("homeTeam") or "").isalpha()}}
+
+
+HTML = HTML.replace("</body>", _MATCHUP_UI + "</body>", 1)
 HTML = HTML.replace("</body>", _RC_UI + "</body>", 1)
 _PLC_UI = r"""
 <style>
