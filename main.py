@@ -11912,7 +11912,7 @@ function _frankSafestProps(props){
 function _frankParse(question,props){
   var q=String(question||'').toLowerCase();
   var padded=' '+q+' ';
-  var f={limit:5,side:'',market:'',teams:[],players:[],minOdds:null,maxOdds:null,minEdge:0,mode:'edge'};
+  var f={limit:10,side:'',market:'',teams:[],players:[],minOdds:null,maxOdds:null,minEdge:0,mode:'edge'};
   if(q.indexOf('safest')>=0||q.indexOf('safe bet')>=0||q.indexOf('most likely')>=0||q.indexOf('highest probability')>=0)f.mode='safe';
   var top=q.match(/top +([0-9]{1,2})/);if(top)f.limit=Math.max(1,Math.min(10,Number(top[1])));
   // "best play for each game" / "every game" / "per game" / "by game": one play per matchup
