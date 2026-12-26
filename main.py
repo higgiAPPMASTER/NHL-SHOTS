@@ -1879,6 +1879,42 @@ _NHL_PP_HOT_NEED = 3   # games with a power-play goal...
 _NHL_PP_HOT_SPAN = 5   # ...out of the last five
 
 
+_NHL_PP_HOT_SEASONS: Dict[Tuple[int, int], Tuple[float, list]] = {}
+_NHL_PP_HOT_MAX_SEASONS = 8
+
+
+async def _nhl_pp_hot_season(client, sem, season: int, game_type: int) -> list:
+    """Every team game of one season, newest first. NHL.com rejects team, date
+    and opponent filters on this report, so whole seasons are read and filtered
+    here. Finished seasons are kept; the current one is re-read after an hour."""
+    cached = _NHL_PP_HOT_SEASONS.get((season, game_type))
+    if cached and (cached[0] == 0 or time.time() < cached[0]):
+        return cached[1]
+
+    async def page(start):
+        async with sem:
+            response = await client.get(f"{NHL_STATS}/team/powerplay", params={
+                "isAggregate": "false", "isGame": "true", "start": start, "limit": 100,
+                "sort": '[{"property":"gameDate","direction":"DESC"},'
+                        '{"property":"teamId","direction":"ASC"}]',
+                "cayenneExp": f"gameTypeId={game_type} and seasonId<={season} "
+                              f"and seasonId>={season}"})
+            response.raise_for_status()
+            data = response.json()
+        if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+            raise ValueError("NHL power-play game report missing data")
+        return data
+
+    first = await page(0)
+    rows = list(first["data"])
+    for data in await asyncio.gather(
+            *(page(start) for start in range(100, int(first.get("total") or 0), 100))):
+        rows.extend(data["data"])
+    current = season >= int(get_season_for_date(date.today()))
+    _NHL_PP_HOT_SEASONS[(season, game_type)] = (time.time() + 3600 if current else 0, rows)
+    return rows
+
+
 @app.get("/api/nhl/pp-hot-teams")
 async def nhl_pp_hot_teams(date_str: str, refresh: bool = False):
     """Hot Power Play Teams board (display only; never touches any pick model).
@@ -1926,47 +1962,61 @@ async def nhl_pp_hot_teams(date_str: str, refresh: bool = False):
                         "game_id": game.get("id"), "game_type": game_type,
                         "start_time": game.get("startTimeUTC", ""),
                     })
-        sem = asyncio.Semaphore(6)
-        sort = '[{"property":"gameDate","direction":"DESC"}]'
+        sem = asyncio.Semaphore(8)
+        history = {(m["team"], m["game_id"]): ([], []) for m in matchups}
+        failed = False
+        season = int(get_season_for_date(target))
+        playoffs = any(m["game_type"] == 3 for m in matchups)
 
-        async def rows_for(expression):
-            query = urllib.parse.urlencode({
-                "isAggregate": "false", "isGame": "true", "start": 0,
-                "limit": _NHL_PP_HOT_SPAN, "sort": sort, "cayenneExp": expression})
-            async with sem:
-                response = await client.get(f"{NHL_STATS}/team/powerplay?{query}")
-                response.raise_for_status()
-                data = response.json()
-            if not isinstance(data, dict) or not isinstance(data.get("data"), list):
-                raise ValueError("NHL power-play game report missing data")
-            games = []
-            for row in data["data"][:_NHL_PP_HOT_SPAN]:
-                goals = _nhl_display_number(row.get("powerPlayGoalsFor"))
-                if goals is None:
-                    raise ValueError("NHL power-play game row missing PP goals")
-                chances = _nhl_display_number(row.get("ppOpportunities"))
-                games.append({
-                    "date": str(row.get("gameDate") or "")[:10],
-                    "venue": "HOME" if row.get("homeRoad") == "H" else "AWAY",
-                    "opponent": str(row.get("opponentTeamAbbrev") or ""),
-                    "ppg": int(goals),
-                    "ppo": int(chances) if chances is not None else None,
-                })
-            return games
+        def need_more():
+            return any(len(last) < _NHL_PP_HOT_SPAN or len(vs) < _NHL_PP_HOT_SPAN
+                       for last, vs in history.values())
 
-        async def team_entry(m):
-            # Regular season history; playoff games also count during the playoffs.
-            types = "gameTypeId>=2" if m["game_type"] == 3 else "gameTypeId=2"
-            base = (f"teamId={_NHL_PP_HOT_TEAM_IDS[m['team']]} and {types} "
-                    f'and gameDate<"{date_str}"')
-            venue_code = "H" if m["venue"] == "HOME" else "R"
+        # Newest season first, going back only as far as some team still needs.
+        for _ in range(_NHL_PP_HOT_MAX_SEASONS):
+            if not need_more():
+                break
             try:
-                last5, vs_opp = await asyncio.gather(
-                    rows_for(base),
-                    rows_for(base + f" and opponentTeamId={_NHL_PP_HOT_TEAM_IDS[m['opponent']]}"
-                             f' and homeRoad="{venue_code}"'))
-            except (httpx.HTTPError, ValueError, TypeError):
-                logger.warning("NHL PP hot teams: history unavailable for %s", m["team"])
+                rows = list(await _nhl_pp_hot_season(client, sem, season, 2))
+                if playoffs:
+                    rows += await _nhl_pp_hot_season(client, sem, season, 3)
+            except (httpx.HTTPError, ValueError, TypeError) as exc:
+                logger.warning("NHL PP hot teams: season %s unavailable: %s", season, exc)
+                failed = True
+                break
+            rows.sort(key=lambda r: str(r.get("gameDate") or ""), reverse=True)
+            by_team: Dict[int, list] = {}
+            for row in rows:
+                if str(row.get("gameDate") or "")[:10] < date_str:
+                    by_team.setdefault(row.get("teamId"), []).append(row)
+            for m in matchups:
+                last, vs = history[(m["team"], m["game_id"])]
+                venue_code = "H" if m["venue"] == "HOME" else "R"
+                for row in by_team.get(_NHL_PP_HOT_TEAM_IDS[m["team"]], []):
+                    if m["game_type"] != 3 and str(row.get("gameId"))[4:6] == "03":
+                        continue
+                    goals = _nhl_display_number(row.get("powerPlayGoalsFor"))
+                    if goals is None:
+                        continue
+                    chances = _nhl_display_number(row.get("ppOpportunities"))
+                    game = {
+                        "date": str(row.get("gameDate") or "")[:10],
+                        "venue": "HOME" if row.get("homeRoad") == "H" else "AWAY",
+                        "opponent": str(row.get("opponentTeamAbbrev") or ""),
+                        "ppg": int(goals),
+                        "ppo": int(chances) if chances is not None else None,
+                    }
+                    if len(last) < _NHL_PP_HOT_SPAN:
+                        last.append(game)
+                    # Utah's earlier opponents carry Arizona's old code.
+                    if (len(vs) < _NHL_PP_HOT_SPAN and row.get("homeRoad") == venue_code
+                            and game["opponent"] == m["opponent"]):
+                        vs.append(game)
+            season -= 10001
+
+        def team_entry(m):
+            last5, vs_opp = history[(m["team"], m["game_id"])]
+            if failed and (len(last5) < _NHL_PP_HOT_SPAN or len(vs_opp) < _NHL_PP_HOT_SPAN):
                 return {**m, "unavailable": True}
             l5_hits = sum(1 for g in last5 if g["ppg"] > 0)
             vs_hits = sum(1 for g in vs_opp if g["ppg"] > 0)
@@ -1981,7 +2031,7 @@ async def nhl_pp_hot_teams(date_str: str, refresh: bool = False):
                 "qualified": l5_hits >= _NHL_PP_HOT_NEED and vs_hits >= _NHL_PP_HOT_NEED,
             }
 
-        teams = await asyncio.gather(*(team_entry(m) for m in matchups))
+        teams = [team_entry(m) for m in matchups]
     teams = sorted(teams, key=lambda t: (
         not t.get("qualified"), -(t.get("last5_hits") or 0) - (t.get("vs_hits") or 0),
         -(t.get("last5_ppg") or 0) - (t.get("vs_ppg") or 0), t["team"]))
@@ -1991,7 +2041,7 @@ async def nhl_pp_hot_teams(date_str: str, refresh: bool = False):
         "teams": teams, "qualified_count": sum(1 for t in teams if t.get("qualified")),
         "unavailable": unavailable, "source": "NHL.com",
     }
-    return JSONResponse(_nhl_display_store(key, payload))
+    return JSONResponse(payload if failed else _nhl_display_store(key, payload))
 
 
 @app.get("/api/nhl/player-season-context")
