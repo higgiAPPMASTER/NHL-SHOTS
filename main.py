@@ -36707,8 +36707,10 @@ def _slg_top3_cats(scope: str, today_str: str, sort_by: str = "roi") -> dict:
     boards = _r30_idx_boards(idx, month="", dow=dow_code, slate="")
     min_n = 3 if scope == "dow" else _T3_MIN_PARLAYS
     out = {}
+    fallback, all_time = [], None
     for sz in (1, 2, 3, 4, 5):
         ranked = []
+        enough = False
         for key, days in boards.items():
             w = l = 0
             net = 0.0
@@ -36727,6 +36729,7 @@ def _slg_top3_cats(scope: str, today_str: str, sort_by: str = "roi") -> dict:
             dec = w + l
             if dec < min_n:
                 continue
+            enough = True
             roi = round(net / (dec * _T3_STAKE) * 100.0, 1)
             wp = round(w / dec * 100.0, 1)
             if roi <= 0:
@@ -36744,6 +36747,13 @@ def _slg_top3_cats(scope: str, today_str: str, sort_by: str = "roi") -> dict:
         else:
             ranked.sort(key=lambda x: (-x["roi"], -x["win_pct"], -x["wins"]))
         out[sz] = ranked[:12]
+        # A weekday without enough history uses the all-time ranking for that size.
+        if scope == "dow" and not enough:
+            if all_time is None:
+                all_time = _slg_top3_cats("all", today_str, sort_by)
+            out[sz] = all_time.get(sz) or []
+            fallback.append(sz)
+    out["fallback"] = fallback
     return out
 
 
@@ -36975,7 +36985,7 @@ def _slg_build(scope: str = "dow", sort_by: str = "roi", capture: bool = True, r
             ev["rank"] = len(tickets) + 1
             tickets.append(ev)
             flat_save.append(ev)
-        groups.append({"size": sz, "label": "Single" if sz == 1 else f"{sz}-Leg", "tickets": tickets})
+        groups.append({"size": sz, "label": "Single" if sz == 1 else f"{sz}-Leg", "tickets": tickets, "all_time": sz in (top_by_size.get("fallback") or [])})
 
     if capture and flat_save:
         snap_cat = _SLG_SNAP_CATS[(scope, sort_by)]
@@ -37290,6 +37300,7 @@ _SLG_UI = """
     (d.groups||[]).forEach(function(g){
       if(S.size&&g.size!==S.size)return;
       h+='<div class="slg-sec"><div class="slg-sec-h"><b style="font-size:.95rem;color:#f8fafc">'+esc(g.label)+' &mdash; Top '+esc((g.tickets||[]).length)+'</b></div>';
+      if(g.all_time)h+='<div style="color:#ffffff;font-size:.8rem;padding:2px 0 6px">Not enough '+esc(d.dow)+' history yet &mdash; ranked on all-time results.</div>';
       if(!(g.tickets||[]).length){
         h+='<div style="color:#ffffff;font-size:.8rem;padding:8px 0">No qualifying '+esc(g.label)+' with full Canadian book coverage today.</div></div>';
         return;
