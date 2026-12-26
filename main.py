@@ -11932,8 +11932,16 @@ function _frankParse(question,props){
   else if(q.indexOf('save')>=0||q.indexOf('goalie')>=0)f.market='saves';
   else if(q.indexOf('goal')>=0)f.market='goals';
   else if(q.indexOf('point')>=0)f.market='points';
-  var neg=q.match(/-[0-9]{2,4}/g)||[];
-  if(neg.length>=2){var nums=neg.slice(0,2).map(Number);f.minOdds=Math.min.apply(null,nums);f.maxOdds=Math.max.apply(null,nums);}
+  // Any odds the user types: two numbers are the range; one number means 50 either side
+  // ("-400 range" = -450 to -350), or an open end with "or better" / "or worse".
+  var odds=(q.match(/[+-][0-9]{3,4}/g)||[]).map(Number);
+  if(odds.length>=2){f.minOdds=Math.min(odds[0],odds[1]);f.maxOdds=Math.max(odds[0],odds[1]);}
+  else if(odds.length===1){
+    var n=odds[0];
+    if(/or (better|higher|longer)/.test(q)){f.minOdds=n;f.maxOdds=100000;}
+    else if(/or (worse|lower|shorter)/.test(q)){f.minOdds=-100000;f.maxOdds=n;}
+    else{f.minOdds=n-50;f.maxOdds=n+50;}
+  }
   var edge=q.match(/([0-9]+(?:[.][0-9]+)?) *%? *(?:edge|advantage)/);
   if(edge)f.minEdge=Number(edge[1]);
   var teamSeen={},words=' '+q.replace(/[^a-z0-9]+/g,' ')+' ';
