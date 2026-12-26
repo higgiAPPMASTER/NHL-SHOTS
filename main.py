@@ -15122,7 +15122,7 @@ function renderResults(d){
   var _preseason=!!d.preseason;
   var _liveSystem=String(d.system||'A').toUpperCase();
   var _liveLabel={A:'A · NEW',B:'B · OLD',C:'C · FORM+ENV',D:'D · TOP PLAYERS'}[_liveSystem]||'A · NEW';
-  document.getElementById('out').innerHTML = (_preseason?'<div style="margin:0 0 12px;padding:11px 14px;border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.22);border-radius:10px;color:#fde68a;font-size:.75rem;font-weight:900;letter-spacing:.04em">PRESEASON · TUNING / VIEW-ONLY · OFFICIAL RECORDS NOT WRITTEN</div>':'')+'<div class="nhl-toolbar" id="nhlToolbar"><div class="nhl-lookup"><div class="nhl-lookup-label">Player lookup</div><div class="nhl-lookup-row"><input id="nhlSearch" type="search" autocomplete="off" placeholder="Search a player…" aria-label="Search NHL player" oninput="_nhlPaint(this.value)" onkeydown="if(event.key===\\'Enter\\'){nhlLookupPlayer();}"/><button type="button" class="nhl-lookup-btn" onclick="nhlLookupPlayer()">View stats</button></div><div id="nhlLookupHint" class="nhl-lookup-hint">Search the loaded slate, then view all available category history.</div></div></div><div id="nhlBody"></div>';
+  document.getElementById('out').innerHTML = (_preseason?'<div style="margin:0 0 12px;padding:11px 14px;border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.22);border-radius:10px;color:#fde68a;font-size:.75rem;font-weight:900;letter-spacing:.04em">PRESEASON · TUNING / VIEW-ONLY · OFFICIAL RECORDS NOT WRITTEN</div>':'')+'<div class="mpa-hd"><div><div class="mpa-hd-t">&#127954; Browse All Picks</div><div class="mpa-hd-s">Search a player, or scroll down for every pick by category and game</div></div></div><div class="nhl-toolbar" id="nhlToolbar"><div class="nhl-lookup"><div class="nhl-lookup-label">Player lookup</div><div class="nhl-lookup-row"><input id="nhlSearch" type="search" autocomplete="off" placeholder="Search a player…" aria-label="Search NHL player" oninput="_nhlPaint(this.value)" onkeydown="if(event.key===\\'Enter\\'){nhlLookupPlayer();}"/><button type="button" class="nhl-lookup-btn" onclick="nhlLookupPlayer()">View stats</button></div><div id="nhlLookupHint" class="nhl-lookup-hint">Search the loaded slate, then view all available category history.</div></div></div><div id="nhlBody"></div>';
   if(window.IS_ADMIN){
     var loadedSystem=String(d.system||window.NHL_HIST_SYSTEM||'A').toUpperCase();
     if(['A','B','C','D'].indexOf(loadedSystem)>=0)window.NHL_FRANK_SYSTEM=loadedSystem;
@@ -37003,6 +37003,16 @@ def _slg_biggest_gaps(tb: dict, day_quotes: dict) -> list:
 _T3_RUN = __import__("threading").local()
 _T3_RUN_STATE = {"running": False, "last": 0.0}
 _T3_RUN_LOCK = __import__("threading").Lock()
+
+
+_MPA_HD_CSS = """<style>
+.mpa-hd.mpa-hd{box-sizing:border-box;margin:34px 0 18px!important;padding:20px 24px!important;border:1px solid #c29530;border-left:6px solid #c29530;border-radius:16px;background:linear-gradient(135deg,#232327,#141416);box-shadow:0 10px 26px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;text-align:left}
+.mpa-hd .mpa-hd-t{font-family:'Playfair Display',serif;font-size:1.7rem!important;font-weight:800;line-height:1.2;color:#ffffff}
+.mpa-hd .mpa-hd-s{font-size:.95rem;color:#ffffff;margin-top:4px}
+.mpa-hd input{font-size:1rem!important;padding:12px 16px!important;border:1px solid #c29530!important;border-radius:10px!important;width:280px!important;max-width:100%!important}
+@media(max-width:600px){.mpa-hd.mpa-hd{padding:16px!important;margin-top:26px!important}.mpa-hd .mpa-hd-t{font-size:1.35rem!important}.mpa-hd input{width:100%!important}}
+</style>"""
+HTML = HTML.replace("</body>", _MPA_HD_CSS + "</body>", 1)
 
 
 def _t3_run_jobs() -> list:
