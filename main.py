@@ -24812,7 +24812,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
         if isinstance(orsp, Exception) or orsp.status_code != 200:
             continue
         ev_data = orsp.json() or {}
-        _ca_live_books = {"bet99", "bet99_ca_on", "thescore", "thescore_ca_on", "bet365", "bet365_ca_on", "draftkings", "draftkings_ca_on", "fanduel", "fanduel_ca_on", "betmgm", "betmgm_ca_on", "williamhill_us", "caesars", "caesars_ca_on", "betrivers", "betrivers_ca_on", "ballybet", "sportsinteraction", "sportsinteraction_ca_on", "northstarbets", "pointsbet", "pointsbetca", "betway"}
+        _ca_live_books = {"hardrockbet", "bet99", "bet99_ca_on", "thescore", "thescore_ca_on", "bet365", "bet365_ca_on", "draftkings", "draftkings_ca_on", "fanduel", "fanduel_ca_on", "betmgm", "betmgm_ca_on", "williamhill_us", "caesars", "caesars_ca_on", "betrivers", "betrivers_ca_on", "ballybet", "sportsinteraction", "sportsinteraction_ca_on", "northstarbets", "pointsbet", "pointsbetca", "betway"}
         _ca_book_rank = {
             "bet99_ca_on": 0, "bet99": 0,
             "draftkings_ca_on": 1, "draftkings": 1,
@@ -24823,7 +24823,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
             "williamhill_us": 6, "caesars": 6, "caesars_ca_on": 6,
             "betrivers_ca_on": 7, "betrivers": 7,
             "sportsinteraction_ca_on": 8, "sportsinteraction": 8,
-            "pointsbetca": 9, "pointsbet": 9, "ballybet": 10, "northstarbets": 11, "betway": 12,
+            "pointsbetca": 9, "pointsbet": 9, "ballybet": 10, "northstarbets": 11, "betway": 12, "hardrockbet": 13,
         }
         _bms_sorted = sorted(
             [b for b in (ev_data.get("bookmakers") or []) if str(b.get("key") or "").lower() in _ca_live_books],
@@ -24890,7 +24890,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                     live_prob = round(max(5.0, min(95.0, 0.80 * raw_live_p + 0.20 * pg_prob)), 1)
                     imp = round(((-odds_i / (-odds_i + 100.0)) if odds_i < 0 else (100.0 / (odds_i + 100.0))) * 100.0, 1)
                     edge = round(live_prob - imp, 1)
-                    if edge < 15.0:
+                    if edge < 5.0:
                         continue
                     hot_inflated = (ln >= mu * 1.15 and cur >= mu * elapsed_frac * 1.25)
                     if sd == "UNDER" and hot_inflated:
@@ -24962,7 +24962,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
             "key": "|".join(sorted([g["team"], g["opp"]])), "score": g["score"], "clock": g["clock"],
         } for g in live_game_by_team.values()}.values(), key=lambda g: g["key"]),
         "liveGames": len(live_games),
-        "message": "" if ranked else f"Checked {len(live_games)} live NHL game(s) — Live Sniper waits past Q1/P1 (25%+ elapsed) and requires 15%+ edge (up to 10 Overs and 10 Unders per game).",
+        "message": "" if ranked else f"Checked {len(live_games)} live NHL game(s) — Live Sniper waits past Q1/P1 (25%+ elapsed) and requires 5%+ edge (up to 10 Overs and 10 Unders per game).",
     })
 
 
