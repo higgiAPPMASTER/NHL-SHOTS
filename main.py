@@ -14279,15 +14279,10 @@ function _nhlTop30Stk(bank,pct){return window.MPA_BANK.whatIf()||Math.max(1,Math
 function _nhlTop30Btn(on,click,label){return '<button type="button" class="hc-btn" aria-pressed="'+on+'" onclick="'+click+'">'+label+'</button>';}
 function _nhlTop30Box(label,value){return '<div style="border:1px solid #1e293b;border-radius:9px;padding:9px;text-align:center;background:#0f172a"><div class="hc-note">'+label+'</div><div style="font-size:1.1rem;font-weight:900;color:#ffffff">'+value+'</div></div>';}
 function _nhlTop30Boxes(list){return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 12px">'+list.map(function(x){return _nhlTop30Box(x[0],x[1]);}).join('')+'</div>';}
+// 2-legs go straight down the list: #1 with #2, #3 with #4... teammates and unpriced players included.
 function _nhlTop30Pairs(list){
-  var used={},out=[];
-  for(var i=0;i<list.length;i++){
-    if(used[i])continue;
-    for(var j=i+1;j<list.length;j++){
-      if(used[j]||list[i].pid===list[j].pid||(list[i].team&&list[i].team===list[j].team))continue;
-      used[i]=used[j]=1;out.push([list[i],list[j]]);break;
-    }
-  }
+  var out=[];
+  for(var i=0;i+1<list.length;i+=2)out.push([list[i],list[i+1]]);
   return out;
 }
 async function _nhlTop30PxLoad(attempt){
@@ -14326,23 +14321,25 @@ function _nhlTop30Today(list,rows){
   var bets=[];
   rows.forEach(function(p){var s=px.by[p.pid];if(s&&_nhlTop30Priced(s.odds))bets.push({pid:p.pid,team:p.team,p:p,odds:s.odds,book:s.book||'',started:Date.parse(s.startTime)<=Date.now()});});
   var stake=_nhlTop30Stk(window.MPA_BANK.bank(),two?0.01:0.015);
-  var pairs=two?_nhlTop30Pairs(bets):[];
+  var pairs=two?_nhlTop30Pairs(rows.map(function(p){var s=px.by[p.pid]||{},st=s.startTime||p.start_time;return {pid:p.pid,p:p,odds:s.odds,book:s.book||'',started:Date.parse(st)<=Date.now()};})):[];
+  var priced=function(t){return _nhlTop30Priced(t[0].odds)&&_nhlTop30Priced(t[1].odds);};
+  var openBets=two?pairs.filter(function(t){return priced(t)&&!t[0].started&&!t[1].started;}).length:0;
   var open=two?pairs.filter(function(t){return !t[0].started&&!t[1].started;}).length:bets.filter(function(b){return !b.started;}).length;
-  head+=_nhlTop30Boxes([[two?'2-Leg Parlays':'Priced picks',two?pairs.length:bets.length],['Not started',open],['Bet each ('+(window.MPA_BANK.whatIf()?'what-if':(two?'1%':'1.5%'))+')','$'+stake.toFixed(2)],['Total if all bet','$'+(stake*open).toFixed(2)]]);
+  head+=_nhlTop30Boxes([[two?'2-Leg Parlays':'Priced picks',two?pairs.length:bets.length],['Not started',open],['Bet each ('+(window.MPA_BANK.whatIf()?'what-if':(two?'1%':'1.5%'))+')','$'+stake.toFixed(2)],['Total if all bet','$'+(stake*(two?openBets:open)).toFixed(2)]]);
   if(!two){
     var lines=bets.map(function(b){return '<div class="hc-note" style="margin:0 0 3px"><b>'+_nhlSafe(b.p.name)+'</b> · 1+ Point · '+_nhlTop30Am(b.odds)+' '+_nhlSafe(b.book)+' · '+(b.started?'Started':'Bet $'+stake.toFixed(2))+'</div>';}).join('');
     return head+(lines?'<details style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:800;color:#ffffff">Today’s bets ('+bets.length+')</summary><div style="margin-top:6px">'+lines+'</div></details>':'<div class="hc-note">No saved price yet for these players.</div>')+grid(rows);
   }
-  if(!pairs.length)return head+'<div class="hc-note">Need at least 2 priced players from different teams to make a 2-leg parlay.</div>'+grid(rows);
+  if(!pairs.length)return head+'<div class="hc-note">Need at least 2 players to make a 2-leg parlay.</div>'+grid(rows);
   var used={};
   var html=pairs.map(function(t,i){
     used[t[0].pid]=used[t[1].pid]=1;
-    var d=_nhlTop30Dec(t[0].odds)*_nhlTop30Dec(t[1].odds),am=d>=2?'+'+Math.round((d-1)*100):String(Math.round(-100/(d-1)));
-    return '<div style="border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:12px"><div style="font-weight:900;color:#ffffff;margin-bottom:8px">2-Leg #'+(i+1)+' · '+am+' · '+((t[0].started||t[1].started)?'Started':'Bet $'+stake.toFixed(2))
+    var both=priced(t),d=both?_nhlTop30Dec(t[0].odds)*_nhlTop30Dec(t[1].odds):0,am=!both?'no price yet':d>=2?'+'+Math.round((d-1)*100):String(Math.round(-100/(d-1)));
+    return '<div style="border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:12px"><div style="font-weight:900;color:#ffffff;margin-bottom:8px">2-Leg #'+(i+1)+' · '+am+((t[0].started||t[1].started)?' · Started':both?' · Bet $'+stake.toFixed(2):'')
       +'<div class="hc-note">'+t.map(function(b){return _nhlSafe(b.p.name)+' 1+ Point '+_nhlTop30Am(b.odds)+' '+_nhlSafe(b.book);}).join(' + ')+'</div></div>'+grid([t[0].p,t[1].p])+'</div>';
   }).join('');
   var rest=rows.filter(function(p){return !used[p.pid];});
-  return head+html+(rest.length?'<div class="hc-note" style="margin-bottom:6px">Not in a 2-leg (no partner or no saved price)</div>'+grid(rest):'');
+  return head+html+(rest.length?'<div class="hc-note" style="margin-bottom:6px">Not in a 2-leg (odd player out)</div>'+grid(rest):'');
 }
 function _nhlTop30SetMode(list,mode){_nhlTop30Mode[list]=mode;_nhlTop30Repaint();}
 function _nhlTop30SetRecMode(mode){_nhlTop30RecMode=mode;openNhlTop30Record(_nhlTop30RecList);}
@@ -14353,13 +14350,15 @@ function _nhlTop30Ticket(a,b){
     r=(r1==='VOID'&&r2==='VOID')?'VOID':'WIN';
     pay=r1==='VOID'?_nhlTop30Dec(b.odds):r2==='VOID'?_nhlTop30Dec(a.odds):d;
   }
-  return {legs:[a,b],result:r,dec:d,pay:pay};
+  // Money only counts when every leg that played has a saved price.
+  var priced=(r1==='VOID'||_nhlTop30Priced(a.odds))&&(r2==='VOID'||_nhlTop30Priced(b.odds));
+  return {legs:[a,b],result:r,dec:d,pay:pay,priced:priced,full:_nhlTop30Priced(a.odds)&&_nhlTop30Priced(b.odds)};
 }
 function _nhlTop30BankRun(days,pct){
   var start=window.MPA_BANK.bank(),bank=start,low=start,high=start;
   days.slice().reverse().forEach(function(d){
     var s=Math.max(1,Math.round(bank*pct*100)/100),net=0;
-    d.tickets.forEach(function(t){if(t.result==='WIN')net+=s*(t.pay-1);else if(t.result==='LOSS')net-=s;});
+    d.tickets.forEach(function(t){if(t.priced===false)return;if(t.result==='WIN')net+=s*(t.pay-1);else if(t.result==='LOSS')net-=s;});
     bank+=net;low=Math.min(low,bank);high=Math.max(high,bank);
   });
   return [['Your bank at '+(pct===0.01?'1%':'1.5%')+' (from $'+start.toFixed(2)+')','$'+bank.toFixed(2)],['Bank low / high','$'+low.toFixed(0)+' / $'+high.toFixed(0)]];
@@ -14370,10 +14369,10 @@ function _nhlTop30BankHead(days){
   return window.MPA_BANK.panel({id:'top30',pct:{1:0.015}})+_nhlTop30Boxes(_nhlTop30BankRun(t,0.015));
 }
 function _nhlTop30ParlayRecord(days,stake){
-  var list=days.map(function(d){return {date:d.date,tickets:_nhlTop30Pairs((d.picks||[]).filter(function(p){return _nhlTop30Priced(p.odds);})).map(function(x){return _nhlTop30Ticket(x[0],x[1]);})};}).filter(function(d){return d.tickets.length;});
+  var list=days.map(function(d){return {date:d.date,tickets:_nhlTop30Pairs(d.picks||[]).map(function(x){return _nhlTop30Ticket(x[0],x[1]);})};}).filter(function(d){return d.tickets.length;});
   var w=0,l=0,v=0,pe=0,net=0,bet=0;
-  function value(t){return t.result==='WIN'?stake*(t.pay-1):t.result==='LOSS'?-stake:0;}
-  list.forEach(function(d){d.tickets.forEach(function(t){if(t.result==='WIN')w++;else if(t.result==='LOSS')l++;else if(t.result==='VOID')v++;else pe++;if(t.result==='WIN'||t.result==='LOSS')bet+=stake;net+=value(t);});});
+  function value(t){return !t.priced?0:t.result==='WIN'?stake*(t.pay-1):t.result==='LOSS'?-stake:0;}
+  list.forEach(function(d){d.tickets.forEach(function(t){if(t.result==='WIN')w++;else if(t.result==='LOSS')l++;else if(t.result==='VOID')v++;else pe++;if(t.priced&&(t.result==='WIN'||t.result==='LOSS'))bet+=stake;net+=value(t);});});
   var head=window.MPA_BANK.panel({id:'top30',pct:{2:0.01}})+_nhlTop30Boxes([['2-Legs graded',w+l],['Won-Lost',w+'-'+l],['Win %',w+l?(100*w/(w+l)).toFixed(1)+'%':'—'],['Total bet','$'+bet.toFixed(2)],['Profit',_nhlTop30Money(net)],['ROI',bet?(net>=0?'+':'')+(100*net/bet).toFixed(1)+'%':'—'],['Pending',pe],['Void',v]].concat(_nhlTop30BankRun(list,0.01)));
   if(!list.length)return head+'<div class="hc-note">No 2-leg parlays for this period.</div>';
   var td='padding:6px 8px;border-bottom:1px solid #1f2937;';
@@ -14381,8 +14380,8 @@ function _nhlTop30ParlayRecord(days,stake){
     var dw=d.tickets.filter(function(t){return t.result==='WIN';}).length,dl=d.tickets.filter(function(t){return t.result==='LOSS';}).length,dn=d.tickets.reduce(function(x,t){return x+value(t);},0);
     return '<details'+(i===0?' open':'')+' style="border:1px solid #1e293b;border-radius:9px;margin-bottom:8px;background:#0f172a"><summary style="cursor:pointer;padding:9px 12px;font-weight:900;color:#f8fafc">'+_nhlSafe(d.date)+' · '+d.tickets.length+' 2-leg parlays · '+dw+'-'+dl+' · '+_nhlTop30Money(dn)+'</summary><div style="overflow-x:auto;padding:0 8px 8px"><table style="width:100%;border-collapse:collapse;font-size:.8rem;color:#ffffff"><tbody>'
       +d.tickets.map(function(t,n){
-        var am=t.dec>=2?'+'+Math.round((t.dec-1)*100):String(Math.round(-100/(t.dec-1)));
-        return '<tr><td style="'+td+'">#'+(n+1)+'</td><td style="'+td+'">'+t.legs.map(function(p){return '<div><b>'+_nhlSafe(p.name)+'</b> '+_nhlSafe(p.team)+' vs '+_nhlSafe(p.opponent)+' · 1+ Point · '+_nhlTop30Am(p.odds)+' '+_nhlSafe(p.book||'')+' · '+_nhlSafe(p.result||'PENDING')+(p.actual!=null?' ('+p.actual+')':'')+'</div>';}).join('')+'</td><td style="'+td+'">'+am+'</td><td style="'+td+'font-weight:900">'+t.result+'</td><td style="'+td+'">'+(t.result==='PENDING'?'—':_nhlTop30Money(value(t)))+'</td></tr>';
+        var am=!t.full?'no price':t.dec>=2?'+'+Math.round((t.dec-1)*100):String(Math.round(-100/(t.dec-1)));
+        return '<tr><td style="'+td+'">#'+(n+1)+'</td><td style="'+td+'">'+t.legs.map(function(p){return '<div><b>'+_nhlSafe(p.name)+'</b> '+_nhlSafe(p.team)+' vs '+_nhlSafe(p.opponent)+' · 1+ Point · '+_nhlTop30Am(p.odds)+' '+_nhlSafe(p.book||'')+' · '+_nhlSafe(p.result||'PENDING')+(p.actual!=null?' ('+p.actual+')':'')+'</div>';}).join('')+'</td><td style="'+td+'">'+am+'</td><td style="'+td+'font-weight:900">'+t.result+'</td><td style="'+td+'">'+(t.result==='PENDING'||!t.priced?'—':_nhlTop30Money(value(t)))+'</td></tr>';
       }).join('')+'</tbody></table></div></details>';
   }).join('');
 }
