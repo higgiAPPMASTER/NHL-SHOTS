@@ -10347,6 +10347,7 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0d9488" onclick="_nhlNavGo(function(){_nhlPanOpen('funnel');})">🎯 Funnels: Shots, Saves, Goals, Assists &amp; Points</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#e11d48" onclick="_nhlNavGo(function(){_nhlPanOpen('streaks');})">🔥 Streaks vs Opponent (Home/Away)</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#be123c" onclick="_nhlNavGo(function(){_nhlPanOpen('top30');})">🏒 Top 30 League Leaders PPG Lifetime vs Team</button>
+        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#c29530" onclick="_nhlNavGo(openTop30Tickets)">&#127954; Top 30 Leaders: Bank &amp; 2-Leg</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#9f1239" onclick="_nhlNavGo(function(){_nhlPanOpen('outside');})">🏒 Outside Top 30 League Leaders PPG Lifetime vs Team</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#dc2626" onclick="_nhlNavGo(function(){_nhlPanOpen('pphot');nhlPpHotMount();})">⚡ Hot Power Play Teams</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981" onclick="_nhlNavGo(openT3Roi)">&#127942; Top 3 ROI Plays</button>
@@ -34373,6 +34374,271 @@ window.nhlAllLinesMount=function(p,overlay){
 """
 HTML = HTML.replace("</body>", _NHL_LINES_UI + "</body>", 1)
 
+
+
+# Today / Record tickets view (bank, 2-leg) over the same saved Top 30 rows.
+def _nhl_top30_ticket(r: dict, list_name: str) -> dict:
+    return dict(r, list=list_name, opp=r.get("opponent", ""), home=r.get("venue") == "HOME",
+                market="Points", img=r.get("headshot", ""), saved=True,
+                start=r.get("startTime", ""),
+                started=not _nhl_gp_is_pre_game({"startTime": r.get("startTime")}),
+                result=r.get("result") or "PENDING")
+
+
+@app.api_route("/api/nhl/top30-tickets", methods=["GET", "POST"])
+async def nhl_top30_tickets(request: Request, view: str = "today", token: str = "",
+                            admin: str = ""):
+    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    if not (_token_email(tok) or _nhl_bet_admin_ok(tok, admin)):
+        raise HTTPException(status_code=403, detail="Sign in to view this category")
+    today = _nhl_record_today()
+    splits = {}
+    if view == "today":
+        key = ("top30-career-ppg-v5", today, get_season_for_date(date.fromisoformat(today)))
+        payload = _nhl_display_cached(key)
+        if payload is None:
+            try:
+                payload = await asyncio.wait_for(_nhl_top30_ppg_build(today), timeout=60)
+            except (httpx.HTTPError, ValueError, TypeError, KeyError, asyncio.TimeoutError):
+                logger.warning("NHL Top 30 tickets: source read failed")
+                payload = None
+            else:
+                _nhl_display_store(key, payload)
+        if payload:
+            await asyncio.to_thread(_nhl_top30_capture, today, payload)
+            for p in (payload.get("players") or []) + (payload.get("outside_top30") or []):
+                splits[p.get("pid")] = {k: p.get(k) for k in ("home_split", "away_split")}
+    elif view == "results":
+        await asyncio.to_thread(_nhl_update_top30_ledger)
+    else:
+        _bt_th.Thread(target=_nhl_update_top30_ledger, daemon=True).start()
+    days: dict = {}
+    for list_name, category in (("top30", _NHL_TOP30_CAT), ("outside", _NHL_TOP30_OUT_CAT)):
+        rows = await asyncio.to_thread(_nhl_top30_read, today if view == "today" else "", category)
+        if rows is None:
+            raise HTTPException(status_code=503, detail="The record could not be read; please retry")
+        for r in rows:
+            days.setdefault(r.get("date"), []).extend(
+                _nhl_top30_ticket(p, list_name)
+                for p in (r.get("detail") or []) if isinstance(p, dict))
+    if view == "today":
+        body = {"date": today,
+                "plays": [dict(p, **splits.get(p.get("pid"), {})) for p in days.get(today, [])]}
+    else:
+        body = {"days": [{"date": d, "plays": days[d]} for d in sorted(days, reverse=True)
+                         if d and days[d]]}
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+
+_TT_UI = r"""<style>
+#ttOv{position:fixed;inset:0;z-index:10055;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:24px 12px}
+#ttOv.open{display:block}
+#ttPanel{max-width:980px;margin:0 auto;background:#0b1220;border:1px solid #1f2a44;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.cp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #1f2a44;position:sticky;top:0;background:#0b1220;border-radius:14px 14px 0 0;z-index:2}
+.cp-title{font-weight:800;font-size:1.1rem;color:#fff}
+.cp-btn{background:#1e293b;color:#ffffff;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+.cp-btn.pri{background:#a78bfa;color:#140b2e;border-color:#a78bfa}
+.cp-btn:disabled{opacity:.55;cursor:default}
+.cp-tabs{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
+.cp-tab{background:#111827;color:#ffffff;border:1px solid #273449;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:.82rem}
+.cp-tab.on{background:#a78bfa;color:#140b2e;border-color:#a78bfa}
+.cp-body{padding:14px 18px 22px}
+.cp-note{font-size:.76rem;color:#ffffff;margin:0 0 10px;line-height:1.45}
+.cp-warn{background:#2d1f0b;border:1px solid #854d0e;color:#fde68a;border-radius:10px;padding:9px 12px;font-size:.78rem;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cp-ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#0f172a;border:1px solid #1f2a44;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.cp-ctl label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:#ffffff;font-weight:700}
+.cp-ctl input[type=number]{width:120px;background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.9rem;font-weight:700}
+.cp-ctl select{background:#020617;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:.86rem;font-weight:700}
+.cp-sum{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.cp-kpi{background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:8px 12px;min-width:110px}
+.cp-kpi span{display:block;font-size:.64rem;color:#ffffff;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.cp-kpi b{font-size:1.05rem;color:#fff}
+.cp-t{width:100%;border-collapse:collapse;font-size:.8rem}
+.cp-t th,.cp-t td{padding:7px 7px;border-bottom:1px solid #1f2a44;text-align:left;vertical-align:top}
+.cp-t th{color:#a78bfa;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
+.cp-t td.r,.cp-t th.r{text-align:right;white-space:nowrap}
+.cp-nm{font-weight:800;color:#fff}
+.cp-nm-btn{background:none;border:0;padding:0;margin:0;color:#c4b5fd;font-weight:800;font-size:inherit;font-family:inherit;cursor:pointer;text-align:left;text-decoration:none}
+.cp-nm-btn:hover{color:#fff;text-decoration-color:#fff}
+.cp-sub{color:#ffffff;font-size:.7rem}
+.cp-bd summary{cursor:pointer;color:#c4b5fd;font-weight:700;font-size:.74rem}
+.cp-bd ul{margin:4px 0 0;padding-left:16px;font-size:.7rem;color:#ffffff}
+.cp-res{font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 7px}
+.cp-WIN{background:#064e3b;color:#6ee7b7}.cp-LOSS{background:#7f1d1d;color:#fecaca}.cp-PUSH,.cp-PENDING{background:#334155;color:#ffffff}
+.cp-st{background:#713f12;color:#fde68a;font-weight:800;font-size:.66rem;border-radius:999px;padding:1px 7px}
+.cp-sv{background:#064e3b;color:#6ee7b7;font-weight:800;font-size:.64rem;border-radius:999px;padding:1px 7px;margin-left:4px}
+.cp-pos{color:#34d399}.cp-neg{color:#f87171}
+.cp-day{border:1px solid #1f2a44;border-radius:10px;margin:0 0 8px;background:#0f172a}
+.cp-day summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cp-day .cp-t{margin:0 0 6px}
+.cp-empty{font-size:.8rem;color:#ffffff;padding:12px 4px}
+#ttWhyOv{position:fixed;inset:0;z-index:10065;background:rgba(0,0,0,.78);display:none;overflow-y:auto;padding:28px 12px}
+#ttWhyOv.open{display:block}
+#ttWhyBox{max-width:680px;margin:0 auto;background:#0b1220;border:1px solid #334155;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif;box-shadow:0 24px 70px rgba(0,0,0,.75);overflow:hidden}
+.cp-why-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 16px;border-bottom:1px solid #1f2a44;background:#0f172a}
+.cp-why-bd{padding:14px 16px 18px}
+.cp-why-pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.cp-why-pill{background:#111827;border:1px solid #273449;border-radius:8px;padding:6px 10px;font-size:.75rem;color:#ffffff}
+.cp-why-pill b{color:#fff}
+.cp-sig{display:inline-block;background:#1e293b;color:#ffffff;border-radius:6px;padding:1px 6px;font-size:.66rem;margin:2px 3px 0 0;white-space:nowrap}
+@media (max-width:600px){#ttOv{padding:8px 4px}.cp-body{padding:10px}.cp-t .hm{display:none}#ttWhyOv{padding:12px 6px}}
+</style>
+<div id="ttOv" role="dialog" aria-modal="true" onclick="if(event.target===this)ttClose()">
+  <div id="ttPanel">
+    <div class="cp-bar"><span class="cp-title">&#127954; Top 30 League Leaders vs Team</span><span><button type="button" class="cp-btn" onclick="ttRefresh()">Refresh</button> <button type="button" class="cp-btn" onclick="ttClose()">&#10005; Close</button></span></div>
+    <div class="cp-tabs" role="tablist" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="cp-tab on" id="ttTabT" onclick="ttTab('today')">Today's Plays</button><button type="button" class="cp-tab" id="ttTabR" onclick="ttTab('record')">Record</button></div>
+      <div role="group" aria-label="Ticket type" style="display:flex;gap:4px;background:#0b1220;padding:3px;border-radius:999px;border:1px solid #1e293b"><button type="button" class="cp-tab on" id="ttSingles" onclick="ttMode('singles')" style="padding:4px 12px;font-size:.76rem">Singles</button><button type="button" class="cp-tab" id="ttParlay" onclick="ttMode('parlay2')" style="padding:4px 12px;font-size:.76rem">2-Leg Parlays</button></div>
+    </div>
+    <div class="cp-body"><div id="ttToday"></div><div id="ttRec" style="display:none"></div></div>
+  </div>
+</div>
+<div id="ttWhyOv" role="dialog" aria-modal="true" onclick="if(event.target===this)ttCloseWhy()">
+  <div id="ttWhyBox"><div class="cp-why-hd"><div><div class="cp-title" id="ttWhyTitle"></div><div class="cp-sub" id="ttWhySub"></div></div><button type="button" class="cp-btn" onclick="ttCloseWhy()">&#10005; Close</button></div><div class="cp-why-bd" id="ttWhyBody"></div></div>
+</div>
+<script>
+(function(){
+var P='tt',KEY=P+'_tickets_',TAB='today',TODAY=null,REC=null,WHY=[],BUSY=false,MODE='singles',PICK=null;
+var CFG={today:'/api/nhl/top30-tickets?view=today',record:'/api/nhl/top30-tickets?view=record',results:'/api/nhl/top30-tickets?view=results',
+filters:[['top30','Top 30 League Leaders'],['outside','Outside Top 30']],field:'list',filterLabel:'List',todayFilter:true,lean:'-',
+breakdowns:[['venue',[['HOME','Home'],['AWAY','Away']]],['form',[['HOT','Hot'],['COLD','Cold']]]],
+rule:'Qualifier: at least 1.00 career points per game against this opponent. Tracked as Points 1+ (Over 0.5). Outside Top 30 also needs 2 career games against them.',
+recordNote:'Every saved qualifier as Points 1+ (Over 0.5), with results. Top 30 and Outside Top 30 are never combined. Plays with no saved price count in the record but not in profit.',
+stats:function(p,n1,esc){return [['PPG vs '+esc(p.opp),p.careerPpg==null?'-':Number(p.careerPpg).toFixed(2)],['Career',(p.careerPoints||0)+' pts in '+(p.careerGames||0)+' GP'],['Season points',p.seasonPoints==null?'-':p.seasonPoints]].concat(p.form?[['Last 5',esc(p.form)]]:[]);},
+facts:function(p,n1){var h=p.home_split,a=p.away_split,f=function(x){return x?x.points+' pts in '+x.games+' games':'-';};return [['Career points per game vs '+p.opp,p.careerPpg==null?'-':Number(p.careerPpg).toFixed(2)],['Career vs '+p.opp,(p.careerPoints||0)+' points in '+(p.careerGames||0)+' games'],['Season points',p.seasonPoints==null?'-':p.seasonPoints],['Last 5',p.form||'-'],['Today',p.home?'Home':'Away']].concat(h||a?[['Home vs '+p.opp,f(h)],['Away vs '+p.opp,f(a)]]:[]);}};
+function el(id){return document.getElementById(P+id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function n1(v){return v==null?'-':Number(v).toFixed(1);}
+function priced(o){return o!=null&&o!==''&&isFinite(Number(o))&&Number(o)!==0;}
+function am(o){if(!priced(o))return 'no price';o=Number(o);return o>0?'+'+o:String(o);}
+function dec(o){o=Number(o);return o>0?1+o/100:1+100/-o;}
+function money(x){var s='$'+Math.abs(x).toFixed(2);return x>0.004?'+'+s:(x<-0.004?'-'+s:s);}
+function cls(x){return x>0.004?'cp-pos':(x<-0.004?'cp-neg':'');}
+function ok(p){return priced(p.odds)?window.MPA_BANK.legOk(p.odds):!window.MPA_BANK.sweetSpot();}
+function res(p){var r=String(p.result||'PENDING').toUpperCase();return r==='VOID'?'PUSH':r;}
+function auth(u){if(typeof _nhlBetAuthQS!=='function')return u;var q=_nhlBetAuthQS();if(!q||q.length<2)return u;return u+(u.indexOf('?')<0?q:'&'+q.slice(1));}
+function fetchJ(u,opt){return fetch(auth(u),Object.assign({credentials:'include',cache:'no-store'},opt||{})).then(function(r){return mpaJ(r);});}
+function pick(){return PICK||CFG.filters[0][0];}
+function match(p,v){return v==='ALL'||p[CFG.field]===v;}
+function pickSel(){return '<label>'+CFG.filterLabel+'<select onchange="'+P+'Pick(this.value)">'+CFG.filters.map(function(o){return '<option value="'+o[0]+'"'+(pick()===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>';}
+function btn(p){return window.mpaPlBtn({name:p.name,team:p.team,opp:p.opp,market:p.market,side:p.side,line:p.line,odds:p.odds,book:p.book,result:p.result,actual:p.actual});}
+function why(p,date){var i=WHY.length;WHY.push({p:p,date:date});return '<button type="button" class="cp-nm-btn" style="font-size:.7rem;margin-left:6px" onclick="'+P+'Why('+i+')">Why</button>';}
+function facts(p){return CFG.facts(p,n1);}
+function card(p,stake,i,date){
+  var photo=p.img?'<img src="'+esc(p.img)+'" alt="" loading="lazy" style="width:52px;height:52px;object-fit:contain;border-radius:50%;float:right" onerror="this.style.display=&#39;none&#39;">':'';
+  var play=p.side?((CFG.lean===p.side?'LEAN: ':'')+esc(p.side)+' '+esc(p.line)+' '+esc(p.market)+window._nhlCoachPrice(am(p.odds),esc(p.book||''))):(p.line==null?'No line yet':'No pick');
+  return window._nhlCoachCard({rank:i+1,name:btn(p),meta:esc(p.team||'')+(p.home?' vs ':' @ ')+esc(p.opp||'')+(p.rank?' &middot; Scoring rank #'+esc(p.rank):''),
+    tags:why(p,date)+(p.started?window._nhlCoachTag('STARTED','#92400e'):'')+(p.saved?window._nhlCoachTag('SAVED'):''),
+    accent:p.side==='UNDER'?'#f87171':'#10b981',play:play,
+    stats:(stake&&priced(p.odds)?[['Bet','$'+stake.toFixed(2)]]:[]).concat(CFG.stats(p,n1,esc)),
+    foot:photo+'<details class="cp-bd"><summary>All numbers</summary><ul>'+facts(p).map(function(x){return '<li>'+esc(x[0])+': <b>'+esc(x[1])+'</b></li>';}).join('')+'</ul></details>'});
+}
+window[P+'Why']=function(i){
+  var w=WHY[i];if(!w)return;var p=w.p;
+  el('WhyTitle').textContent=(p.name||'')+' \u2014 '+[p.side,p.line,p.market].filter(function(x){return x!=null&&x!=='';}).join(' ');
+  el('WhySub').textContent=[p.team,p.opp?'vs '+p.opp:'',w.date,p.side?am(p.odds)+(p.book?' ('+p.book+')':''):''].filter(Boolean).join(' \u00b7 ');
+  el('WhyBody').innerHTML=(document.body.classList.contains('is-admin')?'<p class="cp-note">'+CFG.rule+'</p>':'')+'<table class="cp-t"><tbody>'+facts(p).map(function(x){return '<tr><td>'+esc(x[0])+'</td><td><b>'+esc(x[1])+'</b></td></tr>';}).join('')+'</tbody></table>';
+  el('WhyOv').classList.add('open');
+};
+window[P+'CloseWhy']=function(){el('WhyOv').classList.remove('open');};
+function twoLeg(list){
+  var used={},out=[];
+  list=list.filter(function(p){return priced(p.odds);});
+  for(var i=0;i<list.length;i++){
+    if(used[i])continue;var a=list[i],j=-1;
+    for(var k=i+1;k<list.length;k++){
+      if(!used[k]&&String(list[k].name).toLowerCase()!==String(a.name).toLowerCase()&&!(a.team&&a.team===list[k].team)){j=k;break;}
+    }
+    if(j<0)continue;used[i]=used[j]=1;
+    var b=list[j],r1=res(a),r2=res(b),d=dec(a.odds)*dec(b.odds),r='PENDING',pay=d;
+    if(r1==='LOSS'||r2==='LOSS')r='LOSS';
+    else if(r1!=='PENDING'&&r2!=='PENDING'){r=(r1==='PUSH'&&r2==='PUSH')?'PUSH':'WIN';pay=r1==='PUSH'?dec(b.odds):(r2==='PUSH'?dec(a.odds):d);}
+    out.push({a:a,b:b,pay:pay,am:d>=2?Math.round((d-1)*100):Math.round(-100/(d-1)),result:r,started:!!(a.started||b.started)});
+  }
+  return out;
+}
+function leg(p,graded,date){
+  return '<div style="padding:3px 0">'+btn(p)+why(p,date)+' <span class="cp-sub">'+esc(p.team||'')+(p.opp?' vs '+esc(p.opp):'')+'</span> &middot; <b>'+esc(p.side)+' '+esc(p.line)+' '+esc(p.market)+'</b> <span class="cp-sub">('+am(p.odds)+(p.book?' '+esc(p.book):'')+')</span>'+(graded?' <span class="cp-res cp-'+res(p)+'">'+esc(p.result||'PENDING')+'</span>'+(p.actual!=null?' <span class="cp-sub">('+esc(p.actual)+')</span>':''):'')+'</div>';
+}
+function kpi(list){return list.map(function(x){return '<div class="cp-kpi"><span>'+x[0]+'</span><b class="'+(x[2]||'')+'">'+x[1]+'</b></div>';}).join('');}
+function stakeFor(bank,pct){return window.MPA_BANK.whatIf()||Math.max(1,Math.round(bank*pct*100)/100);}
+function sync(){el('Singles').classList.toggle('on',MODE==='singles');el('Parlay').classList.toggle('on',MODE==='parlay2');}
+function today(){
+  sync();var box=el('Today'),d=TODAY;if(!d)return;WHY=[];window.MPA_BANK.register(P,repaint);
+  var bank=window.MPA_BANK.bank(),two=MODE==='parlay2',pct=two?0.01:0.015,stake=stakeFor(bank,pct);
+  var shown=(d.plays||[]).filter(function(p){return CFG.todayFilter?match(p,pick()):true;});
+  var bets=shown.filter(function(p){return p.side&&p.side!==CFG.lean&&ok(p);});
+  var leans=shown.filter(function(p){return p.side===CFG.lean;});
+  var tickets=two?twoLeg(bets):[],open=(two?tickets:bets).filter(function(x){return !x.started;});
+  var head=(CFG.todayFilter?'<div class="cp-ctl">'+pickSel()+'</div>':'')+
+    '<p class="cp-note">'+(two?'<b>2-Leg Parlays Mode</b>: pairs today&#39;s picks (different players and teams) in ranked order at 1% of your bank.':'Each pick is a single at 1.5% of your bank. Click any player name or Why to see the numbers. Never bet a play twice.')+'</p>'+
+    (d.injured&&d.injured.length?'<p class="cp-note">Left off (injury report): '+esc(d.injured.join(', '))+'</p>':'')+
+    window.MPA_BANK.panel({id:P,pct:two?{2:0.01}:{1:0.015}})+
+    '<div class="cp-sum">'+kpi([['Date',esc(d.date)],[two?'2-Leg Parlays':'Picks',two?tickets.length:bets.length],['Not started',open.length],['Bet each ('+(window.MPA_BANK.whatIf()?'what-if':(two?'1%':'1.5%'))+')','$'+stake.toFixed(2)],['Total if all bet','$'+(stake*open.length).toFixed(2)]])+'</div>';
+  if(two){
+    box.innerHTML=head+(tickets.length?tickets.map(function(t,i){return window._nhlCoachCard({rank:i+1,name:'2-Leg Parlay',tags:t.started?window._nhlCoachTag('STARTED','#92400e'):'',play:am(t.am),stats:[['Bet','$'+stake.toFixed(2)]],foot:leg(t.a,false,d.date)+leg(t.b,false,d.date)});}).join(''):'<p class="cp-empty">Need at least 2 picks today (different players and teams) to form a 2-leg parlay.</p>');
+    return;
+  }
+  var n=0,c=function(p,s){return card(p,s,n++,d.date);};
+  box.innerHTML=head+(bets.length?bets.map(function(p){return c(p,stake);}).join(''):'<p class="cp-empty">No pick today.</p>')+
+    (leans.length?'<p class="cp-note" style="margin-top:12px"><b>Over leans</b> (tracked, not recommended)</p>'+leans.map(function(p){return c(p,0);}).join(''):'')+
+    ((d.nopick||[]).length?'<details class="cp-day" style="margin-top:12px"><summary>Players with no pick ('+d.nopick.length+')</summary><div style="padding:0 10px">'+d.nopick.map(function(p){return c(p,0);}).join('')+'</div></details>':'');
+}
+function record(){
+  sync();var box=el('Rec');if(!REC)return;WHY=[];window.MPA_BANK.register(P,repaint);
+  var b0=window.MPA_BANK.bank(),two=MODE==='parlay2',pct=two?0.01:0.015,stake=stakeFor(b0,pct),all=[];
+  var days=(REC.days||[]).map(function(x){
+    var plays=x.plays.filter(function(q){return match(q,pick());});all=all.concat(plays);
+    var rows=two?twoLeg(plays.filter(ok)):plays.filter(ok);
+    return {date:x.date,rows:rows};
+  }).filter(function(x){return x.rows.length;});
+  function pay(q){return two?q.pay:(priced(q.odds)?dec(q.odds):null);}
+  function value(q,s){var r=two?q.result:res(q),m=pay(q);if(m==null)return 0;return r==='WIN'?s*(m-1):(r==='LOSS'?-s:0);}
+  var w=0,l=0,p=0,pe=0,st=0,pl=0,bank=b0,low=b0,hi=b0;
+  days.slice().reverse().forEach(function(x){
+    var s=Math.max(1,Math.round(bank*pct*100)/100),dp=0;
+    x.rows.forEach(function(q){var r=two?q.result:res(q),has=pay(q)!=null;if(r==='WIN')w++;else if(r==='LOSS')l++;else if(r==='PUSH')p++;else pe++;if(has&&(r==='WIN'||r==='LOSS'))st+=stake;pl+=value(q,stake);dp+=value(q,s);});
+    bank+=dp;low=Math.min(low,bank);hi=Math.max(hi,bank);
+  });
+  var roi=st?pl/st*100:null;
+  var extra=(CFG.breakdowns||[]).map(function(g){
+    return '<div class="cp-sum">'+kpi(g[1].map(function(v){var s=all.filter(function(q){return String(q[g[0]]||'')===v[0];}),sw=s.filter(function(q){return res(q)==='WIN';}).length,sl=s.filter(function(q){return res(q)==='LOSS';}).length;return [v[1],sw+'-'+sl+(sw+sl?' ('+(100*sw/(sw+sl)).toFixed(1)+'%)':'')];}))+'</div>';
+  }).join('');
+  box.innerHTML=window.MPA_BANK.panel({id:P,pct:two?{2:0.01}:{1:0.015}})+'<p class="cp-note">'+(two?'<b>2-Leg Parlays Record</b>: pairs each day&#39;s saved picks (different players and teams) in ranked order and grades every ticket from the leg results.':CFG.recordNote)+'</p>'+
+    '<div class="cp-ctl">'+pickSel()+'<button type="button" class="cp-btn pri" onclick="'+P+'Results()"'+(BUSY?' disabled':'')+'>'+(BUSY?'Getting results...':'Get Results')+'</button></div>'+
+    '<div class="cp-sum">'+kpi([[two?'2-Legs graded':'Plays graded',w+l],['Won-Lost-Push',w+'-'+l+'-'+p],['Win %',w+l?Math.round(w/(w+l)*1000)/10+'%':'-'],['Total bet','$'+st.toFixed(2)],['Profit',money(pl),cls(pl)],['ROI',roi==null?'-':(roi>=0?'+':'')+roi.toFixed(1)+'%',cls(pl)],['Pending',pe],['Your bank at '+(two?'1%':'1.5%')+' (from $'+b0.toFixed(2)+')','$'+bank.toFixed(2),cls(bank-b0)],['Bank low / high','$'+low.toFixed(0)+' / $'+hi.toFixed(0)]])+'</div>'+extra+
+    (days.length?days.map(function(x){
+      var dw=0,dl=0,dp=0;x.rows.forEach(function(q){var r=two?q.result:res(q);if(r==='WIN')dw++;else if(r==='LOSS')dl++;dp+=value(q,stake);});
+      var body=x.rows.map(function(q,i){
+        var r=two?q.result:res(q),pv=r==='PENDING'||pay(q)==null?'-':money(value(q,stake));
+        var first=two?'<td>#'+(i+1)+'</td><td>'+leg(q.a,true,x.date)+leg(q.b,true,x.date)+'</td><td class="r">'+am(q.am)+'</td>':
+          '<td>'+btn(q)+why(q,x.date)+'<div class="cp-sub">'+esc(q.team||'')+(q.opp?' vs '+esc(q.opp):'')+'</div></td><td>'+esc(q.side)+' '+esc(q.line)+' '+esc(q.market)+'</td><td class="r">'+am(q.odds)+'<div class="cp-sub hm">'+esc(q.book||'')+'</div></td>';
+        return '<tr>'+first+'<td class="r"><span class="cp-res cp-'+r+'">'+esc(two?r:(q.result||'PENDING'))+'</span>'+(!two&&q.actual!=null?'<div class="cp-sub">'+esc(q.actual)+'</div>':'')+'</td><td class="r '+cls(value(q,stake))+'">'+pv+'</td></tr>';
+      }).join('');
+      return '<details class="cp-day"><summary><span>'+esc(x.date)+' &middot; '+x.rows.length+(two?' 2-leg parlays':' plays')+' &middot; '+dw+'-'+dl+'</span><span class="'+cls(dp)+'">'+money(dp)+'</span></summary><table class="cp-t"><thead><tr>'+(two?'<th>#</th><th>2-Leg Parlay Legs</th>':'<th>Player</th><th>Play</th>')+'<th class="r">Odds</th><th class="r">Result</th><th class="r">P/L</th></tr></thead><tbody>'+body+'</tbody></table></details>';
+    }).join(''):'<p class="cp-empty">No picks saved yet.</p>');
+}
+function repaint(){if(TAB==='today')today();else record();}
+window[P+'Mode']=function(m){MODE=m;repaint();};
+window[P+'Pick']=function(v){PICK=v;repaint();};
+function fail(box,e){box.innerHTML='<p class="cp-note">'+esc(e.message||'Could not load.')+' <button type="button" class="cp-btn" onclick="'+P+'Load()">Retry</button></p>';}
+window[P+'Load']=function(){
+  var tab=TAB,box=el(tab==='today'?'Today':'Rec');
+  box.innerHTML='<p class="cp-note">Loading. The first load can take a minute.</p>';
+  fetchJ(tab==='today'?CFG.today:CFG.record).then(function(d){if(tab==='today'){TODAY=d;today();}else{REC=d;record();}}).catch(function(e){fail(box,e);});
+};
+window[P+'Results']=function(){
+  if(BUSY)return;BUSY=true;record();
+  fetchJ(CFG.results,{method:'POST'}).then(function(d){BUSY=false;REC=d;record();}).catch(function(e){BUSY=false;record();el('Rec').insertAdjacentHTML('afterbegin','<div class="cp-warn"><span>'+esc(e.message||'Could not get results.')+'</span></div>');});
+};
+window[P+'Tab']=function(t){TAB=t;el('TabT').classList.toggle('on',t==='today');el('TabR').classList.toggle('on',t==='record');el('Today').style.display=t==='today'?'':'none';el('Rec').style.display=t==='record'?'':'none';if(t==='today'){if(TODAY)today();else window[P+'Load']();}else if(REC)record();else window[P+'Load']();};
+window[P+'Refresh']=function(){window[P+'Load']();};
+window.openTop30Tickets=function(t){el('Ov').classList.add('open');el('Ov').scrollTop=0;document.body.style.overflow='hidden';TODAY=null;REC=null;window[P+'Tab'](t==='record'?'record':'today');};
+window[P+'Close']=function(){el('Ov').classList.remove('open');document.body.style.overflow='';};
+})();
+</script>
+"""
+HTML = HTML.replace("</body>", _TT_UI + "</body>", 1)
 
 
 # ─── Day of Week Win % Bank (own record) ─────────────────────────────────────
