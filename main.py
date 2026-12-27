@@ -14205,16 +14205,19 @@ function _nhlTop30Section(raw){
     +body+'</section>';
 }
 function _nhlTop30Card(p){
-  var photo=p.headshot?'<img src="'+_nhlSafe(p.headshot)+'" alt="" loading="lazy" style="width:48px;height:48px;object-fit:contain;border-radius:50%">':'';
-  var season=p.season_points!=null?p.season_points+' points this season':'Season points unavailable';
-  return '<article class="hc-card"><div style="display:flex;align-items:center;gap:10px">'+photo
-    +'<div><div style="font-weight:900;color:#f8fafc">'+_nhlSafe(p.name)+_nhlTop30Badge(p)+'</div>'
-    +'<div class="hc-note">'+(p.position?_nhlSafe(p.position)+' · ':'')+_nhlSafe(p.team)+' vs '+_nhlSafe(p.opponent)+'</div></div></div>'
-    +'<div class="hc-note">'+(p.rank?'NHL points rank #'+p.rank:'Outside NHL Top 30')+' · '+season+'</div>'
-    +'<div style="font-size:1.35rem;font-weight:900;color:#4ade80">'+Number(p.career_ppg).toFixed(2)+' PPG vs '+_nhlSafe(p.opponent)+'</div>'
-    +'<div class="hc-note">'+p.career_points+' career points in '+p.career_games+' games · Home + Away</div>'
+  var img=function(cls,src){return src?'<img class="'+cls+'" src="'+_nhlSafe(src)+'" alt="" loading="lazy" onerror="this.style.display=&#39;none&#39;">':'';};
+  var away=p.today_venue==='AWAY',venue=p.today_venue==='HOME'?'home':away?'away':'';
+  var season=p.season_points!=null?p.season_points+' pts this season':'Season points unavailable';
+  return '<article class="nbc-card nhl-t30" style="--acc:#60a5fa"><div class="nbc-body">'
+    +'<div class="nbc-top"><div class="nbc-hs"><span class="nbc-ini">'+_nhlSafe(_initials(p.name))+'</span>'+img('nbc-hs-img',p.headshot)+img('nbc-logo',p.team?'https://assets.nhle.com/logos/nhl/svg/'+p.team+'_light.svg':'')+'</div>'
+    +'<div class="nbc-id"><div class="nbc-name">'+_nhlSafe(p.name)+'</div>'
+    +'<div class="nbc-meta"><b>'+_nhlSafe(p.team)+'</b> vs <b>'+_nhlSafe(p.opponent)+'</b>'+(venue?'<span class="nbc-loc '+venue+'">'+venue.toUpperCase()+'</span>':'')+(p.position?'<span class="nbc-pos">'+_nhlSafe(p.position)+'</span>':'')+_nhlTop30Badge(p)+'</div>'
+    +'<div class="nbc-meta2">'+(p.rank?'#'+p.rank+' in NHL points':'Outside NHL Top 30')+' · '+season+'</div></div></div>'
+    +'<div class="nbc-hero" style="border-color:#4ade8055;background:linear-gradient(135deg,#4ade801a,rgba(255,255,255,.015))">'
+    +'<div class="nbc-hero-l"><div class="nbc-verdict" style="color:#4ade80">'+Number(p.career_ppg).toFixed(2)+' PPG</div><div class="nbc-hero-sub">Career vs '+_nhlSafe(p.opponent)+'</div></div>'
+    +'<div class="nbc-hero-r"><div class="nbc-verdict">'+p.career_points+' PTS</div><div class="nbc-hero-sub">in '+p.career_games+' games</div></div></div>'
     +_nhlTop30Form(p)
-    +_nhlTop30Splits(p)+'</article>';
+    +_nhlTop30Splits(p)+'</div></article>';
 }
 var _nhlTop30OthersBadge='ALL';
 function _nhlTop30OthersSet(v){_nhlTop30OthersBadge=v;_nhlTop30Repaint();}
@@ -14255,15 +14258,15 @@ function _nhlTop30Badge(p){
 function _nhlTop30Form(p){
   var f=p.last5_form;
   if(!f)return '';
-  if(!f.available)return '<div class="hc-note">Last 5: unavailable — refresh list to retry</div>';
+  if(!f.available)return '<div class="nbc-form-k">Last 5: unavailable — refresh list to retry</div>';
   var log=(f.log||[]).map(function(g){
     var on=g.points>0;
-    return '<div title="'+_nhlSafe(g.date+' vs '+g.opponent)+'" style="flex:1 1 0;min-width:0;text-align:center;border-radius:6px;padding:4px 2px;background:'+(on?'rgba(74,222,128,.16);border:1px solid rgba(74,222,128,.35)':'rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.25)')+'">'
+    return '<div title="'+_nhlSafe(g.date+' vs '+g.opponent)+'" style="flex:1 1 0;min-width:0;text-align:center;border-radius:6px;padding:2px;line-height:1.2;background:'+(on?'rgba(74,222,128,.16);border:1px solid rgba(74,222,128,.35)':'rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.25)')+'">'
       +'<div style="font-size:.95rem;font-weight:900;color:'+(on?'#4ade80':'#ffffff')+'">'+g.points+'</div>'
       +'<div style="font-size:.6rem;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_nhlSafe(g.opponent||'')+'</div></div>';
   }).join('');
-  return '<div style="margin-top:6px">'
-    +'<div class="hc-note" style="margin-bottom:4px">Last '+f.games+' (this season): point in '+f.with_point+'/'+f.games+' · '+f.points+' PTS</div>'
+  return '<div class="nbc-form">'
+    +'<div class="nbc-form-k">Last '+f.games+' (this season): point in '+f.with_point+'/'+f.games+' · '+f.points+' PTS</div>'
     +'<div style="display:flex;gap:4px;flex-wrap:nowrap">'+log+'</div></div>';
 }
 // Bank, 2-leg and record support for the Top 30 and Outside Top 30 lists. Player cards are unchanged.
@@ -14520,16 +14523,16 @@ function _nhlTop30RecRender(){
 function _nhlTop30Splits(p){
   var today=p.today_venue==='HOME'?'home':p.today_venue==='AWAY'?'away':'';
   function row(label,key,stats){
-    var on=key===today,base='padding:5px 8px;border-bottom:1px solid #1f2937;';
+    var on=key===today,base='padding:3px 6px;border-bottom:1px solid #1f2937;';
     var style=on?base+'background:rgba(250,204,21,.16);color:#fde68a;font-weight:900;':base+'color:#ffffff;';
     var tag=on?' <span style="font-size:.62rem;background:#facc15;color:#111827;border-radius:4px;padding:1px 4px;font-weight:900">TODAY</span>':'';
     if(!stats)return '<tr><td style="'+style+'">'+label+tag+'</td><td colspan="5" style="'+style+'">Unavailable — refresh list to retry</td></tr>';
     return '<tr><td style="'+style+'">'+label+tag+'</td><td style="'+style+'">'+stats.games+'</td><td style="'+style+'">'+stats.goals+'</td><td style="'+style+'">'+stats.assists+'</td><td style="'+style+'">'+stats.points+'</td><td style="'+style+'">'+(stats.games?(stats.points/stats.games).toFixed(2):'—')+'</td></tr>';
   }
-  var th='padding:5px 8px;color:#ffffff;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
+  var th='padding:3px 6px;color:#ffffff;font-size:.68rem;text-align:left;border-bottom:1px solid #334155';
   var total={games:p.career_games,goals:p.career_goals,assists:p.career_assists,points:p.career_points};
-  return '<div class="nhl-top30-splits" style="display:block;margin-top:8px;overflow-x:auto">'
-    +'<div class="hc-note" style="margin-bottom:4px">Career regular season vs '+_nhlSafe(p.opponent)+' · Today: '+(today?'<b style="color:#fde68a">'+today.toUpperCase()+'</b>':'venue unknown')+'</div>'
+  return '<div class="nhl-top30-splits" style="display:block;overflow-x:auto">'
+    +'<div class="nbc-form-k">Career regular season vs '+_nhlSafe(p.opponent)+' · Today: '+(today?'<b style="color:#fde68a">'+today.toUpperCase()+'</b>':'venue unknown')+'</div>'
     +'<table style="width:100%;border-collapse:collapse;font-size:.78rem"><thead><tr><th style="'+th+'">Venue</th><th style="'+th+'">GP</th><th style="'+th+'">G</th><th style="'+th+'">A</th><th style="'+th+'">PTS</th><th style="'+th+'">PPG</th></tr></thead><tbody>'
     +row('Home','home',p.home_split)+row('Away','away',p.away_split)
     +row('Total','',total.goals==null?null:total)+'</tbody></table></div>';
@@ -38785,6 +38788,7 @@ _MPA_NBACARD_UI = r"""<style>
 .nba-pc .lad-profile{margin:0;padding:18px 18px 14px;border-bottom:0;gap:14px}
 .nba-pc .mpa-pl-focus{margin:0 18px}
 .nbc-card .sig-row{margin:0}
+.nhl-t30{color:#fff}.nhl-t30 table{display:table!important;width:100%}.nhl-t30 .nbc-body{padding:12px 12px 10px}.nhl-t30 .nbc-top{padding-right:0;margin-bottom:8px}.nhl-t30 .nbc-hero{margin-bottom:8px;padding:7px 12px}.nhl-t30 .nbc-form{margin-bottom:8px}
 </style>
 <script>
 // NHL player cards: same board card and full player card as the NBA app.
