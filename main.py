@@ -19684,6 +19684,14 @@ def _nhl_top30_capture_list(date_str: str, players: list, unavailable_opps: list
             if fresh:
                 fresh = _nhl_top30_attach_odds(date_str, fresh, include_storage=False,
                                                final_check=False)
+            # A later list never wipes a price already saved for the player.
+            saved_px = {r.get("pid"): r for r in old
+                        if _nhl_top30_valid_odds(r.get("odds")) is not None}
+            for r in fresh:
+                if _nhl_top30_valid_odds(r.get("odds")) is None and r.get("pid") in saved_px:
+                    prev = saved_px[r.get("pid")]
+                    r.update(odds=prev.get("odds"), book=prev.get("book"),
+                             oddsSource=prev.get("oddsSource"))
             detail = sorted(keep + fresh, key=lambda r: (
                 r.get("rank") or 999, -(r.get("careerPoints") or 0), r.get("name") or ""))
             if not detail or detail == old:
@@ -19754,6 +19762,40 @@ def _nhl_top30_grade_date(date_str: str, detail: list) -> tuple:
             row.update(actual=int(points), result="WIN" if int(points) >= 1 else "LOSS")
         graded.append(row)
     return graded, all_final
+
+
+_NHL_TOP30_PX_CHECKED: Dict[str, float] = {}
+
+
+def _nhl_top30_price_today(category: str):
+    """Today's list can be saved before the run stores its prices: add them when found."""
+    try:
+        today = _nhl_record_today()
+        with _NHL_TOP30_LOCK:
+            rows = _nhl_top30_read(today, category)
+            if not rows or rows[0].get("locked"):
+                return
+            detail = [r for r in (rows[0].get("detail") or []) if isinstance(r, dict)]
+            if not any(_nhl_top30_valid_odds(r.get("odds")) is None
+                       and _nhl_gp_is_pre_game({"startTime": r.get("startTime")})
+                       for r in detail):
+                return
+            # Players with no price anywhere are only looked up again every 5 minutes.
+            key = f"{today}|{category}"
+            if time.monotonic() - _NHL_TOP30_PX_CHECKED.get(key, -300.0) < 300:
+                return
+            _NHL_TOP30_PX_CHECKED[key] = time.monotonic()
+            priced = _nhl_top30_attach_odds(today, detail, final_check=False)
+            if priced == detail:
+                return
+            _nhl_sb_upsert("mpa_track_ledger", [{
+                "app": _NHL_TRK_APP, "date": today, "category": category, "side": "ALL",
+                "wins": sum(1 for r in priced if r.get("result") == "WIN"),
+                "losses": sum(1 for r in priced if r.get("result") == "LOSS"),
+                "locked": False, "detail": priced,
+            }], "app,date,category,side")
+    except Exception as exc:
+        print(f"[nhl_top30] today price fill failed {category}: {exc}")
 
 
 def _nhl_update_top30_ledger():
@@ -19990,6 +20032,39 @@ class _NhlTop30Quotes:
                 del board, found
         return self._boards
 
+    def _alt_scans(self):
+        """Real Points Over 0.5 prices from the run's saved alternate-line scans
+        (where stars whose main line is 1.5 carry their 1+ point price)."""
+        if getattr(self, "_alts_saved", None) is None:
+            self._alts_saved = {}
+            for system in ("A", "D"):
+                rows = _nhl_top30_strict_rows({
+                    "app": f"eq.{_NHL_TRK_APP}_live_boards",
+                    "category": f"eq.__alt_scan_{system}__",
+                    "side": "eq.ALL", "date": f"eq.{self.date}",
+                    "select": "detail", "limit": "1"})
+                if rows is None:
+                    self.failed = True
+                    continue
+                if not rows or not isinstance(rows[0].get("detail"), dict):
+                    continue
+                detail = rows[0]["detail"]
+                try:
+                    scan = _nhl_saved_board_from_detail(detail)
+                except Exception:
+                    scan = None
+                if not isinstance(scan, dict):
+                    continue
+                saved_at = _nhl_top30_ts(detail.get("saved_at"))
+                found = []
+                _nhl_top30_walk(scan, found)
+                for pid, _name, odds, book in found:
+                    q = self._quote(odds, book, f"Saved alternate line (System {system})", saved_at)
+                    if pid and q and (pid not in self._alts_saved
+                                      or q["odds"] > self._alts_saved[pid]["odds"]):
+                        self._alts_saved[pid] = q
+        return self._alts_saved
+
     def _archived(self):
         if self._archive is None:
             self._archive = {}
@@ -20128,6 +20203,9 @@ class _NhlTop30Quotes:
             if q:
                 return q
             q = pregame(self._by_name(self._archived(), name, "Historical archive"))
+            if q:
+                return q
+            q = pregame(self._alt_scans().get(pid))
             if q:
                 return q
         name_map, mtime = self._local_cache()
@@ -22007,6 +22085,7 @@ async def nhl_gp_record(grade: bool = False, date_str: str = ""):
 async def nhl_top30_record(grade: bool = False, list_name: str = "top30"):
     """Separate Top 30 / Outside Top 30 PPG vs Team records (Points 1+ OVER, W/L + saved-price ROI)."""
     category = _NHL_TOP30_OUT_CAT if list_name == "outside" else _NHL_TOP30_CAT
+    await asyncio.to_thread(_nhl_top30_price_today, category)
     if grade:
         await asyncio.to_thread(_nhl_update_top30_ledger_cat, category)
     else:
