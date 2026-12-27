@@ -15620,6 +15620,11 @@ function _nhlPanOpen(key){
   if(typeof _nhlRecClose==='function')_nhlRecClose();
   document.body.setAttribute('data-nhl-pan',key);
   el.scrollTop=0;
+  // Top 30 and Outside Top 30 load on open; no button press needed.
+  if(key==='top30'||key==='outside'){
+    var raw=window.__NHL_RAW__||{},dt=String(raw.targetDate||raw.date||window.__NHL_DATE__||_nhlLocalDate()).slice(0,10);
+    if(_nhlTop30State.date!==dt||!_nhlTop30State.data)_nhlLoadTop30(false);
+  }
 }
 function _nhlPanClose(){document.body.removeAttribute('data-nhl-pan');}
 document.addEventListener('keydown',function(e){
