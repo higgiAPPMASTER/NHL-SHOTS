@@ -12715,24 +12715,27 @@ function _nhlBaoTable(rows,start){
       +'</div>';
   }).join('');
 }
-var _nhlLiveRowsAll=[],_nhlLiveSide='ALL',_nhlLiveMeta={};
-function renderNhlLivePlays(side){
+var _nhlLiveRowsAll=[],_nhlLiveSide='ALL',_nhlLiveGame='ALL',_nhlLiveMeta={};
+function renderNhlLivePlays(side,game){
   _nhlLiveSide=side||'ALL';
+  if(game)_nhlLiveGame=game;
   var answer=document.getElementById('frankAiAnswer');if(!answer)return;
   answer.style.display='block';
-  var list=_nhlLiveSide==='ALL'?_nhlLiveRowsAll.slice(0,10):_nhlLiveRowsAll.filter(function(p){return p.side===_nhlLiveSide;}).slice(0,10);
-  var tabs=[['ALL','All Top 10'],['OVER','Overs'],['UNDER','Unders']];
-  var bar='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 10px">'+tabs.map(function(it){
-    var on=_nhlLiveSide===it[0];
-    return '<button type="button" onclick="renderNhlLivePlays(&#39;'+it[0]+'&#39;)" style="padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid '+(on?'#06b6d4':'#334155')+';background:'+(on?'#06b6d4':'#0f172a')+';color:'+(on?'#04131c':'#ffffff')+'">'+it[1]+'</button>';
+  var games=_nhlLiveMeta.games||[];
+  if(!games.some(function(g){return g.key===_nhlLiveGame;}))_nhlLiveGame='ALL';
+  function inView(p){return _nhlLiveGame==='ALL'||[p.team,p.opponent].slice().sort().join('|')===_nhlLiveGame;}
+  function chip(on,attrs,label){return '<button type="button" '+attrs+' aria-pressed="'+(on?'true':'false')+'" style="padding:5px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid '+(on?'#06b6d4':'#334155')+';background:'+(on?'#06b6d4':'#0f172a')+';color:'+(on?'#04131c':'#ffffff')+'">'+label+'</button>';}
+  var gameBar='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0">'
+    +chip(_nhlLiveGame==='ALL','data-g="ALL" onclick="renderNhlLivePlays(_nhlLiveSide,this.getAttribute(&#39;data-g&#39;))"','All Games')
+    +games.map(function(g){return chip(_nhlLiveGame===g.key,'data-g="'+_frankEsc(g.key)+'" onclick="renderNhlLivePlays(_nhlLiveSide,this.getAttribute(&#39;data-g&#39;))"',_frankEsc(g.score)+' &middot; '+_frankEsc(g.clock));}).join('')
+    +'</div>';
+  var bar='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 10px">'+[['ALL','Overs + Unders'],['OVER','Overs'],['UNDER','Unders']].map(function(it){
+    return chip(_nhlLiveSide===it[0],'onclick="renderNhlLivePlays(&#39;'+it[0]+'&#39;)"',it[1]);
   }).join('')+'<button type="button" onclick="askNhlLivePlays()" style="margin-left:auto;padding:4px 11px;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid #10b981;background:#064e3b;color:#6ee7b7">&#8635; Refresh Live Now</button></div>';
   var gCount=Number(_nhlLiveMeta.liveGames||0);
   var html='<div class="frank-ai-question">&#9889; Best Live NHL Plays Now ('+gCount+' live game'+(gCount===1?'':'s')+')</div>'
-    +'<div class="frank-ai-summary">Combines live NHL box scores (current stat, period/clock, live TOI), your app&#39;s pregame probabilities, and fresh live in-game odds. <b>100% isolated</b> — never modifies your pregame picks or records.</div>'+bar;
-  if(!list.length){
-    html+='<div class="frank-ai-empty">'+_frankEsc(_nhlLiveMeta.message||'No qualifying live plays right now (check during a live game or intermission).')+'</div>';
-  }else{
-    html+=list.map(function(p,i){
+    +'<div class="frank-ai-summary">Combines live NHL box scores (current stat, period/clock, live TOI), your app&#39;s pregame probabilities, and fresh live in-game odds. <b>100% isolated</b> — never modifies your pregame picks or records.</div>'+gameBar+bar;
+  function card(p,i){
       var isUnder=p.side==='UNDER',accent=isUnder?'#f87171':'#10b981',playClr=isUnder?'#f87171':'#34d399';
       var oddsStr=p.odds!=null?(Number(p.odds)>0?'+'+p.odds:String(p.odds)):'--';
       var tagBg=p.spotTag==='Buy the Dip'?'#7c2d12':(p.spotTag==='Almost There'?'#064e3b':(p.spotTag==='Pace Fade'?'#1e3a8a':'#312e81'));
@@ -12749,6 +12752,30 @@ function renderNhlLivePlays(side){
         +'<span>Live Implied: <b>'+_frankEsc(String(p.implied))+'%</b></span>'
         +'<span>Live Edge: <b style="color:#4ade80">+'+_frankEsc(String(p.liveEdge))+'%</b></span>'
         +'</div></div>';
+  }
+  if(!_nhlLiveRowsAll.length){
+    html+='<div class="frank-ai-empty">'+_frankEsc(_nhlLiveMeta.message||'No qualifying live plays right now (check during a live game or intermission).')+'</div>';
+  }else{
+    ['OVER','UNDER'].forEach(function(sd){
+      if(_nhlLiveSide!=='ALL'&&_nhlLiveSide!==sd)return;
+      var word=sd==='OVER'?'Overs':'Unders';
+      var rows=_nhlLiveRowsAll.filter(function(p){return p.side===sd&&inView(p);}).slice(0,10);
+      html+='<div class="frank-ai-question" style="margin-top:14px">Top 10 '+word+' &middot; '+(_nhlLiveGame==='ALL'?'all live games':'this game')+' ('+rows.length+')</div>';
+      html+=rows.length?rows.map(card).join(''):'<div class="frank-ai-summary">No '+word+' qualify right now.</div>';
+    });
+  }
+  var held=(_nhlLiveMeta.tracked||[]).filter(function(p){return (_nhlLiveSide==='ALL'||p.side===_nhlLiveSide)&&inView(p);});
+  if(held.length){
+    html+='<div class="frank-ai-question" style="margin-top:14px">Picked earlier &middot; latest numbers</div>';
+    html+=held.map(function(p){
+      var over=p.side==='OVER',cur=Number(p.current),line=Number(p.line),passed=cur>line;
+      var state=passed?(over?'Over has hit':'Under is lost'):(over?'Needs '+(Math.floor(line)+1-cur)+' more':'Still under');
+      var good=passed?over:!over;
+      var oddsStr=p.odds!=null?(Number(p.odds)>0?'+'+p.odds:String(p.odds)):'--';
+      return '<div style="border-left:3px solid '+(over?'#10b981':'#f87171')+';padding:9px 14px;margin:6px 0;background:#0f172a;border-radius:8px">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b style="color:#f8fafc">'+_frankEsc(p.player)+'</b> <span style="color:#ffffff;font-size:.82rem">('+_frankEsc(p.team)+' vs '+_frankEsc(p.opponent)+' &middot; '+_frankEsc(p.clock||'')+')</span></div>'
+        +'<div style="font-weight:800;color:'+(over?'#34d399':'#f87171')+'">'+_frankEsc(p.side)+' '+_frankEsc(String(p.line))+' '+_frankEsc(p.market)+' &middot; '+_frankEsc(oddsStr)+'</div></div>'
+        +'<div style="margin-top:4px;font-size:.82rem;color:#ffffff">Now: <b style="color:#38bdf8">'+_frankEsc(String(p.current))+' / '+_frankEsc(String(p.line))+'</b> &middot; <b style="color:'+(good?'#4ade80':(passed?'#f87171':'#ffffff'))+'">'+state+'</b></div></div>';
     }).join('');
   }
   _frankCommit(html);
@@ -12832,8 +12859,8 @@ async function askNhlLivePlays(){
     var txt=await res.text(),data={};try{data=JSON.parse(txt);}catch(_pe){throw new Error(txt.slice(0,180)||('HTTP '+res.status));}
     if(!res.ok||data.error)throw new Error((data&&(data.detail||data.error))||('HTTP '+res.status));
     _nhlLiveRowsAll=Array.isArray(data.plays)?data.plays:[];
-    _nhlLiveMeta={liveGames:data.liveGames||0,message:data.message||''};
-    renderNhlLivePlays('ALL');
+    _nhlLiveMeta={liveGames:data.liveGames||0,message:data.message||'',tracked:Array.isArray(data.tracked)?data.tracked:[],games:Array.isArray(data.games)?data.games:[]};
+    renderNhlLivePlays(_nhlLiveSide);
   }catch(e){
     _frankCommit('<div class="frank-ai-summary" style="color:#f87171">'+_frankEsc((e&&e.message)||String(e))+'</div>');
   }finally{
@@ -24570,6 +24597,43 @@ def _nhl_live_rem_minutes(period_num: int, clock_str: str, in_intermission: bool
     return max(0.0, (3 - p) * 20.0 + rem_in_p)
 
 
+def _nhl_live_key(name) -> str:
+    """Live name key: drops Jr./Sr./III, which box scores and books disagree on."""
+    base = re.sub(r"\s+(jr|sr|ii|iii|iv|v)\.?\s*$", "", str(name or "").lower())
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", "", base)).strip()
+
+
+def _nhl_live_find(stats: dict, name):
+    """Full name first, then the initial form ("M. Marner") some box scores use."""
+    key = _nhl_live_key(name)
+    parts = key.split()
+    found = stats.get(key)
+    if found is None and len(parts) >= 2 and "nhl" == "nhl":
+        found = stats.get(f"{parts[0][0]} {' '.join(parts[1:])}") or stats.get(f"{parts[0][0]} {parts[-1]}")
+    return found
+
+
+def _nhl_live_read_saved(ds: str) -> list:
+    """Today's plays the app already picked (read only)."""
+    url, hdrs = _nhl_live_sb_cfg()
+    if not url:
+        return []
+    try:
+        r = httpx.get(f"{url}/rest/v1/mpa_track_ledger",
+                      params={"app": f"eq.{_nhl_LIVE_LEDGER_APP}", "date": f"eq.{ds}",
+                              "category": f"eq.{_nhl_LIVE_LEDGER_CAT}", "side": "eq.ALL", "select": "detail"},
+                      headers=hdrs, timeout=12)
+        if r.status_code == 200 and r.json():
+            detail = r.json()[0].get("detail")
+            if isinstance(detail, str):
+                detail = json.loads(detail)
+            if isinstance(detail, list):
+                return [row for row in detail if isinstance(row, dict)]
+    except Exception as exc:
+        print(f"[nhl_live] saved picks unreadable: {exc}")
+    return []
+
+
 @app.get("/api/nhl/live-plays")
 async def api_nhl_live_plays(request: Request, date_str: str = "", system: str = "A",
                              token: str = "", admin: str = ""):
@@ -24630,7 +24694,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
             for row in (board.get(bkey) or []):
                 if not isinstance(row, dict) or not row.get("name"):
                     continue
-                nm = _l_norm(row["name"])
+                nm = _nhl_live_key(row["name"])
                 prob = float(row.get("underConfidence") or row.get("underRate") or 0) if sd == "UNDER" else float(row.get("dispScore") or row.get("ptsScore") or row.get("score") or 0)
                 proj = row.get("projShots") or row.get("projSaves") or row.get("avg") or row.get("l10Avg")
                 try:
@@ -24644,6 +24708,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                 })
 
     live_stats = {}
+    live_game_by_team = {}
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
         box_resps = await asyncio.gather(*[
             c.get(f"https://api-web.nhle.com/v1/gamecenter/{g['id']}/boxscore")
@@ -24662,10 +24727,11 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
             pnum = pd.get("number") or 1
             in_int = bool(clk.get("inIntermission"))
             rem_min = _nhl_live_rem_minutes(pnum, clk.get("timeRemaining") or "20:00", in_int)
-            if rem_min < 3.0:
-                continue
             clock_lbl = f"P{pnum} INT" if in_int else f"P{pnum} {clk.get('timeRemaining') or ''}".strip()
             score_lbl = f"{at} {as_}-{hs} {ht}"
+            for _tm, _op in ((ht, at), (at, ht)):
+                if _tm:
+                    live_game_by_team[_tm] = {"team": _tm, "opp": _op, "clock": clock_lbl, "score": score_lbl, "rem_min": rem_min}
             pbg = bx.get("playerByGameStats") or {}
             for side_k, tm, opp in (("homeTeam", ht, at), ("awayTeam", at, ht)):
                 grp = pbg.get(side_k) or {}
@@ -24678,7 +24744,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         toi_m = _nhl_live_parse_toi(toi_s)
                         if toi_m <= 0.1:
                             continue
-                        live_stats[_l_norm(nm_raw)] = {
+                        live_stats[_nhl_live_key(nm_raw)] = {
                             "name": nm_raw, "team": tm, "opp": opp,
                             "clock": clock_lbl, "score": score_lbl, "rem_min": rem_min,
                             "toi_min": toi_m, "toi_str": toi_s,
@@ -24698,7 +24764,7 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         sv_val = float(sv_raw)
                     except ValueError:
                         sv_val = 0.0
-                    live_stats[_l_norm(nm_raw)] = {
+                    live_stats[_nhl_live_key(nm_raw)] = {
                         "name": nm_raw, "team": tm, "opp": opp,
                         "clock": clock_lbl, "score": score_lbl, "rem_min": rem_min,
                         "toi_min": toi_m, "toi_str": toi_s, "saves": sv_val,
@@ -24784,13 +24850,11 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
                         continue
                     if odds_i < -350 or odds_i > 200:
                         continue
-                    nm = _l_norm(pname)
-                    ls = live_stats.get(nm)
-                    if not ls:
-                        parts = nm.split()
-                        if len(parts) >= 2:
-                            ls = live_stats.get(f"{parts[0][0]} {parts[-1]}")
+                    nm = _nhl_live_key(pname)
+                    ls = _nhl_live_find(live_stats, pname)
                     if not ls or skey not in ls:
+                        continue
+                    if ls["rem_min"] < 3.0:
                         continue
                     cur = float(ls[skey])
                     if cur > ln:
@@ -24861,17 +24925,44 @@ async def api_nhl_live_plays(request: Request, date_str: str = "", system: str =
     _per_game = {}
     ranked = []
     for _r in _all_ranked:
-        _gk = tuple(sorted([str(_r.get("team") or ""), str(_r.get("opponent") or "")]))
-        if _per_game.get(_gk, 0) >= 5:
+        # up to 10 Overs and 10 Unders for every live game
+        _gk = (tuple(sorted([str(_r.get("team") or ""), str(_r.get("opponent") or "")])), _r.get("side"))
+        if _per_game.get(_gk, 0) >= 10:
             continue
         _per_game[_gk] = _per_game.get(_gk, 0) + 1
         ranked.append(_r)
     if ranked:
         await asyncio.to_thread(_nhl_live_save_plays, ds, ranked)
+    # Plays already picked for games still in progress, with the latest numbers,
+    # including ones no longer in the list above.
+    _label_key = {v[1]: v[0] for v in _mkt_map.values()}
+    _shown = {(_nhl_live_key(r["player"]), r["market"], r["side"], float(r["line"])) for r in ranked}
+    tracked = []
+    for row in await asyncio.to_thread(_nhl_live_read_saved, ds):
+        game = live_game_by_team.get(str(row.get("team") or ""))
+        try:
+            line = float(row.get("line"))
+        except (TypeError, ValueError):
+            continue
+        key = _nhl_live_key(row.get("player"))
+        skey = _label_key.get(row.get("market"))
+        if not game or not skey or (key, row.get("market"), row.get("side"), line) in _shown:
+            continue
+        cur = float((_nhl_live_find(live_stats, row.get("player")) or {}).get(skey, 0.0))
+        tracked.append({
+            "player": row.get("player"), "team": game["team"], "opponent": game["opp"],
+            "clock": game["clock"], "score": game["score"], "market": row.get("market"),
+            "side": row.get("side"), "line": line, "odds": row.get("odds"), "book": row.get("book"),
+            "current": int(cur) if cur.is_integer() else round(cur, 1),
+        })
     return JSONResponse({
         "plays": ranked,
+        "tracked": tracked,
+        "games": sorted({"|".join(sorted([g["team"], g["opp"]])): {
+            "key": "|".join(sorted([g["team"], g["opp"]])), "score": g["score"], "clock": g["clock"],
+        } for g in live_game_by_team.values()}.values(), key=lambda g: g["key"]),
         "liveGames": len(live_games),
-        "message": "" if ranked else f"Checked {len(live_games)} live NHL game(s) — Live Sniper waits past Q1/P1 (25%+ elapsed) and requires 15%+ edge (max 5/game).",
+        "message": "" if ranked else f"Checked {len(live_games)} live NHL game(s) — Live Sniper waits past Q1/P1 (25%+ elapsed) and requires 15%+ edge (up to 10 Overs and 10 Unders per game).",
     })
 
 
@@ -24927,11 +25018,13 @@ def _nhl_live_save_plays(ds: str, plays: list) -> int:
     except Exception:
         pass
     seen = {_k(x) for x in existing if isinstance(x, dict)}
-    # Cap for the whole game, not per scan: at most 5 saved early and 5 saved
-    # late (10 per game). Plays arrive biggest edge first, so those go in first.
+    # Cap for the whole game, not per scan: for Overs and Unders separately, at
+    # most 5 saved early and 5 saved late (10 Overs + 10 Unders per game).
+    # Plays arrive biggest edge first, so those go in first.
     def _slot(r):
         late = re.search(r"^p([3-9]|2 int)", str(r.get("clock") or ""), re.I)
-        return (tuple(sorted([str(r.get("team") or ""), str(r.get("opponent") or "")])), bool(late))
+        return (tuple(sorted([str(r.get("team") or ""), str(r.get("opponent") or "")])), bool(late),
+                str(r.get("side") or "").upper())
     used = {}
     for x in existing:
         if isinstance(x, dict):
@@ -24964,7 +25057,7 @@ def _nhl_live_save_plays(ds: str, plays: list) -> int:
 async def _nhl_live_fetch_final_stats(ds: str) -> dict:
     """Fetch final NHL player stats for date ds -> {norm_name: {shots, points, goals, assists, saves}}."""
     out = {}
-    def _ln(x): return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", "", str(x or "").lower())).strip()
+    _ln = _nhl_live_key
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
         r = await c.get(f"https://api-web.nhle.com/v1/score/{ds}")
         if r.status_code != 200:
@@ -25044,12 +25137,7 @@ async def api_nhl_live_plays_record(request: Request, token: str = "", admin: st
                 for p in picks:
                     if not isinstance(p, dict) or str(p.get("result") or "PENDING").upper() != "PENDING":
                         continue
-                    nm = _pnorm(p.get("player"))
-                    st_row = fstats.get(nm)
-                    if not st_row and "nhl" == "nhl":
-                        parts = nm.split()
-                        if len(parts) >= 2:
-                            st_row = fstats.get(f"{parts[0][0]} {parts[-1]}")
+                    st_row = _nhl_live_find(fstats, p.get("player"))
                     mkt = str(p.get("market") or "")
                     if not st_row or mkt not in st_row:
                         continue
