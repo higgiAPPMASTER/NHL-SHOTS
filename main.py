@@ -15465,7 +15465,7 @@ function renderResults(d){
   var _preseason=!!d.preseason;
   var _liveSystem=String(d.system||'A').toUpperCase();
   var _liveLabel={A:'A · NEW',B:'B · OLD',C:'C · FORM+ENV',D:'D · TOP PLAYERS'}[_liveSystem]||'A · NEW';
-  document.getElementById('out').innerHTML = (_preseason?'<div style="margin:0 0 12px;padding:11px 14px;border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.22);border-radius:10px;color:#fde68a;font-size:.75rem;font-weight:900;letter-spacing:.04em">PRESEASON · TUNING / VIEW-ONLY · OFFICIAL RECORDS NOT WRITTEN</div>':'')+'<div class="mpa-hd"><div><div class="mpa-hd-t">&#127954; Browse All Picks</div><div class="mpa-hd-s">Choose a game, market and Over or Under, or search a player</div></div><div class="mpa-find"><div class="mpa-find-row"><input id="nhlSearch" type="search" autocomplete="off" placeholder="&#128269; Search players" aria-label="Search NHL player" oninput="_nhlPaint(this.value);document.getElementById(&#39;nhlViewStats&#39;).hidden=!this.value.trim()" onkeydown="if(event.key===&#39;Enter&#39;){nhlLookupPlayer();}"/><button type="button" id="nhlViewStats" class="nhl-lookup-btn" hidden onclick="nhlLookupPlayer()">View stats</button></div><div id="nhlLookupHint" class="nhl-lookup-hint"></div></div></div><div id="nhlBody"></div>';
+  document.getElementById('out').innerHTML = (_preseason?'<div style="margin:0 0 12px;padding:11px 14px;border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.22);border-radius:10px;color:#fde68a;font-size:.75rem;font-weight:900;letter-spacing:.04em">PRESEASON · TUNING / VIEW-ONLY · OFFICIAL RECORDS NOT WRITTEN</div>':'')+'<div id="nhlTopNotes"></div><div class="mpa-hd"><div><div class="mpa-hd-t">&#127954; Browse All Picks</div><div class="mpa-hd-s">Choose a game, market and Over or Under, or search a player</div></div><div class="mpa-find"><div class="mpa-find-row"><input id="nhlSearch" type="search" autocomplete="off" placeholder="&#128269; Search players" aria-label="Search NHL player" oninput="_nhlPaint(this.value);document.getElementById(&#39;nhlViewStats&#39;).hidden=!this.value.trim()" onkeydown="if(event.key===&#39;Enter&#39;){nhlLookupPlayer();}"/><button type="button" id="nhlViewStats" class="nhl-lookup-btn" hidden onclick="nhlLookupPlayer()">View stats</button></div><div id="nhlLookupHint" class="nhl-lookup-hint"></div></div></div><div id="nhlBody"></div>';
   if(window.IS_ADMIN){
     var loadedSystem=String(d.system||window.NHL_HIST_SYSTEM||'A').toUpperCase();
     if(['A','B','C','D'].indexOf(loadedSystem)>=0)window.NHL_FRANK_SYSTEM=loadedSystem;
@@ -15963,7 +15963,10 @@ function _nhlPaint(q){
     });
   }
   _catCut('games','ALL');
-  h=_top+_nhlCatBoard(d,_catHtml,_hcCount,_allGames)
+  // Notices sit above the heading so it stays joined to the filters.
+  var _notes=document.getElementById('nhlTopNotes');
+  if(_notes)_notes.innerHTML=_top;
+  h=(_notes?'':_top)+_nhlCatBoard(d,_catHtml,_hcCount,_allGames)
     +_nhlPanWrap('locks',_panLocks)+_nhlPanWrap('gp',_panGp)+_nhlPanWrap('hc',_panHc)
     +_nhlPanWrap('top30',_panTop30)+_nhlPanWrap('outside',_panOutside)+_nhlPanWrap('team',_panTeam)
     +_nhlPanWrap('funnel',_panFunnel)+_nhlPanWrap('streaks',_panStreaks)+_nhlPanWrap('pphot','<div id="nhl-pp-hot"></div>');
@@ -37654,6 +37657,9 @@ _MPA_HD_CSS = """<style>
 .mpa-bx{box-sizing:border-box;border:1px solid #c29530;border-radius:16px;background:linear-gradient(135deg,#1b1b1d,#141416);padding:16px;margin:0 0 18px;text-align:left}
 .mpa-bx-l{margin:14px 0 8px;color:#c29530;font-size:.9rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
 .mpa-bx-l.first{margin-top:0}
+/* Browse All Picks heading and its filters read as one box */
+.mpa-hd.mpa-hd:has(+#nhlBody #nhlCatBoard){margin-bottom:0!important;border-bottom:1px solid rgba(194,149,48,.4);border-radius:16px 16px 0 0;box-shadow:none}
+#nhlBody #nhlCatBoard>.mpa-bx{margin-top:0!important;border:1px solid #c29530!important;border-top:0!important;border-left-width:6px!important;border-radius:0 0 16px 16px!important}
 .mpa-bx-l span{margin-left:8px;color:#ffffff;font-size:.78rem;font-weight:700;letter-spacing:0;text-transform:none}
 .mpa-seg,.mpa-mk{gap:3px;padding:4px;border:1px solid #c29530;border-radius:12px;background:#0b0b0b}
 .mpa-seg{display:inline-flex}
