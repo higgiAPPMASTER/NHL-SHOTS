@@ -39366,9 +39366,9 @@ function paintCat(){
   }
   var t3=function(k,x){return '<div class="nba-pc-tile"><div class="nba-pc-k">'+k+'</div><div class="v">'+x+'</div></div>';};
   var avg=!v.recentGlog&&num(v.avg)!=null?num(v.avg):mean(recent),n=recent.length||10;
-  body+='<div class="nba-pc-three">'+t3('L'+n+' avg'+V,avg==null?'—':avg)+t3('L'+n+' vs line',recent.length&&side&&line!=null?recent.filter(hit).length+'/'+recent.length:'—')+t3('Vs opponent',vsH!=null?vsH+'/'+vsT:'—')+'</div>';
+  body+='<div class="nba-pc-three">'+t3(E(cat)+' · L'+n+' avg'+V,avg==null?'—':avg)+t3('L'+n+' vs line',recent.length&&side&&line!=null?recent.filter(hit).length+'/'+recent.length:'—')+t3('Vs opponent',vsH!=null?vsH+'/'+vsT:'—')+'</div>';
   body+=slider(line,[{label:'Last '+n+V,vals:recent},{label:'Vs '+E(p.opponent||'opponent')+V+' · last '+(opp.length||5),vals:opp}]);
-  body+='<div class="nba-pc-sec"><div class="nba-pc-k">Last '+n+V+' games</div><div class="nba-pc-chips">'+chips(lastL)+'</div>'+
+  body+='<div class="nba-pc-sec"><div class="nba-pc-k">'+E(cat)+' · last '+n+V+' games (newest last)</div><div class="nba-pc-chips">'+chips(lastL)+'</div>'+
     '<div class="nba-pc-k" style="margin-top:12px">Opponent history · vs '+E(p.opponent||'')+V+'</div><div class="nba-pc-chips">'+chips(oppL)+'</div>'+
     (side?'<div class="nba-pc-dim" style="margin-top:9px"><span style="color:#4ade80">Green</span> = would have cashed · <span style="color:#f87171">Red</span> = missed</div>':'')+'</div>';
   var t=[],under=side==='UNDER',S2=under?'Under':'Over';
