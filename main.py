@@ -30192,6 +30192,7 @@ def _ea_record(kind: str, system: str = "") -> dict:
 _BM_CAT = "__book_mistakes__"
 _BM_MIN_EDGE = 0.05
 _BM_MIN_OTHERS = 3
+_BM_ODDS = (-104, 120)                  # near even money only
 _BM_FLOOR = -1000
 _BM_MARKETS = {"player_points": "Points", "player_assists": "Assists", "player_shots_on_goal": "Shots", "player_goals": "Goals", "player_power_play_points": "Power Play Points", "player_total_saves": "Saves"}
 _BM_LOCK = __import__("threading").Lock()
@@ -30297,16 +30298,61 @@ def _bm_capture(event) -> None:
         print(f"[book_mistakes] save failed: {exc}")
 
 
+def _bm_shown(ev: dict) -> list:
+    return [p for p in ev.get("plays") or [] if _BM_ODDS[0] <= p.get("odds", 0) <= _BM_ODDS[1]]
+
+
 def _bm_ticket(play: dict, ev: dict, started: bool) -> dict:
     o = play["odds"]
+    fair = (1 + play["edge"] / 100) / _bm_dec(o)
     return {"board": "Book Mistake", "dec": _bm_dec(o), "parlay_odds": o, "locked": started,
-            "tag": f"{play['edge']:.1f}% better than the other books' fair price",
+            "fair": fair,
+            "tag": f"{fair * 100:.0f}% win chance · {play['edge']:.1f}% better than the other books' fair price",
             "legs": [{"name": play["name"], "team": ev.get("game", ""), "opp": "",
                       "market": play["market"], "side": play["side"], "line": play["line"],
                       "odds": o, "book": play["book"], "started": started}]}
 
 
-def _bm_today() -> dict:
+def _bm_pairs(singles: list) -> list:
+    """2-leg parlays from one day's plays: most likely first, two different players."""
+    used, out = set(), []
+    for i, first in enumerate(singles):
+        if i in used:
+            continue
+        j = next((k for k in range(i + 1, len(singles)) if k not in used
+                  and singles[k]["legs"][0]["name"].lower() != first["legs"][0]["name"].lower()), None)
+        if j is None:
+            continue
+        used.update((i, j))
+        pair = (first, singles[j])
+        dec = pair[0]["dec"] * pair[1]["dec"]
+        fair = pair[0]["fair"] * pair[1]["fair"]
+        ticket = {"board": "Book Mistake 2-Leg", "dec": dec, "fair": fair,
+                  "parlay_odds": round((dec - 1) * 100) if dec >= 2 else round(-100 / (dec - 1)),
+                  "locked": any(t["locked"] for t in pair),
+                  "tag": f"{fair * 100:.0f}% win chance for both legs",
+                  "legs": [t["legs"][0] for t in pair]}
+        if "result" in first:
+            results = [t["result"] for t in pair]
+            if "LOSS" in results:
+                result = "LOSS"
+            elif "PENDING" in results:
+                result = "PENDING"
+            elif results == ["PUSH", "PUSH"]:
+                result = "PUSH"
+            else:
+                result = "WIN"
+                for t in pair:                  # a pushed leg drops out of the price
+                    if t["result"] == "PUSH":
+                        ticket["dec"] /= t["dec"]
+            net = {"WIN": round(_T3_STAKE * (ticket["dec"] - 1), 2), "LOSS": -_T3_STAKE,
+                   "PUSH": 0.0, "PENDING": None}[result]
+            ticket.update(result=result, net=net)
+        out.append(ticket)
+    return out
+
+
+def _bm_today(legs: int = 1) -> dict:
     from datetime import datetime as _d, timezone as _tz
     now, today = _d.now(_tz.utc), _t3_today()
     tickets = []
@@ -30316,19 +30362,22 @@ def _bm_today() -> dict:
         day = []
         for ev in ((row.get("detail") or {}).get("events") or {}).values():
             start = _bm_dt(ev.get("start"))
-            day += [_bm_ticket(p, ev, bool(start and start <= now)) for p in ev.get("plays") or []]
-        day.sort(key=lambda t: -float(t["tag"].split("%")[0]))
+            day += [_bm_ticket(p, ev, bool(start and start <= now)) for p in _bm_shown(ev)]
+        day.sort(key=lambda t: -t["fair"])
+        if legs == 2:
+            day = _bm_pairs(day)
         if str(row.get("date")) != str(today):
             for t in day:
                 t["tag"] += f" · {row.get('date')}"
         tickets += day
     return {"date": today, "stake": _T3_STAKE, "tickets": tickets,
-            "desc": ("Plays where one sportsbook pays at least 5% more than the fair price from 3 or "
-                     "more other books on the same line. Updated each time picks are run, and locked "
+            "desc": ("Each parlay pairs two of the day's plays, most likely first. " if legs == 2 else "") +
+                    ("Plays priced -104 to +120 where one sportsbook pays at least 5% more than the fair "
+                     "price from 3 or more other books on the same line. Most likely winner first. Updated each time picks are run, and locked "
                      "at game time. Check the price is still there before betting.")}
 
 
-def _bm_record() -> dict:
+def _bm_record(legs: int = 1) -> dict:
     days, w, l, pushes, pending, net_total = [], 0, 0, 0, 0, 0.0
     today, box = str(_t3_today()), {}
     for row in _bm_rows():
@@ -30337,7 +30386,7 @@ def _bm_record() -> dict:
             continue
         tickets, changed = [], False
         for ev in (detail.get("events") or {}).values():
-            for play in ev.get("plays") or []:
+            for play in _bm_shown(ev):
                 result, actual = play.get("result"), play.get("actual")
                 if not result:
                     got = _t3_box_fallback_leg(date_str, play, box)
@@ -30365,8 +30414,15 @@ def _bm_record() -> dict:
             with _BM_LOCK:
                 _bm_save(date_str, detail)
         if tickets:
-            tickets.sort(key=lambda t: -float(t["tag"].split("%")[0]))
+            tickets.sort(key=lambda t: -t["fair"])
+            if legs == 2:
+                tickets = _bm_pairs(tickets)
+        if tickets:
             days.append({"date": date_str, "tickets": tickets})
+    if legs == 2:
+        done = [t for day in days for t in day["tickets"]]
+        w, l, pushes, pending = (sum(t["result"] == r for t in done) for r in ("WIN", "LOSS", "PUSH", "PENDING"))
+        net_total = sum(t["net"] or 0.0 for t in done)
     decided = w + l
     return {"kind": "mistakes", "stake": _T3_STAKE, "wins": w, "losses": l, "pushes": pushes,
             "pending": pending, "net": round(net_total, 2),
@@ -30380,9 +30436,9 @@ def _ea_api_routes(app_obj):
         return await _ea_aio.to_thread(fn, *a)
 
     @app_obj.get("/api/edge-angles/{kind}")
-    async def ea_today(kind: str, system: str = ""):
+    async def ea_today(kind: str, system: str = "", legs: int = 1):
         if kind == "mistakes":
-            return await _run(_bm_today)
+            return await _run(_bm_today, legs)
         if kind == "fade":
             return await _run(_ea_build_fade, True, system)
         if kind == "stacks":
@@ -30392,15 +30448,15 @@ def _ea_api_routes(app_obj):
         raise HTTPException(status_code=404, detail="Unknown angle")
 
     @app_obj.get("/api/edge-angles/{kind}/record")
-    async def ea_rec(kind: str, system: str = ""):
+    async def ea_rec(kind: str, system: str = "", legs: int = 1):
         if kind == "mistakes":
-            return await _run(_bm_record)
+            return await _run(_bm_record, legs)
         return await _run(_ea_record, kind, system)
 
     @app_obj.post("/api/edge-angles/{kind}/results")
-    async def ea_res(kind: str, system: str = ""):
+    async def ea_res(kind: str, system: str = "", legs: int = 1):
         if kind == "mistakes":
-            return await _run(_bm_record)
+            return await _run(_bm_record, legs)
         await _run(_t3_history)
         return await _run(_ea_record, kind, system)
 
@@ -30441,6 +30497,10 @@ _EA_UI = r"""
     <div class="ea-tabs">
       <button type="button" class="ea-tab on" id="eaTabToday" onclick="eaTab('today')">Today&#39;s Plays</button>
       <button type="button" class="ea-tab" id="eaTabRec" onclick="eaTab('record')">Record</button>
+      <span id="eaMode" style="display:none;gap:4px;background:#0b1220;padding:3px;border-radius:999px;border:1px solid #1e293b">
+        <button type="button" class="ea-tab on" id="eaLeg1" onclick="eaLegs(1)">Singles</button>
+        <button type="button" class="ea-tab" id="eaLeg2" onclick="eaLegs(2)">2-Leg Parlays</button>
+      </span>
       <button type="button" class="ea-resbtn" id="eaResBtn" onclick="eaGetResults()">Get Results</button>
     </div>
     <div class="ea-body" id="eaBody"></div>
@@ -30448,7 +30508,14 @@ _EA_UI = r"""
 </div>
 <script>
 (function(){
-var EA={kind:'fade',tab:'today',data:null};
+var EA={kind:'fade',tab:'today',data:null,legs:1};
+function legQ(){return (EA.kind==='mistakes'&&EA.legs===2)?'?legs=2':'';}
+function legBtns(){
+  var m=document.getElementById('eaMode');if(m)m.style.display=EA.kind==='mistakes'?'inline-flex':'none';
+  document.getElementById('eaLeg1').classList.toggle('on',EA.legs===1);
+  document.getElementById('eaLeg2').classList.toggle('on',EA.legs===2);
+}
+window.eaLegs=function(n){EA.legs=n;legBtns();load();};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function odds(o){return o==null?'—':(Number(o)>0?'+'+Number(o):String(o));}
 function money(n){var v=Number(n)||0;return (v<0?'-':'')+'$'+Math.abs(v).toFixed(2);}
@@ -30537,12 +30604,13 @@ function paint(){
 function load(){
   var body=document.getElementById('eaBody');if(body)body.innerHTML='<div style="padding:24px;text-align:center;color:#ffffff">Loading...</div>';
   if(window.MPA_BANK&&window.MPA_BANK.register)window.MPA_BANK.register('ea_'+EA.kind,paint);
-  var url='/api/edge-angles/'+encodeURIComponent(EA.kind)+(EA.tab==='record'?'/record':'');
-  fetch(url,{credentials:'include',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){EA.data=d;paint();})
+  var url='/api/edge-angles/'+encodeURIComponent(EA.kind)+(EA.tab==='record'?'/record':'')+legQ();
+  EA.url=url;
+  fetch(url,{credentials:'include',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){if(EA.url!==url)return;EA.data=d;paint();})
     .catch(function(){if(body)body.innerHTML='<div class="ea-card" style="color:#f87171">Could not load data.</div>';});
 }
 window.openEdgeAngle=function(kind,title,tab){
-  EA.kind=kind;EA.tab=(tab==='record'?'record':'today');
+  EA.kind=kind;EA.legs=1;legBtns();EA.tab=(tab==='record'?'record':'today');
   var t=document.getElementById('eaTitle');if(t)t.textContent=title||kind;
   document.getElementById('eaTabToday').classList.toggle('on',EA.tab==='today');
   document.getElementById('eaTabRec').classList.toggle('on',EA.tab==='record');
@@ -30558,7 +30626,7 @@ window.eaTab=function(tb){
 };
 window.eaGetResults=function(){
   var btn=document.getElementById('eaResBtn');if(btn){btn.disabled=true;btn.textContent='Grading...';}
-  fetch('/api/edge-angles/'+encodeURIComponent(EA.kind)+'/results',{method:'POST',credentials:'include',cache:'no-store'})
+  fetch('/api/edge-angles/'+encodeURIComponent(EA.kind)+'/results'+legQ(),{method:'POST',credentials:'include',cache:'no-store'})
     .then(function(r){return r.json();}).then(function(d){EA.tab='record';EA.data=d;document.getElementById('eaTabToday').classList.remove('on');document.getElementById('eaTabRec').classList.add('on');paint();})
     .finally(function(){if(btn){btn.disabled=false;btn.textContent='Get Results';}});
 };
