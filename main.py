@@ -13897,7 +13897,7 @@ function _nhlStreakCard(p){
   var chips=(p.streakGames||[]).map(function(g,i){
     var hit=g.value!=null&&(over?g.value>p.dispLine:g.value<p.dispLine);
     return '<span title="'+_nhlSafe(g.date)+'" style="display:inline-block;min-width:26px;text-align:center;padding:2px 5px;margin:2px 3px 0 0;border-radius:6px;font-size:.7rem;font-weight:800;background:'+(i<p.streak?(hit?'rgba(34,197,94,.18)':'rgba(248,113,113,.18)'):'#111827')+';color:'+(i<p.streak?'#bbf7d0':hit?'#86efac':'#fca5a5')+';border:1px solid '+(i<p.streak?'#166534':'#334155')+'">'+_nhlSafe(g.value)+'</span>';
-  }).join('');
+  }).reverse().join('');
   return '<article class="hc-card" style="border-color:'+(over?'#166534':'#1e3a8a')+'">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div style="font-weight:900;color:#f8fafc">'+_nhlSafe(p.name)+'</div>'
     +'<div class="hc-note">'+_nhlSafe(p.team)+' '+(p.homeRoad==='H'?'vs':'@')+' '+_nhlSafe(p.opponent)+' &#183; '+venue+(p.positionGroup==='G'?' &#183; G':'')+'</div></div>'
@@ -14662,7 +14662,7 @@ function _nhlLast5Content(data,venue,message,position){
     ?[['saves','SV','Saves'],['shotsAgainst','SA','Shots Against'],['goalsAgainst','GA','Goals Against'],['savePct','SV%','Save Percentage'],['toiSec','TOI','Time on Ice'],['decision','Result','Game Decision']]
     :[['goals','G','Goals'],['points','P','Points'],['assists','A','Assists'],['powerPlayPoints','PPP','Power Play Points'],['plusMinus','+/−'],['shots','SOG','Shots on Goal']];
   var headers='<th scope="col" style="text-align:left;padding:5px 4px">Date</th><th scope="col" style="padding:5px 4px">Opp</th>'+cols.map(function(c){return '<th scope="col" title="'+c[2]+'" style="padding:5px 4px"><abbr title="'+c[2]+'" style="text-decoration:none">'+c[1]+'</abbr></th>';}).join('');
-  var rows=games.map(function(g){
+  var rows=games.slice().reverse().map(function(g){
     var label=_nhlGameDateLabel(g.date);
     return '<tr><td style="text-align:left;padding:6px 4px;white-space:nowrap" title="'+_nhlEsc(g.date)+'">'+_nhlEsc(label.replace(/, [0-9]{4}$/,''))+'</td><td style="padding:6px 4px;color:#ffffff">'+_nhlEsc(g.opponent||'—')+'</td>'+cols.map(function(c){
       var value=g[c[0]],number=value==null||value===''?null:Number(value);
@@ -14921,7 +14921,7 @@ function _nhlMarketCard(label,record,opponent,focus){
     :hasLine?'1+ history threshold · no book line':'No book line · raw history';
   var vs=record.totA?(hasLine?_rateHtml(record.rateA,record.hitsA,record.totA):'<span class="gray">No line to compare</span>'):'<span class="gray">No history</span>';
   var recent=record.totB?(hasLine?_rateHtml(record.rateB,record.hitsB,record.totB):'<span class="gray">No line to compare</span>'):'<span class="gray">No history</span>';
-  var games=(record.glog||[]).map(function(g){
+  var games=(record.glog||[]).slice().reverse().map(function(g){
     var hit=hasLine&&Number(g.v)>Number(record.dispLine);
     return '<div class="glchip '+(hasLine?(hit?'hit':'miss'):'')+'"><div class="d">'+_nhlSafe(_nhlGameDateLabel(g.d))+'</div><div class="v">'+_nhlSafe(g.v)+'</div></div>';
   }).join('');
@@ -39259,11 +39259,11 @@ window._sfCard=function(raw,r){
 window._nhlStreakCard=function(p){
   var side=p.side==='UNDER'?'UNDER':'OVER',over=side==='OVER',venue=p.homeRoad==='H'?'Home':'Away';
   var games=p.streakGames||[];
-  var chips=games.map(function(g){var hit=g.value!=null&&(over?g.value>p.dispLine:g.value<p.dispLine),c=hit?'#4ade80':'#f87171';
+  var chips=games.slice().reverse().map(function(g){var hit=g.value!=null&&(over?g.value>p.dispLine:g.value<p.dispLine),c=hit?'#4ade80':'#f87171';
     return '<span class="nba-pc-chip" title="'+E(g.date)+'" style="color:'+c+';border-color:'+c+'55;background:'+c+'14">'+E(g.value)+'</span>';}).join('');
   var tiles=[tag('Streak','🔥 '+E(p.streak)+'/'+E(p.streak)),tag('All '+venue.toLowerCase()+' meetings',rate(p.venueHits,p.venueMeetings)),tag('Vs '+E(p.opponent),venue+' only')];
   var rows=row('Streak',E(p.streak)+'/'+E(p.streak)+' '+venue+' vs '+E(p.opponent))+row('All '+venue.toLowerCase()+' meetings',E(p.venueHits)+'/'+E(p.venueMeetings))
-    +'<div class="nba-pc-k" style="margin-top:10px">Most recent '+venue.toLowerCase()+' meetings first</div><div class="nba-pc-chips">'+chips+'</div>';
+    +'<div class="nba-pc-k" style="margin-top:10px">Most recent '+venue.toLowerCase()+' meetings last</div><div class="nba-pc-chips">'+chips+'</div>';
   return shell({p:p,side:side,prob:null,tiles:tiles,rows:rows,odds:am(p.odds),badges:'<span class="hc-tag '+(over?'hc-hot':'hc-cold')+'">STREAK '+side+'</span>'+_nhlLineupBadge(p),bet:betHtml(Object.assign({},p,{formCategory:'Streaks'}),side)});
 };
 // ── Alt line slider: move the line, see the hit rate ──
@@ -39344,7 +39344,7 @@ function paintCat(){
   var color=side?dclr(side):'#ffffff',l=loc(p),V=l?' '+l:'';
   var lastL=v.recentGlog||v.glog||[],recent=vals(lastL),oppL=oppGames(cat),opp=vals(oppL);
   var hit=function(x){if(!side||line==null||x==null)return null;return side==='UNDER'?x<line:x>line;};
-  var chips=function(list){return list.length?list.map(function(g){var h=hit(num(g.v)),c=h==null?'#ffffff':(h?'#4ade80':'#f87171');
+  var chips=function(list){return list.length?list.slice().reverse().map(function(g){var h=hit(num(g.v)),c=h==null?'#ffffff':(h?'#4ade80':'#f87171');
     return '<span class="nba-pc-chip" title="'+E(g.d||g.date||'')+'" style="color:'+c+';border-color:'+c+'55;background:'+c+'14">'+E(g.v)+'</span>';}).join(''):'<span class="nba-pc-dim">No qualifying games</span>';};
   var same=line===own;
   var vsH=null,vsT=Number(v.totA||0);
