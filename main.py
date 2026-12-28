@@ -27866,6 +27866,9 @@ _T3WF_SNAP_CAT = "__t3winfull_picks__"
 
 
 def _t3_today() -> str:
+    day = getattr(globals().get("_T3_RUN"), "day", None)
+    if day:
+        return day
     try:
         from zoneinfo import ZoneInfo as _ZI
         return datetime.now(_ZI("America/New_York")).date().isoformat()
@@ -27924,15 +27927,28 @@ def _t3_read(params: dict, page: int = 25) -> list:
 
 def _t3_upsert(rows: list) -> bool:
     url, h = _t3_sb()
+    run = globals().get("_T3_RUN")
+    past = bool(getattr(run, "past", False))
+    if past:
+        rows = [r for r in rows if r.get("date") == run.day]
+        if not rows:
+            return True
     h = dict(h, **{"Content-Type": "application/json",
-                   "Prefer": "resolution=merge-duplicates,return=minimal"})
-    try:
-        r = httpx.post(f"{url}/rest/v1/mpa_track_ledger?on_conflict=app,date,category,side",
-                       headers=h, json=rows, timeout=30)
-        return r.status_code in (200, 201, 204)
-    except Exception as exc:
-        print(f"[t3] save failed: {exc}")
-        return False
+                   "Prefer": ("resolution=ignore-duplicates" if past else
+                              "resolution=merge-duplicates") + ",return=minimal"})
+    for attempt in range(3):
+        try:
+            r = httpx.post(f"{url}/rest/v1/mpa_track_ledger?on_conflict=app,date,category,side",
+                           headers=h, json=rows, timeout=30)
+            if r.status_code in (200, 201, 204):
+                return True
+            print(f"[t3] save failed: HTTP {r.status_code}")
+        except Exception as exc:
+            print(f"[t3] save failed: {exc}")
+        _t3_time.sleep(1 + 2 * attempt)
+    if run is not None:
+        run.failed = getattr(run, "failed", 0) + 1
+    return False
 
 
 def _t3_odds(v):
@@ -28045,6 +28061,7 @@ def _t3_top(rows: list) -> list:
 
 
 def _t3_started(p, now_utc) -> bool:
+    now_utc = getattr(globals().get("_T3_RUN"), "as_of", None) or now_utc
     s = p.get("start")
     if not s:
         return False
@@ -37709,38 +37726,102 @@ def _t3_run_jobs() -> list:
     return jobs
 
 
+# ─── Ticket saves that cannot be lost ───────────────────────────────────────
+# Every run writes a checklist to Supabase first. A screen is ticked off only
+# once it has saved. Anything left over (restart, sleep, failed save) is picked
+# up again by a watcher, using the run's own day and time.
+_T3_RUN_MARK = "__run_saved__"
+_T3_RUN_TRIES = 6
+_T3_RUN_DAYS = 7
+_T3_MARK_LOCK = __import__("threading").Lock()
+
+
+def _t3_hv():
+    heavy = globals().get("_nba_heavy_job")
+    return heavy() if heavy else __import__("contextlib").nullcontext()
+
+
+def _t3_mark_write(day: str, mark: dict) -> bool:
+    url, h = _t3_sb()
+    h = dict(h, **{"Content-Type": "application/json",
+                   "Prefer": "resolution=merge-duplicates,return=minimal"})
+    row = {"app": _T3_APP, "date": day, "category": _T3_RUN_MARK, "side": "ALL",
+           "wins": 0, "losses": 0, "locked": False, "detail": mark}
+    for attempt in range(3):
+        try:
+            r = httpx.post(f"{url}/rest/v1/mpa_track_ledger?on_conflict=app,date,category,side",
+                           headers=h, json=[row], timeout=20)
+            if r.status_code in (200, 201, 204):
+                return True
+        except Exception as exc:
+            print(f"[run-save] checklist write failed: {exc}")
+        _t3_time.sleep(1 + attempt)
+    return False
+
+
+def _t3_job_id(label, job) -> str:
+    return f"{label}|{getattr(job, '__defaults__', None)}"
+
+
+def _t3_unfinished(mark: dict, jobs: list) -> list:
+    done, tries = set(mark.get("done") or []), mark.get("tries") or {}
+    listed = set(mark.get("jobs") or [])
+    return [(label, job) for label, job in jobs
+            if (not listed or _t3_job_id(label, job) in listed)
+            and _t3_job_id(label, job) not in done
+            and int(tries.get(_t3_job_id(label, job)) or 0) < _T3_RUN_TRIES]
+
+
+def _t3_pending() -> list:
+    """(day, checklist) for every recent run that still has screens to save."""
+    from datetime import date as _d, timedelta as _td
+    today = _t3_today()
+    since = (_d.fromisoformat(today) - _td(days=_T3_RUN_DAYS)).isoformat()
+    marks = {}
+    for r in _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_T3_RUN_MARK}",
+                       "side": "eq.ALL", "date": f"gte.{since}", "select": "date,detail"}):
+        if isinstance(r.get("detail"), dict) and r["detail"].get("requested"):
+            marks[r["date"]] = r["detail"]
+    unsaved = _T3_RUN_STATE.get("unsaved")   # checklist that could not be written
+    if unsaved:
+        marks[unsaved[0]] = unsaved[1]
+    jobs = _t3_run_jobs()
+    return [(d, m) for d, m in sorted(marks.items()) if _t3_unfinished(m, jobs)]
+
+
 def _t3_run_save():
-    """Call after a picks run. Waits for the run's saves to finish, then saves
-    all categories. A newer run that arrives meanwhile is saved again."""
-    import threading as _th, time as _tm
+    """Call after a picks run. Writes the checklist, then saves every screen."""
+    from datetime import timezone as _tz
+    day = _t3_today()
+    mark = {"requested": datetime.now(_tz.utc).isoformat(), "done": [], "tries": {},
+            "jobs": [_t3_job_id(label, job) for label, job in _t3_run_jobs()]}
+    with _T3_MARK_LOCK:
+        _T3_RUN_STATE["last"] = _t3_time.time()
+        _T3_RUN_STATE["unsaved"] = None if _t3_mark_write(day, mark) else (day, mark)
+    _t3_run_start()
+
+
+def _t3_run_start():
+    import threading as _th
     with _T3_RUN_LOCK:
-        _T3_RUN_STATE["last"] = _tm.time()
         if _T3_RUN_STATE["running"]:
             return
         _T3_RUN_STATE["running"] = True
 
     def _go():
-        _T3_RUN.on = True
         try:
             while True:
                 while (globals().get("_CRON_BUSY_NHL")
-                       or _tm.time() - _T3_RUN_STATE["last"] < 90):
-                    _tm.sleep(5)
-                began = _tm.time()
+                       or _t3_time.time() - _T3_RUN_STATE["last"] < 90):
+                    _t3_time.sleep(5)
+                began = _t3_time.time()
                 try:
-                    _t3_history(force=True)
+                    for day, mark in _t3_pending():
+                        if _T3_RUN_STATE["last"] > began:
+                            break
+                        _t3_run_day(day, mark, began)
                 except Exception as exc:
-                    print(f"[run-save] ranking refresh failed: {exc}")
-                for name in ("_DW_CACHE", "_SLG_CACHE"):
-                    getattr(globals().get(name), "clear", lambda: None)()
-                jobs, failed = _t3_run_jobs(), 0
-                for label, job in jobs:
-                    try:
-                        job()
-                    except Exception as exc:
-                        failed += 1
-                        print(f"[run-save] {label} failed: {exc!r}")
-                print(f"[run-save] saved {len(jobs) - failed} of {len(jobs)} ticket screens")
+                    print(f"[run-save] failed, will retry: {exc!r}")
                 with _T3_RUN_LOCK:
                     if _T3_RUN_STATE["last"] <= began:
                         _T3_RUN_STATE["running"] = False
@@ -37750,6 +37831,174 @@ def _t3_run_save():
             raise
 
     _th.Thread(target=_go, daemon=True, name="run-save").start()
+
+
+def _t3_run_day(day: str, mark: dict, began: float) -> None:
+    past = day < _t3_today()
+    mark = dict(mark, done=list(mark.get("done") or []), tries=dict(mark.get("tries") or {}))
+
+    def save() -> bool:
+        with _T3_MARK_LOCK:
+            if _T3_RUN_STATE["last"] > began:   # a newer run owns the checklist
+                return False
+            ok = _t3_mark_write(day, mark)
+            _T3_RUN_STATE["unsaved"] = None if ok else (day, mark)
+            return True
+
+    jobs = _t3_run_jobs()
+    todo = _t3_unfinished(mark, jobs)
+    _T3_RUN.on, _T3_RUN.day, _T3_RUN.past = True, day, past
+    _T3_RUN.as_of = datetime.fromisoformat(mark["requested"])
+    try:
+        try:
+            with _t3_hv():
+                _t3_history(force=True)
+        except Exception as exc:
+            print(f"[run-save] ranking refresh failed: {exc}")
+        for name in ("_DW_CACHE", "_SLG_CACHE"):
+            getattr(globals().get(name), "clear", lambda: None)()
+        for label, job in todo:
+            jid = _t3_job_id(label, job)
+            mark["tries"][jid] = int(mark["tries"].get(jid) or 0) + 1
+            if not save():
+                return
+            _T3_RUN.failed = 0
+            try:
+                with _t3_hv():
+                    job()
+                if not _T3_RUN.failed:
+                    mark["done"].append(jid)
+            except Exception as exc:
+                print(f"[run-save] {label} failed: {exc!r}")
+            if not save():
+                return
+            _t3_keep_awake()
+        left = len(_t3_unfinished(dict(mark, tries={}), jobs))
+        print(f"[run-save] {day}: saved {len(jobs) - left} of {len(jobs)} ticket screens")
+    finally:
+        _T3_RUN.on, _T3_RUN.day, _T3_RUN.past, _T3_RUN.as_of = False, None, False, None
+        if past:
+            _T3_CACHE.clear()
+
+
+def _t3_keep_awake() -> None:
+    """A sleeping server stops saving: visit our own address while work is left."""
+    url = __import__("os").environ.get("RENDER_EXTERNAL_URL")
+    if url and _t3_time.time() - _T3_RUN_STATE.get("ping", 0) > 240:
+        _T3_RUN_STATE["ping"] = _t3_time.time()
+        try:
+            httpx.get(url.rstrip("/") + "/login", timeout=10)
+        except Exception:
+            pass
+
+
+def _t3_run_watch() -> None:
+    _t3_time.sleep(150)
+    while True:
+        try:
+            if not _T3_RUN_STATE["running"] and _t3_pending():
+                _t3_run_start()
+        except Exception as exc:
+            print(f"[run-save] watcher: {exc!r}")
+        _t3_time.sleep(300)
+
+
+# A past day being finished must not rank from that day's or later results.
+_t3_history_boards_all = _t3_history_boards
+
+
+def _t3_history_boards() -> dict:
+    boards = _t3_history_boards_all()
+    if not getattr(_T3_RUN, "past", False):
+        return boards
+    day = _T3_RUN.day
+    return {k: {d: rows for d, rows in days.items() if str(d) < day}
+            for k, days in boards.items()}
+
+
+# ─── Faster category screens ────────────────────────────────────────────────
+# Today's rankings open from the ready copy and are refreshed behind it.
+_t3_history_slow = _t3_history
+_T3_BG_KEYS = set()
+
+
+def _t3_history(force: bool = False, month: str = "", dow: str = "", slate: str = "") -> dict:
+    if force or getattr(_T3_RUN, "on", False):
+        return _t3_history_slow(force, month, dow, slate)
+    from datetime import date as _d
+    month, dow, slate = _roi_month(month), _roi_dow(dow), _roi_slate(slate)
+    key = "hist" if not (month or dow or slate) else "hist:" + month + ":" + dow + ":" + slate
+    today = _t3_today()
+    saved_key = ("t3_history" if key == "hist" else
+                 "t3_history_dow" if key == f"hist::{_d.fromisoformat(today).weekday()}:" else None)
+    ent = _T3_CACHE.get(key)
+    if not (ent and ent.get("as_of") == today) and saved_key:
+        saved = _r30_saved_get(saved_key)
+        if saved and saved.get("as_of") == today and saved.get("results"):
+            saved = _t3_hist_restore(saved)
+            saved["_loaded"] = 0
+            ent = _T3_CACHE.setdefault(key, saved)
+    if ent and ent.get("as_of") == today:
+        age = _t3_time.time() - ent.get("_loaded", ent["ts"])
+        if age < _T3_CACHE_TTL:
+            return ent
+        if _t3_time.time() - float(ent.get("ts") or 0) < 3 * 3600:
+            _t3_refresh_behind(key, saved_key, month, dow, slate)
+            return ent
+    ent = _t3_history_slow(False, month, dow, slate)
+    if saved_key == "t3_history_dow":
+        _r30_saved_put(saved_key, ent)
+    return ent
+
+
+def _t3_refresh_behind(key, saved_key, month, dow, slate) -> None:
+    import threading as _th
+    if key in _T3_BG_KEYS:
+        return
+    _T3_BG_KEYS.add(key)
+
+    def _go():
+        try:
+            with _t3_hv():
+                ent = _t3_history_slow(False, month, dow, slate)
+            if saved_key == "t3_history_dow":
+                _r30_saved_put(saved_key, ent)
+        except Exception as exc:
+            print(f"[t3] background refresh failed: {exc!r}")
+        finally:
+            _T3_BG_KEYS.discard(key)
+
+    _th.Thread(target=_go, daemon=True, name="t3-behind").start()
+
+
+def _t3_warm_today() -> None:
+    """Have All Time and today's weekday rankings ready before the first click."""
+    from datetime import date as _d
+    _t3_time.sleep(200)
+    while True:
+        try:
+            today = _t3_today()
+            weekday = str(_d.fromisoformat(today).weekday())
+            for key, kw in (("hist", {}), (f"hist::{weekday}:", {"dow": weekday})):
+                ent = _T3_CACHE.get(key)
+                if not ent or ent.get("as_of") != today:
+                    with _t3_hv():
+                        _t3_history(**kw)
+            if _T3_RUN_STATE.get("warmed") != today:
+                with _t3_hv():
+                    _t3_record()           # first open of the record is the slow one
+                    _t3_record(win=True)
+                _T3_RUN_STATE["warmed"] = today
+        except Exception as exc:
+            print(f"[t3] warm failed: {exc!r}")
+        _t3_time.sleep(600)
+
+
+@app.on_event("startup")
+async def _t3_start_watchers():
+    import threading as _th
+    _th.Thread(target=_t3_run_watch, daemon=True, name="run-watch").start()
+    _th.Thread(target=_t3_warm_today, daemon=True, name="t3-warm").start()
 
 
 def _t3_hold(legs, now_utc) -> bool:
