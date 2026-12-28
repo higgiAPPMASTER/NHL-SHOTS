@@ -30304,7 +30304,17 @@ def _bm_capture(event) -> None:
             detail = (rows[0].get("detail") if rows else None) or {}
             events = detail.setdefault("events", {})
             old = events.get(str(event.get("id"))) or {}
-            keep = [p for p in old.get("plays") or [] if p.get("key") not in seen]
+            # a play keeps the price it was first found at; later reads only mark it gone
+            ident = lambda p: (p.get("name"), p.get("key"), p.get("side"), p.get("line"))
+            found = {ident(p) for p in plays}
+            keep = []
+            for p in old.get("plays") or []:
+                if p.get("key") in seen:
+                    p["gone"] = ident(p) not in found
+                keep.append(p)
+            have = {ident(p) for p in keep}
+            plays = sorted((p for p in plays if ident(p) not in have),
+                           key=lambda p: -(1 + p["edge"] / 100) / _bm_dec(p["odds"]))
             events[str(event.get("id"))] = {
                 "start": event.get("commence_time"),
                 "game": f"{event.get('away_team', '')} @ {event.get('home_team', '')}",
@@ -30322,7 +30332,7 @@ def _bm_shown(ev: dict) -> list:
             continue
         key = (p["name"].lower(), p["key"])
         fair = (1 + p["edge"] / 100) / _bm_dec(p["odds"])
-        if key not in best or fair > best[key][0]:
+        if key not in best:                 # the first one found stays
             best[key] = (fair, p)
     return [p for _, p in best.values()]
 
@@ -30332,7 +30342,7 @@ def _bm_ticket(play: dict, ev: dict, started: bool) -> dict:
     fair = (1 + play["edge"] / 100) / _bm_dec(o)
     return {"board": "Book Mistake", "dec": _bm_dec(o), "parlay_odds": o, "locked": started,
             "fair": fair,
-            "tag": f"{fair * 100:.1f}% win chance · {play['edge']:.1f}% better than the other books' fair price",
+            "tag": f"{fair * 100:.1f}% win chance · {play['edge']:.1f}% better than the other books' fair price" + (" · price no longer offered" if play.get("gone") and not started else ""),
             "legs": [{"key": play["key"], "name": play["name"], "team": ev.get("game", ""), "opp": "",
                       "market": play["market"], "side": play["side"], "line": play["line"],
                       "odds": o, "book": play["book"], "started": started}]}
@@ -42105,3 +42115,623 @@ html.mpa-android nav .logo,html.mpa-android nav .logo span{font-size:1.15rem!imp
 </style>
 """
 HTML = HTML.replace("</head>", _MPA_ANDROID + "</head>", 1)
+
+_PX_SPORT = "NHL"
+_PX_ODDS_SPORT = "icehockey_nhl"
+_PX_MEMBER = lambda req, tok: _verify_hub_token(tok)
+_PX_WAKE = []
+_PX_MARKETS = list(_BM_MARKETS)
+_PX_NAMES = {label: key for key, label in _BM_MARKETS.items()}
+_PX_NAMES.update(globals().get("_TD_STAT_KEYS") or {})
+_PX_ICON_192 = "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"
+_PX_ICON_512 = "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"
+
+
+# ═══ Price checks, Closing Line Value and phone alerts ══════════════════════
+# 1. From 6 hours before each game, prices are read every 15 minutes and again
+#    just before the start (Book Mistakes refreshes from the same read).
+# 2. The last price before the start is kept, so every category pick can be
+#    compared with it (Closing Line Value).
+# 3. Devices that turned alerts on get a notification for new plays.
+import asyncio as _px_aio
+import base64 as _px_b64
+import hashlib as _px_hash
+import hmac as _px_hmac
+import json as _px_json
+import os as _px_os
+import struct as _px_struct
+import threading as _px_th
+import time as _px_time
+from datetime import date as _px_date, datetime as _px_dt, timedelta as _px_td, timezone as _px_tz
+from fastapi import Request as _px_Request
+from fastapi.responses import JSONResponse as _px_JR, Response as _px_Resp
+
+_PX_EVERY = 15 * 60                  # seconds between price reads for one game
+_PX_WINDOW = 6 * 3600                # start reading this long before a game
+_PX_BOOKS = "bet99,bet99_ca_on,thescore,bet365,draftkings,fanduel,betmgm,williamhill_us,betrivers,ballybet"
+_PX_PUSH_APP = f"{_PX_SPORT.lower()}_push"
+_PX_CLV_START = "2026-12-28"
+_PX_LAST = {}                        # game id -> time of last price read
+_PX_REPORT = {"at": 0.0, "data": None}
+_PX_REPORT_LOCK = _px_th.Lock()
+
+
+def _px_letters(name) -> str:
+    import unicodedata as _u
+    text = _u.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower()
+    words = [w.strip(".") for w in text.split()]
+    if len(words) > 2 and words[-1] in ("jr", "sr", "ii", "iii", "iv", "v"):
+        words = words[:-1]
+    return "".join(c for c in "".join(words) if c.isalnum())
+
+
+def _px_dec(o) -> float:
+    return 1 + o / 100 if o > 0 else 1 + 100 / -o
+
+
+# ── closing prices ─────────────────────────────────────────────────────────
+def _px_fair(event: dict) -> dict:
+    """"name|market|line" -> fair chance of the Over, from books showing both sides."""
+    quotes = {}
+    for book in event.get("bookmakers") or []:
+        for market in book.get("markets") or []:
+            for oc in market.get("outcomes") or []:
+                side, name = str(oc.get("name") or "").upper(), oc.get("description")
+                try:
+                    line, price = float(oc.get("point")), int(float(oc.get("price")))
+                except (TypeError, ValueError):
+                    continue
+                if side in ("OVER", "UNDER") and name and abs(price) >= 100:
+                    key = f"{_px_letters(name)}|{market.get('key')}|{line:g}"
+                    quotes.setdefault(key, {}).setdefault(book.get("key"), {})[side] = price
+    out = {}
+    for key, books in quotes.items():
+        fair = []
+        for q in books.values():
+            if "OVER" in q and "UNDER" in q:
+                over, under = 1 / _px_dec(q["OVER"]), 1 / _px_dec(q["UNDER"])
+                fair.append(over / (over + under))
+        if len(fair) >= 2:
+            out[key] = round(sum(fair) / len(fair), 4)
+    return out
+
+
+def _px_start(value):
+    try:
+        return _px_dt.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _px_toronto(moment) -> str:
+    from zoneinfo import ZoneInfo
+    return moment.astimezone(ZoneInfo("America/Toronto")).date().isoformat()
+
+
+def _px_due(event_id: str, seconds_left: float, now: float) -> bool:
+    last = _PX_LAST.get(event_id, 0)
+    if seconds_left <= 12 * 60:                       # the closing read
+        return now - last >= 6 * 60
+    return now - last >= _PX_EVERY - 30
+
+
+def _px_scan() -> int:
+    """Read prices for every game about to start. Returns the games read."""
+    api_key = _px_os.environ.get("ODDS_API_KEY", "").strip()
+    if not api_key or not _PX_MARKETS:
+        return 0
+    base = f"https://api.the-odds-api.com/v4/sports/{_PX_ODDS_SPORT}"
+    events = httpx.get(f"{base}/events", params={"apiKey": api_key, "dateFormat": "iso"}, timeout=20)
+    events.raise_for_status()                          # this list costs no credits
+    now, read = _px_dt.now(_px_tz.utc), 0
+    for event in events.json():
+        start = _px_start(event.get("commence_time"))
+        if not start:
+            continue
+        left = (start - now).total_seconds()
+        if not 0 < left <= _PX_WINDOW or not _px_due(event["id"], left, _px_time.time()):
+            continue
+        reply = httpx.get(f"{base}/events/{event['id']}/odds", timeout=30, params={
+            "apiKey": api_key, "bookmakers": _PX_BOOKS, "oddsFormat": "american",
+            "markets": ",".join(_PX_MARKETS)})
+        _PX_LAST[event["id"]] = _px_time.time()
+        if reply.status_code != 200:
+            print(f"[price-check] {event['id']}: HTTP {reply.status_code}")
+            continue
+        data = reply.json()
+        if start <= _px_dt.now(_px_tz.utc):
+            continue                                   # started while reading: not a pregame price
+        if "_bm_capture" in globals():
+            _bm_capture(data)
+        fair = _px_fair(data)
+        if fair:
+            _t3_upsert([{"app": _T3_APP, "date": _px_toronto(start), "category": f"__clv__{event['id']}",
+                         "side": "ALL", "wins": 0, "losses": 0, "locked": False,
+                         "detail": {"start": event.get("commence_time"), "fair": fair}}])
+        read += 1
+    return read
+
+
+# ── the Closing Line Value report ──────────────────────────────────────────
+def _px_market(pick: dict):
+    """The odds-feed market for a saved pick, or None."""
+    for raw in (pick.get("stat_key"), pick.get("market"), pick.get("stat")):
+        text = str(raw or "").strip()
+        if text in _PX_MARKETS:
+            return text
+        text = text.replace(" (1+)", "")
+        if text in _PX_NAMES:
+            return _PX_NAMES[text]
+    return None
+
+
+def _px_closing_days() -> dict:
+    """date -> {"name|market|line": fair Over chance} for games already started."""
+    now, days = _px_dt.now(_px_tz.utc), {}
+    for row in _t3_iter({"app": f"eq.{_T3_APP}", "category": "like.__clv__*",
+                         "date": f"gte.{_PX_CLV_START}", "select": "date,detail"}, page=10):
+        detail = row.get("detail") or {}
+        start = _px_start(detail.get("start"))
+        if start and start <= now:
+            days.setdefault(str(row.get("date")), {}).update(detail.get("fair") or {})
+    return days
+
+
+def _px_value(pick: dict, side: str, closing: dict):
+    """Expected return (%) of the price taken, judged by the closing price."""
+    market = _px_market(pick)
+    side = str(side or "").upper()
+    if not market or side not in ("OVER", "UNDER"):
+        return None
+    try:
+        line = float(pick.get("line"))
+        odds = int(float(str(pick.get("odds")).replace("+", "")))
+    except (TypeError, ValueError):
+        return None
+    fair = closing.get(f"{_px_letters(pick.get('name'))}|{market}|{line:g}")
+    if fair is None or abs(odds) < 100:
+        return None
+    return ((fair if side == "OVER" else 1 - fair) * _px_dec(odds) - 1) * 100
+
+
+def _px_saved_picks() -> dict:
+    """category title -> {date: [picks]} for the categories kept outside the boards."""
+    out = {}
+    wanted = {"__top_dog__": "Top Dog", "__top_dog_overs__": "Top Dog Overs",
+              "__consensus_plays__": "Consensus Plays", "__book_mistakes__": "Book Mistakes"}
+    for category, title in wanted.items():
+        for row in _t3_iter({"app": f"eq.{_T3_APP}", "category": f"eq.{category}", "side": "eq.ALL",
+                             "date": f"gte.{_PX_CLV_START}", "select": "date,detail"}, page=10):
+            detail = row.get("detail") or {}
+            if category == "__book_mistakes__":
+                picks = [dict(p, stat_key=p.get("key")) for ev in (detail.get("events") or {}).values()
+                         for p in (_bm_shown(ev) if "_bm_shown" in globals() else [])]
+            else:
+                picks = detail.get("plays") or []
+            out.setdefault(title, {})[str(row.get("date"))] = picks
+    return out
+
+
+def _px_report_build() -> dict:
+    closing = _px_closing_days()
+    rows = []
+
+    def add(title, section, days, side_of):
+        values = []
+        for day, picks in days.items():
+            book = closing.get(str(day))
+            if not book:
+                continue
+            seen = set()
+            for pick in picks or []:
+                value = _px_value(pick, side_of(pick), book)
+                ident = (_px_letters(pick.get("name")), _px_market(pick), str(pick.get("line")))
+                if value is not None and ident not in seen:
+                    seen.add(ident)
+                    values.append(value)
+        if values:
+            rows.append({"category": title, "section": section, "picks": len(values),
+                         "beat": round(100 * sum(v > 0 for v in values) / len(values), 1),
+                         "avg": round(sum(values) / len(values), 1)})
+
+    if closing:
+        for key, days in _t3_history_boards().items():
+            parts = _t3_key_parts(key)
+            days = {d: p for d, p in days.items() if str(d) >= _PX_CLV_START}
+            title = parts["board"] + (f" · {parts['system']}" if parts.get("system") else "")
+            add(title, f"{parts['group']} · {parts['section']}", days,
+                lambda p: p.get("_side") or p.get("side"))
+        for title, days in _px_saved_picks().items():
+            add(title, "Records & Tools", days, lambda p: p.get("side") or p.get("_side"))
+    rows.sort(key=lambda r: (-(r["picks"] >= 20), -r["avg"]))
+    return {"since": _PX_CLV_START, "rows": rows}
+
+
+def _px_report() -> dict:
+    with _PX_REPORT_LOCK:
+        if _PX_REPORT["data"] is None or _px_time.time() - _PX_REPORT["at"] > 900:
+            _PX_REPORT.update(data=_px_report_build(), at=_px_time.time())
+        return _PX_REPORT["data"]
+
+
+# ── phone alerts (standard web push) ───────────────────────────────────────
+def _px_u64(raw: bytes) -> str:
+    return _px_b64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def _px_d64(text: str) -> bytes:
+    return _px_b64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def _px_vapid():
+    """The sending key, derived from a secret the server already has."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives import serialization
+    secret = _px_os.environ.get("SUPABASE_SERVICE_KEY") or _px_os.environ.get("INTERNAL_API_TOKEN")
+    if not secret:
+        raise RuntimeError("alerts need a server secret")
+    seed = _px_hmac.new(secret.encode(), f"mpa-alerts-{_PX_SPORT}".encode(), _px_hash.sha256).digest()
+    order = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+    key = ec.derive_private_key(int.from_bytes(seed, "big") % (order - 1) + 1, ec.SECP256R1())
+    public = key.public_key().public_bytes(serialization.Encoding.X962,
+                                           serialization.PublicFormat.UncompressedPoint)
+    return key, public
+
+
+def _px_encrypt(subscription: dict, payload: bytes) -> bytes:
+    """RFC 8291 (aes128gcm) message encryption for one device."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    device_raw = _px_d64(subscription["keys"]["p256dh"])
+    auth = _px_d64(subscription["keys"]["auth"])
+    device = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), device_raw)
+    sender = ec.generate_private_key(ec.SECP256R1())
+    sender_raw = sender.public_key().public_bytes(serialization.Encoding.X962,
+                                                  serialization.PublicFormat.UncompressedPoint)
+    mac = lambda k, m: _px_hmac.new(k, m, _px_hash.sha256).digest()
+    ikm = mac(mac(auth, sender.exchange(ec.ECDH(), device)),
+              b"WebPush: info\x00" + device_raw + sender_raw + b"\x01")
+    salt = _px_os.urandom(16)
+    prk = mac(salt, ikm)
+    cek = mac(prk, b"Content-Encoding: aes128gcm\x00\x01")[:16]
+    nonce = mac(prk, b"Content-Encoding: nonce\x00\x01")[:12]
+    body = AESGCM(cek).encrypt(nonce, payload + b"\x02", None)
+    return salt + _px_struct.pack("!IB", 4096, len(sender_raw)) + sender_raw + body
+
+
+def _px_push_host_ok(endpoint: str) -> bool:
+    from urllib.parse import urlparse
+    url = urlparse(str(endpoint or ""))
+    host = url.hostname or ""
+    return url.scheme == "https" and any(host == h or host.endswith("." + h) for h in (
+        "fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"))
+
+
+def _px_send(subscription: dict, message: dict) -> int:
+    from urllib.parse import urlparse
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+    key, public = _px_vapid()
+    url = urlparse(subscription["endpoint"])
+    head = _px_u64(b'{"typ":"JWT","alg":"ES256"}')
+    claims = _px_u64(_px_json.dumps({"aud": f"{url.scheme}://{url.netloc}", "exp": int(_px_time.time()) + 3600,
+                                     "sub": "mailto:alerts@moneypicksarena.com"}).encode())
+    r, s = decode_dss_signature(key.sign(f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256())))
+    token = f"{head}.{claims}." + _px_u64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
+    reply = httpx.post(subscription["endpoint"], timeout=15,
+                       content=_px_encrypt(subscription, _px_json.dumps(message).encode()),
+                       headers={"Authorization": f"vapid t={token}, k={_px_u64(public)}",
+                                "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream",
+                                "TTL": "3600", "Urgency": "high"})
+    return reply.status_code
+
+
+def _px_devices() -> list:
+    return [(r.get("category"), r.get("detail")) for r in _t3_iter(
+        {"app": f"eq.{_PX_PUSH_APP}", "side": "eq.ALL", "select": "category,detail"}, page=100)
+        if (r.get("detail") or {}).get("endpoint")]
+
+
+def _px_forget(category: str) -> None:
+    url, h = _t3_sb()
+    httpx.delete(f"{url}/rest/v1/mpa_track_ledger", headers=h, timeout=15,
+                 params={"app": f"eq.{_PX_PUSH_APP}", "category": f"eq.{category}"})
+
+
+def _px_notify(title: str, body: str, devices: list) -> int:
+    sent = 0
+    for category, subscription in devices:
+        try:
+            status = _px_send(subscription, {"title": title, "body": body})
+            if status in (404, 410):
+                _px_forget(category)
+            elif status < 300:
+                sent += 1
+            else:
+                print(f"[alerts] send failed: HTTP {status}")
+        except Exception as exc:
+            print(f"[alerts] send failed: {exc!r}")
+    return sent
+
+
+def _px_new_plays() -> dict:
+    """alert title -> {play id: text} for plays still open to bet."""
+    now, today, out = _px_dt.now(_px_tz.utc), str(_t3_today()), {}
+    if "_bm_rows" in globals():
+        for row in _bm_rows(today):
+            for ev in ((row.get("detail") or {}).get("events") or {}).values():
+                start = _px_start(ev.get("start"))
+                if not start or start <= now:
+                    continue
+                for p in _bm_shown(ev):
+                    out.setdefault("Book Mistake", {})[f"bm|{p['name']}|{p['key']}"] = (
+                        f"{p['name']} {p['side'].title()} {p['line']:g} {p['market']} {p['odds']:+d} {p['book']}")
+    for function, title in (("_td_today", "Top Dog"), ("_tw_today", "Top Dog Overs")):
+        if function not in globals():
+            continue
+        try:
+            for p in globals()[function](True).get("plays") or []:
+                if not p.get("started"):
+                    out.setdefault(title, {})[f"{title}|{p.get('pid')}"] = (
+                        f"{p['name']} {str(p['side']).title()} {p['line']} {globals().get('_BM_MARKETS', {}).get(p.get('market'), p.get('market') or '')} "
+                        f"{p['odds']:+d} {p.get('book') or ''}".strip())
+        except Exception as exc:
+            print(f"[alerts] {title} unavailable: {exc!r}")
+    return out
+
+
+def _px_alert() -> None:
+    devices = _px_devices()
+    if not devices:
+        return
+    today = str(_t3_today())
+    rows = _t3_read({"app": f"eq.{_T3_APP}", "category": "eq.__alerted__", "side": "eq.ALL",
+                     "date": f"eq.{today}", "select": "detail"})
+    done = set((rows[0].get("detail") or {}).get("ids") or []) if rows else set()
+    added = False
+    for title, plays in _px_new_plays().items():
+        new = {k: v for k, v in plays.items() if k not in done}
+        if not new:
+            continue
+        lines = list(new.values())
+        body = "\n".join(lines[:4]) + (f"\n+{len(lines) - 4} more" if len(lines) > 4 else "")
+        if _px_notify(f"{_PX_SPORT}: {len(lines)} new {title}{'' if len(lines) == 1 else ' plays'}", body, devices):
+            done |= set(new)
+            added = True
+    if added:
+        _t3_upsert([{"app": _T3_APP, "date": today, "category": "__alerted__", "side": "ALL",
+                     "wins": 0, "losses": 0, "locked": False, "detail": {"ids": sorted(done)}}])
+
+
+def _px_keep_up() -> None:
+    """Free servers sleep: keep the listed one awake while games are on the way."""
+    hour = _px_dt.now(_px_tz.utc).hour
+    if hour >= 16 or hour < 4:                        # about 11am to 11pm Toronto
+        for url in _PX_WAKE:
+            try:
+                httpx.get(url, timeout=20)
+            except Exception:
+                pass
+
+
+def _px_loop() -> None:
+    _px_time.sleep(240)                                # let the app finish starting
+    alerted = 0.0
+    while True:
+        try:
+            _px_keep_up()
+            read = _px_scan()
+            if read or _px_time.time() - alerted > 1800:
+                alerted = _px_time.time()
+                _px_alert()
+        except Exception as exc:
+            print(f"[price-check] {exc!r}")
+        _px_time.sleep(300)
+
+
+@app.on_event("startup")
+async def _px_startup():
+    if _px_os.environ.get("MPA_AUTOSCAN", "1") != "0" and _px_os.environ.get("RENDER"):
+        _px_th.Thread(target=_px_loop, daemon=True, name="price-check").start()
+
+
+# ── web addresses ──────────────────────────────────────────────────────────
+def _px_allowed(request) -> bool:
+    token = (request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+             or request.query_params.get("token", "") or request.query_params.get("_tok", ""))
+    admin = request.query_params.get("admin", "")
+    secret = _px_os.environ.get("INTERNAL_API_TOKEN", "")
+    if secret and admin and _px_hmac.compare_digest(admin, secret):
+        return True
+    return bool(_PX_MEMBER(request, token))
+
+
+def _px_denied():
+    return _px_JR({"detail": "Please log in again."}, status_code=401)
+
+
+@app.get("/api/clv")
+async def _px_clv_api(request: _px_Request):
+    if not _px_allowed(request):
+        return _px_denied()
+    try:
+        return _px_JR(await _px_aio.to_thread(_px_report), headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        print(f"[clv] report failed: {exc!r}")
+        return _px_JR({"detail": "The closing line report is unavailable right now. Please retry."}, status_code=503)
+
+
+@app.get("/api/alerts/key")
+async def _px_alert_key(request: _px_Request):
+    if not _px_allowed(request):
+        return _px_denied()
+    try:
+        return {"key": _px_u64(_px_vapid()[1])}
+    except Exception as exc:
+        print(f"[alerts] key unavailable: {exc!r}")
+        return _px_JR({"detail": "Alerts are not available right now."}, status_code=503)
+
+
+@app.post("/api/alerts/subscribe")
+async def _px_subscribe(request: _px_Request):
+    if not _px_allowed(request):
+        return _px_denied()
+    try:
+        body = await request.json()
+        sub = {"endpoint": str(body["endpoint"])[:1000],
+               "keys": {k: str(body["keys"][k])[:200] for k in ("p256dh", "auth")}}
+        if not _px_push_host_ok(sub["endpoint"]):
+            raise ValueError("unknown push service")
+    except Exception:
+        return _px_JR({"detail": "This device could not be added."}, status_code=400)
+    category = _px_hash.sha256(sub["endpoint"].encode()).hexdigest()[:40]
+
+    def save():
+        ok = _t3_upsert([{"app": _PX_PUSH_APP, "date": "2000-01-01", "category": category, "side": "ALL",
+                          "wins": 0, "losses": 0, "locked": False, "detail": sub}])
+        sent = ok and _px_notify(f"{_PX_SPORT} alerts are on", "New plays will show up here.", [(category, sub)])
+        return ok, bool(sent)
+
+    ok, sent = await _px_aio.to_thread(save)
+    if not ok:
+        return _px_JR({"detail": "This device could not be saved. Please retry."}, status_code=503)
+    return {"ok": True, "test_sent": sent}
+
+
+@app.post("/api/alerts/unsubscribe")
+async def _px_unsubscribe(request: _px_Request):
+    if not _px_allowed(request):
+        return _px_denied()
+    body = await request.json()
+    category = _px_hash.sha256(str(body.get("endpoint", ""))[:1000].encode()).hexdigest()[:40]
+    await _px_aio.to_thread(_px_forget, category)
+    return {"ok": True}
+
+
+_PX_SW = """self.addEventListener('install',function(){self.skipWaiting();});
+self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});
+self.addEventListener('push',function(e){var d={};try{d=e.data.json();}catch(x){}
+e.waitUntil(self.registration.showNotification(d.title||'Money Picks Arena',{body:d.body||'',icon:'/app-icon-192.png',badge:'/app-icon-192.png'}));});
+self.addEventListener('notificationclick',function(e){e.notification.close();
+e.waitUntil(self.clients.matchAll({type:'window'}).then(function(l){return l.length?l[0].focus():self.clients.openWindow('/');}));});
+"""
+
+
+@app.get("/app-sw.js")
+async def _px_sw():
+    return _px_Resp(_PX_SW, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/app.webmanifest")
+async def _px_manifest():
+    return _px_Resp(_px_json.dumps({
+        "name": f"MPA {_PX_SPORT}", "short_name": f"MPA {_PX_SPORT}", "start_url": "/", "display": "standalone",
+        "background_color": "#121212", "theme_color": "#121212",
+        "icons": [{"src": f"/app-icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]}),
+        media_type="application/manifest+json")
+
+
+@app.get("/app-icon-192.png")
+async def _px_icon_small():
+    return _px_Resp(_px_b64.b64decode(_PX_ICON_192), media_type="image/png")
+
+
+@app.get("/app-icon-512.png")
+async def _px_icon_big():
+    return _px_Resp(_px_b64.b64decode(_PX_ICON_512), media_type="image/png")
+
+
+_PX_HEAD = ('<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app-icon-192.png">'
+            '<meta name="apple-mobile-web-app-capable" content="yes">')
+
+_PX_UI = r"""
+<style>
+#pxOv{position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.8);display:none;overflow-y:auto;padding:24px 12px}
+#pxOv.open{display:block}
+#pxBox{max-width:760px;margin:0 auto;background:#121212;border:1px solid #c29530;border-radius:14px;color:#ffffff;font-family:'Source Sans Pro',system-ui,sans-serif}
+.px-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #c29530;font-weight:800}
+.px-btn{background:#c29530;color:#121212;border:0;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer}
+.px-body{padding:14px 18px 20px;font-size:.86rem;line-height:1.5}
+.px-tbl{width:100%;border-collapse:collapse}.px-tbl th,.px-tbl td{padding:7px 6px;border-bottom:1px solid #333;text-align:left;color:#ffffff}
+.px-tbl .r{text-align:right;white-space:nowrap}.px-pos{color:#4ade80!important}.px-neg{color:#f87171!important}
+</style>
+<div id="pxOv" onclick="if(event.target===this)pxClose()"><div id="pxBox">
+  <div class="px-bar"><span id="pxTitle"></span><button type="button" class="px-btn" onclick="pxClose()">Close</button></div>
+  <div class="px-body" id="pxBody"></div>
+</div></div>
+<script>
+(function(){
+function el(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function url(path){
+  var q=new URLSearchParams(window.location.search),a=q.get('admin')||'',t='';
+  try{t=localStorage.getItem('__mpa_token')||q.get('token')||q.get('_tok')||'';}catch(e){}
+  var p=[];if(a)p.push('admin='+encodeURIComponent(a));if(t)p.push('token='+encodeURIComponent(t));
+  return path+(p.length?'?'+p.join('&'):'');
+}
+function call(path,opt){
+  return fetch(url(path),Object.assign({credentials:'include',cache:'no-store'},opt||{})).then(function(r){
+    return r.json().then(function(d){if(!r.ok)throw new Error(d.detail||'Please retry.');return d;});});
+}
+function open(title){el('pxTitle').textContent=title;el('pxBody').innerHTML='Loading...';el('pxOv').classList.add('open');el('pxOv').scrollTop=0;}
+window.pxClose=function(){el('pxOv').classList.remove('open');};
+window.openClv=function(){
+  open('Closing Line Value');
+  call('/api/clv').then(function(d){
+    var h='<p>Did your price beat the final price before the game? Above 0% over many picks is a good sign. Judge a category after about 50 picks. Counting since '+esc(d.since)+'.</p>';
+    if(!d.rows.length){el('pxBody').innerHTML=h+'<p><b>Nothing to compare yet.</b> Results show after games start that the app has price-checked.</p>';return;}
+    el('pxBody').innerHTML=h+'<table class="px-tbl"><tr><th>Category</th><th class="r">Picks</th><th class="r">Beat close</th><th class="r">Value</th></tr>'+
+      d.rows.map(function(x){return '<tr><td><b>'+esc(x.category)+'</b><div style="font-size:.74rem">'+esc(x.section)+'</div></td><td class="r">'+x.picks+'</td><td class="r">'+x.beat.toFixed(1)+'%</td><td class="r '+(x.avg>0?'px-pos':'px-neg')+'">'+(x.avg>0?'+':'')+x.avg.toFixed(1)+'%</td></tr>';}).join('')+'</table>';
+  }).catch(function(e){el('pxBody').textContent=e.message;});
+};
+function keyBytes(s){var p=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(p,function(c){return c.charCodeAt(0);});}
+function device(){return navigator.serviceWorker.register('/app-sw.js').then(function(){return navigator.serviceWorker.ready;});}
+function paint(on,note){
+  el('pxBody').innerHTML='<p>Get a notification on this device when a new Book Mistake or Top Dog play shows up.</p>'+
+    '<p><b>iPhone:</b> tap Share, then Add to Home Screen, open the app from that icon, and come back here.<br><b>Android:</b> open the browser menu and tap Add to Home screen (optional).</p>'+
+    '<p><button type="button" class="px-btn" id="pxAlertBtn">'+(on?'Turn alerts off':'Turn alerts on')+'</button></p><p id="pxNote">'+esc(note||'')+'</p>';
+  el('pxAlertBtn').onclick=on?off:turnOn;
+}
+function turnOn(){
+  el('pxNote').textContent='Working...';
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted')throw new Error('Notifications are blocked for this site. Allow them in your browser settings, then retry.');
+    return Promise.all([device(),call('/api/alerts/key')]);
+  }).then(function(x){return x[0].pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(x[1].key)});})
+  .then(function(s){return call('/api/alerts/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.toJSON())});})
+  .then(function(d){paint(true,d.test_sent?'Alerts are on. A test notification is on its way.':'Saved, but the test notification did not send.');})
+  .catch(function(e){el('pxNote').textContent=e.message;});
+}
+function off(){
+  device().then(function(r){return r.pushManager.getSubscription();}).then(function(s){
+    if(!s)return null;
+    return call('/api/alerts/unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:s.endpoint})}).then(function(){return s.unsubscribe();});
+  }).then(function(){paint(false,'Alerts are off on this device.');}).catch(function(e){el('pxNote').textContent=e.message;});
+}
+window.openAlerts=function(){
+  open('Phone Alerts');
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+    el('pxBody').innerHTML='<p>This browser cannot receive alerts. <b>On iPhone:</b> tap Share, then Add to Home Screen, and open the app from that icon.</p>';return;}
+  device().then(function(r){return r.pushManager.getSubscription();}).then(function(s){paint(!!s&&Notification.permission==='granted');}).catch(function(e){el('pxBody').textContent=e.message;});
+};
+})();
+</script>"""
+
+
+def _px_menu(html: str, after: str) -> str:
+    """Add the two items after every copy of the menu button that calls `after`."""
+    import re as _re
+
+    def add(match):
+        button, extra = match[0], ""
+        for function, label in (("openClv", "&#128201; Closing Line Value"), ("openAlerts", "&#128276; Phone Alerts")):
+            extra += "\n" + _re.sub(r">[^<>]*</button>$", f">{label}</button>", button.replace(after, function))
+        return button + extra
+
+    return _re.sub(r"<button[^<>]*" + after + r"\(\)[^<]*</button>", add, html)
+
+HTML = HTML.replace("</head>", _PX_HEAD + "</head>", 1)
+HTML = HTML.replace("</body>", _PX_UI + "</body>", 1)
+HTML = _px_menu(HTML, "openTopDog")
