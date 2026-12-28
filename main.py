@@ -30317,7 +30317,7 @@ def _bm_ticket(play: dict, ev: dict, started: bool) -> dict:
     return {"board": "Book Mistake", "dec": _bm_dec(o), "parlay_odds": o, "locked": started,
             "fair": fair,
             "tag": f"{fair * 100:.0f}% win chance · {play['edge']:.1f}% better than the other books' fair price",
-            "legs": [{"name": play["name"], "team": ev.get("game", ""), "opp": "",
+            "legs": [{"key": play["key"], "name": play["name"], "team": ev.get("game", ""), "opp": "",
                       "market": play["market"], "side": play["side"], "line": play["line"],
                       "odds": o, "book": play["book"], "started": started}]}
 
@@ -30361,10 +30361,80 @@ def _bm_pairs(singles: list) -> list:
     return out
 
 
+_BM_HIST_CACHE = {}
+
+
+def _bm_history(name: str, keys: list, before: str) -> dict:
+    """This regular season's numbers per market, newest first."""
+    def get(url, params=None):
+        res = httpx.get(url, params=params, timeout=8, follow_redirects=True)
+        res.raise_for_status()
+        return res.json()
+    want = _pc_norm(name)
+    pid = next((h.get("playerId") for h in get("https://search.d3.nhle.com/api/v1/search/player",
+                {"culture": "en-us", "limit": 20, "active": "true", "q": name}) or []
+                if _pc_norm(h.get("name")) == want), None)
+    if not pid:
+        return {}
+    season = get_season_for_date(date.fromisoformat(before))
+    log = get(f"https://api-web.nhle.com/v1/player/{pid}/game-log/{season}/2").get("gameLog") or []
+    games = sorted((g for g in log if str(g.get("gameDate") or "") < before),
+                   key=lambda g: g["gameDate"], reverse=True)
+    fields = {"player_points": "points", "player_assists": "assists", "player_shots_on_goal": "shots",
+              "player_goals": "goals", "player_power_play_points": "powerPlayPoints"}
+    out = {}
+    for key in keys:
+        if key == "player_total_saves":
+            out[key] = [float(g["shotsAgainst"] - g["goalsAgainst"]) for g in games
+                        if g.get("shotsAgainst") is not None]
+        elif key in fields:
+            out[key] = [float(g[fields[key]]) for g in games if g.get(fields[key]) is not None]
+    return out
+
+
+def _bm_add_stats(dated: list) -> None:
+    """Season, L10, season average and edge vs price on every card."""
+    from concurrent.futures import ThreadPoolExecutor
+    want = {}
+    for before, leg in dated:
+        want.setdefault((leg["name"], before), set()).add(leg["key"])
+
+    def load(item):
+        (name, before), keys = item
+        cached = _BM_HIST_CACHE.get((name, before))
+        if cached and time.time() - cached[0] < 3600 and keys <= cached[1]:
+            return (name, before), cached[2]
+        try:
+            values = _bm_history(name, sorted(keys), before)
+        except Exception as exc:
+            print(f"[book_mistakes] stats unavailable for {name}: {exc}")
+            return (name, before), {}
+        if values:
+            _BM_HIST_CACHE[(name, before)] = (time.time(), keys, values)
+        return (name, before), values
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        found = dict(pool.map(load, want.items()))
+    for before, leg in dated:
+        values = found.get((leg["name"], before), {}).get(leg["key"]) or []
+        if not values:
+            continue
+        over = leg["side"] == "OVER"
+        hit = lambda v: v > leg["line"] if over else v < leg["line"]
+        hits, last = sum(map(hit, values)), values[:10]
+        rate = hits / len(values)
+        gap = (rate - 1 / _bm_dec(leg["odds"])) * 100
+        leg["stats"] = [
+            ["Season", f"{hits}/{len(values)} ({rate * 100:.1f}%)"],
+            ["L10", f"{sum(map(hit, last))}/{len(last)}"],
+            ["Season Avg", f"{sum(values) / len(values):.2f}"],
+            ["Edge vs Price", f"{gap:+.1f}%"]]
+
+
 def _bm_today(legs: int = 1) -> dict:
     from datetime import datetime as _d, timezone as _tz
     now, today = _d.now(_tz.utc), _t3_today()
-    tickets = []
+    tickets, dated = [], []
     for row in sorted(_bm_rows(), key=lambda r: r.get("date")):
         if str(row.get("date")) < str(today):
             continue
@@ -30373,12 +30443,14 @@ def _bm_today(legs: int = 1) -> dict:
             start = _bm_dt(ev.get("start"))
             day += [_bm_ticket(p, ev, bool(start and start <= now)) for p in _bm_shown(ev)]
         day.sort(key=lambda t: -t["fair"])
+        dated += [(str(row.get("date")), t["legs"][0]) for t in day]
         if legs == 2:
             day = _bm_pairs(day)
         if str(row.get("date")) != str(today):
             for t in day:
                 t["tag"] += f" · {row.get('date')}"
         tickets += day
+    _bm_add_stats(dated)
     return {"date": today, "stake": _T3_STAKE, "tickets": tickets,
             "desc": ("Each parlay pairs two of the day's plays, most likely first. " if legs == 2 else "") +
                     ("Plays priced -110 to +150 where one sportsbook pays at least 5% more than the fair "
@@ -30539,7 +30611,7 @@ function legsTbl(legs,graded){
 }
 function legCards(legs){
   return (legs||[]).map(function(l){
-    return window._nhlCoachCard({name:(typeof window.mpaPlBtn==='function')?window.mpaPlBtn(l):esc(l.name),
+    return window._nhlCoachCard({stats:l.stats||[],name:(typeof window.mpaPlBtn==='function')?window.mpaPlBtn(l):esc(l.name),
       meta:esc(l.team||'')+(l.opp?' vs '+esc(l.opp):''),
       tags:l.started?window._nhlCoachTag('STARTED','#92400e'):'',
       accent:String(l.side||'').toUpperCase().charAt(0)==='U'?'#f87171':'#10b981',
