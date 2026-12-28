@@ -33392,6 +33392,64 @@ async def nhl_slate_pairs(date: str = ""):
 
 HTML = HTML.replace("</body>", _MATCHUP_UI + "</body>", 1)
 HTML = HTML.replace("</body>", _RC_UI + "</body>", 1)
+def _pc_dates():
+    return set(_nhl_list_snap_dates())
+
+def _pc_sources(d):
+    return [(lambda s=s: _nhl_load_live_board(d, s)) for s in "ABCD"] + [
+        lambda: _nhl_load_picks_snapshot(d)]
+
+def _pc_norm(value) -> str:
+    text = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode().lower()
+    text = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", "", text)
+    return re.sub(r"[^a-z0-9]", "", text)
+
+def _pc_walk(payload, want, out, key="picks", depth=0):
+    """Collect one player's saved rows, keeping the list each row came from."""
+    if isinstance(payload, list):
+        for row in payload:
+            if (isinstance(row, dict)
+                    and _pc_norm(row.get("name") or row.get("player")) == want):
+                out.setdefault(key, []).append(row)
+    elif isinstance(payload, dict) and depth < 2:
+        for name, value in payload.items():
+            _pc_walk(value, want, out, str(name), depth + 1)
+
+def _pc_find(name: str, day: str):
+    """Rows saved for the player on that day, else the nearest saved day."""
+    want = _pc_norm(name)
+    if not want:
+        return "", {}
+    dates = sorted(_pc_dates(), reverse=True)
+    if day:
+        order = ([day] + [d for d in dates if d < day][:6]
+                 + [d for d in reversed(dates) if d > day][:2])
+    else:
+        order = dates[:8]
+    for d in order:
+        out = {}
+        for load in _pc_sources(d):
+            try:
+                _pc_walk(load(), want, out)
+            except Exception as exc:
+                print(f"[player-card] saved rows unreadable {d}: {exc!r}")
+        if out:
+            return d, out
+    return "", {}
+
+@app.get("/api/player-card")
+async def api_player_card(request: Request, name: str = "", day: str = "",
+                          token: str = "", admin: str = ""):
+    """Read-only: one player's saved rows, so any name opens the full card."""
+    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    if not (_verify_hub_token(tok) or _nhl_bet_admin_ok(tok, admin)):
+        return JSONResponse({"detail": "Please log in again."}, status_code=401)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day or ""):
+        day = ""
+    found, boards = await asyncio.to_thread(_pc_find, name[:80], day)
+    return JSONResponse({"date": found, "boards": boards},
+                        headers={"Cache-Control": "no-store"})
+
 _PLC_UI = r"""
 <style>
 .mpa-pl-btn{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;font-weight:800;cursor:pointer;text-align:left;text-decoration:none}
@@ -33417,6 +33475,23 @@ window.mpaPlBtn=function(l){
   var info={n:l.name,t:l.team||'',o:l.opp||'',m:l.market||'',s:l.side||'',l:l.line,od:l.odds,b:l.book||'',r:l.result||'',a:l.actual};
   return '<button type="button" class="mpa-pl-btn" title="Open player card" data-mpapl="'+e(JSON.stringify(info))+'">'+e(l.name)+'</button>';
 };
+function mpaPlRowDate(b){
+  var M={Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};
+  var el=b&&b.parentElement;
+  for(var k=0;k<9&&el&&el!==document.body;k++){
+    var m=/(\d{4}-\d{2}-\d{2})|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2}), (\d{4})/.exec((el.textContent||'').slice(0,400));
+    if(m)return m[1]||(m[4]+'-'+M[m[2]]+'-'+('0'+m[3]).slice(-2));
+    el=el.parentElement;
+  }
+  return '';
+}
+function mpaPlSavedRows(i,day){
+  var q=new URLSearchParams(window.location.search),a=q.get('admin')||'',t='';
+  try{t=localStorage.getItem('__mpa_token')||q.get('token')||q.get('_tok')||'';}catch(x){}
+  var u='/api/player-card?name='+encodeURIComponent(i.n||'')+'&day='+encodeURIComponent(day||'')+(t?'&token='+encodeURIComponent(t):'')+(a?'&admin='+encodeURIComponent(a):'');
+  return fetch(u,{credentials:'include',cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+}
+window.mpaPlSavedRows=mpaPlSavedRows;
 function closeFb(){var o=document.getElementById('mpaPlOv');if(o)o.remove();}
 window.mpaPlClose=closeFb;
 function fallback(i){
@@ -33428,7 +33503,7 @@ function fallback(i){
   ov.onclick=function(ev){if(ev.target===ov)closeFb();};
   ov.innerHTML='<div class="box"><div class="hd"><div><b>'+e(i.n)+'</b><small>'+e(i.t)+(i.o?' vs '+e(i.o):'')+'</small></div><button type="button" class="x" style="width:auto;height:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:6px 13px;font-size:.78rem;font-weight:800;cursor:pointer;line-height:1.1;white-space:nowrap" onclick="mpaPlClose()" aria-label="Close">&#10005; Close</button></div>'
     +'<div class="bd">'+rows.map(function(r){return '<div class="rw"><span>'+e(r[0])+'</span><b>'+e(r[1])+'</b></div>';}).join('')
-    +'<div class="nt">This player is not on the board currently loaded in the app. Load or run that date to open the full player card.</div></div></div>';
+    +'<div class="nt">No saved player data was found for this pick.</div></div></div>';
   document.body.appendChild(ov);
 }
 document.addEventListener('click',function(ev){
@@ -33437,9 +33512,29 @@ document.addEventListener('click',function(ev){
   var i;try{i=JSON.parse(b.getAttribute('data-mpapl')||'{}');}catch(x){return;}
   if(i.auto&&window.mpaPlCtx){try{i=window.mpaPlCtx(b,i);}catch(x){}}
   window.__mpaPlLastMatch=null;
+  window.__mpaPlExtra=null;window.__mpaPlSeq=(window.__mpaPlSeq||0)+1;
   var ok=false;try{ok=window.mpaPlOpen(i);}catch(x){console.error('player card failed',x);ok=false;}
   try{if(window.mpaPlFocus)window.mpaPlFocus(i,ok,b);}catch(x){}
-  if(!ok)fallback(i);
+  if(ok)return;
+  // Not on the loaded board: get the player's saved rows, then open the same full card.
+  var day=mpaPlRowDate(b),seq=window.__mpaPlSeq;
+  closeFb();
+  var wait=document.createElement('div');wait.id='mpaPlOv';
+  wait.innerHTML='<div class="box"><div class="hd"><div><b>'+e(i.n)+'</b><small>Loading player card...</small></div></div></div>';
+  wait.onclick=function(){window.__mpaPlSeq++;closeFb();};
+  document.body.appendChild(wait);
+  mpaPlSavedRows(i,day).then(function(data){
+    if(seq!==window.__mpaPlSeq)return;
+    closeFb();
+    var boards=(data&&data.boards)||{},found=false;
+    if(Object.keys(boards).length){
+      window.__mpaPlExtra=boards;
+      try{found=window.mpaPlOpen(i);}catch(x){console.error('player card failed',x);}
+      window.__mpaPlExtra=null;
+    }
+    if(found){try{if(window.mpaPlFocus)window.mpaPlFocus(i,true,b);}catch(x){}}
+    else fallback(i);
+  });
 },true);
 })();
 </script>
@@ -33464,7 +33559,7 @@ function mpaPlNhlOdds(p,side){
   return isFinite(n)&&n!==0?n:null;
 }
 window.mpaPlOpen=function(i){
-  var raw=window.__NHL_RAW__||{},want=mpaPlNorm(i.n),team=String(i.t||'').toUpperCase();
+  var raw=window.__mpaPlExtra||window.__NHL_RAW__||{},want=mpaPlNorm(i.n),team=String(i.t||'').toUpperCase();
   var label=mpaPlNhlLabel(i.m)||mpaPlNhlLabel(i.head),side=String(i.s||'').toUpperCase();
   var wantLine=(i.l!=null&&i.l!==''&&isFinite(Number(i.l)))?Number(i.l):null;
   var wantOdds=(i.od!=null&&String(i.od).trim()!==''&&isFinite(Number(String(i.od).replace('+',''))))?Number(String(i.od).replace('+','')):null;
