@@ -30332,7 +30332,7 @@ def _bm_ticket(play: dict, ev: dict, started: bool) -> dict:
     fair = (1 + play["edge"] / 100) / _bm_dec(o)
     return {"board": "Book Mistake", "dec": _bm_dec(o), "parlay_odds": o, "locked": started,
             "fair": fair,
-            "tag": f"{fair * 100:.0f}% win chance · {play['edge']:.1f}% better than the other books' fair price",
+            "tag": f"{fair * 100:.1f}% win chance · {play['edge']:.1f}% better than the other books' fair price",
             "legs": [{"key": play["key"], "name": play["name"], "team": ev.get("game", ""), "opp": "",
                       "market": play["market"], "side": play["side"], "line": play["line"],
                       "odds": o, "book": play["book"], "started": started}]}
@@ -30355,7 +30355,7 @@ def _bm_pairs(singles: list) -> list:
         ticket = {"board": "Book Mistake 2-Leg", "dec": dec, "fair": fair,
                   "parlay_odds": round((dec - 1) * 100) if dec >= 2 else round(-100 / (dec - 1)),
                   "locked": any(t["locked"] for t in pair),
-                  "tag": f"{fair * 100:.0f}% win chance for both legs",
+                  "tag": f"{fair * 100:.1f}% win chance for both legs",
                   "legs": [t["legs"][0] for t in pair]}
         if "result" in first:
             results = [t["result"] for t in pair]
