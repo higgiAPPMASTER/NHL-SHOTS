@@ -14635,7 +14635,7 @@ function _nhlHcHistory(p){
 function _nhlLast5Box(p){
   var data=p.last5VenueStats,venue=(data&&data.venue)||p.homeRoad||p.last5HomeRoad||'';
   var position=_nhlPositionGroup(p)==='G'||p.mkt==='Goalie Saves'?'G':'F';
-  var raw=window.__NHL_RAW__||{},dt=(data&&data.asOf)||p.last5Date||raw.targetDate||raw.date||window.__NHL_DATE__||'';
+  var raw=window.__NHL_RAW__||{},dt=(data&&data.asOf)||p.last5Date||p._savedDate||raw.targetDate||raw.date||window.__NHL_DATE__||'';
   if(venue!=='H'&&venue!=='R'){
     (raw.games||[]).some(function(game){
       if(game.homeTeam===p.team){venue='H';return true;}
@@ -14878,6 +14878,8 @@ function _nhlRecordMatches(p,target){
     && (!target.opponent||!p.opponent||String(p.opponent)===String(target.opponent));
 }
 function _nhlRecordsForPlayer(target){
+  var board=window.__NHL_RAW__||{};
+  if(target&&target._savedDate&&target._savedDate!==(board.targetDate||board.date||window.__NHL_DATE__||''))return {};
   var raw=window.__NHL_RAW__||{}, keys=[
     'playerProfiles',
     'picks','rest','ptsPicks','ptsRest','ppPicks','ppRest','pmPicks','pmRest','pmUnders','pmUndersRest','astPicks','astRest',
@@ -14942,7 +14944,7 @@ function _nhlMarketCard(label,record,opponent,focus){
 }
 var _nhlVsOppCache={};
 function _nhlVsOppBox(p,isGoalie){
-  var raw=window.__NHL_RAW__||{},dt=raw.targetDate||raw.date||window.__NHL_DATE__||'';
+  var raw=window.__NHL_RAW__||{},dt=p._savedDate||raw.targetDate||raw.date||window.__NHL_DATE__||'';
   var opp=String(p.opponent||'').toUpperCase(),pos=isGoalie?'G':'F';
   var l5=p.last5VenueStats,hr=(l5&&l5.venue)||p.homeRoad||p.last5HomeRoad||'';
   if(hr!=='H'&&hr!=='R'){
@@ -23400,7 +23402,7 @@ function nhlOppRanksMount(p,overlay){
   var el=overlay.querySelector('#nhl-player-opp-ranks');
   if(!el)return;
   var raw=window.__NHL_RAW__||{};
-  var date=raw.targetDate||raw.date||window.__NHL_DATE__||'';
+  var date=p._savedDate||raw.targetDate||raw.date||window.__NHL_DATE__||'';
   var gt=_ntsGameType(raw);
   var opp=p.opponent||_ntsOpp(raw,p.team);
   var key='team-v3|'+date+'|'+gt;
@@ -23479,7 +23481,7 @@ function nhlPlayerContextMount(p,overlay){
   var el=overlay.querySelector('#nhl-player-season-context');
   if(!el)return;
   var raw=window.__NHL_RAW__||{};
-  var date=raw.targetDate||raw.date||window.__NHL_DATE__||'';
+  var date=p._savedDate||raw.targetDate||raw.date||window.__NHL_DATE__||'';
   var gt=_ntsGameType(raw),pos=_npsGroup(p);
   var key='player|'+p.pid+'|'+date+'|'+gt+'|'+pos+(pos==='G'?'|goalie-v2':'');
   el.__npsKey=key;
@@ -33450,6 +33452,76 @@ async def api_player_card(request: Request, name: str = "", day: str = "",
     return JSONResponse({"date": found, "boards": boards},
                         headers={"Cache-Control": "no-store"})
 
+def _pc_context(name: str, day: str) -> dict:
+    """Who the player was and who he faced on a pick's date (read-only)."""
+    found, boards = _pc_find(name, day)
+    rows = [r for v in boards.values() for r in v]
+    def first(*keys):
+        for row in rows:
+            for key in keys:
+                if row.get(key) not in (None, ""):
+                    return row[key]
+        return ""
+    day = day or found
+    pid = str(first("pid", "playerId", "player_id"))
+    team = str(first("team")).upper()
+    position = str(first("positionGroup", "position", "pos"))
+    opponent = venue = ""
+    if found == day:
+        opponent = str(first("opponent", "opp")).upper()
+        venue = str(first("homeRoad")).upper()
+    def get(url, params=None):
+        try:
+            res = httpx.get(url, params=params, timeout=8, follow_redirects=True)
+            return res.json() if res.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            return None
+    if not pid:
+        for hit in get("https://search.d3.nhle.com/api/v1/search/player",
+                       {"culture": "en-us", "limit": 20, "q": name}) or []:
+            if _pc_norm(hit.get("name")) == _pc_norm(name):
+                pid = str(hit.get("playerId") or "")
+                team = team or str(hit.get("teamAbbrev") or hit.get("lastTeamAbbrev") or "").upper()
+                position = position or str(hit.get("positionCode") or "")
+                break
+    if pid and day and not (team and opponent and venue in ("H", "R")):
+        season = get_season_for_date(date.fromisoformat(day))
+        for kind in (2, 1, 3):
+            log = get(f"https://api-web.nhle.com/v1/player/{pid}/game-log/{season}/{kind}") or {}
+            game = next((g for g in log.get("gameLog", []) if g.get("gameDate") == day), None)
+            if game:
+                team = str(game.get("teamAbbrev") or team).upper()
+                opponent = str(game.get("opponentAbbrev") or "").upper()
+                venue = str(game.get("homeRoadFlag") or "").upper()
+                break
+    if pid and (not team or not position):
+        info = get(f"https://api-web.nhle.com/v1/player/{pid}/landing") or {}
+        team = team or str(info.get("currentTeamAbbrev") or "").upper()
+        position = position or str(info.get("position") or "")
+    if team and day and not (opponent and venue in ("H", "R")):
+        # Not in his game log yet (game not played): read that day's schedule.
+        for game in (get(f"https://api-web.nhle.com/v1/score/{day}") or {}).get("games", []):
+            home = str((game.get("homeTeam") or {}).get("abbrev") or "")
+            away = str((game.get("awayTeam") or {}).get("abbrev") or "")
+            if team in (home, away):
+                opponent, venue = (away, "H") if team == home else (home, "R")
+                break
+    group = "G" if position.upper().startswith("G") else "D" if position.upper().startswith("D") else "F"
+    return {"pid": int(pid) if pid.isdigit() else "", "team": team, "opponent": opponent,
+            "homeRoad": venue if venue in ("H", "R") else "",
+            "positionGroup": group if position else "", "date": day}
+
+@app.get("/api/player-context")
+async def api_player_context(request: Request, name: str = "", day: str = "",
+                             token: str = "", admin: str = ""):
+    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    if not (_verify_hub_token(tok) or _nhl_bet_admin_ok(tok, admin)):
+        return JSONResponse({"detail": "Please log in again."}, status_code=401)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day or ""):
+        day = ""
+    player = await asyncio.to_thread(_pc_context, name[:80], day)
+    return JSONResponse({"player": player}, headers={"Cache-Control": "no-store"})
+
 _PLC_UI = r"""
 <style>
 .mpa-pl-btn{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;font-weight:800;cursor:pointer;text-align:left;text-decoration:none}
@@ -33512,7 +33584,7 @@ document.addEventListener('click',function(ev){
   var i;try{i=JSON.parse(b.getAttribute('data-mpapl')||'{}');}catch(x){return;}
   if(i.auto&&window.mpaPlCtx){try{i=window.mpaPlCtx(b,i);}catch(x){}}
   window.__mpaPlLastMatch=null;
-  window.__mpaPlExtra=null;window.__mpaPlSeq=(window.__mpaPlSeq||0)+1;
+  window.__mpaPlExtra=null;window.__mpaPlSeq=(window.__mpaPlSeq||0)+1;window.__mpaPlDay=mpaPlRowDate(b);
   var ok=false;try{ok=window.mpaPlOpen(i);}catch(x){console.error('player card failed',x);ok=false;}
   try{if(window.mpaPlFocus)window.mpaPlFocus(i,ok,b);}catch(x){}
   if(ok)return;
@@ -33527,7 +33599,7 @@ document.addEventListener('click',function(ev){
     if(seq!==window.__mpaPlSeq)return;
     closeFb();
     var boards=(data&&data.boards)||{},found=false;
-    if(Object.keys(boards).length){
+    if(data){
       window.__mpaPlExtra=boards;
       try{found=window.mpaPlOpen(i);}catch(x){console.error('player card failed',x);}
       window.__mpaPlExtra=null;
@@ -33591,13 +33663,15 @@ window.mpaPlOpen=function(i){
       if(sc>bestScore){bestScore=sc;best=p;}
     });
   });
-  var p=best;if(!p||typeof openNhlPlayerSummary!=='function')return false;
+  var p=best||(window.__mpaPlExtra?{name:i.n,team:team,mkt:label}:null);
+  if(!p||typeof openNhlPlayerSummary!=='function')return false;
   window.__mpaPlLastMatch=p;
   var resolved=label||p.mkt||mpaPlNhlLabel(p.stat_key||p.category)||'';
   if(resolved)i._resolvedMkt=resolved;
   var line=(i.l!=null&&i.l!=='')?i.l:(p.realLine!=null?p.realLine:p.dispLine);
   var extra={_coachFocus:{label:resolved,market:resolved||i.m||'',side:side,line:line,odds:i.od,book:i.b,fromClick:1}};
   if(resolved)extra.mkt=resolved;
+  if(window.__mpaPlDay)extra._rowDate=window.__mpaPlDay;
   openNhlPlayerSummary(Object.assign({},p,extra));return true;
 };
 </script>
@@ -34660,7 +34734,7 @@ function best(rows,k){var b=null;rows.forEach(function(r){if(r[k]!=null&&(b==nul
 window.nhlAllLinesMount=function(p,overlay){
   if(!p||!overlay)return;
   var el=overlay.querySelector('#nhl-player-all-lines');if(!el)return;
-  var raw=window.__NHL_RAW__||{},date=raw.targetDate||raw.date||window.__NHL_DATE__||'';
+  var raw=window.__NHL_RAW__||{},date=p._savedDate||raw.targetDate||raw.date||window.__NHL_DATE__||'';
   function box(inner){el.innerHTML='<div class="nal-box"><b>All Lines</b><span class="nal-sub">Standard sportsbook lines only, every book</span>'+inner+'</div>';}
   if(!date||!p.name){box('<div class="nal-note">Lines unavailable for this board.</div>');return;}
   var token=date+'|'+p.name;el.__nalKey=token;
@@ -39531,10 +39605,11 @@ window.openNhlPlayerSummary=function(p,freshRecords,errorText){
   if(vbox)new MutationObserver(function(){if(cur&&cur.ov===ov&&vbox.dataset.load==='ready')paintCat();}).observe(vbox,{childList:true,attributes:true,attributeFilter:['data-load']});
   _nhlVsOppMount(ov);
   if(freshRecords||errorText)return;
-  var raw=window.__NHL_RAW__||{},dt=raw.targetDate||raw.date||window.__NHL_DATE__||'';
-  if(!p.pid||!dt||!p.homeRoad){ov.querySelector('#nhlPcStatus').textContent='Full history unavailable: player or game details missing.';return;}
+  var raw=window.__NHL_RAW__||{},dt=p._savedDate||raw.targetDate||raw.date||window.__NHL_DATE__||'';
+  if(!p.pid||!dt||!p.homeRoad){ov.querySelector('#nhlPcStatus').textContent=p._ctxPending?'Loading full game-log history…':'Full history unavailable: player or game details missing.';return;}
   var lines={};
   categories.forEach(function(label){var rec=records[label];if(rec&&rec.realLine!=null&&isFinite(Number(rec.realLine)))lines[label]=Number(rec.realLine);});
+  var cf=p._coachFocus;if(cf&&cf.label&&lines[cf.label]==null&&cf.line!=null&&cf.line!==''&&isFinite(Number(cf.line)))lines[cf.label]=Number(cf.line);
   var params=new URLSearchParams({pid:String(p.pid),date_str:String(dt),team:String(p.team||''),opponent:String(p.opponent||''),home_road:String(p.homeRoad),position:isGoalie?'G':_nhlPositionGroup(p),lines:JSON.stringify(lines)});
   fetch('/api/nhl/player-history?'+params.toString())
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
@@ -39548,6 +39623,33 @@ window.openNhlPlayerSummary=function(p,freshRecords,errorText){
       openNhlPlayerSummary(p,updated);
     })
     .catch(function(err){if(document.getElementById('nhlLadOv')===ov)openNhlPlayerSummary(p,null,'Full history unavailable ('+err.message+'); showing saved board data.');});
+};
+})();
+</script>
+<script>
+// A card opened from a record row may lack game details: look them up for that date.
+(function(){
+var base=window.openNhlPlayerSummary,seq=0;
+window.openNhlPlayerSummary=function(p,freshRecords,errorText){
+  if(!p||p._ctx||freshRecords||errorText){seq++;return base(p,freshRecords,errorText);}
+  var raw=window.__NHL_RAW__||{},board=raw.targetDate||raw.date||window.__NHL_DATE__||'';
+  var day=p._rowDate||board,other=!!(p._rowDate&&p._rowDate!==board);
+  if(!other&&board&&p.pid&&p.opponent&&p.homeRoad){seq++;return base(p);}
+  var first=Object.assign({},p,{_ctx:1,_ctxPending:1});
+  if(other){first._savedDate=day;first.opponent='';first.homeRoad='';first.last5VenueStats=null;}
+  base(first);
+  var mine=++seq,shown=document.getElementById('nhlLadOv');
+  var q=new URLSearchParams(window.location.search),a=q.get('admin')||'',t='';
+  try{t=localStorage.getItem('__mpa_token')||q.get('token')||q.get('_tok')||'';}catch(x){}
+  fetch('/api/player-context?name='+encodeURIComponent(p.name||'')+'&day='+encodeURIComponent(day||'')+(t?'&token='+encodeURIComponent(t):'')+(a?'&admin='+encodeURIComponent(a):''),{credentials:'include',cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+    .then(function(d){
+      if(mine!==seq||document.getElementById('nhlLadOv')!==shown)return;
+      var c=(d&&d.player)||{},next=Object.assign({},first,{_ctxPending:0});
+      ['pid','team','opponent','homeRoad','positionGroup'].forEach(function(k){if(c[k]&&(other||!next[k]))next[k]=c[k];});
+      if(c.date)next._savedDate=c.date;
+      base(next);
+    });
 };
 })();
 </script>
