@@ -23434,10 +23434,7 @@ function nhlOppRanksMount(p,overlay){
       var team=null;d.teams.forEach(function(t){if(t.abbr===opp)team=t;});
       if(!team){box('<div class="nts-note">'+_ntsEsc(opp)+' team stats unavailable.</div>');return;}
       var market=_norMarket(p),focus=_NOR_FOCUS[market]||[];
-      var stats=_ntsStats.slice().sort(function(a,b){
-        var ia=focus.indexOf(a.k),ib=focus.indexOf(b.k);
-        return (ia<0?99:ia)-(ib<0?99:ib);
-      });
+      var stats=focus.map(function(k){return _ntsStats.filter(function(s){return s.k===k;})[0];}).filter(Boolean);
       var rows=stats.map(function(s){
         var v=_ntsVal(team,s);
         var ranked=d.teams.map(function(t){return {t:t,v:_ntsVal(t,s)};}).filter(function(r){return r.v!==null;}).sort(function(a,b){return b.v-a.v;});
@@ -23446,8 +23443,9 @@ function nhlOppRanksMount(p,overlay){
         var val=v===null||idx<0?'<span class="nts-na">N/A</span>':'<b style="color:'+(hot?'#fbbf24':'#ffffff')+'">#'+(idx+1)+'</b> of '+ranked.length+' · '+_ntsEsc(_ntsFmt(v,s));
         return '<div class="nps-row"'+(hot?' style="background:rgba(251,191,36,.08);border-radius:4px;padding:3px 4px"':'')+'><span>'+(hot?'★ ':'')+_ntsEsc(opp)+' '+_ntsEsc(s.l)+'</span><span>'+val+'</span></div>';
       }).join('');
-      box('<div class="nts-note" style="margin-top:2px">★ = most relevant to '+_ntsEsc(market)+'.</div>'+rows
-        +'<div class="nts-note">#1 = highest. Shots/Goals Against #1 = allows the most. PK % #1 = best penalty kill; PP Against % #1 = allows the most PP goals. Stats through '+_ntsEsc(d.throughDate||'the day before this game')+'. Context only; picks and records unchanged.</div>');
+      var how=market==='Power Play Points (1+)'?'PP Against % #1 = allows the most PP goals. PK % #1 = best penalty kill. '
+        :market==='Goalie Saves'?'#1 = most shots or goals for. ':'#1 = allows the most. ';
+      box(rows+'<div class="nts-note">'+how+'Stats through '+_ntsEsc(d.throughDate||'the day before this game')+'. Context only; picks and records unchanged.</div>');
     }).catch(function(){
       if(!live())return;
       box('<div class="nts-msg">Team ranks unavailable.<button type="button" class="nts-btn" id="nor-retry">Retry</button></div>');
@@ -42052,7 +42050,12 @@ function paintCat(){
   box.innerHTML=body;
   box.querySelectorAll('.nba-sl').forEach(function(el){_nhlSliderDraw(el.id);});
 }
-window._nhlPcTab=function(c){if(cur){cur.cat=c;paintCat();}};
+window._nhlPcTab=function(c){if(cur){cur.cat=c;paintCat();_nhlPcMarket(cur.p,cur.ov,c);}};
+function _nhlPcMarket(p,ov,c){
+  var q=Object.assign({},p,{mkt:c,marketKey:'',_coachFocus:null});
+  if(typeof nhlOppRanksMount==='function')nhlOppRanksMount(q,ov);
+  if(typeof nhlAllLinesMount==='function')nhlAllLinesMount(q,ov);
+}
 window.openNhlPlayerSummary=function(p,freshRecords,errorText){
   if(!p)return;
   var keep=cur&&freshRecords!==undefined&&cur.p===p?cur.cat:null;
@@ -42085,8 +42088,7 @@ window.openNhlPlayerSummary=function(p,freshRecords,errorText){
   cur={p:p,board:_nhlRecordsForPlayer(p),fresh:freshRecords||null,cat:cat,ov:ov};
   paintCat();
   if(typeof nhlPlayerContextMount==='function')nhlPlayerContextMount(p,ov);
-  if(typeof nhlOppRanksMount==='function')nhlOppRanksMount(p,ov);
-  if(typeof nhlAllLinesMount==='function')nhlAllLinesMount(p,ov);
+  _nhlPcMarket(p,ov,cat);
   var vbox=ov.querySelector('.nhl-vsopp-box');
   if(vbox)new MutationObserver(function(){if(cur&&cur.ov===ov&&vbox.dataset.load==='ready')paintCat();}).observe(vbox,{childList:true,attributes:true,attributeFilter:['data-load']});
   _nhlVsOppMount(ov);
