@@ -43251,6 +43251,47 @@ def _menu_top30_in_records(page: str) -> str:
 HTML = _menu_top30_in_records(HTML)
 
 
+# ===== Readable card small print =====
+_RD_UI = """
+<style>
+.nba-pc table th,.nba-pc table td{padding:4px 3px!important;line-height:1.2}
+.nba-pc .pxc-row,.nba-pc .nps-row{padding-top:2px!important;padding-bottom:2px!important;line-height:1.25}
+.nbc-card .nbc-tile .k{letter-spacing:0!important;line-height:1.15}
+</style>
+<script>
+(function(){
+var ROOT='.nba-pc,.nbc-card',pending=new Set(),queued=false;
+function flush(){
+  queued=false;
+  var els=new Set();
+  pending.forEach(function(n){
+    if(!n.isConnected)return;
+    var roots=n.closest(ROOT)?[n]:n.querySelectorAll(ROOT);
+    roots.forEach(function(r){els.add(r);r.querySelectorAll('*').forEach(function(e){els.add(e);});});
+  });
+  pending.clear();
+  var changes=[];
+  els.forEach(function(e){
+    if(!e.style||e.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
+    if(!Array.prototype.some.call(e.childNodes,function(c){return c.nodeType===3&&c.textContent.trim();}))return;
+    var s=getComputedStyle(e),min=e.closest('.nba-pc')?13:12;      /* player card / board card */
+    if(parseFloat(s.fontSize)<min)changes.push([e,min,parseFloat(s.letterSpacing)>0.3]);
+  });
+  changes.forEach(function(c){
+    c[0].style.setProperty('font-size',c[1]+'px','important');
+    if(c[2])c[0].style.setProperty('letter-spacing','.02em','important');
+  });
+}
+function add(n){if(n.nodeType===1){pending.add(n);if(!queued){queued=true;setTimeout(flush,30);}}}
+new MutationObserver(function(list){list.forEach(function(m){add(m.target);m.addedNodes.forEach(add);});})
+  .observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('DOMContentLoaded',function(){add(document.body);});
+})();
+</script>
+"""
+HTML = (lambda h, i: h[:i] + _RD_UI + h[i:])(HTML, HTML.rindex("</body>"))
+
+
 # ===== ROI Rankings (records page) =====
 # Strategy and Bank menu items only, positive ROI, best to worst. Reads the same
 # record endpoints the screens use; a saved copy opens instantly and Refresh rebuilds it.
