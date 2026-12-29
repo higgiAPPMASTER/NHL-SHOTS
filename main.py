@@ -43284,6 +43284,41 @@ def _tl_market(key: str) -> str:
     return text.replace("_", " ").title()
 
 
+def _tl_pinny(event: dict) -> dict:
+    """(player, market, line) -> (over price, under price, fair chance of the Over) at Pinnacle."""
+    quotes = {}
+    for book in event.get("sharp_books") or []:
+        for market in book.get("markets") or []:
+            for oc in market.get("outcomes") or []:
+                side, player = str(oc.get("name") or "").upper(), str(oc.get("description") or "").strip()
+                try:
+                    line, price = float(oc.get("point")), int(float(oc.get("price")))
+                except (TypeError, ValueError):
+                    continue
+                if side in ("OVER", "UNDER") and player and abs(price) >= 100:
+                    quotes.setdefault((player, market.get("key"), line), {})[side] = price
+    out = {}
+    for key, q in quotes.items():
+        if "OVER" in q and "UNDER" in q:
+            over, under = 1 / _px_dec(q["OVER"]), 1 / _px_dec(q["UNDER"])
+            out[key] = (q["OVER"], q["UNDER"], over / (over + under))
+    return out
+
+
+def _tl_sharp_read(gid: str) -> list:
+    """Pinnacle's prices for one game. Asked for on its own so the other checks are unchanged."""
+    api_key = _px_os.environ.get("ODDS_API_KEY", "").strip()
+    if not api_key or not _PX_MARKETS:
+        return []
+    reply = httpx.get(f"https://api.the-odds-api.com/v4/sports/{_PX_ODDS_SPORT}/events/{gid}/odds", timeout=30,
+                      params={"apiKey": api_key, "bookmakers": "pinnacle", "oddsFormat": "american",
+                              "markets": ",".join(_PX_MARKETS)})
+    if reply.status_code != 200:
+        print(f"[betting-tools] sharp read {gid}: HTTP {reply.status_code}")
+        return []
+    return reply.json().get("bookmakers") or []
+
+
 def _tl_analyse(event: dict) -> dict:
     """One game's read -> arbitrage, middles, value bets and the main line per player."""
     quotes = {}                     # (player, market) -> line -> book -> {side: price}
@@ -43301,7 +43336,11 @@ def _tl_analyse(event: dict) -> dict:
                 if side in ("OVER", "UNDER") and player and abs(price) >= 100:
                     lines = quotes.setdefault((player, market.get("key")), {})
                     lines.setdefault(line, {}).setdefault(name, {})[side] = price
-    arbs, middles, value, main = [], [], [], {}
+    arbs, middles, value, main, sharp = [], [], [], {}, []
+    pinny = _tl_pinny(event)
+    for (player, market, line), (over_price, under_price, chance) in pinny.items():
+        sharp.append({"player": player, "market": _tl_market(market), "line": line, "over": over_price,
+                      "under": under_price, "chance": round(chance * 100, 1)})
     for (player, market), lines in quotes.items():
         base = {"player": player, "market": _tl_market(market)}
         best = {}                   # line -> side -> (decimal, price, book)
@@ -43317,9 +43356,13 @@ def _tl_analyse(event: dict) -> dict:
                     fair[name] = over / (over + under)
             for name, q in books.items():
                 others = [v for k, v in fair.items() if k != name]
-                if len(others) < 3:
+                held = pinny.get((player, market, line))
+                if held:                     # the sharp price is the better yardstick
+                    chance, against = held[2], "Pinnacle"
+                elif len(others) >= 3:
+                    chance, against = sum(others) / len(others), "the other books"
+                else:
                     continue
-                chance = sum(others) / len(others)
                 for side, price in q.items():
                     if price < _TL_SHORTEST:
                         continue
@@ -43327,7 +43370,7 @@ def _tl_analyse(event: dict) -> dict:
                     edge = (p * _px_dec(price) - 1) * 100
                     if 3 <= edge <= 25:
                         value.append(dict(base, side=side, line=line, odds=price, book=name,
-                                          chance=round(p * 100, 1), edge=round(edge, 1)))
+                                          chance=round(p * 100, 1), edge=round(edge, 1), against=against))
         for low, sides_low in best.items():
             over = sides_low.get("OVER")
             if not over:
@@ -43358,7 +43401,7 @@ def _tl_analyse(event: dict) -> dict:
         if len(lines[line]) >= 2 and chances:
             main[f"{player}|{market}"] = [line, round(100 * sum(chances) / len(chances), 1)]
     value.sort(key=lambda v: -v["edge"])
-    return {"arbs": arbs, "middles": middles, "value": value[:60], "main": main}
+    return {"arbs": arbs, "middles": middles, "value": value[:60], "main": main, "sharp": sharp}
 
 
 def _tl_moves(opened: dict, now: dict) -> list:
@@ -43384,7 +43427,12 @@ def _tl_capture(event: dict) -> None:
     gid = str(event.get("id") or "")
     if not start or not gid:
         return
-    date_str, found = _px_toronto(start), _tl_analyse(event)
+    try:
+        sharp_books = _tl_sharp_read(gid)
+    except Exception as exc:
+        print(f"[betting-tools] sharp read failed: {type(exc).__name__}")
+        sharp_books = []
+    date_str, found = _px_toronto(start), _tl_analyse(dict(event, sharp_books=sharp_books))
     opened = _TL_OPEN.get(gid)
     if opened is None:
         rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_TL_PREFIX}{gid}", "side": "eq.ALL",
@@ -43397,7 +43445,7 @@ def _tl_capture(event: dict) -> None:
               "game": f"{event.get('away_team', '')} @ {event.get('home_team', '')}",
               "read": _px_dt.now(_px_tz.utc).isoformat(), "open": opened,
               "arbs": found["arbs"], "middles": found["middles"], "value": found["value"],
-              "moves": _tl_moves(opened, found["main"])}
+              "sharp": found["sharp"], "moves": _tl_moves(opened, found["main"])}
     _t3_upsert([{"app": _T3_APP, "date": date_str, "category": f"{_TL_PREFIX}{gid}", "side": "ALL",
                  "wins": 0, "losses": 0, "locked": False, "detail": detail}])
     _TL_CACHE["at"] = 0.0
@@ -43419,7 +43467,7 @@ def _tl_report() -> dict:
         if _TL_CACHE["data"] is not None and _px_time.time() - _TL_CACHE["at"] < 60:
             return _TL_CACHE["data"]
         now = _px_dt.now(_px_tz.utc)
-        out = {"arbs": [], "middles": [], "value": [], "moves": [], "games": 0}
+        out = {"arbs": [], "middles": [], "value": [], "moves": [], "sharp": [], "games": 0}
         for row in _t3_iter({"app": f"eq.{_T3_APP}", "category": f"like.{_TL_PREFIX}*",
                              "date": f"gte.{_t3_today()}", "select": "date,detail"}, page=10):
             d = row.get("detail") or {}
@@ -43428,7 +43476,7 @@ def _tl_report() -> dict:
                 continue
             out["games"] += 1
             age = int((now - read).total_seconds() // 60)
-            for kind in ("arbs", "middles", "value", "moves"):
+            for kind in ("arbs", "middles", "value", "moves", "sharp"):
                 if kind != "moves" and age > 30:
                     continue                      # old prices are not an offer
                 for item in d.get(kind) or []:
@@ -43437,6 +43485,7 @@ def _tl_report() -> dict:
         out["middles"].sort(key=lambda x: x["miss"])
         out["value"].sort(key=lambda x: -x["edge"])
         out["moves"].sort(key=lambda x: -x["size"])
+        out["sharp"].sort(key=lambda x: (x["player"], x["market"]))
         for kind in ("arbs", "middles", "value", "moves"):
             out[kind] = out[kind][:40]
         _TL_CACHE.update(at=_px_time.time(), data=out)
@@ -43475,7 +43524,7 @@ _TL_UI = r"""
 </div></div>
 <script>
 (function(){
-  var TABS=[['arbs','Arbitrage'],['middles','Middles'],['value','Value Bets'],['moves','Line Moves'],['calc','Calculators']];
+  var TABS=[['arbs','Arbitrage'],['middles','Middles'],['value','Value Bets'],['sharp','Sharp Prices'],['moves','Line Moves'],['calc','Calculators']];
   var tab='arbs',data=null,err='';
   function el(id){return document.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -43486,13 +43535,19 @@ _TL_UI = r"""
   var ABOUT={
     arbs:'Bet both sides at two books and get back more than you put in, whichever side wins. Stakes are for a $100 total. Check both prices are still there before you bet; they can vanish in minutes, and books can limit or void bets.',
     middles:'Over a low line at one book and Under a higher line at another. If the result lands between them, both bets win. Otherwise you lose the small amount shown. Stakes are for a $100 total.',
-    value:'Prices that pay more than the other books say they should (at least 3 other books, with their profit margin removed). This is not a guarantee the bet wins.',
+    value:'Prices that pay more than Pinnacle says they should, or the average of at least 3 other books when Pinnacle has no price (profit margin removed). This is not a guarantee the bet wins.',
+    sharp:'Pinnacle prices, which many bettors treat as the most accurate. Use them to judge your own book. Fair chance is the Over with the margin removed.',
     moves:'Main lines that changed since the app first read them today, biggest first. A move toward Over means the books made the Over harder or more expensive.'};
   function card(x){
     if(tab==='arbs')return '<div class="tl-card">'+head(x)+side('OVER',x.over)+side('UNDER',x.under)+'<div class="tl-good">Profit '+money(x.profit)+' on $100 ('+x.profit.toFixed(1)+'%)'+(x.profit>5?' &middot; unusually big, double-check':'')+'</div></div>';
     if(tab==='middles')return '<div class="tl-card">'+head(x)+side('OVER',x.over)+side('UNDER',x.under)+'<div>If it misses you lose '+money(x.miss)+'. <span class="tl-good">If it lands you win '+money(x.hit)+'.</span></div></div>';
-    if(tab==='value')return '<div class="tl-card">'+head(x)+'<div>'+esc(x.side)+' '+x.line+' &middot; '+od(x.odds)+' '+esc(x.book)+'</div><div class="tl-good">Value +'+x.edge.toFixed(1)+'% &middot; fair chance '+x.chance.toFixed(1)+'%</div></div>';
+    if(tab==='value')return '<div class="tl-card">'+head(x)+'<div>'+esc(x.side)+' '+x.line+' &middot; '+od(x.odds)+' '+esc(x.book)+'</div><div class="tl-good">Value +'+x.edge.toFixed(1)+'% &middot; fair chance '+x.chance.toFixed(1)+'% vs '+esc(x.against||'the other books')+'</div></div>';
+    if(tab==='sharp')return '<div class="tl-card">'+head(x)+'<div>Line '+x.line+' &middot; Over '+od(x.over)+' &middot; Under '+od(x.under)+'</div><div class="tl-good">Fair chance of Over '+x.chance.toFixed(1)+'%</div></div>';
     return '<div class="tl-card">'+head(x)+'<div>Line '+x.from+' &rarr; '+x.to+' &middot; Over chance '+x.was.toFixed(1)+'% &rarr; '+x.now.toFixed(1)+'%</div><div class="tl-good">Moved toward '+x.toward+'</div></div>';
+  }
+  function sharpList(find){
+    var f=String(find||'').trim().toLowerCase(),list=data.sharp.filter(function(x){return !f||x.player.toLowerCase().indexOf(f)>=0;});
+    return (list.length?list.slice(0,60).map(card).join(''):'<p>No player by that name.</p>')+(list.length>60?'<p>Showing 60 of '+list.length+'. Type a name to narrow it.</p>':'');
   }
   function field(id,label,hint){return '<label for="'+id+'">'+label+'</label><input id="'+id+'" inputmode="text" placeholder="'+hint+'">';}
   function calc(){
@@ -43523,6 +43578,7 @@ _TL_UI = r"""
     var h='<p>'+ABOUT[tab]+'</p>';
     if(err)h+='<p>'+esc(err)+'</p>';
     else if(!data)h+='<p>Loading...</p>';
+    else if(data[tab].length&&tab==='sharp')h+='<input id="tlFind" placeholder="Type a player name"><div id="tlList">'+sharpList('')+'</div>';
     else if(data[tab].length)h+=data[tab].map(card).join('');
     else h+='<p><b>'+(data.games?'Nothing found right now.':'No games have been price-checked yet.')+'</b> Prices are read every 15 minutes, starting 6 hours before each game. Player props only.</p>';
     el('tlBody').innerHTML=h;
@@ -43538,7 +43594,7 @@ _TL_UI = r"""
       .catch(function(e){err=e.message;if(tab!=='calc')paint();});
   }
   el('tlTabs').addEventListener('click',function(e){var b=e.target.closest('button[data-t]');if(!b)return;var t=b.getAttribute('data-t');if(t==='refresh'){load();return;}tab=t;paint();});
-  el('tlBody').addEventListener('input',function(){if(tab==='calc')run();});
+  el('tlBody').addEventListener('input',function(e){if(tab==='calc')run();else if(e.target.id==='tlFind')el('tlList').innerHTML=sharpList(e.target.value);});
   window.openEdgeTools=function(){el('tlOv').classList.add('open');el('tlOv').scrollTop=0;load();};
   window.tlClose=function(){el('tlOv').classList.remove('open');};
   document.addEventListener('keydown',function(e){if(e.key==='Escape')tlClose();});
