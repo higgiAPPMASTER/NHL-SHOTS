@@ -43290,6 +43290,35 @@ def _rr_specs() -> list:
     return out
 
 
+def _rr_label(name: str) -> str:
+    """The exact menu name and tab name shown on screen (saved copies keep the short name)."""
+    sport = "nhl"
+    base, _, pick = name.partition(" - Start at #")
+    full = base.endswith(" - Full Category")
+    if full:
+        base = base[:-len(" - Full Category")]
+    menu = {"Top 3 by Win %": "Top 3 by Win % Plays",
+            "Only #1 from Top 30 Win %": "Only #1 from Top 30 Win % (1-5 Legs)",
+            "Fade the Public": "Fade the Public" if sport == "nhl" else "Fade the Public Plays",
+            "Correlated Stacks": "Correlated Stacks" if sport == "nhl" else "Correlated Stacks (2-Leg)",
+            "Rest & Altitude": "Rest & Altitude Plays",
+            "Top Dog Unders": "Top Dogs - Unders", "Top Dog Overs": "Top Dogs - Overs"}
+    for night in ("Big Nights", "Small Nights", "Thursday", "Sunday", "Monday"):
+        menu[night + " Top 3"] = f"Top 3 ROI Plays ({night} only)"
+    label = menu.get(base, base)
+    if full:
+        return label + " - Full Category Tickets"
+    if not pick:
+        return label
+    if pick == "2":
+        return label + " - Start at #2"
+    if base in ("Building Bank Protocol", "Day of Week Win % Bank", "Day of Week Singles Bank", "Top Picks Parlays"):
+        return label + " - Top Picks (#1)"
+    if base in ("New Banking Test Protocol", "Daily Master Plan"):
+        return label + " - Start at #1"
+    return label + " - Top Picks"
+
+
 def _rr_num(value):
     try:
         return float(value)
@@ -43418,8 +43447,12 @@ async def roi_rankings(request: Request, refresh: bool = False):
         keep = {k: v for k, v in request.headers.items() if k.lower() in ("cookie", "authorization")}
         auth = {k: v for k, v in request.query_params.items() if k in ("admin", "token")}
         _RR_STATE["task"] = asyncio.create_task(_rr_build(keep, auth))
+    report = _RR_STATE["saved"]
+    if report:
+        report = dict(report, rows=[dict(r, name=_rr_label(r["name"])) for r in report.get("rows") or []],
+                      missing=[_rr_label(n) for n in report.get("missing") or []])
     return _JR({"running": _RR_STATE["running"], "done": _RR_STATE["done"], "total": _RR_STATE["total"],
-                "error": _RR_STATE["error"], "report": _RR_STATE["saved"]},
+                "error": _RR_STATE["error"], "report": report},
                headers={"Cache-Control": "no-store"})
 
 
@@ -43439,7 +43472,7 @@ _RR_UI = """
 <div id="rrOv" role="dialog" aria-modal="true" aria-label="ROI Rankings" onclick="if(event.target===this)closeRoiRank()">
   <div id="rrBox">
     <div class="rr-bar"><span class="rr-title">&#128200; ROI Rankings</span><button type="button" id="rrRefresh" onclick="rrLoad(true)">Refresh</button><button type="button" onclick="closeRoiRank()">&#10005; Close</button></div>
-    <p>See which of your Strategy and Bank tools are making money. They are ranked by ROI (return on each dollar bet), best to worst, using their saved results. Start at #1 and Start at #2 are listed separately. Only tools with a profit are shown.</p>
+    <p>See which of your Strategy and Bank tools are making money. They are ranked by ROI (return on each dollar bet), best to worst, using their saved results. Each name matches the menu, followed by the tab inside it. Only tools with a profit are shown.</p>
     <div id="rrBody"></div>
   </div>
 </div>
