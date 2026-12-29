@@ -4651,6 +4651,10 @@ async def get_shot_lines(
                                     for b, q in sorted(sl["books"].items())]}
                                     for ln, sl in sorted(by_line.items()) if sl["books"]]}
                     if isinstance(ra, httpx.Response) and ra.status_code == 200:
+                        try:
+                            _wr_feed(ra.json())
+                        except Exception:
+                            pass
                         for book in _nhl_ok_books(ra.json().get("bookmakers", [])):
                             for mkt in book.get("markets", []):
                                 alternate_target = alternate_lines.get(mkt.get("key"))
@@ -10857,7 +10861,7 @@ function _nhlTogglePastDates(force){
       <button type="button" class="frank-tab" data-tab="funnel" role="tab" aria-selected="false" onclick="_frankTab(this)">&#127919; Funnel</button>
     </div>
     <div class="frank-panes">
-      <div class="frank-pane" data-pane="edge" role="tabpanel"><div class="ncx-rows"><div class="ncx-prow" style="--c:#a78bfa"><div class="ncx-prow-info"><b>Coach Edge · Top 10</b><small>Biggest app-vs-book probability gap</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all" onclick="askFrankPreset('Show the top 10 highest positive edge plays at any eligible odds')" data-label="Coach Edge · Top 10">All</button><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show the top 10 positive edge over plays')" data-label="Best Overs · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show the top 10 positive edge under plays')" data-label="Best Unders · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#38bdf8"><div class="ncx-prow-info"><b>Safest Bets · Top 10</b><small>Highest implied win chance first</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all" onclick="askFrankPreset('Show me the top 10 safest bets')" data-label="Safest Bets · Top 10">All</button><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show me the top 10 safest over bets')" data-label="Safest Bets Over · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show me the top 10 safest under bets')" data-label="Safest Bets Under · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#f59e0b"><div class="ncx-prow-info"><b>Best Alt-Line Hit Rate · Top 10</b><small>Genuine alternate-line ladders</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all frank-alt" id="nhlAltCoachBtn" onclick="askNhlAltCoach(&#39;&#39;)" data-label="Best Alt-Line Hit Rate · Top 10">All</button><button type="button" class="ncx-pbtn ov frank-alt" id="nhlAltCoachOverBtn" onclick="askNhlAltCoach('OVER')" data-label="Best Alt-Line Hit Rate Over · Top 10">Overs</button><button type="button" class="ncx-pbtn un frank-alt" id="nhlAltCoachUnderBtn" onclick="askNhlAltCoach('UNDER')" data-label="Best Alt-Line Hit Rate Under · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#22c55e"><div class="ncx-prow-info"><b>Top 3 Plays</b><small>The three strongest positive-edge plays</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all" onclick="askFrankPreset('What are the top 3 positive edge plays?')" data-label="Top 3 Plays">All</button><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('What are the top 3 positive edge over plays?')" data-label="Top 3 Overs">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('What are the top 3 positive edge under plays?')" data-label="Top 3 Unders">Unders</button></div></div><div class="ncx-prow" style="--c:#f97316"><div class="ncx-prow-info"><b>Best Play Each Game &amp; Team</b><small>Top play per game and per team</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all frank-game" onclick="askFrankPreset(&#39;Show the best positive edge play for each game and each team&#39;)" data-label="Best Play Each Game &amp; Team">All</button><button type="button" class="ncx-pbtn ov frank-game" onclick="askFrankPreset(&#39;Show the best positive edge over play for each game and each team&#39;)" data-label="Best Over Each Game &amp; Team">Overs</button><button type="button" class="ncx-pbtn un frank-game" onclick="askFrankPreset(&#39;Show the best positive edge under play for each game and each team&#39;)" data-label="Best Under Each Game &amp; Team">Unders</button></div></div></div></div>
+      <div class="frank-pane" data-pane="edge" role="tabpanel"><div class="ncx-rows"><div class="ncx-prow" style="--c:#f59e0b"><div class="ncx-prow-info"><b>&#9876;&#65039; Team Warriors</b><small>Home and Road Warriors: 8 of last 10, good price</small></div><div class="ncx-pills"><button type="button" class="frank-ai-preset ncx-pbtn" onclick="openWarriors()">All</button><button type="button" class="frank-ai-preset ncx-pbtn ov" onclick="openWarriors('OVER')">Overs</button><button type="button" class="frank-ai-preset ncx-pbtn un" onclick="openWarriors('UNDER')">Unders</button></div></div><div class="ncx-prow" style="--c:#a78bfa"><div class="ncx-prow-info"><b>Coach Edge · Top 10</b><small>Biggest app-vs-book probability gap</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all" onclick="askFrankPreset('Show the top 10 highest positive edge plays at any eligible odds')" data-label="Coach Edge · Top 10">All</button><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show the top 10 positive edge over plays')" data-label="Best Overs · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show the top 10 positive edge under plays')" data-label="Best Unders · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#38bdf8"><div class="ncx-prow-info"><b>Safest Bets · Top 10</b><small>Highest implied win chance first</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all" onclick="askFrankPreset('Show me the top 10 safest bets')" data-label="Safest Bets · Top 10">All</button><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show me the top 10 safest over bets')" data-label="Safest Bets Over · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show me the top 10 safest under bets')" data-label="Safest Bets Under · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#f59e0b"><div class="ncx-prow-info"><b>Best Alt-Line Hit Rate · Top 10</b><small>Genuine alternate-line ladders</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all frank-alt" id="nhlAltCoachBtn" onclick="askNhlAltCoach(&#39;&#39;)" data-label="Best Alt-Line Hit Rate · Top 10">All</button><button type="button" class="ncx-pbtn ov frank-alt" id="nhlAltCoachOverBtn" onclick="askNhlAltCoach('OVER')" data-label="Best Alt-Line Hit Rate Over · Top 10">Overs</button><button type="button" class="ncx-pbtn un frank-alt" id="nhlAltCoachUnderBtn" onclick="askNhlAltCoach('UNDER')" data-label="Best Alt-Line Hit Rate Under · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#22c55e"><div class="ncx-prow-info"><b>Top 3 Plays</b><small>The three strongest positive-edge plays</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all" onclick="askFrankPreset('What are the top 3 positive edge plays?')" data-label="Top 3 Plays">All</button><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('What are the top 3 positive edge over plays?')" data-label="Top 3 Overs">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('What are the top 3 positive edge under plays?')" data-label="Top 3 Unders">Unders</button></div></div><div class="ncx-prow" style="--c:#f97316"><div class="ncx-prow-info"><b>Best Play Each Game &amp; Team</b><small>Top play per game and per team</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn jw-all frank-game" onclick="askFrankPreset(&#39;Show the best positive edge play for each game and each team&#39;)" data-label="Best Play Each Game &amp; Team">All</button><button type="button" class="ncx-pbtn ov frank-game" onclick="askFrankPreset(&#39;Show the best positive edge over play for each game and each team&#39;)" data-label="Best Over Each Game &amp; Team">Overs</button><button type="button" class="ncx-pbtn un frank-game" onclick="askFrankPreset(&#39;Show the best positive edge under play for each game and each team&#39;)" data-label="Best Under Each Game &amp; Team">Unders</button></div></div></div></div>
       <div class="frank-pane" data-pane="specials" role="tabpanel" hidden><div class="frank-ai-presets"><button type="button" class="frank-ai-preset ncx-preset" id="nhlLiveCoachBtn" onclick="askNhlLivePlays()" data-label="Live Plays Now · Top 10" style="--c:#06b6d4"><b class="ncx-t">&#9889; Gather Best Live Plays Now</b><small>In-game live odds + live box scores · 100% isolated from records</small></button><button type="button" class="frank-ai-preset ncx-preset frank-alt" id="nhlScBtn" onclick="askNhlSeasonConsistency()" data-label="Season Consistency 70%+ · Top 10" style="--c:#10b981"><b class="ncx-t">&#127919; Season Consistency 70%+ · Top 10</b><small>70%+ full-season Overs · -200 max · 1 per player</small></button><button type="button" class="frank-ai-preset ncx-preset frank-alt" id="nhlBaoBtn" onclick="askNhlBestAltOver()" data-label="Best Alt Over · Top 10" style="--c:#ef4444"><b class="ncx-t">Best Alt Over · Top 10</b><small>High risk · higher Shots/Points lines he clears vs this team</small></button><button type="button" class="frank-ai-preset ncx-preset" onclick="askNhlStreakCoach('shots')" data-label="Shots Over 1.5 Streak · Top 10" style="--c:#fb923c"><b class="ncx-t">Shots Over 1.5 Streak · Top 10</b><small>2+ shots · strong streak &amp; matchup</small></button><button type="button" class="frank-ai-preset ncx-preset" onclick="askNhlStreakCoach('points')" data-label="Points Under 1.5 · Top 10" style="--c:#60a5fa"><b class="ncx-t">Points Under 1.5 · Top 10</b><small>0&ndash;1 points · strong fade &amp; matchup</small></button><button type="button" class="frank-ai-preset ncx-preset" onclick="askNhlCSpecialCoach('tired_over')" data-label="Backup Goalie / Tired-Team Overs" style="--c:#f59e0b"><b class="ncx-t">Backup Goalie / Tired-Team</b><small>Shots/Points/Goals Overs vs B2B or backup goalie</small></button><button type="button" class="frank-ai-preset ncx-preset" onclick="askNhlCSpecialCoach('shutdown_under')" data-label="Home Shutdown Fade" style="--c:#38bdf8"><b class="ncx-t">Home Shutdown Fade</b><small>Road top-line Unders at Top-10 home defenses</small></button><button type="button" class="frank-ai-preset ncx-preset" onclick="askNhlLinematesCoach()" data-label="Linemates Double Up Points · Top 10" style="--c:#10b981"><b class="ncx-t">Linemates Double Up Points · Top 10</b><small>2-leg Points O 0.5 parlay · hot same-line combos</small></button><button type="button" class="frank-ai-preset ncx-preset" onclick="openEdgeAngle('stacks','Correlated Stacks (Same-Team 2-Leg)')" data-label="Correlated Stacks · 2-Leg" style="--c:#06b6d4"><b class="ncx-t">🔗 Correlated Stacks · 2-Leg</b><small>Same-team Playmaker + Scorer/Shooter Overs</small></button><button type="button" class="frank-ai-preset ncx-preset" onclick="openEdgeAngle('fade','Fade the Public (Juiced-Over Traps)')" data-label="Fade the Public · Traps" style="--c:#ef4444"><b class="ncx-t">🔥 Fade the Public · Traps</b><small>Heavy public Over juice vs strong Under edge</small></button><button type="button" class="frank-ai-preset ncx-preset" onclick="openConsensus()" data-label="Consensus Plays" style="--c:#a78bfa"><b class="ncx-t">🤝 Consensus Plays</b><small>Exact plays ranked Top 10 across multiple categories today</small></button></div></div>
       <div class="frank-pane" data-pane="markets" role="tabpanel" hidden><div class="ncx-rows"><div class="ncx-prow" style="--c:#38bdf8"><div class="ncx-prow-info"><b>Shots on Goal</b><small>Top 10 positive-edge Shots props</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show the top 10 positive edge shots over props')" data-label="Shots Overs · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show the top 10 positive edge shots under props')" data-label="Shots Unders · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#f59e0b"><div class="ncx-prow-info"><b>Power Play Points</b><small>Top 10 positive-edge PP Points props</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show the top 10 positive edge power play points over props')" data-label="PP Points Overs · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show the top 10 positive edge power play points under props')" data-label="PP Points Unders · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#ef4444"><div class="ncx-prow-info"><b>Goals</b><small>Top 10 positive-edge Goals props</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show the top 10 positive edge goals over props')" data-label="Goals Overs · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show the top 10 positive edge goals under props')" data-label="Goals Unders · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#22c55e"><div class="ncx-prow-info"><b>Assists</b><small>Top 10 positive-edge Assists props</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show the top 10 positive edge assists over props')" data-label="Assists Overs · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show the top 10 positive edge assists under props')" data-label="Assists Unders · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#06b6d4"><div class="ncx-prow-info"><b>Goalie Saves</b><small>Top 10 positive-edge Goalie Saves props</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show the top 10 positive edge goalie saves over props')" data-label="Saves Overs · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show the top 10 positive edge goalie saves under props')" data-label="Saves Unders · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#a78bfa"><div class="ncx-prow-info"><b>Points</b><small>Top 10 positive-edge Points props</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset('Show the top 10 positive edge points over props')" data-label="Points Overs · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset('Show the top 10 positive edge points under props')" data-label="Points Unders · Top 10">Unders</button></div></div><div class="ncx-prow" style="--c:#0d9488"><div class="ncx-prow-info"><b>Goalie 2.0</b><small>Top 10 Goalie saves projection plays</small></div><div class="ncx-pills"><button type="button" class="ncx-pbtn ov" onclick="askFrankPreset(&#39;Show the top 10 positive edge goalie 2.0 over props&#39;)" data-label="Goalie 2.0 OVER · Top 10">Overs</button><button type="button" class="ncx-pbtn un" onclick="askFrankPreset(&#39;Show the top 10 positive edge goalie 2.0 under props&#39;)" data-label="Goalie 2.0 UNDER · Top 10">Unders</button></div></div></div></div>
       <div class="frank-pane" data-pane="hot" role="tabpanel" hidden><div class="frank-ai-presets"><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot shots over props')" data-label="Hot Shots · Top 10" style="--c:#f97316"><b class="ncx-t">Shots · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot points over props')" data-label="Hot Points · Top 10" style="--c:#f97316"><b class="ncx-t">Points · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot goals over props')" data-label="Hot Goals · Top 10" style="--c:#f97316"><b class="ncx-t">Goals · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot assists over props')" data-label="Hot Assists · Top 10" style="--c:#f97316"><b class="ncx-t">Assists · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot pp points over props')" data-label="Hot PP Points · Top 10" style="--c:#f97316"><b class="ncx-t">PP Points · Top 10</b><small>Overs from players on a heater</small></button><button class="frank-ai-preset ncx-preset" onclick="askFrankPreset('Show the top 10 positive edge hot saves over props')" data-label="Hot Saves · Top 10" style="--c:#f97316"><b class="ncx-t">Saves · Top 10</b><small>Overs from players on a heater</small></button></div></div>
@@ -30291,6 +30295,7 @@ def _bm_rows(date_str: str = "") -> list:
 
 def _bm_capture(event) -> None:
     """Save one upcoming game's plays; a started game is never touched again."""
+    _wr_feed(event)
     try:
         from datetime import datetime as _d, timezone as _tz
         from zoneinfo import ZoneInfo
@@ -30591,6 +30596,260 @@ def _bm_record(legs: int = 1, side: str = "") -> dict:
             "days": days}
 
 
+# ─── Team Warriors (own record) ─────────────────────────────────────────────
+# Home Warrior / Road Warrior: hit the line in 8+ of his last 10 games at
+# tonight's venue, at a price of -150 to +400. Read from the odds a run already
+# pulls (alternate lines included), saved before the game, never changed after.
+_WR_CAT = "__team_warriors__"
+_WR_MIN_HITS = 8
+_WR_ODDS = (-150, 400)
+_WR_BUF: dict = {}
+_WR_STATE = {"last": 0.0, "running": False}
+_WR_LOCK = __import__("threading").Lock()
+
+
+def _wr_feed(event) -> None:
+    """Keep the best price per player / market / line / side; work happens later."""
+    try:
+        from datetime import datetime as _d, timezone as _tz
+        start = _bm_dt((event or {}).get("commence_time"))
+        if not start or start <= _d.now(_tz.utc):
+            return
+        quotes = {}
+        for book in event.get("bookmakers") or []:
+            slug = _slg_book_slug(book.get("key") or book.get("title") or "")
+            if slug not in _BM_NAMES:
+                continue
+            for market in book.get("markets") or []:
+                key = str(market.get("key") or "").replace("_alternate", "")
+                if key not in _BM_MARKETS:
+                    continue
+                for oc in market.get("outcomes") or []:
+                    side = str(oc.get("name") or "").upper()
+                    name = str(oc.get("description") or "").strip()
+                    try:
+                        line, price = float(oc.get("point")), int(float(oc.get("price")))
+                    except (TypeError, ValueError):
+                        continue
+                    if side in ("OVER", "UNDER") and name and _WR_ODDS[0] <= price <= _WR_ODDS[1] and abs(price) >= 100:
+                        q = (name, key, line, side)
+                        if q not in quotes or _bm_dec(price) > _bm_dec(quotes[q][0]):
+                            quotes[q] = (price, _BM_NAMES[slug])
+        if not quotes:
+            return
+        with _WR_LOCK:
+            ev = _WR_BUF.setdefault(str(event.get("id")), {
+                "start": event.get("commence_time"),
+                "game": f"{event.get('away_team', '')} @ {event.get('home_team', '')}", "q": {}})
+            for q, v in quotes.items():
+                if q not in ev["q"] or _bm_dec(v[0]) > _bm_dec(ev["q"][q][0]):
+                    ev["q"][q] = v
+            _WR_STATE["last"] = time.time()
+            if not _WR_STATE["running"]:
+                _WR_STATE["running"] = True
+                __import__("threading").Thread(target=_wr_loop, daemon=True, name="warriors").start()
+    except Exception as exc:
+        print(f"[warriors] odds read failed: {exc!r}")
+
+
+def _wr_loop() -> None:
+    while True:
+        while time.time() - _WR_STATE["last"] < 45:      # wait for the run's odds to settle
+            time.sleep(5)
+        with _WR_LOCK:
+            batch = dict(_WR_BUF)
+            _WR_BUF.clear()
+            if not batch:
+                _WR_STATE["running"] = False
+                return
+        try:
+            _wr_build(batch)
+        except Exception as exc:
+            print(f"[warriors] build failed: {exc!r}")
+
+
+def _wr_rows(date_str: str = "") -> list:
+    q = {"app": f"eq.{_T3_APP}", "category": f"eq.{_WR_CAT}", "side": "eq.ALL", "select": "date,detail"}
+    if date_str:
+        q["date"] = f"eq.{date_str}"
+    return list(_t3_iter(q, page=5))
+
+
+def _wr_build(batch: dict) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime as _d, timezone as _tz
+    from zoneinfo import ZoneInfo
+    want = {}                                    # (player, date, game, start) -> quotes
+    for ev in batch.values():
+        start = _bm_dt(ev["start"])
+        day = start.astimezone(ZoneInfo("America/Toronto")).date().isoformat()
+        for (name, key, line, side), (price, book) in ev["q"].items():
+            want.setdefault((name, day, ev["game"], ev["start"]), []).append((key, line, side, price, book))
+
+    def best(item):
+        (name, day, game, start), quotes = item
+        try:
+            team, abbr, venue, logs = _wr_log(name, sorted({q[0] for q in quotes}), game, day)
+        except Exception as exc:
+            print(f"[warriors] logs unavailable for {name}: {exc!r}")
+            return None
+        found = []
+        for key, line, side, price, book in quotes:
+            last = (logs.get(key) or [])[:10]
+            if len(last) < 10:
+                continue
+            hits = sum((v > line) if side == "OVER" else (v < line) for v in last)
+            if hits >= _WR_MIN_HITS:
+                score = hits / 10 * _bm_dec(price)
+                found.append((score, {"name": name, "key": key, "market": _BM_MARKETS[key], "side": side,
+                                      "line": line, "odds": price, "book": book, "venue": venue,
+                                      "hits": hits, "avg": round(sum(last) / 10, 1), "score": round(score, 4),
+                                      "team": team, "abbr": abbr, "game": game, "start": start}))
+        return (day, max(found, key=lambda x: x[0])[1]) if found else None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        picks = [x for x in pool.map(best, want.items()) if x]
+    for day in sorted({d for d, _ in picks}):
+        rows = _wr_rows(day)                     # raises on a failed read: nothing is overwritten
+        detail = (rows[0].get("detail") if rows else None) or {}
+        plays = list(detail.get("plays") or [])
+        have = {p["name"].lower() for p in plays}
+        now = _d.now(_tz.utc)
+        new = [p for d, p in picks if d == day and p["name"].lower() not in have and _bm_dt(p["start"]) > now]
+        if new:
+            _t3_upsert([{"app": _T3_APP, "date": day, "category": _WR_CAT, "side": "ALL",
+                         "wins": 0, "losses": 0, "locked": False, "detail": {"plays": plays + new}}])
+            print(f"[warriors] saved {len(new)} new plays for {day}")
+
+
+def _wr_ticket(p: dict, started: bool) -> dict:
+    where = "home" if p["venue"] == "Home" else "road"
+    return {"board": "Home Warrior" if p["venue"] == "Home" else "Road Warrior",
+            "dec": _bm_dec(p["odds"]), "parlay_odds": p["odds"], "locked": started, "score": p["score"],
+            "tag": f"Hit this in {p['hits']} of his last 10 {where} games",
+            "legs": [{"key": p["key"], "name": p["name"], "team": p["game"], "opp": "",
+                      "market": p["market"], "side": p["side"], "line": p["line"], "odds": p["odds"],
+                      "book": p["book"], "started": started,
+                      "stats": [[f"Last 10 {where}", f"{p['hits']}/10"], [f"Avg last 10 {where}", str(p["avg"])]]}]}
+
+
+def _wr_today() -> dict:
+    from datetime import datetime as _d, timezone as _tz
+    now, today = _d.now(_tz.utc), str(_t3_today())
+    tickets = []
+    for row in sorted(_wr_rows(), key=lambda r: str(r.get("date"))):
+        day = str(row.get("date"))
+        if day < today:
+            continue
+        plays = (row.get("detail") or {}).get("plays") or []
+        if day == today:                         # injured players drop off until their game starts
+            keep = _t3_drop_injured({"w": [dict(p, team=p.get("abbr") or "") for p in plays]}, today)["w"]
+            names = {p["name"] for p in keep}
+            plays = [p for p in plays if p["name"] in names]
+        for p in sorted(plays, key=lambda p: -p["score"]):
+            start = _bm_dt(p.get("start"))
+            t = _wr_ticket(p, bool(start and start <= now))
+            t["day"] = day
+            if day != today:
+                t["tag"] += f" · {day}"
+            tickets.append(t)
+    return {"date": today, "stake": _T3_STAKE, "tickets": tickets,
+            "desc": ("Home and Road Warriors: hit the line in at least 8 of their last 10 home games (when "
+                     "playing at home) or road games (when away), priced -150 to +400. Best price for the hit "
+                     "rate first. Updated when picks are run and locked at game time."
+                     + (" Still checking players now; reopen in a minute." if _WR_STATE["running"] else ""))}
+
+
+def _wr_record() -> dict:
+    days, today, box = [], str(_t3_today()), {}
+    for row in sorted(_wr_rows(), key=lambda r: str(r.get("date")), reverse=True):
+        date_str, detail = str(row.get("date")), row.get("detail") or {}
+        if date_str > today:
+            continue
+        tickets, changed = [], False
+        for play in sorted(detail.get("plays") or [], key=lambda p: -p["score"]):
+            result, actual = play.get("result"), play.get("actual")
+            if not result:
+                got = _t3_box_fallback_leg(date_str, play, box)
+                if got:
+                    result, actual = got[0], got[1]
+                    if date_str < today:
+                        play["result"], play["actual"], changed = result, actual, True
+            result = result if result in ("WIN", "LOSS", "PUSH") else "PENDING"
+            ticket = _wr_ticket(play, True)
+            ticket["legs"][0].update(result=result, actual=actual)
+            net = {"WIN": round(_T3_STAKE * (ticket["dec"] - 1), 2), "LOSS": -_T3_STAKE,
+                   "PUSH": 0.0, "PENDING": None}[result]
+            tickets.append(dict(ticket, result=result, net=net))
+        if changed:
+            _t3_upsert([{"app": _T3_APP, "date": date_str, "category": _WR_CAT, "side": "ALL",
+                         "wins": 0, "losses": 0, "locked": False, "detail": detail}])
+        if tickets:
+            days.append({"date": date_str, "tickets": tickets})
+    return {"kind": "warriors", "stake": _T3_STAKE, "days": days}
+
+
+def _wr_view(out: dict, side: str = "") -> dict:
+    """Top 10 Overs and Top 10 Unders for each day, or one side only."""
+    side = str(side or "").upper()
+    sides = (side,) if side in ("OVER", "UNDER") else ("OVER", "UNDER")
+
+    def pick(tickets):
+        keep = [t for s in sides for t in [t for t in tickets if t["legs"][0]["side"] == s][:10]]
+        return sorted(keep, key=lambda t: -t["score"])
+    out = dict(out)
+    if "tickets" in out:
+        by_day = {}
+        for t in out["tickets"]:
+            by_day.setdefault(t.get("day"), []).append(t)
+        out["tickets"] = [t for day in by_day.values() for t in pick(day)]
+    if "days" in out:
+        out["days"] = [dict(d, tickets=pick(d["tickets"])) for d in out["days"] if pick(d["tickets"])]
+        done = [t for d in out["days"] for t in d["tickets"]]
+        w, l, pu, pe = (sum(t.get("result") == r for t in done) for r in ("WIN", "LOSS", "PUSH", "PENDING"))
+        net = sum(t.get("net") or 0.0 for t in done)
+        out.update(wins=w, losses=l, pushes=pu, pending=pe, net=round(net, 2),
+                   roi=round(net / (_T3_STAKE * (w + l)) * 100, 1) if w + l else 0.0)
+    return out
+
+
+def _wr_log(name: str, keys: list, game: str, before: str):
+    """(game, team code, Home/Away, {market: values at that venue, newest first})."""
+    def get(url, params=None):
+        res = httpx.get(url, params=params, timeout=8, follow_redirects=True)
+        res.raise_for_status()
+        return res.json()
+    want = _pc_norm(name)
+    pid = next((h.get("playerId") for h in get("https://search.d3.nhle.com/api/v1/search/player",
+                {"culture": "en-us", "limit": 20, "active": "true", "q": name}) or []
+                if _pc_norm(h.get("name")) == want), None)
+    if not pid:
+        return game, "", "", {}
+    team = _pc_norm((get(f"https://api-web.nhle.com/v1/player/{pid}/landing").get("fullTeamName") or {}).get("default"))
+    sides = game.split(" @ ")
+    mine = next((i for i, t in enumerate(sides) if _pc_norm(t) == team), None)
+    if mine is None or len(sides) != 2:
+        return game, "", "", {}
+    season = str(get_season_for_date(date.fromisoformat(before)))
+    games = []
+    for s in (season, str(int(season) - 10001)):
+        games += get(f"https://api-web.nhle.com/v1/player/{pid}/game-log/{s}/2").get("gameLog") or []
+    games = sorted((g for g in games if str(g.get("gameDate") or "") < before),
+                   key=lambda g: g["gameDate"], reverse=True)
+    abbr = str(games[0].get("teamAbbrev") or "") if games else ""
+    at = [g for g in games if g.get("homeRoadFlag") == ("R", "H")[mine]]
+    fields = {"player_points": "points", "player_assists": "assists", "player_shots_on_goal": "shots",
+              "player_goals": "goals", "player_power_play_points": "powerPlayPoints"}
+    logs = {}
+    for key in keys:
+        if key == "player_total_saves":          # starts only: relief games would pad Unders
+            logs[key] = [float(g["shotsAgainst"] - g["goalsAgainst"]) for g in at
+                         if g.get("shotsAgainst") is not None and g.get("gamesStarted")]
+        elif key in fields:
+            logs[key] = [float(g[fields[key]]) for g in at if g.get(fields[key]) is not None]
+    return game, abbr, ("Away", "Home")[mine], logs
+
+
 def _ea_api_routes(app_obj):
     import asyncio as _ea_aio
     async def _run(fn, *a):
@@ -30598,6 +30857,8 @@ def _ea_api_routes(app_obj):
 
     @app_obj.get("/api/edge-angles/{kind}")
     async def ea_today(kind: str, system: str = "", legs: int = 1, side: str = ""):
+        if kind == "warriors":
+            return _wr_view(await _run(_wr_today), side)
         if kind == "mistakes":
             return await _run(_bm_today, legs, side)
         if kind == "fade":
@@ -30610,12 +30871,16 @@ def _ea_api_routes(app_obj):
 
     @app_obj.get("/api/edge-angles/{kind}/record")
     async def ea_rec(kind: str, system: str = "", legs: int = 1, side: str = ""):
+        if kind == "warriors":
+            return _wr_view(await _run(_wr_record), side)
         if kind == "mistakes":
             return await _run(_bm_record, legs, side)
         return await _run(_ea_record, kind, system)
 
     @app_obj.post("/api/edge-angles/{kind}/results")
     async def ea_res(kind: str, system: str = "", legs: int = 1, side: str = ""):
+        if kind == "warriors":
+            return _wr_view(await _run(_wr_record), side)
         if kind == "mistakes":
             return await _run(_bm_record, legs, side)
         await _run(_t3_history)
@@ -30676,7 +30941,7 @@ _EA_UI = r"""
 (function(){
 var EA={kind:'fade',tab:'today',data:null,legs:1};
 function legQ(){
-  if(EA.kind!=='mistakes')return '';
+  if(EA.kind!=='mistakes'&&EA.kind!=='warriors')return '';
   var q=[];if(EA.legs===2)q.push('legs=2');if(EA.side)q.push('side='+EA.side);
   return q.length?'?'+q.join('&'):'';
 }
@@ -30684,7 +30949,7 @@ function legBtns(){
   var m=document.getElementById('eaMode');if(m)m.style.display=EA.kind==='mistakes'?'inline-flex':'none';
   document.getElementById('eaLeg1').classList.toggle('on',EA.legs===1);
   document.getElementById('eaLeg2').classList.toggle('on',EA.legs===2);
-  document.getElementById('eaSide').style.display=EA.kind==='mistakes'?'flex':'none';
+  document.getElementById('eaSide').style.display=(EA.kind==='mistakes'||EA.kind==='warriors')?'flex':'none';
   ['','OVER','UNDER'].forEach(function(v){document.getElementById('eaSide'+(v||'All')).classList.toggle('on',(EA.side||'')===v);});
 }
 window.eaSides=function(v){EA.side=v;legBtns();load();};
@@ -30809,6 +31074,7 @@ window.eaGetResults=function(){
 _ea_api_routes(app)
 
 HTML = HTML.replace("</body>", _EA_UI + "</body>", 1)
+HTML = HTML.replace("</body>", "<script>window.openWarriors=function(side){openEdgeAngle('warriors','Team Warriors');if(side)window.eaSides(side);};</script>\n" + "</body>", 1)
 
 
 
@@ -33767,7 +34033,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&el('r30Ov')
 </script>
 """
 
-HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<div class="nhl-menu-head systems" role="presentation">&#128176; Strategy &amp; Bank Systems</div>\n    <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
+HTML = HTML.replace('<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', '<div class="nhl-menu-head systems" role="presentation">&#128176; Strategy &amp; Bank Systems</div>\n    <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#f59e0b" onclick="_nhlNavGo(function(){openWarriors();})">&#9876;&#65039; Team Warriors</button>\n    <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#38bdf8" onclick="_nhlNavGo(openRoi30)">Top 30 ROI Categories</button>' + '\n' + '<button type="button" role="menuitem" class="nhl-menu-item" style="--c:#10b981"', 1)
 HTML = HTML.replace("</body>", _R30_UI + "</body>", 1)
 
 _MATCHUP_UI = r"""<script>
@@ -40147,7 +40413,7 @@ def _x_docs() -> dict:
         if _X_DOCS["docs"] is None or _t3_time.time() - _X_DOCS["ts"] > _X_TTL:
             docs = {cat: list(_t3_iter({"app": f"eq.{_T3_APP}", "category": f"eq.{cat}",
                                         "side": "eq.ALL", "select": "date,detail"}, page=5))
-                    for cat in (_BM_CAT, _CP_SNAP_CAT)}
+                    for cat in (_WR_CAT, _BM_CAT, _CP_SNAP_CAT)}
             _X_DOCS.update(ts=_t3_time.time(), docs=docs)
         return _X_DOCS["docs"]
 
@@ -40181,6 +40447,12 @@ def _x_boards(base: dict, only: str = "") -> dict:
             for p in _bm_shown(ev):
                 found.append(((1 + p["edge"] / 100) / _bm_dec(p["odds"]), dict(p, commence_time=ev.get("start"))))
         add("Book Mistakes", day, [p for _, p in sorted(found, key=lambda x: -x[0])])
+
+    for r in docs[_WR_CAT]:
+        day = str(r.get("date"))
+        if wanted(day):
+            plays = sorted((r.get("detail") or {}).get("plays") or [], key=lambda p: -p["score"])
+            add("Team Warriors", day, [dict(p, team=p.get("abbr") or "", tipoff=p.get("start")) for p in plays])
 
     snaps = docs[_CP_SNAP_CAT]
     if only:
@@ -41851,7 +42123,7 @@ var F={"openRoi30": "See how the categories rank by results. Use the buttons ins
 var METHOD={"top": "Shows tickets using the Top Picks method.", "top2": "Shows tickets using the second Top Picks method.", "mix": "Shows tickets using the mixed method.", "full": "Shows tickets using the full list method.", "win": "Shows tickets focused on winning more often.", "win2": "Shows the second win-focused set of tickets.", "winmix": "Shows the mixed win-focused set of tickets.", "winfull": "Shows the full list win-focused set of tickets.", "only1": "Shows tickets from the single top category.", "only1_2": "Shows the second set from the single top category."};
 var DMP={"1": "Shows the first set of tickets.", "2": "Shows the second set of tickets."};
 var TAB={"today": "Today's plays or tickets for this tool.", "record": "Past plays or tickets and their results. These are not today's picks.", "gaps": "Today's biggest line differences between sportsbooks.", "gaprec": "Results of past Biggest Line Gaps plays."};
-var TOOL={"fade": "Unders that go against popular Overs.", "mistakes": "Prices one book has higher than the others.", "stacks": "2-leg parlays using two teammates.", "rest_alt": "Plays based on rest and altitude."};
+var TOOL={"fade": "Unders that go against popular Overs.", "mistakes": "Prices one book has higher than the others.", "warriors": "Players who hit a stat 8 of their last 10 at home or on the road.", "stacks": "2-leg parlays using two teammates.", "rest_alt": "Plays based on rest and altitude."};
 function side(s){return s==="OVER"?" Overs only.":s==="UNDER"?" Unders only.":"";}
 function rowText(el,o){
   var row=el.closest(".ncx-prow"),b=null,s=null;
