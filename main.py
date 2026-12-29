@@ -43260,9 +43260,8 @@ _RD_UI = """
 </style>
 <script>
 (function(){
-var ROOT='.nba-pc,.nbc-card',pending=new Set(),queued=false;
+var ROOT='.nba-pc,.nbc-card',pending=new Set();
 function flush(){
-  queued=false;
   var els=new Set();
   pending.forEach(function(n){
     if(!n.isConnected)return;
@@ -43282,10 +43281,11 @@ function flush(){
     if(c[2])c[0].style.setProperty('letter-spacing','.02em','important');
   });
 }
-function add(n){if(n.nodeType===1){pending.add(n);if(!queued){queued=true;setTimeout(flush,30);}}}
-new MutationObserver(function(list){list.forEach(function(m){add(m.target);m.addedNodes.forEach(add);});})
+function add(n){if(n.nodeType===1)pending.add(n);}
+/* resize in the same turn the card is added, so it is never drawn small first */
+new MutationObserver(function(list){list.forEach(function(m){add(m.target);m.addedNodes.forEach(add);});flush();})
   .observe(document.documentElement,{childList:true,subtree:true});
-document.addEventListener('DOMContentLoaded',function(){add(document.body);});
+document.addEventListener('DOMContentLoaded',function(){add(document.body);flush();});
 })();
 </script>
 """
