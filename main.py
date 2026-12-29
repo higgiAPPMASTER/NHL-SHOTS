@@ -43342,7 +43342,7 @@ def _tl_analyse(event: dict) -> dict:
         sharp.append({"player": player, "market": _tl_market(market), "line": line, "over": over_price,
                       "under": under_price, "chance": round(chance * 100, 1)})
     for (player, market), lines in quotes.items():
-        base = {"player": player, "market": _tl_market(market)}
+        base = {"player": player, "market": _tl_market(market), "key": market}
         best = {}                   # line -> side -> (decimal, price, book)
         for line, books in lines.items():
             fair = {}
@@ -43401,7 +43401,7 @@ def _tl_analyse(event: dict) -> dict:
         if len(lines[line]) >= 2 and chances:
             main[f"{player}|{market}"] = [line, round(100 * sum(chances) / len(chances), 1)]
     value.sort(key=lambda v: -v["edge"])
-    return {"arbs": arbs, "middles": middles, "value": value[:60], "main": main, "sharp": sharp}
+    return {"arbs": arbs, "middles": middles, "value": value[:200], "main": main, "sharp": sharp}
 
 
 def _tl_moves(opened: dict, now: dict) -> list:
@@ -43446,6 +43446,11 @@ def _tl_capture(event: dict) -> None:
               "read": _px_dt.now(_px_tz.utc).isoformat(), "open": opened,
               "arbs": found["arbs"], "middles": found["middles"], "value": found["value"],
               "sharp": found["sharp"], "moves": _tl_moves(opened, found["main"])}
+    if start > _px_dt.now(_px_tz.utc):
+        try:
+            _tl_log(gid, date_str, detail)
+        except Exception as exc:
+            print(f"[betting-tools] record save failed: {exc!r}")
     _t3_upsert([{"app": _T3_APP, "date": date_str, "category": f"{_TL_PREFIX}{gid}", "side": "ALL",
                  "wins": 0, "losses": 0, "locked": False, "detail": detail}])
     _TL_CACHE["at"] = 0.0
@@ -43486,8 +43491,8 @@ def _tl_report() -> dict:
         out["value"].sort(key=lambda x: -x["edge"])
         out["moves"].sort(key=lambda x: -x["size"])
         out["sharp"].sort(key=lambda x: (x["player"], x["market"]))
-        for kind in ("arbs", "middles", "value", "moves"):
-            out[kind] = out[kind][:40]
+        for kind, most in (("arbs", 100), ("middles", 100), ("value", 300), ("moves", 60)):
+            out[kind] = out[kind][:most]
         _TL_CACHE.update(at=_px_time.time(), data=out)
         return out
 
@@ -43503,29 +43508,352 @@ async def _tl_api(request: _px_Request):
         return _px_JR({"detail": "Betting tools are unavailable right now. Please retry."}, status_code=503)
 
 
+# ── track record: saved before the game, graded from final box scores ──
+_TL_LOG = "__edgelog__"
+_TL_LOGGED = {}                     # game id -> plays already saved
+_TL_REC = {"at": 0.0, "data": None}
+_TL_REC_LOCK = __import__("threading").Lock()
+
+
+def _tl_log(gid: str, date_str: str, detail: dict) -> None:
+    """One play per type, player and stat, at the first price found. Add-only."""
+    plays = _TL_LOGGED.get(gid)
+    if plays is None:                  # a failed read raises: nothing gets overwritten
+        rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_TL_LOG}{gid}", "side": "eq.ALL",
+                         "date": f"eq.{date_str}", "select": "detail"})
+        plays = ((rows[0].get("detail") or {}).get("plays") if rows else None) or {}
+    plays, added = dict(plays), 0
+    for kind, found in (("v", detail["value"]), ("m", detail["middles"]), ("a", detail["arbs"])):
+        if kind == "m":
+            found = sorted(found, key=lambda x: x["miss"])
+        elif kind == "a":
+            found = sorted(found, key=lambda x: -x["profit"])
+        for x in found:
+            ident = f"{kind}|{x['player']}|{x['key']}"
+            if ident in plays or x["key"] not in _BM_MARKETS:
+                continue
+            if kind == "v":
+                legs = [[x["side"], x["line"], x["odds"], x["book"], 100]]
+            else:
+                legs = [[side.upper(), x[side]["line"], x[side]["odds"], x[side]["book"], x[side]["stake"]]
+                        for side in ("over", "under")]
+            plays[ident] = {"t": kind, "player": x["player"], "key": x["key"], "legs": legs,
+                            "edge": x.get("edge", 0), "at": detail["read"]}
+            added += 1
+    if added:
+        saved = _t3_upsert([{"app": _T3_APP, "date": date_str, "category": f"{_TL_LOG}{gid}", "side": "ALL",
+                             "wins": 0, "losses": 0, "locked": False,
+                             "detail": {"start": detail["start"], "game": detail["game"], "plays": plays}}])
+        if saved is False:
+            return
+    _TL_LOGGED[gid] = plays
+
+
+_TL_MLB_FIELDS = {"batter_hits": "hits", "batter_total_bases": "total_bases", "batter_walks": "walks_bat",
+                  "batter_hits_runs_rbis": "hrr", "batter_runs_scored": "runs", "batter_rbis": "rbi",
+                  "batter_home_runs": "homeRuns", "batter_strikeouts": "bat_strikeOuts",
+                  "pitcher_strikeouts": "strikeOuts", "pitcher_outs": "outs", "pitcher_earned_runs": "earnedRuns",
+                  "pitcher_hits_allowed": "hits_allowed", "pitcher_walks": "walks"}
+
+
+def _tl_actual(date_str: str, play: dict, market: str, box: dict):
+    """The player's final number, "DNP", or None while it is not known."""
+    if _PX_SPORT != "MLB":
+        got = _t3_box_fallback_leg(date_str, {"name": play["player"], "market": market,
+                                              "line": play["legs"][0][1], "side": "OVER"}, box)
+        return got[1] if got else None
+    if date_str not in box:
+        _stats, names, any_games, all_final, _games = _mlb_box_lookup(date_str)
+        box[date_str] = ({_t3_name(k): v for k, v in (names or {}).items() if isinstance(v, dict)},
+                         bool(any_games and all_final))
+    names, all_final = box[date_str]
+    if not names:
+        return None
+    row = names.get(_t3_name(play["player"]))
+    if row is not None and not row.get("final"):
+        return None
+    value = (row or {}).get(_TL_MLB_FIELDS.get(play["key"]))
+    if value is None:
+        return "DNP" if all_final else None
+    return int(value) if float(value).is_integer() else float(value)
+
+
+def _tl_grade(play: dict, actual) -> tuple:
+    """(W/L/P, profit on $100) once the player's final number is known."""
+    if actual == "DNP":
+        return "P", 0.0
+    back, total = 0.0, 0.0
+    for side, line, odds, _book, stake in play["legs"]:
+        total += stake
+        if actual == line:
+            back += stake
+        elif (actual > line) == (side == "OVER"):
+            back += stake * _px_dec(odds)
+    net = round(back - total, 2)
+    return ("W" if net > 0.004 else "L" if net < -0.004 else "P"), net
+
+
+def _tl_record() -> dict:
+    with _TL_REC_LOCK:
+        if _TL_REC["data"] is not None and _px_time.time() - _TL_REC["at"] < 300:
+            return _TL_REC["data"]
+        today, now, out, box = str(_t3_today()), _px_dt.now(_px_tz.utc), [], {}
+        rows = list(_t3_iter({"app": f"eq.{_T3_APP}", "category": f"like.{_TL_LOG}*", "side": "eq.ALL",
+                              "select": "date,category,detail", "order": "date.desc,category.asc"}, page=50))
+        for row in rows:
+            date_str, d, changed = str(row.get("date")), row.get("detail") or {}, False
+            start = _px_start(d.get("start"))
+            # only grade once the game has had time to finish
+            done = bool(start) and date_str < today and (now - start).total_seconds() > 8 * 3600
+            for play in (d.get("plays") or {}).values():
+                market = _BM_MARKETS.get(play["key"]) or _tl_market(play["key"])
+                if done and play.get("actual") is None:
+                    try:
+                        got = _tl_actual(date_str, play, market, box)
+                    except Exception as exc:
+                        print(f"[betting-tools] grade failed: {type(exc).__name__}")
+                        got = None
+                    if got is not None:
+                        play["actual"], changed = got, True
+                actual = play.get("actual")
+                result, net = _tl_grade(play, actual) if actual is not None else ("", 0.0)
+                out.append({"d": date_str, "t": play["t"], "player": play["player"], "market": market,
+                            "legs": play["legs"], "edge": play.get("edge", 0), "r": result, "net": net,
+                            "a": actual, "game": d.get("game")})
+            if changed:
+                _t3_upsert([{"app": _T3_APP, "date": date_str, "category": row["category"], "side": "ALL",
+                             "wins": 0, "losses": 0, "locked": False, "detail": d}])
+        data = {"plays": out}
+        _TL_REC.update(at=_px_time.time(), data=data)
+        return data
+
+
+@app.get("/api/betting-tools/record")
+async def _tl_record_api(request: _px_Request):
+    if not _px_allowed(request):
+        return _px_denied()
+    try:
+        return _px_JR(await _px_aio.to_thread(_tl_record), headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        print(f"[betting-tools] record failed: {exc!r}")
+        return _px_JR({"detail": "The record is unavailable right now. Please retry."}, status_code=503)
+
+
 _TL_UI = r"""
 <style>
-#tlOv{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.82);display:none;overflow-y:auto;padding:24px 10px}
+#tlHero{display:block;box-sizing:border-box;width:100%;max-width:960px;margin:0 auto 16px;padding:14px 16px;background:#121212;color:#ffffff;border:2px solid #c29530;border-radius:14px;cursor:pointer;text-align:center;font-family:system-ui,sans-serif}
+#tlHero b{display:block;font-size:1.15rem;color:#c29530}
+#tlHero span{font-size:.85rem}
+#tlOv{position:fixed;inset:0;z-index:100001;background:#0a0a0a;display:none;overflow-y:auto;color:#ffffff;font-family:system-ui,sans-serif;font-size:.9rem;line-height:1.45;text-align:left}
 #tlOv.open{display:block}
-#tlBox{max-width:760px;margin:0 auto;background:#121212;border:2px solid #c29530;border-radius:14px;padding:14px;color:#ffffff;font-family:system-ui,sans-serif;font-size:.88rem;line-height:1.45}
+#tlBox{max-width:1100px;margin:0 auto;padding:0 12px 60px}
+#tlHead{position:sticky;top:0;z-index:2;background:#0a0a0a;padding:12px 0 8px;border-bottom:2px solid #c29530}
 #tlBox .tl-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#tlBox .tl-top b{font-size:1.05rem}
-#tlBox button{background:#1f2937;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer;font-size:.82rem}
+#tlBox .tl-top b{font-size:1.35rem;color:#c29530}
+#tlBox button{background:#1f2937;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:8px 13px;font-weight:800;cursor:pointer;font-size:.82rem}
 #tlBox button.on{background:#c29530;color:#111111}
-#tlBox .tl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-#tlBox .tl-card{border:1px solid #c29530;border-radius:10px;padding:9px 11px;margin:8px 0}
-#tlBox a{color:#c29530;font-weight:900;font-size:1rem}
+#tlBox .tl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#tlBox .tl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+#tlBox .tl-card{background:#121212;border:1px solid #c29530;border-radius:12px;padding:12px 14px;margin:0 0 10px}
+#tlBox .tl-grid .tl-card{margin:0}
+#tlBox .tl-who b{font-size:1rem}
+#tlBox .tl-big{font-size:1.5rem;font-weight:900;color:#4ade80;line-height:1.2;margin:6px 0 2px}
+#tlBox .tl-leg{display:flex;justify-content:space-between;gap:8px;border:1px solid #374151;border-radius:8px;padding:6px 9px;margin-top:6px}
+#tlBox .tl-leg strong{white-space:nowrap}
+#tlBox .tl-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+#tlBox .tl-stat{background:#121212;border:1px solid #c29530;border-radius:12px;padding:12px;text-align:center;cursor:default}
+#tlBox .tl-stat em{display:block;font-style:normal;font-size:1.55rem;font-weight:900;color:#c29530}
+#tlBox h3{margin:18px 0 8px;font-size:1.05rem;color:#c29530}
 #tlBox .tl-good{color:#4ade80;font-weight:900}
-#tlBox input{width:100%;box-sizing:border-box;background:#000000;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:8px;margin:3px 0 8px;font-size:1rem}
+#tlBox .tl-bad{color:#f87171;font-weight:900}
+#tlBox a{color:#c29530;font-weight:900;font-size:1rem}
+#tlBox input,#tlBox select{box-sizing:border-box;background:#000000;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:8px;font-size:.95rem}
+#tlBox .tl-card input{width:100%;margin:3px 0 8px}
 #tlBox label{display:block;font-weight:700}
+#tlBox .tl-bar{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0;align-items:flex-end}
+#tlBox .tl-bar label{font-size:.78rem}
+#tlBox .tl-bar input{width:150px}
+#tlBox .tl-scroll{overflow-x:auto}
+#tlBox table{width:100%;border-collapse:collapse;font-size:.85rem;color:#ffffff}
+#tlBox td{color:#ffffff}
+#tlBox th,#tlBox td{border-bottom:1px solid #374151;padding:7px 8px;text-align:right;white-space:nowrap}
+#tlBox th{color:#c29530}
+#tlBox th:first-child,#tlBox td:first-child{text-align:left}
+#tlBox svg{width:100%;height:auto;display:block}
 </style>
-<div id="tlOv" role="dialog" aria-modal="true" aria-label="Betting tools" onclick="if(event.target===this)tlClose()"><div id="tlBox">
-  <div class="tl-top"><b>&#9878;&#65039; Betting Tools</b><button type="button" onclick="tlClose()">&#10005; Close</button></div>
-  <div class="tl-tabs" id="tlTabs"></div><div id="tlBody"></div>
+<div id="tlOv" role="dialog" aria-modal="true" aria-label="Betting tools"><div id="tlBox">
+  <div id="tlHead"><div class="tl-top"><b>&#9878;&#65039; NHL Betting Tools</b><button type="button" onclick="tlClose()">&#10005; Close</button></div>
+  <div class="tl-tabs" id="tlTabs"></div></div><div id="tlBody"></div>
 </div></div>
 <script>
 (function(){
-  var TABS=[['arbs','Arbitrage'],['middles','Middles'],['value','Value Bets'],['sharp','Sharp Prices'],['moves','Line Moves'],['calc','Calculators'],['links','More Tools']];
+  var TABS=[['home','Overview'],['arbs','Arbitrage'],['middles','Middles'],['value','Value Bets'],['sharp','Sharp Prices'],['moves','Line Moves'],['record','Track Record'],['bank','Bank'],['calc','Calculators'],['links','More Tools']];
+  var LIVE={home:1,arbs:1,middles:1,value:1,sharp:1,moves:1};
+  var tab='home',data=null,err='',rec=null,recErr='',recBusy=false,open={};
+  var F={book:'',market:'',find:''},R={type:'',when:'',book:'',edge:'0'};
+  function store(k,d){try{var v=localStorage.getItem('tl_'+k);return v===null?d:v;}catch(e){return d;}}
+  function keep(k,v){try{localStorage.setItem('tl_'+k,v);}catch(e){}}
+  var total=store('total','100'),bank=store('bank','1000'),stake=store('stake','10'),types=store('types','v,m,a');
+  function el(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function od(n){return n>0?'+'+n:String(n);}
+  function money(n){return (n<0?'-$':'$')+Math.abs(Number(n)).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function signed(n){return '<span class="'+(n<0?'tl-bad':'tl-good')+'">'+(n>0?'+':'')+money(n)+'</span>';}
+  function pct(n){return Number(n).toFixed(1)+'%';}
+  function totalNow(){var t=Number(total);return t>0?t:100;}
+
+  /* ---------- live plays ---------- */
+  function who(x){return '<div class="tl-who"><b>'+esc(x.player)+'</b> &middot; '+esc(x.market)+'</div><div>'+esc(x.game)+' &middot; price read '+x.age+' min ago</div>';}
+  function leg(label,s,money_){return '<div class="tl-leg"><span>'+label+' '+s.line+'<br>'+esc(s.book)+'</span><strong>'+od(s.odds)+(money_==null?'':'<br>bet '+money(money_))+'</strong></div>';}
+  function card(x,kind){
+    var k=totalNow()/100;
+    if(kind==='arbs')return '<div class="tl-card">'+who(x)+'<div class="tl-big">+'+money(x.profit*k)+' <small>('+pct(x.profit)+')</small></div><div>locked profit on '+money(totalNow())+(x.profit>5?' &middot; unusually big, double-check':'')+'</div>'+leg('OVER',x.over,x.over.stake*k)+leg('UNDER',x.under,x.under.stake*k)+'</div>';
+    if(kind==='middles')return '<div class="tl-card">'+who(x)+'<div class="tl-big">Win '+money(x.hit*k)+'</div><div>if it lands between the lines. If not, you lose '+money(x.miss*k)+'.</div>'+leg('OVER',x.over,x.over.stake*k)+leg('UNDER',x.under,x.under.stake*k)+'</div>';
+    if(kind==='value')return '<div class="tl-card">'+who(x)+'<div class="tl-big">+'+pct(x.edge)+' value</div><div>fair chance '+pct(x.chance)+' vs '+esc(x.against||'the other books')+'</div>'+leg(esc(x.side),x,null)+'</div>';
+    if(kind==='sharp')return '<div class="tl-card">'+who(x)+'<div class="tl-leg"><span>Line '+x.line+'</span><strong>Over '+od(x.over)+' &middot; Under '+od(x.under)+'</strong></div><div class="tl-good">Fair chance of Over '+pct(x.chance)+'</div></div>';
+    return '<div class="tl-card">'+who(x)+'<div class="tl-big">Toward '+x.toward+'</div><div>Line '+x.from+' &rarr; '+x.to+'<br>Over chance '+pct(x.was)+' &rarr; '+pct(x.now)+'</div></div>';
+  }
+  var ABOUT={
+    arbs:'Bet both sides at two books and get back more than you put in, whichever side wins. Check both prices are still there before you bet; they can vanish in minutes, and books can limit or void bets.',
+    middles:'Over a low line at one book and Under a higher line at another. If the result lands between them, both bets win. Otherwise you lose the small amount shown.',
+    value:'Prices that pay more than Pinnacle says they should, or the average of at least 3 other books when Pinnacle has no price (profit margin removed). This is not a guarantee the bet wins.',
+    sharp:'Pinnacle prices, which many bettors treat as the most accurate. Use them to judge your own book. Fair chance is the Over with the margin removed.',
+    moves:'Main lines that changed since the app first read them today, biggest first. A move toward Over means the books made the Over harder or more expensive.'};
+  function booksOf(x){return x.over&&x.over.book?[x.over.book,x.under.book]:(x.book?[x.book]:[]);}
+  function filtered(kind){
+    var f=F.find.trim().toLowerCase();
+    return data[kind].filter(function(x){
+      return (!f||x.player.toLowerCase().indexOf(f)>=0)&&(!F.market||x.market===F.market)&&(!F.book||!booksOf(x).length||booksOf(x).indexOf(F.book)>=0);
+    });
+  }
+  function opts(list,now,all){return '<option value="">'+all+'</option>'+list.map(function(v){var val=v.value!==undefined?v.value:v,lab=v.label||v;return '<option value="'+esc(val)+'"'+(val===now?' selected':'')+'>'+esc(lab)+'</option>';}).join('');}
+  function uniq(list){var s={};list.forEach(function(v){if(v)s[v]=1;});return Object.keys(s).sort();}
+  function liveList(){
+    var list=filtered(tab),max=tab==='sharp'?60:200;
+    if(!list.length)return '<p><b>'+(data.games?'Nothing matches right now.':'No games have been price-checked yet.')+'</b> Prices are read every 15 minutes, starting 6 hours before each game. Player props only.</p>';
+    return '<div class="tl-grid">'+list.slice(0,max).map(function(x){return card(x,tab);}).join('')+'</div>'+(list.length>max?'<p>Showing '+max+' of '+list.length+'. Search or filter to narrow it.</p>':'');
+  }
+  function live(){
+    var all=[].concat(data.arbs,data.middles,data.value),h='<p>'+ABOUT[tab]+'</p><div class="tl-bar">';
+    h+='<label>Player<br><input id="tlFind" value="'+esc(F.find)+'" placeholder="Type a name"></label>';
+    h+='<label>Stat<br><select id="tlMarket">'+opts(uniq(data[tab].map(function(x){return x.market;})),F.market,'All stats')+'</select></label>';
+    if(tab==='arbs'||tab==='middles'||tab==='value'){
+      var books=[];all.forEach(function(x){books=books.concat(booksOf(x));});
+      h+='<label>Sportsbook<br><select id="tlBook">'+opts(uniq(books),F.book,'All books')+'</select></label>';
+    }
+    if(tab==='arbs'||tab==='middles')h+='<label>Total you bet ($)<br><input id="tlTotal" inputmode="decimal" value="'+esc(total)+'"></label>';
+    return h+'</div><div id="tlList">'+liveList()+'</div>';
+  }
+  function tile(label,value,go){return '<button type="button" class="tl-stat" data-t="'+go+'">'+label+'<em>'+value+'</em></button>';}
+  function home(){
+    var best=data.arbs.length?pct(data.arbs[0].profit):'-',val=data.value.length?pct(data.value[0].edge):'-';
+    var h='<div class="tl-stats">'+tile('Arbitrage now',data.arbs.length,'arbs')+tile('Best locked profit',best,'arbs')+tile('Middles now',data.middles.length,'middles')+tile('Value bets now',data.value.length,'value')+tile('Best value',val,'value');
+    if(rec){var s=sum(rows(rec.plays,{type:'',when:'',book:'',edge:'0'}));h+=tile('Track record',s.n?s.w+'-'+s.l:'Starting','record')+tile('At $100 a bet',s.n?signed(s.net):'-','bank');}
+    h+='</div>';
+    [['arbs','Top arbitrage',3],['middles','Top middles',3],['value','Top value bets',6]].forEach(function(g){
+      if(data[g[0]].length)h+='<h3>'+g[1]+'</h3><div class="tl-grid">'+data[g[0]].slice(0,g[2]).map(function(x){return card(x,g[0]);}).join('')+'</div>';
+    });
+    if(!data.games)h+='<p><b>No games have been price-checked yet.</b> Prices are read every 15 minutes, starting 6 hours before each game.</p>';
+    return h;
+  }
+
+  /* ---------- track record and bank ---------- */
+  var NAMES={v:'Value bets',m:'Middles',a:'Arbitrage'};
+  function monthName(m){var p=m.split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][p[1]-1]+' '+p[0];}
+  function rows(list,f){
+    var cut='';
+    if(f.when==='7'){var d=new Date(Date.now()-7*864e5);cut=d.toLocaleDateString('en-CA');}
+    return list.filter(function(p){
+      return (!f.type||p.t===f.type)&&(!f.book||p.legs.every(function(l){return l[3]===f.book;}))&&(p.t!=='v'||p.edge>=Number(f.edge))&&(!f.when||(f.when==='7'?p.d>=cut:p.d.slice(0,7)===f.when));
+    });
+  }
+  function sum(list){
+    var s={n:0,w:0,l:0,p:0,open:0,net:0,risk:0};
+    list.forEach(function(p){
+      if(!p.r){s.open++;return;}
+      s.n++;if(p.r==='W')s.w++;else if(p.r==='L')s.l++;else s.p++;
+      if(p.a!=='DNP'){s.net+=p.net;s.risk+=100;}
+    });
+    s.win=s.w+s.l?100*s.w/(s.w+s.l):0;s.roi=s.risk?100*s.net/s.risk:0;
+    return s;
+  }
+  function group(list,key,byName){
+    var g={};
+    list.forEach(function(p){var k=key(p);(g[k]=g[k]||[]).push(p);});
+    var out=Object.keys(g).map(function(k){return {k:k,s:sum(g[k])};});
+    out.sort(byName?function(a,b){return b.k<a.k?-1:1;}:function(a,b){return (b.s.w+b.s.l?b.s.win:-1)-(a.s.w+a.s.l?a.s.win:-1);});
+    return out;
+  }
+  function table(title,out,label){
+    return '<div class="tl-card"><h3>'+title+'</h3><div class="tl-scroll"><table><tr><th></th><th>W-L-P</th><th>Win %</th><th>Net</th><th>ROI</th><th>Open</th></tr>'+out.map(function(o){
+      var s=o.s;return '<tr><td>'+esc(label?label(o.k):o.k)+'</td><td>'+s.w+'-'+s.l+'-'+s.p+'</td><td>'+(s.w+s.l?pct(s.win):'-')+'</td><td>'+(s.n?signed(s.net):'-')+'</td><td>'+(s.risk?pct(s.roi):'-')+'</td><td>'+s.open+'</td></tr>';
+    }).join('')+'</table></div></div>';
+  }
+  function playLine(p){
+    var legs=p.legs.map(function(l){return l[0]+' '+l[1]+' '+od(l[2])+' '+esc(l[3]);}).join(' + ');
+    var res=!p.r?'Pending':(p.a==='DNP'?'Did not play':(p.r==='W'?'WIN':p.r==='L'?'LOSS':'PUSH')+' (got '+p.a+')');
+    return '<tr><td style="white-space:normal"><b>'+esc(p.player)+'</b> &middot; '+esc(p.market)+'<div>'+NAMES[p.t]+' &middot; '+legs+'</div></td><td>'+res+'</td><td>'+(p.r?signed(p.net):'-')+'</td></tr>';
+  }
+  function dayList(list){
+    return '<div class="tl-card"><h3>Day by day (tap a day for every play)</h3>'+group(list,function(p){return p.d;},true).map(function(o){
+      var s=o.s,on=open[o.k];
+      return '<div class="tl-leg"><span><button type="button" data-day="'+o.k+'">'+o.k+(on?' &#9650;':' &#9660;')+'</button></span><strong>'+s.w+'-'+s.l+'-'+s.p+(s.open?' &middot; '+s.open+' open':'')+'<br>'+(s.n?signed(s.net):'-')+'</strong></div>'
+        +(on?'<div class="tl-scroll"><table>'+list.filter(function(p){return p.d===o.k;}).map(playLine).join('')+'</table></div>':'');
+    }).join('')+'</div>';
+  }
+  function bookList(){var b=[];rec.plays.forEach(function(p){p.legs.forEach(function(l){b.push(l[3]);});});return uniq(b);}
+  function filters(withType){
+    var months=uniq(rec.plays.map(function(p){return p.d.slice(0,7);})).reverse().map(function(m){return {value:m,label:monthName(m)};});
+    var h='<div class="tl-bar">';
+    if(withType)h+='<label>Type<br><select data-r="type">'+opts([{value:'v',label:'Value bets'},{value:'m',label:'Middles'},{value:'a',label:'Arbitrage'}],R.type,'All types')+'</select></label>';
+    h+='<label>Period<br><select data-r="when">'+opts([{value:'7',label:'Last 7 days'}].concat(months),R.when,'All time')+'</select></label>';
+    h+='<label>Sportsbook<br><select data-r="book">'+opts(bookList(),R.book,'All books')+'</select></label>';
+    h+='<label>Smallest value edge<br><select data-r="edge">'+['0','5','8','12'].map(function(v){return '<option value="'+v+'"'+(R.edge===v?' selected':'')+'>'+(v==='0'?'Any':v+'% or more')+'</option>';}).join('')+'</select></label>';
+    return h+'</div>';
+  }
+  var HOW='Every play is saved before the game at the first price the app found (one per player and stat for each type), then graded from the official box score the next day. It counts from the day this record was switched on; nothing is added after the fact. It assumes you got the listed price.';
+  function record(){
+    var list=rows(rec.plays,R),s=sum(list),h='<p>'+HOW+'</p>'+filters(true);
+    h+='<div class="tl-stats"><div class="tl-stat">Record (W-L-P)<em>'+s.w+'-'+s.l+'-'+s.p+'</em></div><div class="tl-stat">Win %<em>'+(s.w+s.l?pct(s.win):'-')+'</em></div><div class="tl-stat">Net at $100 a play<em>'+(s.n?signed(s.net):'-')+'</em></div><div class="tl-stat">ROI<em>'+(s.risk?pct(s.roi):'-')+'</em></div><div class="tl-stat">Waiting for results<em>'+s.open+'</em></div></div>';
+    if(!list.length)return h+'<p><b>No saved plays yet.</b> They are saved as games are price-checked; first results show the day after.</p>';
+    return h+table('By type',group(list,function(p){return NAMES[p.t];}))
+      +table('By sportsbook',group(list,function(p){return uniq(p.legs.map(function(l){return l[3];})).join(' + ');}))
+      +table('By stat',group(list,function(p){return p.market;}))
+      +table('Value bets and pairs by side',group(list,function(p){return p.legs.length>1?'Over + Under':p.legs[0][0];}))
+      +table('By month',group(list,function(p){return p.d.slice(0,7);},true),monthName)
+      +dayList(list);
+  }
+  function chart(points,start){
+    var all=points.concat([start]),lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);
+    if(hi===lo){hi+=1;lo-=1;}
+    function y(v){return 190-(v-lo)/(hi-lo)*165;}
+    function x(i){return 10+i*(780/Math.max(1,points.length-1));}
+    var line=points.map(function(v,i){return x(i).toFixed(1)+','+y(v).toFixed(1);}).join(' ');
+    return '<svg viewBox="0 0 800 210" role="img" aria-label="Bankroll over time"><line x1="10" x2="790" y1="'+y(start)+'" y2="'+y(start)+'" stroke="#ffffff" stroke-dasharray="4 6"/><polyline fill="none" stroke="#c29530" stroke-width="3" points="'+line+'"/><text x="10" y="16" fill="#ffffff" font-size="14">High '+money(hi)+'</text><text x="10" y="207" fill="#ffffff" font-size="14">Low '+money(lo)+'</text></svg>';
+  }
+  function bankOut(){
+    var start=Number(bank)>0?Number(bank):0,each=Number(stake)>0?Number(stake):0,use=types.split(',');
+    var list=rows(rec.plays,{type:'',when:R.when,book:R.book,edge:R.edge}).filter(function(p){return use.indexOf(p.t)>=0&&p.r;});
+    if(!list.length)return '<p><b>No finished plays match yet.</b> Your bank starts moving the day after the first plays are saved.</p>';
+    var days=group(list,function(p){return p.d;},true).reverse(),money_=start,peak=start,drop=0,need=0,risk=0,path=[start],lines=[];
+    days.forEach(function(o){
+      var todays=list.filter(function(p){return p.d===o.k;}),day=o.s.net*each/100,outlay=todays.length*each;
+      need=Math.max(need,outlay);risk+=o.s.risk*each/100;money_+=day;peak=Math.max(peak,money_);drop=Math.max(drop,peak-money_);path.push(money_);
+      lines.push('<tr><td>'+o.k+'</td><td>'+todays.length+'</td><td>'+money(outlay)+'</td><td>'+signed(day)+'</td><td>'+money(money_)+'</td></tr>');
+    });
+    var profit=money_-start;
+    var h='<div class="tl-stats"><div class="tl-stat">Bankroll now<em>'+money(money_)+'</em></div><div class="tl-stat">Profit<em>'+signed(profit)+'</em></div><div class="tl-stat">ROI<em>'+(risk?pct(100*profit/risk):'-')+'</em></div><div class="tl-stat">Biggest drop<em>'+money(drop)+'</em></div><div class="tl-stat">Most bet in one day<em>'+money(need)+'</em></div></div>';
+    if(need>start)h+='<p class="tl-bad">Your bankroll is too small to place every play on the busiest day. Lower the stake or narrow the filters.</p>';
+    return h+'<div class="tl-card">'+chart(path,start)+'</div><div class="tl-card"><div class="tl-scroll"><table><tr><th>Day</th><th>Plays</th><th>Bet</th><th>Result</th><th>Bankroll</th></tr>'+lines.reverse().join('')+'</table></div></div>';
+  }
+  function bankTab(){
+    var use=types.split(',');
+    return '<p>See what your money would have done following the saved plays. For a middle or arbitrage, your stake is the total split across both bets. Past results do not promise future results.</p>'
+      +'<div class="tl-bar"><label>Starting bankroll ($)<br><input id="tlBank" inputmode="decimal" value="'+esc(bank)+'"></label><label>Stake per play ($)<br><input id="tlStake" inputmode="decimal" value="'+esc(stake)+'"></label>'
+      +['v','m','a'].map(function(t){return '<button type="button" data-use="'+t+'"'+(use.indexOf(t)>=0?' class="on"':'')+'>'+NAMES[t]+'</button>';}).join('')+'</div>'+filters(false)+'<div id="tlBankOut">'+bankOut()+'</div>';
+  }
+
+  /* ---------- calculators and links ---------- */
   function link(url,name,what){return '<div class="tl-card"><a href="'+url+'" target="_blank" rel="noopener noreferrer">'+name+' &#8599;</a><div>'+what+'</div></div>';}
   function links(){
     return '<p>Other companies&#39; services, not part of this app. You sign up with them directly; they set their own prices and terms.</p>'
@@ -43534,37 +43862,13 @@ _TL_UI = r"""
       +link('https://chatgpt.com/','AI chat (ChatGPT)','Ask betting and sports questions. It cannot see this app&#39;s picks or records.')
       +link('https://claude.ai/','AI chat (Claude)','Ask betting and sports questions. It cannot see this app&#39;s picks or records.');
   }
-  var tab='arbs',data=null,err='';
-  function el(id){return document.getElementById(id);}
-  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-  function od(n){return n>0?'+'+n:String(n);}
-  function money(n){return '$'+Number(n).toFixed(2);}
-  function side(label,s){return '<div>'+label+' '+s.line+' &middot; '+od(s.odds)+' '+esc(s.book)+' &middot; bet '+money(s.stake)+'</div>';}
-  function head(x){return '<b>'+esc(x.player)+'</b> &middot; '+esc(x.market)+'<div>'+esc(x.game)+' &middot; price read '+x.age+' min ago</div>';}
-  var ABOUT={
-    arbs:'Bet both sides at two books and get back more than you put in, whichever side wins. Stakes are for a $100 total. Check both prices are still there before you bet; they can vanish in minutes, and books can limit or void bets.',
-    middles:'Over a low line at one book and Under a higher line at another. If the result lands between them, both bets win. Otherwise you lose the small amount shown. Stakes are for a $100 total.',
-    value:'Prices that pay more than Pinnacle says they should, or the average of at least 3 other books when Pinnacle has no price (profit margin removed). This is not a guarantee the bet wins.',
-    sharp:'Pinnacle prices, which many bettors treat as the most accurate. Use them to judge your own book. Fair chance is the Over with the margin removed.',
-    moves:'Main lines that changed since the app first read them today, biggest first. A move toward Over means the books made the Over harder or more expensive.'};
-  function card(x){
-    if(tab==='arbs')return '<div class="tl-card">'+head(x)+side('OVER',x.over)+side('UNDER',x.under)+'<div class="tl-good">Profit '+money(x.profit)+' on $100 ('+x.profit.toFixed(1)+'%)'+(x.profit>5?' &middot; unusually big, double-check':'')+'</div></div>';
-    if(tab==='middles')return '<div class="tl-card">'+head(x)+side('OVER',x.over)+side('UNDER',x.under)+'<div>If it misses you lose '+money(x.miss)+'. <span class="tl-good">If it lands you win '+money(x.hit)+'.</span></div></div>';
-    if(tab==='value')return '<div class="tl-card">'+head(x)+'<div>'+esc(x.side)+' '+x.line+' &middot; '+od(x.odds)+' '+esc(x.book)+'</div><div class="tl-good">Value +'+x.edge.toFixed(1)+'% &middot; fair chance '+x.chance.toFixed(1)+'% vs '+esc(x.against||'the other books')+'</div></div>';
-    if(tab==='sharp')return '<div class="tl-card">'+head(x)+'<div>Line '+x.line+' &middot; Over '+od(x.over)+' &middot; Under '+od(x.under)+'</div><div class="tl-good">Fair chance of Over '+x.chance.toFixed(1)+'%</div></div>';
-    return '<div class="tl-card">'+head(x)+'<div>Line '+x.from+' &rarr; '+x.to+' &middot; Over chance '+x.was.toFixed(1)+'% &rarr; '+x.now.toFixed(1)+'%</div><div class="tl-good">Moved toward '+x.toward+'</div></div>';
-  }
-  function sharpList(find){
-    var f=String(find||'').trim().toLowerCase(),list=data.sharp.filter(function(x){return !f||x.player.toLowerCase().indexOf(f)>=0;});
-    return (list.length?list.slice(0,60).map(card).join(''):'<p>No player by that name.</p>')+(list.length>60?'<p>Showing 60 of '+list.length+'. Type a name to narrow it.</p>':'');
-  }
   function field(id,label,hint){return '<label for="'+id+'">'+label+'</label><input id="'+id+'" inputmode="text" placeholder="'+hint+'">';}
   function calc(){
-    return '<div class="tl-card"><b>Arbitrage split</b>'+field('cA','Price on side A','+110')+field('cB','Price on side B','-105')+field('cT','Total to bet ($)','100')+'<div id="rA" class="tl-good"></div></div>'
+    return '<div class="tl-grid" style="margin-top:12px"><div class="tl-card"><b>Arbitrage split</b>'+field('cA','Price on side A','+110')+field('cB','Price on side B','-105')+field('cT','Total to bet ($)','100')+'<div id="rA" class="tl-good"></div></div>'
       +'<div class="tl-card"><b>Hedge a bet</b>'+field('hS','Your bet ($)','20')+field('hO','Your price','+400')+field('hH','Price on the other side','-120')+'<div id="rH" class="tl-good"></div></div>'
       +'<div class="tl-card"><b>Parlay payout</b>'+field('pL','Prices, separated by spaces','-110 +120 -130')+field('pS','Bet ($)','10')+'<div id="rP" class="tl-good"></div></div>'
       +'<div class="tl-card"><b>Fair odds (remove the book margin)</b>'+field('nO','Over price','-115')+field('nU','Under price','-105')+'<div id="rN" class="tl-good"></div></div>'
-      +'<div class="tl-card"><b>Value and bet size</b>'+field('kO','Price','+120')+field('kP','Your win chance (%)','50')+field('kB','Bankroll ($)','1000')+'<div id="rK" class="tl-good"></div></div>';
+      +'<div class="tl-card"><b>Value and bet size</b>'+field('kO','Price','+120')+field('kP','Your win chance (%)','50')+field('kB','Bankroll ($)','1000')+'<div id="rK" class="tl-good"></div></div></div>';
   }
   function num(id){var v=(el(id).value||'').trim().replace('$','').replace(',','');return v===''?NaN:Number(v);}
   function dec(a){return Math.abs(a)>=100?(a>0?1+a/100:1+100/-a):NaN;}
@@ -43577,35 +43881,61 @@ _TL_UI = r"""
     var list=(el('pL').value||'').trim().split(/[ ,]+/).map(function(x){return dec(Number(x));}),ps=num('pS');
     if(el('pL').value.trim()&&list.every(Boolean)&&ps>0){var d=list.reduce(function(x,y){return x*y;},1);el('rP').innerHTML='Parlay price '+amer(d)+'. Returns '+money(ps*d)+' (profit '+money(ps*d-ps)+').';}else el('rP').textContent='';
     var o=dec(num('nO')),u=dec(num('nU'));
-    if(o&&u){var po=(1/o)/(1/o+1/u);el('rN').innerHTML='Over '+(po*100).toFixed(1)+'% (fair '+amer(1/po)+') &middot; Under '+((1-po)*100).toFixed(1)+'% (fair '+amer(1/(1-po))+')';}else el('rN').textContent='';
-    var k=dec(num('kO')),p=num('kP')/100,bank=num('kB');
-    if(k&&p>0&&p<1){var ev=p*k-1,f=Math.max(0,ev/(k-1))/4;el('rK').innerHTML='Value '+(ev*100).toFixed(1)+'%. '+(ev>0?(bank>0?'Careful bet size (quarter Kelly): '+money(bank*f)+'.':''):'No bet: the price is not good enough.');}else el('rK').textContent='';
+    if(o&&u){var po=(1/o)/(1/o+1/u);el('rN').innerHTML='Over '+pct(po*100)+' (fair '+amer(1/po)+') &middot; Under '+pct((1-po)*100)+' (fair '+amer(1/(1-po))+')';}else el('rN').textContent='';
+    var k=dec(num('kO')),p=num('kP')/100,roll=num('kB');
+    if(k&&p>0&&p<1){var ev=p*k-1,f=Math.max(0,ev/(k-1))/4;el('rK').innerHTML='Value '+pct(ev*100)+'. '+(ev>0?(roll>0?'Careful bet size (quarter Kelly): '+money(roll*f)+'.':''):'No bet: the price is not good enough.');}else el('rK').textContent='';
   }
+
+  /* ---------- page ---------- */
   function paint(){
     el('tlTabs').innerHTML=TABS.map(function(t){var n=data&&data[t[0]]?' ('+data[t[0]].length+')':'';return '<button type="button" data-t="'+t[0]+'"'+(t[0]===tab?' class="on"':'')+'>'+t[1]+n+'</button>';}).join('')+(tab!=='calc'&&tab!=='links'?'<button type="button" data-t="refresh">&#8635; Refresh</button>':'');
-    if(tab==='calc'){el('tlBody').innerHTML=calc();return;}
-    if(tab==='links'){el('tlBody').innerHTML=links();return;}
-    var h='<p>'+ABOUT[tab]+'</p>';
-    if(err)h+='<p>'+esc(err)+'</p>';
-    else if(!data)h+='<p>Loading...</p>';
-    else if(data[tab].length&&tab==='sharp')h+='<input id="tlFind" placeholder="Type a player name"><div id="tlList">'+sharpList('')+'</div>';
-    else if(data[tab].length)h+=data[tab].map(card).join('');
-    else h+='<p><b>'+(data.games?'Nothing found right now.':'No games have been price-checked yet.')+'</b> Prices are read every 15 minutes, starting 6 hours before each game. Player props only.</p>';
-    el('tlBody').innerHTML=h;
+    var b=el('tlBody');
+    if(tab==='calc'){b.innerHTML=calc();return;}
+    if(tab==='links'){b.innerHTML=links();return;}
+    if(tab==='record'||tab==='bank'){
+      b.innerHTML=recErr?'<p>'+esc(recErr)+'</p>':!rec?'<p>Loading the record...</p>':(tab==='record'?record():bankTab());
+      return;
+    }
+    b.innerHTML=err?'<p>'+esc(err)+'</p>':!data?'<p>Loading...</p>':(tab==='home'?home():live());
   }
-  function load(){
+  function get(path){
     var q=new URLSearchParams(window.location.search),a=q.get('admin')||'',t='',p=[];
     try{t=localStorage.getItem('__mpa_token')||q.get('token')||q.get('_tok')||'';}catch(e){}
     if(a)p.push('admin='+encodeURIComponent(a));if(t)p.push('token='+encodeURIComponent(t));
-    data=null;err='';paint();
-    fetch('/api/betting-tools'+(p.length?'?'+p.join('&'):''),{credentials:'include',cache:'no-store'})
-      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.detail||'Please retry.');return d;});})
-      .then(function(d){data=d;if(tab!=='calc'&&tab!=='links')paint();})
-      .catch(function(e){err=e.message;if(tab!=='calc'&&tab!=='links')paint();});
+    return fetch(path+(p.length?'?'+p.join('&'):''),{credentials:'include',cache:'no-store'})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.detail||'Please retry.');return d;});});
   }
-  el('tlTabs').addEventListener('click',function(e){var b=e.target.closest('button[data-t]');if(!b)return;var t=b.getAttribute('data-t');if(t==='refresh'){load();return;}tab=t;paint();});
-  el('tlBody').addEventListener('input',function(e){if(tab==='calc')run();else if(e.target.id==='tlFind')el('tlList').innerHTML=sharpList(e.target.value);});
-  window.openEdgeTools=function(){el('tlOv').classList.add('open');el('tlOv').scrollTop=0;load();};
+  function load(){
+    data=null;err='';recErr='';paint();
+    get('/api/betting-tools').then(function(d){data=d;if(LIVE[tab])paint();else if(tab!=='calc'&&tab!=='links')paint();}).catch(function(e){err=e.message;if(LIVE[tab])paint();});
+    if(recBusy)return;recBusy=true;
+    get('/api/betting-tools/record').then(function(d){rec=d;recBusy=false;if(tab==='record'||tab==='bank'||tab==='home')paint();}).catch(function(e){recErr=e.message;recBusy=false;if(tab==='record'||tab==='bank')paint();});
+  }
+  function click(e){
+    var b=e.target.closest('button');if(!b)return;
+    var t=b.getAttribute('data-t'),d=b.getAttribute('data-day'),u=b.getAttribute('data-use');
+    if(t==='refresh'){load();return;}
+    if(t){tab=t;F.market='';paint();el('tlOv').scrollTop=0;return;}
+    if(d){open[d]=!open[d];paint();return;}
+    if(u){var list=types.split(',').filter(Boolean),i=list.indexOf(u);if(i>=0)list.splice(i,1);else list.push(u);types=list.join(',');keep('types',types);paint();}
+  }
+  el('tlTabs').addEventListener('click',click);
+  el('tlBody').addEventListener('click',click);
+  el('tlBody').addEventListener('input',function(e){
+    var id=e.target.id;
+    if(tab==='calc'){run();return;}
+    if(id==='tlFind'){F.find=e.target.value;el('tlList').innerHTML=liveList();}
+    else if(id==='tlTotal'){total=e.target.value;keep('total',total);el('tlList').innerHTML=liveList();}
+    else if(id==='tlBank'){bank=e.target.value;keep('bank',bank);el('tlBankOut').innerHTML=bankOut();}
+    else if(id==='tlStake'){stake=e.target.value;keep('stake',stake);el('tlBankOut').innerHTML=bankOut();}
+  });
+  el('tlBody').addEventListener('change',function(e){
+    var r=e.target.getAttribute('data-r');
+    if(r){R[r]=e.target.value;paint();}
+    else if(e.target.id==='tlMarket'){F.market=e.target.value;el('tlList').innerHTML=liveList();}
+    else if(e.target.id==='tlBook'){F.book=e.target.value;el('tlList').innerHTML=liveList();}
+  });
+  window.openEdgeTools=function(){tab='home';F={book:'',market:'',find:''};R={type:'',when:'',book:'',edge:'0'};open={};el('tlOv').classList.add('open');el('tlOv').scrollTop=0;load();};
   window.tlClose=function(){el('tlOv').classList.remove('open');};
   document.addEventListener('keydown',function(e){if(e.key==='Escape')tlClose();});
 })();
@@ -43626,6 +43956,17 @@ def _tl_add_page(page: str) -> str:
     if not count or "</body>" not in page:
         print("[menu] Betting Tools not added: menu layout changed")
         return page
+    hero = ('<button type="button" id="tlHero" onclick="openEdgeTools()"><b>&#9878;&#65039; Betting Tools</b>'
+            '<span>Live arbitrage, middles and value bets, with a track record and bank tracker</span></button>')
+    # above the Get Picks box; the top bar is fixed, so nothing can sit right under it
+    card = _re.search(r'<div class="card[^<>]*>(?=\s*<h2[^<>]*>Get [A-Z]{3} )', page)
+    title = _re.search(r"MLB Daily Picks</p>\s*</div>", page)
+    if card:
+        page = page[:card.start()] + hero + "\n" + page[card.start():]
+    elif title:
+        page = page[:title.end()] + "\n" + hero + page[title.end():]
+    else:
+        print("[menu] Betting Tools banner not added: page layout changed")
     start, end = page.rsplit("</body>", 1)
     return start + _TL_UI + "</body>" + end
 
