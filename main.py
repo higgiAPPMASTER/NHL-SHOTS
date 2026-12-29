@@ -37072,6 +37072,26 @@ def _nhl_std_ladder(date_str):
     return ladder
 
 
+_NHL_LINE_MKT = {"player_shots_on_goal": "shots", "player_points": "points", "player_assists": "assists",
+                 "player_goals": "goals", "player_power_play_points": "pp points", "player_total_saves": "saves"}
+_PXC_TOP, _PXC_TOP_LOCK = {}, __import__("threading").Lock()
+
+
+def _pxc_ranked(name: str, day: str) -> set:
+    """Markets where this player is in one of our Top 10s on that date."""
+    with _PXC_TOP_LOCK:
+        hit = _PXC_TOP.get(day)
+        if not hit or time.time() - hit[0] > 300:
+            found = {}
+            for rows in _t3_today_boards_raw(day).values():
+                for p in _t3_top(rows):
+                    found.setdefault(_t3_name(p.get("name")), set()).add(_t3_mkt(p))
+            if len(_PXC_TOP) > 6:
+                _PXC_TOP.clear()
+            hit = _PXC_TOP[day] = (time.time(), found)
+    return hit[1].get(_t3_name(name), set())
+
+
 @app.get("/api/nhl/player-lines")
 async def nhl_player_lines(date_str: str, name: str):
     """Every book's standard line and price for one player (display only)."""
@@ -37083,7 +37103,10 @@ async def nhl_player_lines(date_str: str, name: str):
     want = _nhl_line_name(name)
     parts = want.split()
     out = []
+    ranked = await asyncio.to_thread(_pxc_ranked, name, date_str)
     for mkey, label in _NHL_LINE_LABELS.items():
+        if _NHL_LINE_MKT[mkey] not in ranked:
+            continue
         players = ladder.get(mkey) or {}
         found = None
         for odds_name, entry in players.items():
@@ -37130,7 +37153,7 @@ window.nhlAllLinesMount=function(p,overlay){
   if(!p||!overlay)return;
   var el=overlay.querySelector('#nhl-player-all-lines');if(!el)return;
   var raw=window.__NHL_RAW__||{},date=p._savedDate||raw.targetDate||raw.date||window.__NHL_DATE__||'';
-  function box(inner){el.innerHTML='<div class="nal-box"><b>All Lines</b><span class="nal-sub">Standard sportsbook lines only, every book</span>'+inner+'</div>';}
+  function box(inner){el.innerHTML='<div class="nal-box"><b>All Lines</b><span class="nal-sub">Only the markets where he is in our Top 10s, every book</span>'+inner+'</div>';}
   if(!date||!p.name){box('<div class="nal-note">Lines unavailable for this board.</div>');return;}
   var token=date+'|'+p.name;el.__nalKey=token;
   box('<div class="nal-note">Loading lines...</div>');
@@ -37140,7 +37163,7 @@ window.nhlAllLinesMount=function(p,overlay){
       if(!overlay.isConnected||el.__nalKey!==token)return;
       if(!d.available){box('<div class="nal-note">No saved sportsbook lines for this date yet. Do a new run to load them.</div>');return;}
       var mk=d.markets||[];
-      if(!mk.length){box('<div class="nal-note">No book has posted a standard line for this player.</div>');return;}
+      if(!mk.length){box('<div class="nal-note">No line to show. He is not in a Top 10 for this date, or no book line is saved yet.</div>');return;}
       var focus=MAP[p.mkt]||'';
       mk.sort(function(a,b){return (a.market===focus?0:1)-(b.market===focus?0:1);});
       var h=mk.map(function(m,i){
