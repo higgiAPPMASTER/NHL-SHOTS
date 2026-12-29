@@ -30692,7 +30692,7 @@ def _wr_build(batch: dict) -> None:
             team, abbr, venue, logs = _wr_log(name, sorted({q[0] for q in quotes}), game, day)
         except Exception as exc:
             print(f"[warriors] logs unavailable for {name}: {exc!r}")
-            return None
+            return []
         found = []
         for key, line, side, price, book in quotes:
             last = (logs.get(key) or [])[:10]
@@ -30705,17 +30705,18 @@ def _wr_build(batch: dict) -> None:
                                       "line": line, "odds": price, "book": book, "venue": venue,
                                       "hits": hits, "avg": round(sum(last) / 10, 1), "score": round(score, 4),
                                       "team": team, "abbr": abbr, "game": game, "start": start}))
-        return (day, max(found, key=lambda x: x[0])[1]) if found else None
+        return [(day, max((f for f in found if f[1]["side"] == side), key=lambda x: x[0])[1])
+                for side in ("OVER", "UNDER") if any(f[1]["side"] == side for f in found)]
 
     with ThreadPoolExecutor(max_workers=6) as pool:
-        picks = [x for x in pool.map(best, want.items()) if x]
+        picks = [x for found in pool.map(best, want.items()) for x in found]
     for day in sorted({d for d, _ in picks}):
         rows = _wr_rows(day)                     # raises on a failed read: nothing is overwritten
         detail = (rows[0].get("detail") if rows else None) or {}
         plays = list(detail.get("plays") or [])
-        have = {p["name"].lower() for p in plays}
+        have = {(p["name"].lower(), p["side"]) for p in plays}
         now = _d.now(_tz.utc)
-        new = [p for d, p in picks if d == day and p["name"].lower() not in have and _bm_dt(p["start"]) > now]
+        new = [p for d, p in picks if d == day and (p["name"].lower(), p["side"]) not in have and _bm_dt(p["start"]) > now]
         if new:
             _t3_upsert([{"app": _T3_APP, "date": day, "category": _WR_CAT, "side": "ALL",
                          "wins": 0, "losses": 0, "locked": False, "detail": {"plays": plays + new}}])
@@ -30795,8 +30796,14 @@ def _wr_view(out: dict, side: str = "") -> dict:
     sides = (side,) if side in ("OVER", "UNDER") else ("OVER", "UNDER")
 
     def pick(tickets):
-        keep = [t for s in sides for t in [t for t in tickets if t["legs"][0]["side"] == s][:10]]
-        return sorted(keep, key=lambda t: -t["score"])
+        if not any(t["board"].endswith("Warrior") for t in tickets):     # other boards using this view
+            keep = [t for s in sides for t in [t for t in tickets if t["legs"][0]["side"] == s][:10]]
+            return sorted(keep, key=lambda t: -t["score"])
+        groups = {}                               # Overs: Home, Road. Unders: Home, Road.
+        for t in tickets:
+            if t["legs"][0]["side"] in sides:
+                groups.setdefault((t["legs"][0]["side"] != "OVER", t["board"]), []).append(t)
+        return [t for k in sorted(groups) for t in sorted(groups[k], key=lambda t: -t["score"])[:10]]
     out = dict(out)
     if "tickets" in out:
         by_day = {}
@@ -30975,8 +30982,17 @@ function legCards(legs){
       play:esc(String(l.side||'').toUpperCase())+' '+esc(l.line==null?'':l.line)+' '+esc(l.market||'')+window._nhlCoachPrice(esc(odds(l.odds)),esc(l.book||''))});
   }).join('');
 }
+var WG='',WN=0;
+function wHead(t,day){
+  if(!/Warrior$/.test(t.board||''))return '';
+  var g=t.board+'s &middot; '+(String(((t.legs||[])[0]||{}).side).toUpperCase()==='OVER'?'Overs':'Unders');
+  if(day+'|'+g===WG){WN++;return '';}
+  WG=day+'|'+g;WN=1;
+  return '<div style="font-weight:900;font-size:1rem;color:#fff;margin:14px 0 6px">'+g+'</div>';
+}
 function paint(){
   var body=document.getElementById('eaBody'),d=EA.data;if(!body||!d)return;
+  WG='';
   if(EA.tab==='today'){
     var tks=(window.MPA_BANK&&window.MPA_BANK.filterTickets)?window.MPA_BANK.filterTickets(d.tickets||[]):(d.tickets||[]);
     var nLeg=(tks[0]&&tks[0].legs)?tks[0].legs.length:1;
@@ -30986,7 +31002,8 @@ function paint(){
     if(!tks.length){body.innerHTML=h+'<div class="ea-card" style="color:#ffffff;text-align:center">No qualifying plays found for today&#39;s slate.</div>';return;}
     tks.forEach(function(t,i){
       var pay=st*((Number(t.dec)||1)-1);
-      h+='<div class="ea-card"><div class="ea-hdr"><b>#'+(i+1)+' '+esc(t.board||t.section||'Play')+(t.locked?' <span style="color:#fbbf24;font-size:.72rem">LOCKED</span>':'')+'</b>'
+      h+=wHead(t,'');
+      h+='<div class="ea-card"><div class="ea-hdr"><b>#'+(/Warrior$/.test(t.board||'')?WN:i+1)+' '+esc(t.board||t.section||'Play')+(t.locked?' <span style="color:#fbbf24;font-size:.72rem">LOCKED</span>':'')+'</b>'
         +'<span style="font-size:.8rem;color:#ffffff">Odds <b>'+esc(odds(t.parlay_odds))+'</b> &middot; Bet '+money(st)+' &middot; Pays '+money(pay)+'</span></div>'
         +(t.tag?'<div class="ea-tag" style="margin-bottom:6px">'+esc(t.tag)+'</div>':'')
         +legCards(t.legs)+'</div>';
@@ -31020,6 +31037,7 @@ function paint(){
         }else{
           dpe++;totPe++;totBet+=st;pendBet+=st;
         }
+        cards+=wHead(t,day.date);
         cards+='<div class="ea-card"><div class="ea-hdr"><b>'+esc(t.board||t.section||'Play')+'</b>'
           +'<span style="display:flex;align-items:center;gap:8px;font-size:.8rem;color:#ffffff">'
           +(t.parlay_odds!=null?'<span>Odds <b>'+esc(odds(t.parlay_odds))+'</b> &middot; Bet '+money(st)+'</span>':'<span>Bet '+money(st)+'</span>')
@@ -40452,7 +40470,9 @@ def _x_boards(base: dict, only: str = "") -> dict:
         day = str(r.get("date"))
         if wanted(day):
             plays = sorted((r.get("detail") or {}).get("plays") or [], key=lambda p: -p["score"])
-            add("Team Warriors", day, [dict(p, team=p.get("abbr") or "", tipoff=p.get("start")) for p in plays])
+            for venue, label in (("Home", "Home Warriors"), ("Away", "Road Warriors")):
+                add(label, day, [dict(p, team=p.get("abbr") or "", tipoff=p.get("start"))
+                                 for p in plays if p.get("venue") == venue])
 
     snaps = docs[_CP_SNAP_CAT]
     if only:
