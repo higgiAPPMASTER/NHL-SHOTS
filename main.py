@@ -364,9 +364,9 @@ async def _nhl_shared_feed_scope():
     with TemporaryDirectory(prefix="nhl_feeds_", dir=str(_CACHE_DIR)) as folder:
         async with httpx.AsyncClient(
                 follow_redirects=True, timeout=20,
-                limits=httpx.Limits(max_connections=32, max_keepalive_connections=16)) as client:
+                limits=httpx.Limits(max_connections=48, max_keepalive_connections=40)) as client:
             feeds = {
-                "client": client, "limit": asyncio.Semaphore(20),
+                "client": client, "limit": asyncio.Semaphore(40),
                 "responses": {}, "inflight": {}, "log_keys": set(), "pp_roles": {},
                 "lines_lock": asyncio.Lock(),
                 "response_dir": pathlib.Path(folder),
@@ -30652,7 +30652,9 @@ def _wr_feed(event) -> None:
 
 def _wr_loop() -> None:
     while True:
-        while time.time() - _WR_STATE["last"] < 45:      # wait for the run's odds to settle
+        # wait for the run's odds to settle, and never compete with a picks run for player logs
+        while (time.time() - _WR_STATE["last"] < 45
+               or _NHL_BATCH_PROGRESS.get("status") == "RUNNING"):
             time.sleep(5)
         with _WR_LOCK:
             batch = dict(_WR_BUF)
@@ -43249,6 +43251,145 @@ def _menu_top30_in_records(page: str) -> str:
 
 
 HTML = _menu_top30_in_records(HTML)
+
+
+# ===== Full Category ROI (records page) =====
+# Every category played as a Full Category (all its Top 10 in fixed groups),
+# starting at #1 or at #2, 1-5 legs, ranked by ROI. Same saved index, ticket
+# rules, grading and minimum as Top 30 ROI Categories. Read-only.
+_FC_CACHE = {"ts": None, "data": None}
+_FC_LOCK = __import__("threading").Lock()
+
+
+def _fc_rows():
+    with _FC_LOCK:
+        idx = _r30_idx_get()
+        if idx is None:
+            return None
+        if _FC_CACHE["data"] is not None and _FC_CACHE["ts"] == idx["ts"]:
+            return _FC_CACHE["data"]
+        boards = _r30_idx_boards(idx)
+        mn = _roi_min_tickets("", "")
+        rows = []
+        for start in (1, 2):
+            # Start at #2 = the same fixed groups, leaving out the #1 pick.
+            used = boards if start == 1 else {k: {d: r[1:] for d, r in days.items()} for k, days in boards.items()}
+            for size in _R30_SIZES:
+                for group in _r30_report(used, size, True, mn, want_all=True):
+                    for c in group["categories"]:
+                        if c.get("rank") is None or c.get("roi") is None or c["roi"] <= 0 or c["wins"] + c["losses"] < mn:
+                            continue
+                        name = str(c.get("board") or "")
+                        side = str(c.get("side") or "")
+                        if side and side.rstrip("s").lower() not in name.lower():
+                            name += " - " + side
+                        rows.append({"g": group["label"], "s": start, "n": size, "name": name,
+                                     "sec": str(c.get("section") or ""), "w": c["wins"], "l": c["losses"],
+                                     "roi": c["roi"]})
+        rows.sort(key=lambda r: (-r["roi"], -(r["w"] + r["l"]), r["name"]))
+        data = {"as_of": idx["as_of"], "min": mn, "groups": list(_T3_GROUPS), "rows": rows}
+        _FC_CACHE.update(ts=idx["ts"], data=data)
+        return data
+
+
+@app.get("/api/full-category-roi")
+async def full_category_roi():
+    from fastapi.responses import JSONResponse as _JR
+    try:
+        data = await asyncio.to_thread(_fc_rows)
+    except Exception as exc:
+        print(f"[full category roi] failed: {exc!r}")
+        return _JR({"error": "Could not build the list. Please try again."}, status_code=503)
+    if data is None:
+        return _JR({"error": "No saved results yet. Open Top 30 ROI Categories and press Refresh Rankings, then try again."},
+                   status_code=404)
+    return _JR(data, headers={"Cache-Control": "no-store"})
+
+
+_FC_UI = """
+<style>
+#fcOv{display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.8);overflow:auto;padding:24px 10px}
+#fcBox{max-width:760px;margin:0 auto;background:#111827;border:2px solid #c29530;border-radius:14px;padding:14px;color:#ffffff;font-family:system-ui,sans-serif}
+#fcBox .fc-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#fcBox .fc-title{font-size:1.05rem;font-weight:900;margin-right:auto;color:#ffffff}
+#fcBox button{background:#1f2937;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer;font-size:.82rem}
+#fcBox button.on{background:#c29530;color:#111111}
+#fcBox p{font-size:.84rem;color:#ffffff;margin:10px 0}
+#fcBox .fc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#fcBox table{width:100%;border-collapse:collapse;font-size:.85rem}
+#fcBox th,#fcBox td{padding:7px 5px;text-align:left;color:#ffffff;border-bottom:1px solid #374151}
+#fcBox td small{display:block;font-size:.78rem;color:#ffffff}
+#fcBox td.fc-roi{font-weight:900;color:#4ade80;white-space:nowrap}
+</style>
+<div id="fcOv" role="dialog" aria-modal="true" aria-label="Full Category ROI" onclick="if(event.target===this)closeFcRoi()">
+  <div id="fcBox">
+    <div class="fc-bar"><span class="fc-title">&#128200; Full Category ROI</span><button type="button" onclick="closeFcRoi()">&#10005; Close</button></div>
+    <p>The best categories when you bet the whole category (all its Top 10 picks), best to worst by ROI (return on each dollar bet). Start at #2 leaves out the #1 pick.</p>
+    <div id="fcBody"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var data=null,pick={g:null,s:0,n:0};
+  function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function tabs(key,opts){return '<div class="fc-tabs">'+opts.map(function(o){return '<button type="button" data-k="'+key+'" data-v="'+esc(o[0])+'"'+(String(pick[key])===String(o[0])?' class="on"':'')+'>'+esc(o[1])+'</button>';}).join('')+'</div>';}
+  function paint(){
+    var h='';
+    if(data.groups.length>1)h+=tabs('g',data.groups.map(function(g){return [g,g];}));
+    h+=tabs('s',[[0,'Both starts'],[1,'Start at #1'],[2,'Start at #2']]);
+    h+=tabs('n',[[0,'All legs'],[1,'1 leg'],[2,'2 legs'],[3,'3 legs'],[4,'4 legs'],[5,'5 legs']]);
+    var list=data.rows.filter(function(r){return (data.groups.length<2||r.g===pick.g)&&(!pick.s||r.s===pick.s)&&(!pick.n||r.n===pick.n);}).slice(0,30);
+    h+=list.length?'<table><thead><tr><th>#</th><th>Category</th><th>Won-Lost</th><th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
+      return '<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'<small>'+(r.n===1?'1 leg':r.n+' legs')+' &middot; Start at #'+r.s+' &middot; '+esc(r.sec)+'</small></td><td>'+r.w+'-'+r.l+'</td><td class="fc-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>'
+      :'<p>No profitable category here yet.</p>';
+    h+='<p>Top 30 shown. All Time results through '+esc(data.as_of)+', at least '+data.min+' settled tickets; pending bets are left out. Records are short, so a high number is not proven.</p>';
+    document.getElementById('fcBody').innerHTML=h;
+  }
+  document.getElementById('fcBody').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-k]');if(!b)return;
+    var k=b.getAttribute('data-k'),v=b.getAttribute('data-v');pick[k]=k==='g'?v:Number(v);paint();
+  });
+  window.openFcRoi=function(){
+    document.getElementById('fcOv').style.display='block';
+    var body=document.getElementById('fcBody');body.innerHTML='<p>Loading... this can take a few seconds.</p>';
+    var q=new URLSearchParams(window.location.search),p=new URLSearchParams();
+    ['admin','token'].forEach(function(k){if(q.get(k))p.set(k,q.get(k));});
+    fetch('/api/full-category-roi?'+p.toString(),{credentials:'include',cache:'no-store'})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if(!j.rows){body.innerHTML='<p>'+esc(j.error||'Unavailable right now.')+'</p>';return;}
+        data=j;if(j.groups.indexOf(pick.g)<0)pick.g=j.groups[0];paint();
+      })
+      .catch(function(){body.innerHTML='<p>Unavailable right now. Close and reopen to retry.</p>';});
+  };
+  window.closeFcRoi=function(){document.getElementById('fcOv').style.display='none';};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('fcOv').style.display==='block')closeFcRoi();});
+})();
+</script>
+"""
+
+
+def _fc_add_tip(script: str) -> str:
+    tip = ('if(/openFcRoi/.test(el.getAttribute("onclick")||""))return "Ranks every category when you bet all '
+           'its picks, starting at #1 or #2, 1 to 5 legs.";')
+    return script.replace("function explain(el){", "function explain(el){\n  " + tip, 1)
+
+
+def _fc_add_page(page: str) -> str:
+    import re as _re
+    top30 = _re.search(r'<button[^<>]*>[^<]*Top 30 ROI Categories</button>', page)
+    if not top30 or "</body>" not in page:
+        print("[menu] Full Category ROI not added: menu layout changed")
+        return page
+    button = ('\n      <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#c29530" '
+              'onclick="_nhlNavGo(openFcRoi)">&#128200; Full Category ROI</button>')
+    page = page[:top30.end()] + button + page[top30.end():]
+    page = _fc_add_tip(page)
+    start, end = page.rsplit("</body>", 1)
+    return start + _FC_UI + "</body>" + end
+
+
+HTML = _fc_add_page(HTML)
 
 
 # ===== Readable card small print =====
