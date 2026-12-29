@@ -43514,6 +43514,7 @@ _TL_UI = r"""
 #tlBox button.on{background:#c29530;color:#111111}
 #tlBox .tl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 #tlBox .tl-card{border:1px solid #c29530;border-radius:10px;padding:9px 11px;margin:8px 0}
+#tlBox a{color:#c29530;font-weight:900;font-size:1rem}
 #tlBox .tl-good{color:#4ade80;font-weight:900}
 #tlBox input{width:100%;box-sizing:border-box;background:#000000;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:8px;margin:3px 0 8px;font-size:1rem}
 #tlBox label{display:block;font-weight:700}
@@ -43524,7 +43525,15 @@ _TL_UI = r"""
 </div></div>
 <script>
 (function(){
-  var TABS=[['arbs','Arbitrage'],['middles','Middles'],['value','Value Bets'],['sharp','Sharp Prices'],['moves','Line Moves'],['calc','Calculators']];
+  var TABS=[['arbs','Arbitrage'],['middles','Middles'],['value','Value Bets'],['sharp','Sharp Prices'],['moves','Line Moves'],['calc','Calculators'],['links','More Tools']];
+  function link(url,name,what){return '<div class="tl-card"><a href="'+url+'" target="_blank" rel="noopener noreferrer">'+name+' &#8599;</a><div>'+what+'</div></div>';}
+  function links(){
+    return '<p>Other companies&#39; services, not part of this app. You sign up with them directly; they set their own prices and terms.</p>'
+      +link('https://www.actionnetwork.com/nhl/public-betting','Public betting percentages (Action Network)','See which side the public is betting on games. Some of it needs their paid plan.')
+      +link('https://pikkit.com/','Automatic bet tracking (Pikkit)','Links to your sportsbook accounts and records your bets for you. Check that your book is supported.')
+      +link('https://chatgpt.com/','AI chat (ChatGPT)','Ask betting and sports questions. It cannot see this app&#39;s picks or records.')
+      +link('https://claude.ai/','AI chat (Claude)','Ask betting and sports questions. It cannot see this app&#39;s picks or records.');
+  }
   var tab='arbs',data=null,err='';
   function el(id){return document.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -43573,8 +43582,9 @@ _TL_UI = r"""
     if(k&&p>0&&p<1){var ev=p*k-1,f=Math.max(0,ev/(k-1))/4;el('rK').innerHTML='Value '+(ev*100).toFixed(1)+'%. '+(ev>0?(bank>0?'Careful bet size (quarter Kelly): '+money(bank*f)+'.':''):'No bet: the price is not good enough.');}else el('rK').textContent='';
   }
   function paint(){
-    el('tlTabs').innerHTML=TABS.map(function(t){var n=data&&t[0]!=='calc'?' ('+data[t[0]].length+')':'';return '<button type="button" data-t="'+t[0]+'"'+(t[0]===tab?' class="on"':'')+'>'+t[1]+n+'</button>';}).join('')+(tab!=='calc'?'<button type="button" data-t="refresh">&#8635; Refresh</button>':'');
+    el('tlTabs').innerHTML=TABS.map(function(t){var n=data&&data[t[0]]?' ('+data[t[0]].length+')':'';return '<button type="button" data-t="'+t[0]+'"'+(t[0]===tab?' class="on"':'')+'>'+t[1]+n+'</button>';}).join('')+(tab!=='calc'&&tab!=='links'?'<button type="button" data-t="refresh">&#8635; Refresh</button>':'');
     if(tab==='calc'){el('tlBody').innerHTML=calc();return;}
+    if(tab==='links'){el('tlBody').innerHTML=links();return;}
     var h='<p>'+ABOUT[tab]+'</p>';
     if(err)h+='<p>'+esc(err)+'</p>';
     else if(!data)h+='<p>Loading...</p>';
@@ -43590,8 +43600,8 @@ _TL_UI = r"""
     data=null;err='';paint();
     fetch('/api/betting-tools'+(p.length?'?'+p.join('&'):''),{credentials:'include',cache:'no-store'})
       .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.detail||'Please retry.');return d;});})
-      .then(function(d){data=d;if(tab!=='calc')paint();})
-      .catch(function(e){err=e.message;if(tab!=='calc')paint();});
+      .then(function(d){data=d;if(tab!=='calc'&&tab!=='links')paint();})
+      .catch(function(e){err=e.message;if(tab!=='calc'&&tab!=='links')paint();});
   }
   el('tlTabs').addEventListener('click',function(e){var b=e.target.closest('button[data-t]');if(!b)return;var t=b.getAttribute('data-t');if(t==='refresh'){load();return;}tab=t;paint();});
   el('tlBody').addEventListener('input',function(e){if(tab==='calc')run();else if(e.target.id==='tlFind')el('tlList').innerHTML=sharpList(e.target.value);});
