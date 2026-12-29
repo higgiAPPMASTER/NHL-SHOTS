@@ -28186,7 +28186,7 @@ def _t3_rank(boards: dict, n: int, full: bool = False, win: bool = False,
                 by_num[nsig] = c
             else:
                 prev["keys"] = sorted(set(prev["keys"]) | set(c["keys"]))
-        out[g] = deduped
+        out[g] = deduped = _r30_drop_coach_twins(deduped)
         if win:
             out[g].sort(key=lambda c: (-c["win_pct"], -c["roi"], -c["parlays"],
                                        _r30_sec_prio(c["section"], c["board"])))
@@ -30919,6 +30919,7 @@ def _bp_core_from(boards: dict, only: str = "", start_rank: int = 1) -> dict:
         seen, picked, k = set(), [], 0
         for r in rr:
             ks = [("s", tuple(r["nets"])), ("b", r["g"], r["sec"], r["board"], r["side"])]
+            ks.append(("t", r["g"], r["board"].strip().lower(), r["side"], r["n"], r["win"]))
             if r["sec"] == "Edge Coach sub-categories":
                 ks.append(("m", r["board"].split(": ", 1)[-1], r["side"]))
             if any(x in seen for x in ks):
@@ -31770,6 +31771,28 @@ def _r30_num_sig(c):
             c.get("first"), c.get("last"))
 
 
+def _r30_drop_coach_twins(entries):
+    """An Edge Coach copy of a category (same name, side, record and dates;
+    only the prices differ) is one category: the regular board is kept."""
+    def twin(c):
+        return (c.get("group"), str(c.get("board") or "").strip().lower(), c.get("side"),
+                c.get("wins"), c.get("losses"), c.get("pushes"), c.get("decided", c.get("parlays")),
+                c.get("first"), c.get("last"))
+
+    def coach(c):
+        return "coach" in str(c.get("section") or "").lower()
+    regular = {twin(c): c for c in entries if not coach(c)}
+    out = []
+    for c in entries:
+        kept = regular.get(twin(c)) if coach(c) else None
+        if kept is None:
+            out.append(c)
+            continue
+        kept["keys"] = list(kept.get("keys") or []) + [k for k in c.get("keys") or []
+                                                      if k not in (kept.get("keys") or [])]
+    return out
+
+
 def _r30_dedup_entries(entries):
     by_sig = {}
     out = []
@@ -31797,7 +31820,7 @@ def _r30_dedup_entries(entries):
                 if k not in prev_keys:
                     prev_keys.append(k)
             prev["keys"] = prev_keys
-    return out
+    return _r30_drop_coach_twins(out)
 
 
 def _r30_report(boards, n, full, min_n=None, start_rank=1, want_all=False):
