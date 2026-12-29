@@ -43252,42 +43252,98 @@ HTML = _menu_top30_in_records(HTML)
 
 
 # ===== Readable card small print =====
-_RD_UI = """
+_RD_UI = r"""
 <style>
+.nbc-card .nbc-meta2,
+.nbc-card .nbc-loc,
+.nbc-card .nbc-pos,
+.nbc-card .nbc-mkt,
+.nbc-card .nbc-hero-sub,
+.nbc-card .nbc-px span,
+.nbc-card .nbc-px-none,
+.nbc-card .nbc-tile .k,
+.nbc-card .nbc-tile .v small,
+.nbc-card .nbc-form-k,
+.nbc-card .nbc-chips span,
+.nbc-card .nbc-why,
+.nbc-card .nbc-why-k,
+.nbc-card .nbc-sig,
+.nbc-card .nbc-score small,
+.nbc-card .nbc-tap,
+.nbc-card [style*="font-size:.5"],
+.nbc-card [style*="font-size:.6"],
+.nbc-card [style*="font-size:.7"],
+.nbc-card [style*="font-size: .5"],
+.nbc-card [style*="font-size: .6"],
+.nbc-card [style*="font-size: .7"]{font-size:12px!important}
+.nba-pc .lad-why,
+.nba-pc .lad-sub,
+.nba-pc .lad-profile-team,
+.nba-pc .lad-focus-tag,
+.nba-pc .lad-hl-note,
+.nba-pc .lad-hl-chip,
+.nba-pc .lad-market h4,
+.nba-pc .lad-market-meta,
+.nba-pc .lad-market-stat .k,
+.nba-pc .lad-market-stat .v,
+.nba-pc .lad-unavailable,
+.nba-pc .nts-title,
+.nba-pc .nts-sub,
+.nba-pc .nts-tab,
+.nba-pc .nts-sel,
+.nba-pc .nts-chip,
+.nba-pc .nts-rk,
+.nba-pc .nts-msg,
+.nba-pc .nts-btn,
+.nba-pc .nts-x,
+.nba-pc .nts-tbl,
+.nba-pc .nts-more,
+.nba-pc .nts-note,
+.nba-pc .nps-box,
+.nba-pc .nal-box>b,
+.nba-pc .nal-mkt summary,
+.nba-pc .nal-tbl,
+.nba-pc .nal-note,
+.nba-pc .nbc-meta,
+.nba-pc .nbc-meta2,
+.nba-pc .nbc-loc,
+.nba-pc .nbc-pos,
+.nba-pc .nbc-mkt,
+.nba-pc .nbc-hero-sub,
+.nba-pc .nbc-px,
+.nba-pc .nbc-px span,
+.nba-pc .nbc-px-none,
+.nba-pc .nbc-tile .k,
+.nba-pc .nbc-tile .v small,
+.nba-pc .nbc-form-k,
+.nba-pc .nbc-chips span,
+.nba-pc .nbc-why,
+.nba-pc .nbc-why-k,
+.nba-pc .nbc-sig,
+.nba-pc .nbc-score small,
+.nba-pc .nbc-tap,
+.nba-pc-meta,
+.nba-pc-badge,
+.nba-pc-k,
+.nba-pc-dim,
+.nba-pc-sub,
+.nba-pc-chip,
+.nba-pc-tabs button,
+.nba-pc [style*="font-size:.5"],
+.nba-pc [style*="font-size:.6"],
+.nba-pc [style*="font-size:.7"],
+.nba-pc [style*="font-size: .5"],
+.nba-pc [style*="font-size: .6"],
+.nba-pc [style*="font-size: .7"],
+.nba-pc table,
+.nba-pc table th,
+.nba-pc table td,
+.nba-pc table abbr{font-size:13px!important}
+.nba-pc .nba-pc-k,.nba-pc .nba-pc-badge{letter-spacing:.02em!important}
+.nbc-card .nbc-tile .k{letter-spacing:0!important;line-height:1.15}
 .nba-pc table th,.nba-pc table td{padding:4px 3px!important;line-height:1.2}
 .nba-pc .pxc-row,.nba-pc .nps-row{padding-top:2px!important;padding-bottom:2px!important;line-height:1.25}
-.nbc-card .nbc-tile .k{letter-spacing:0!important;line-height:1.15}
 </style>
-<script>
-(function(){
-var ROOT='.nba-pc,.nbc-card',pending=new Set();
-function flush(){
-  var els=new Set();
-  pending.forEach(function(n){
-    if(!n.isConnected)return;
-    var roots=n.closest(ROOT)?[n]:n.querySelectorAll(ROOT);
-    roots.forEach(function(r){els.add(r);r.querySelectorAll('*').forEach(function(e){els.add(e);});});
-  });
-  pending.clear();
-  var changes=[];
-  els.forEach(function(e){
-    if(!e.style||e.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
-    if(!Array.prototype.some.call(e.childNodes,function(c){return c.nodeType===3&&c.textContent.trim();}))return;
-    var s=getComputedStyle(e),min=e.closest('.nba-pc')?13:12;      /* player card / board card */
-    if(parseFloat(s.fontSize)<min)changes.push([e,min,parseFloat(s.letterSpacing)>0.3]);
-  });
-  changes.forEach(function(c){
-    c[0].style.setProperty('font-size',c[1]+'px','important');
-    if(c[2])c[0].style.setProperty('letter-spacing','.02em','important');
-  });
-}
-function add(n){if(n.nodeType===1)pending.add(n);}
-/* resize in the same turn the card is added, so it is never drawn small first */
-new MutationObserver(function(list){list.forEach(function(m){add(m.target);m.addedNodes.forEach(add);});flush();})
-  .observe(document.documentElement,{childList:true,subtree:true});
-document.addEventListener('DOMContentLoaded',function(){add(document.body);flush();});
-})();
-</script>
 """
 HTML = (lambda h, i: h[:i] + _RD_UI + h[i:])(HTML, HTML.rindex("</body>"))
 
