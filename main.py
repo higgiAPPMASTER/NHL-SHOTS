@@ -43262,6 +43262,311 @@ def _menu_top30_in_records(page: str) -> str:
 HTML = _menu_top30_in_records(HTML)
 
 
+# ===== Betting Tools =====
+# Arbitrage, middles, value bets and line moves worked out from the player-line
+# reads the price checker already makes, so no extra odds credits are used.
+_TL_PREFIX = "__edge__"
+_TL_OPEN = {}                       # game id -> first prices seen
+_TL_CACHE = {"at": 0.0, "data": None}
+_TL_LOCK = __import__("threading").Lock()
+_TL_BOOKS = {"bet99": "BET99", "bet99_ca_on": "BET99", "thescore": "theScore", "bet365": "bet365",
+             "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM",
+             "williamhill_us": "Caesars", "betrivers": "BetRivers", "ballybet": "Bally Bet"}
+_TL_SHORTEST = -1000          # shortest price ever shown
+
+
+def _tl_market(key: str) -> str:
+    text = str(key or "")
+    for start in ("player_", "batter_", "pitcher_"):
+        if text.startswith(start):
+            extra = "Pitcher " if start == "pitcher_" else "Batter " if start == "batter_" else ""
+            return extra + text[len(start):].replace("_", " ").title()
+    return text.replace("_", " ").title()
+
+
+def _tl_analyse(event: dict) -> dict:
+    """One game's read -> arbitrage, middles, value bets and the main line per player."""
+    quotes = {}                     # (player, market) -> line -> book -> {side: price}
+    for book in event.get("bookmakers") or []:
+        name = _TL_BOOKS.get(book.get("key"))
+        if not name:
+            continue
+        for market in book.get("markets") or []:
+            for oc in market.get("outcomes") or []:
+                side, player = str(oc.get("name") or "").upper(), str(oc.get("description") or "").strip()
+                try:
+                    line, price = float(oc.get("point")), int(float(oc.get("price")))
+                except (TypeError, ValueError):
+                    continue
+                if side in ("OVER", "UNDER") and player and abs(price) >= 100:
+                    lines = quotes.setdefault((player, market.get("key")), {})
+                    lines.setdefault(line, {}).setdefault(name, {})[side] = price
+    arbs, middles, value, main = [], [], [], {}
+    for (player, market), lines in quotes.items():
+        base = {"player": player, "market": _tl_market(market)}
+        best = {}                   # line -> side -> (decimal, price, book)
+        for line, books in lines.items():
+            fair = {}
+            for name, q in books.items():
+                for side, price in q.items():
+                    held = best.setdefault(line, {}).get(side)
+                    if price >= _TL_SHORTEST and (held is None or _px_dec(price) > held[0]):
+                        best[line][side] = (_px_dec(price), price, name)
+                if "OVER" in q and "UNDER" in q:
+                    over, under = 1 / _px_dec(q["OVER"]), 1 / _px_dec(q["UNDER"])
+                    fair[name] = over / (over + under)
+            for name, q in books.items():
+                others = [v for k, v in fair.items() if k != name]
+                if len(others) < 3:
+                    continue
+                chance = sum(others) / len(others)
+                for side, price in q.items():
+                    if price < _TL_SHORTEST:
+                        continue
+                    p = chance if side == "OVER" else 1 - chance
+                    edge = (p * _px_dec(price) - 1) * 100
+                    if 3 <= edge <= 25:
+                        value.append(dict(base, side=side, line=line, odds=price, book=name,
+                                          chance=round(p * 100, 1), edge=round(edge, 1)))
+        for low, sides_low in best.items():
+            over = sides_low.get("OVER")
+            if not over:
+                continue
+            for high, sides_high in best.items():
+                under = sides_high.get("UNDER")
+                if not under or high < low or under[2] == over[2]:
+                    continue
+                cost = 1 / over[0] + 1 / under[0]
+                stake_over = round(100 * (1 / over[0]) / cost, 2)
+                pick = dict(base, over={"line": low, "odds": over[1], "book": over[2], "stake": stake_over},
+                            under={"line": high, "odds": under[1], "book": under[2],
+                                   "stake": round(100 - stake_over, 2)})
+                if cost < 0.999:
+                    gain = round(100 / cost - 100, 1)
+                    if gain <= 15:
+                        arbs.append(dict(pick, profit=gain))
+                elif high - low >= 1:
+                    miss = round(100 - 100 / cost, 1)
+                    if miss <= 8:
+                        middles.append(dict(pick, miss=miss, hit=round(200 / cost - 100, 1)))
+        line = max(lines, key=lambda x: (len(lines[x]), -x))
+        chances = []
+        for q in lines[line].values():
+            if "OVER" in q and "UNDER" in q:
+                over, under = 1 / _px_dec(q["OVER"]), 1 / _px_dec(q["UNDER"])
+                chances.append(over / (over + under))
+        if len(lines[line]) >= 2 and chances:
+            main[f"{player}|{market}"] = [line, round(100 * sum(chances) / len(chances), 1)]
+    value.sort(key=lambda v: -v["edge"])
+    return {"arbs": arbs, "middles": middles, "value": value[:60], "main": main}
+
+
+def _tl_moves(opened: dict, now: dict) -> list:
+    out = []
+    for key, (line, chance) in now.items():
+        was = opened.get(key)
+        if not was:
+            continue
+        shift = round(chance - was[1], 1)
+        if line == was[0] and abs(shift) < 4:
+            continue
+        player, market = key.split("|", 1)
+        toward = "Over" if (line > was[0] or (line == was[0] and shift > 0)) else "Under"
+        out.append({"player": player, "market": _tl_market(market), "from": was[0], "to": line,
+                    "was": was[1], "now": chance, "toward": toward,
+                    "size": abs(line - was[0]) * 100 + abs(shift)})
+    out.sort(key=lambda m: -m["size"])
+    return out[:40]
+
+
+def _tl_capture(event: dict) -> None:
+    start = _px_start(event.get("commence_time"))
+    gid = str(event.get("id") or "")
+    if not start or not gid:
+        return
+    date_str, found = _px_toronto(start), _tl_analyse(event)
+    opened = _TL_OPEN.get(gid)
+    if opened is None:
+        rows = _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_TL_PREFIX}{gid}", "side": "eq.ALL",
+                         "date": f"eq.{date_str}", "select": "detail"})
+        opened = ((rows[0].get("detail") or {}).get("open") if rows else None) or {}
+    for key, val in found["main"].items():
+        opened.setdefault(key, val)
+    _TL_OPEN[gid] = opened
+    detail = {"start": event.get("commence_time"),
+              "game": f"{event.get('away_team', '')} @ {event.get('home_team', '')}",
+              "read": _px_dt.now(_px_tz.utc).isoformat(), "open": opened,
+              "arbs": found["arbs"], "middles": found["middles"], "value": found["value"],
+              "moves": _tl_moves(opened, found["main"])}
+    _t3_upsert([{"app": _T3_APP, "date": date_str, "category": f"{_TL_PREFIX}{gid}", "side": "ALL",
+                 "wins": 0, "losses": 0, "locked": False, "detail": detail}])
+    _TL_CACHE["at"] = 0.0
+
+
+_tl_fair_before = _px_fair
+
+
+def _px_fair(event: dict) -> dict:
+    try:
+        _tl_capture(event)
+    except Exception as exc:
+        print(f"[betting-tools] {exc!r}")
+    return _tl_fair_before(event)
+
+
+def _tl_report() -> dict:
+    with _TL_LOCK:
+        if _TL_CACHE["data"] is not None and _px_time.time() - _TL_CACHE["at"] < 60:
+            return _TL_CACHE["data"]
+        now = _px_dt.now(_px_tz.utc)
+        out = {"arbs": [], "middles": [], "value": [], "moves": [], "games": 0}
+        for row in _t3_iter({"app": f"eq.{_T3_APP}", "category": f"like.{_TL_PREFIX}*",
+                             "date": f"gte.{_t3_today()}", "select": "date,detail"}, page=10):
+            d = row.get("detail") or {}
+            start, read = _px_start(d.get("start")), _px_start(d.get("read"))
+            if not start or not read or start <= now:
+                continue
+            out["games"] += 1
+            age = int((now - read).total_seconds() // 60)
+            for kind in ("arbs", "middles", "value", "moves"):
+                if kind != "moves" and age > 30:
+                    continue                      # old prices are not an offer
+                for item in d.get(kind) or []:
+                    out[kind].append(dict(item, game=d.get("game"), age=age))
+        out["arbs"].sort(key=lambda x: -x["profit"])
+        out["middles"].sort(key=lambda x: x["miss"])
+        out["value"].sort(key=lambda x: -x["edge"])
+        out["moves"].sort(key=lambda x: -x["size"])
+        for kind in ("arbs", "middles", "value", "moves"):
+            out[kind] = out[kind][:40]
+        _TL_CACHE.update(at=_px_time.time(), data=out)
+        return out
+
+
+@app.get("/api/betting-tools")
+async def _tl_api(request: _px_Request):
+    if not _px_allowed(request):
+        return _px_denied()
+    try:
+        return _px_JR(await _px_aio.to_thread(_tl_report), headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        print(f"[betting-tools] report failed: {exc!r}")
+        return _px_JR({"detail": "Betting tools are unavailable right now. Please retry."}, status_code=503)
+
+
+_TL_UI = r"""
+<style>
+#tlOv{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.82);display:none;overflow-y:auto;padding:24px 10px}
+#tlOv.open{display:block}
+#tlBox{max-width:760px;margin:0 auto;background:#121212;border:2px solid #c29530;border-radius:14px;padding:14px;color:#ffffff;font-family:system-ui,sans-serif;font-size:.88rem;line-height:1.45}
+#tlBox .tl-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#tlBox .tl-top b{font-size:1.05rem}
+#tlBox button{background:#1f2937;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer;font-size:.82rem}
+#tlBox button.on{background:#c29530;color:#111111}
+#tlBox .tl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#tlBox .tl-card{border:1px solid #c29530;border-radius:10px;padding:9px 11px;margin:8px 0}
+#tlBox .tl-good{color:#4ade80;font-weight:900}
+#tlBox input{width:100%;box-sizing:border-box;background:#000000;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:8px;margin:3px 0 8px;font-size:1rem}
+#tlBox label{display:block;font-weight:700}
+</style>
+<div id="tlOv" role="dialog" aria-modal="true" aria-label="Betting tools" onclick="if(event.target===this)tlClose()"><div id="tlBox">
+  <div class="tl-top"><b>&#9878;&#65039; Betting Tools</b><button type="button" onclick="tlClose()">&#10005; Close</button></div>
+  <div class="tl-tabs" id="tlTabs"></div><div id="tlBody"></div>
+</div></div>
+<script>
+(function(){
+  var TABS=[['arbs','Arbitrage'],['middles','Middles'],['value','Value Bets'],['moves','Line Moves'],['calc','Calculators']];
+  var tab='arbs',data=null,err='';
+  function el(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function od(n){return n>0?'+'+n:String(n);}
+  function money(n){return '$'+Number(n).toFixed(2);}
+  function side(label,s){return '<div>'+label+' '+s.line+' &middot; '+od(s.odds)+' '+esc(s.book)+' &middot; bet '+money(s.stake)+'</div>';}
+  function head(x){return '<b>'+esc(x.player)+'</b> &middot; '+esc(x.market)+'<div>'+esc(x.game)+' &middot; price read '+x.age+' min ago</div>';}
+  var ABOUT={
+    arbs:'Bet both sides at two books and get back more than you put in, whichever side wins. Stakes are for a $100 total. Check both prices are still there before you bet; they can vanish in minutes, and books can limit or void bets.',
+    middles:'Over a low line at one book and Under a higher line at another. If the result lands between them, both bets win. Otherwise you lose the small amount shown. Stakes are for a $100 total.',
+    value:'Prices that pay more than the other books say they should (at least 3 other books, with their profit margin removed). This is not a guarantee the bet wins.',
+    moves:'Main lines that changed since the app first read them today, biggest first. A move toward Over means the books made the Over harder or more expensive.'};
+  function card(x){
+    if(tab==='arbs')return '<div class="tl-card">'+head(x)+side('OVER',x.over)+side('UNDER',x.under)+'<div class="tl-good">Profit '+money(x.profit)+' on $100 ('+x.profit.toFixed(1)+'%)'+(x.profit>5?' &middot; unusually big, double-check':'')+'</div></div>';
+    if(tab==='middles')return '<div class="tl-card">'+head(x)+side('OVER',x.over)+side('UNDER',x.under)+'<div>If it misses you lose '+money(x.miss)+'. <span class="tl-good">If it lands you win '+money(x.hit)+'.</span></div></div>';
+    if(tab==='value')return '<div class="tl-card">'+head(x)+'<div>'+esc(x.side)+' '+x.line+' &middot; '+od(x.odds)+' '+esc(x.book)+'</div><div class="tl-good">Value +'+x.edge.toFixed(1)+'% &middot; fair chance '+x.chance.toFixed(1)+'%</div></div>';
+    return '<div class="tl-card">'+head(x)+'<div>Line '+x.from+' &rarr; '+x.to+' &middot; Over chance '+x.was.toFixed(1)+'% &rarr; '+x.now.toFixed(1)+'%</div><div class="tl-good">Moved toward '+x.toward+'</div></div>';
+  }
+  function field(id,label,hint){return '<label for="'+id+'">'+label+'</label><input id="'+id+'" inputmode="text" placeholder="'+hint+'">';}
+  function calc(){
+    return '<div class="tl-card"><b>Arbitrage split</b>'+field('cA','Price on side A','+110')+field('cB','Price on side B','-105')+field('cT','Total to bet ($)','100')+'<div id="rA" class="tl-good"></div></div>'
+      +'<div class="tl-card"><b>Hedge a bet</b>'+field('hS','Your bet ($)','20')+field('hO','Your price','+400')+field('hH','Price on the other side','-120')+'<div id="rH" class="tl-good"></div></div>'
+      +'<div class="tl-card"><b>Parlay payout</b>'+field('pL','Prices, separated by spaces','-110 +120 -130')+field('pS','Bet ($)','10')+'<div id="rP" class="tl-good"></div></div>'
+      +'<div class="tl-card"><b>Fair odds (remove the book margin)</b>'+field('nO','Over price','-115')+field('nU','Under price','-105')+'<div id="rN" class="tl-good"></div></div>'
+      +'<div class="tl-card"><b>Value and bet size</b>'+field('kO','Price','+120')+field('kP','Your win chance (%)','50')+field('kB','Bankroll ($)','1000')+'<div id="rK" class="tl-good"></div></div>';
+  }
+  function num(id){var v=(el(id).value||'').trim().replace('$','').replace(',','');return v===''?NaN:Number(v);}
+  function dec(a){return Math.abs(a)>=100?(a>0?1+a/100:1+100/-a):NaN;}
+  function amer(d){return d>=2?'+'+Math.round((d-1)*100):String(Math.round(-100/(d-1)));}
+  function run(){
+    var a=dec(num('cA')),b=dec(num('cB')),t=num('cT'),s;
+    if(a&&b&&t>0){s=1/a+1/b;el('rA').innerHTML='Bet '+money(t/a/s)+' on A and '+money(t/b/s)+' on B. '+(s<1?'Profit ':'Loss ')+money(Math.abs(t/s-t))+' either way.';}else el('rA').textContent='';
+    var hs=num('hS'),ho=dec(num('hO')),hh=dec(num('hH'));
+    if(hs>0&&ho&&hh){var h=hs*ho/hh,r=hs*ho-hs-h;el('rH').innerHTML='Bet '+money(h)+' on the other side. You '+(r<0?'lose ':'make ')+money(Math.abs(r))+' either way.';}else el('rH').textContent='';
+    var list=(el('pL').value||'').trim().split(/[ ,]+/).map(function(x){return dec(Number(x));}),ps=num('pS');
+    if(el('pL').value.trim()&&list.every(Boolean)&&ps>0){var d=list.reduce(function(x,y){return x*y;},1);el('rP').innerHTML='Parlay price '+amer(d)+'. Returns '+money(ps*d)+' (profit '+money(ps*d-ps)+').';}else el('rP').textContent='';
+    var o=dec(num('nO')),u=dec(num('nU'));
+    if(o&&u){var po=(1/o)/(1/o+1/u);el('rN').innerHTML='Over '+(po*100).toFixed(1)+'% (fair '+amer(1/po)+') &middot; Under '+((1-po)*100).toFixed(1)+'% (fair '+amer(1/(1-po))+')';}else el('rN').textContent='';
+    var k=dec(num('kO')),p=num('kP')/100,bank=num('kB');
+    if(k&&p>0&&p<1){var ev=p*k-1,f=Math.max(0,ev/(k-1))/4;el('rK').innerHTML='Value '+(ev*100).toFixed(1)+'%. '+(ev>0?(bank>0?'Careful bet size (quarter Kelly): '+money(bank*f)+'.':''):'No bet: the price is not good enough.');}else el('rK').textContent='';
+  }
+  function paint(){
+    el('tlTabs').innerHTML=TABS.map(function(t){var n=data&&t[0]!=='calc'?' ('+data[t[0]].length+')':'';return '<button type="button" data-t="'+t[0]+'"'+(t[0]===tab?' class="on"':'')+'>'+t[1]+n+'</button>';}).join('')+(tab!=='calc'?'<button type="button" data-t="refresh">&#8635; Refresh</button>':'');
+    if(tab==='calc'){el('tlBody').innerHTML=calc();return;}
+    var h='<p>'+ABOUT[tab]+'</p>';
+    if(err)h+='<p>'+esc(err)+'</p>';
+    else if(!data)h+='<p>Loading...</p>';
+    else if(data[tab].length)h+=data[tab].map(card).join('');
+    else h+='<p><b>'+(data.games?'Nothing found right now.':'No games have been price-checked yet.')+'</b> Prices are read every 15 minutes, starting 6 hours before each game. Player props only.</p>';
+    el('tlBody').innerHTML=h;
+  }
+  function load(){
+    var q=new URLSearchParams(window.location.search),a=q.get('admin')||'',t='',p=[];
+    try{t=localStorage.getItem('__mpa_token')||q.get('token')||q.get('_tok')||'';}catch(e){}
+    if(a)p.push('admin='+encodeURIComponent(a));if(t)p.push('token='+encodeURIComponent(t));
+    data=null;err='';paint();
+    fetch('/api/betting-tools'+(p.length?'?'+p.join('&'):''),{credentials:'include',cache:'no-store'})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.detail||'Please retry.');return d;});})
+      .then(function(d){data=d;if(tab!=='calc')paint();})
+      .catch(function(e){err=e.message;if(tab!=='calc')paint();});
+  }
+  el('tlTabs').addEventListener('click',function(e){var b=e.target.closest('button[data-t]');if(!b)return;var t=b.getAttribute('data-t');if(t==='refresh'){load();return;}tab=t;paint();});
+  el('tlBody').addEventListener('input',function(){if(tab==='calc')run();});
+  window.openEdgeTools=function(){el('tlOv').classList.add('open');el('tlOv').scrollTop=0;load();};
+  window.tlClose=function(){el('tlOv').classList.remove('open');};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')tlClose();});
+})();
+</script>
+"""
+
+
+def _tl_add_page(page: str) -> str:
+    import re as _re
+
+    def add(match):
+        button = match[0]
+        extra = _re.sub(r">[^<>]*</button>$", ">&#9878;&#65039; Arbitrage &amp; Betting Tools</button>",
+                        button.replace("openAlerts", "openEdgeTools"))
+        return button + "\n" + extra
+
+    page, count = _re.subn(r"<button[^<>]*openAlerts\(\)[^<]*</button>", add, page)
+    if not count or "</body>" not in page:
+        print("[menu] Betting Tools not added: menu layout changed")
+        return page
+    start, end = page.rsplit("</body>", 1)
+    return start + _TL_UI + "</body>" + end
+
+
+HTML = _tl_add_page(HTML)
+# ===== end Betting Tools =====
+
 # ===== Full Category ROI (records page) =====
 # Every category played as a Full Category (all its Top 10 in fixed groups),
 # starting at #1 or at #2, 1-5 legs, ranked by ROI. Same saved index, ticket
