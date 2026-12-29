@@ -43245,3 +43245,259 @@ def _menu_top30_in_records(page: str) -> str:
 
 
 HTML = _menu_top30_in_records(HTML)
+
+
+# ===== ROI Rankings (records page) =====
+# Strategy and Bank menu items only, positive ROI, best to worst. Reads the same
+# record endpoints the screens use; a saved copy opens instantly and Refresh rebuilds it.
+_RR_APP = "nhl_roi_rankings"
+_RR_CAT = "__roi_rankings__"
+_RR_PLAN = {1: .015, 2: .01, 3: .005, 4: .004, 5: .0025}   # the app's bet sizes by legs
+_RR_STATE = {"running": False, "done": 0, "total": 0, "saved": None, "error": "", "task": None}
+
+
+def _rr_specs() -> list:
+    sport = "nhl"
+    both = lambda name, a, b: [(name + " - Start at #1", [a]), (name + " - Start at #2", [b])]
+    t3 = "/api/top3-roi"
+    out = both("Top 3 ROI Plays", t3 + "/record", t3 + "/record?start_rank=2")
+    out += [("Top 3 ROI Plays - Full Category", [t3 + "/full/record"])]
+    out += both("Top 3 by Win %", t3 + "/win/record", t3 + "/win/record?start_rank=2")
+    out += [("Top 3 by Win % - Full Category", [t3 + "/win/full/record"])]
+    out += both("Only #1 from Top 30 Win %", t3 + "/only1/record", t3 + "/only1/record?start_rank=2")
+    for label, key in {"nba": [("Big Nights Top 3", "big"), ("Small Nights Top 3", "small")],
+                       "nfl": [("Thursday Top 3", "thu"), ("Sunday Top 3", "sun"), ("Monday Top 3", "mon")]}.get(sport, []):
+        out += both(label, f"{t3}/record?slate={key}", f"{t3}/record?slate={key}&start_rank=2")
+    for label, key in (("Building Bank Protocol", "bank-protocol"), ("New Banking Test Protocol", "new-bank-test"),
+                       ("Day of Week Win % Bank", "dow-win-bank"), ("Day of Week Singles Bank", "dow-singles-bank"),
+                       ("Top Picks Parlays", "top-picks-parlays")):
+        out += both(label, f"/api/{key}/record?mode=top", f"/api/{key}/record?mode=top2")
+    out += both("Daily Master Plan", "/api/daily-master-plan/record?mode=1", "/api/daily-master-plan/record?mode=2")
+    out += [("Sportsbook Line Gaps", ["/api/sportsbook-gaps/record"]),
+            ("Consensus Plays", ["/api/consensus-plays/record"])]
+    if sport == "nfl":
+        out += [("Top Dog", ["/api/top-dog/record"]), ("Top 10 League Leaders", ["/api/league-leaders/record"])]
+    else:
+        out += [("Top Dog Unders", ["/api/top-dog/record"]), ("Top Dog Overs", ["/api/top-dog-overs/record"])]
+    angle = "/api/edge-angles/"
+    out += [("Fade the Public", [angle + "fade/record"]), ("Correlated Stacks", [angle + "stacks/record"]),
+            ("Book Mistakes", [angle + "mistakes/record", angle + "mistakes/record?legs=2"]),
+            ("Team Warriors", [f"{angle}warriors/record?side={s}&legs={n}"
+                               for s in ("HOME_OVER", "HOME_UNDER", "AWAY_OVER", "AWAY_UNDER") for n in (1, 2)])]
+    if sport == "nba":
+        out += [("Top 30 Scorers vs Team", ["/api/top30-ppg/record"]),
+                ("Rest & Altitude", [angle + "rest_alt/record"]), ("Easy Line Plays", [angle + "easy/record"])]
+    return out
+
+
+def _rr_num(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _rr_tickets(node, day=None, stake=None):
+    """Every saved bet in a record: (date, legs, result, profit per $1 bet)."""
+    if isinstance(node, dict):
+        day = node.get("date") or day
+        stake = _rr_num(node.get("stake")) or stake
+        if "result" in node and ("legs" in node or "odds" in node):
+            result = str(node.get("result") or "PENDING").upper()
+            legs = int(_rr_num(node.get("legs_n") or node.get("size")) or len(node.get("legs") or []) or 1)
+            profit = None
+            if result == "LOSS":
+                profit = -1.0
+            elif result == "WIN":
+                dec = _rr_num(node.get("dec"))
+                net = _rr_num(node.get("net"))
+                price = _rr_num(node.get("parlay_odds", node.get("comb_odds", node.get("odds"))))
+                if dec and dec > 1:
+                    profit = dec - 1
+                elif net is not None and net > 0 and stake:
+                    profit = net / stake
+                elif price:
+                    profit = price / 100 if price > 0 else 100 / -price
+                else:
+                    return
+            yield day, legs, result, profit
+            return
+        for value in node.values():
+            yield from _rr_tickets(value, day, stake)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _rr_tickets(value, day, stake)
+
+
+def _rr_stats(name: str, datas: list) -> dict:
+    rows = []
+    for data in datas:
+        start = str(data.get("start") or "")   # screens that show "Tracking only (from ...)"
+        rows += [r for r in _rr_tickets(data.get("days") if "days" in data else data.get("groups"), None,
+                                        _rr_num(data.get("stake")))
+                 if not start or str(r[0] or "") >= start]
+    done = [r for r in rows if r[2] in ("WIN", "LOSS")]
+    staked = sum(_RR_PLAN.get(r[1], _RR_PLAN[5]) for r in done)
+    roi = sum(r[3] * _RR_PLAN.get(r[1], _RR_PLAN[5]) for r in done) / staked * 100 if staked else None
+    days = [str(r[0]) for r in rows if r[0]]
+    wins = sum(r[2] == "WIN" for r in done)
+    return {"name": name, "w": wins, "l": len(done) - wins, "since": min(days) if days else "",
+            "pending": sum(r[2] == "PENDING" for r in rows), "roi": None if roi is None else round(roi, 1)}
+
+
+async def _rr_fetch(client, path: str, auth: dict) -> dict:
+    deadline = time.monotonic() + 420
+    url = httpx.URL(path).copy_merge_params(auth)
+    while True:
+        reply = await asyncio.wait_for(client.get(url), timeout=max(1, deadline - time.monotonic()))
+        if reply.status_code != 202:
+            break
+        if time.monotonic() > deadline - 10:
+            raise TimeoutError("still calculating")
+        await asyncio.sleep(8)
+    reply.raise_for_status()
+    data = reply.json()
+    if not isinstance(data, dict) or ("days" not in data and "groups" not in data):
+        raise ValueError("no record data")
+    return data
+
+
+def _rr_load() -> dict:
+    rows = _t3_read({"app": f"eq.{_RR_APP}", "category": f"eq.{_RR_CAT}", "side": "eq.ALL",
+                     "select": "date,detail"})
+    return (rows[0].get("detail") or {}) if rows else {}
+
+
+async def _rr_build(headers: dict, auth: dict) -> None:
+    try:
+        specs = _rr_specs()
+        _RR_STATE.update(done=0, total=len(specs), error="")
+        rows, missing = [], []
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://records.local", headers=headers,
+                                     timeout=None) as client:
+            for name, paths in specs:          # one at a time: the records database is shared
+                try:
+                    datas = [await _rr_fetch(client, p, auth) for p in paths]
+                    rows.append(_rr_stats(name, datas))
+                except Exception as exc:
+                    print(f"[roi rankings] {name} did not load: {exc!r}")
+                    missing.append(name)
+                _RR_STATE["done"] += 1
+        if not rows:
+            _RR_STATE["error"] = "No records could be loaded. Press Refresh to try again."
+            return
+        from zoneinfo import ZoneInfo
+        doc = {"updated": datetime.now(ZoneInfo("America/Toronto")).strftime("%b %d, %I:%M %p"),
+               "rows": rows, "missing": missing}
+        _RR_STATE["saved"] = doc
+        ok = await asyncio.to_thread(_t3_upsert, [{"app": _RR_APP, "date": "2000-01-01", "category": _RR_CAT,
+                                                   "side": "ALL", "wins": 0, "losses": 0, "locked": False,
+                                                   "detail": doc}])
+        if ok is False:
+            _RR_STATE["error"] = "Updated, but the copy could not be saved."
+    except Exception as exc:
+        print(f"[roi rankings] build failed: {exc!r}")
+        _RR_STATE["error"] = "The update failed. Press Refresh to try again."
+    finally:
+        _RR_STATE["running"] = False
+
+
+@app.get("/api/roi-rankings")
+async def roi_rankings(request: Request, refresh: bool = False):
+    from fastapi.responses import JSONResponse as _JR
+    if _RR_STATE["saved"] is None:
+        try:
+            _RR_STATE["saved"] = await asyncio.to_thread(_rr_load) or None
+        except Exception as exc:
+            print(f"[roi rankings] saved copy read failed: {exc!r}")
+            if not refresh:
+                return _JR({"error": "Could not read the saved copy. Please try again."}, status_code=503)
+    if (refresh or _RR_STATE["saved"] is None) and not _RR_STATE["running"]:
+        _RR_STATE["running"] = True
+        keep = {k: v for k, v in request.headers.items() if k.lower() in ("cookie", "authorization")}
+        auth = {k: v for k, v in request.query_params.items() if k in ("admin", "token")}
+        _RR_STATE["task"] = asyncio.create_task(_rr_build(keep, auth))
+    return _JR({"running": _RR_STATE["running"], "done": _RR_STATE["done"], "total": _RR_STATE["total"],
+                "error": _RR_STATE["error"], "report": _RR_STATE["saved"]},
+               headers={"Cache-Control": "no-store"})
+
+
+_RR_UI = """
+<style>
+#rrOv{display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.8);overflow:auto;padding:24px 10px}
+#rrBox{max-width:760px;margin:0 auto;background:#111827;border:2px solid #c29530;border-radius:14px;padding:14px;color:#ffffff;font-family:system-ui,sans-serif}
+#rrBox .rr-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#rrBox .rr-title{font-size:1.05rem;font-weight:900;margin-right:auto;color:#ffffff}
+#rrBox button{background:#c29530;color:#111111;border:0;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer}
+#rrBox p{font-size:.8rem;color:#ffffff;margin:10px 0}
+#rrBox h4{margin:14px 0 6px;font-size:.9rem;color:#ffffff}
+#rrBox table{width:100%;border-collapse:collapse;font-size:.82rem}
+#rrBox th,#rrBox td{padding:7px 6px;text-align:left;color:#ffffff;border-bottom:1px solid #374151}
+#rrBox td.rr-roi{font-weight:900;color:#4ade80;white-space:nowrap}
+</style>
+<div id="rrOv" role="dialog" aria-modal="true" aria-label="ROI Rankings" onclick="if(event.target===this)closeRoiRank()">
+  <div id="rrBox">
+    <div class="rr-bar"><span class="rr-title">&#128200; ROI Rankings</span><button type="button" id="rrRefresh" onclick="rrLoad(true)">Refresh</button><button type="button" onclick="closeRoiRank()">&#10005; Close</button></div>
+    <div id="rrBody"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var timer=null,seq=0;
+  function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function table(list){
+    return '<table><thead><tr><th>#</th><th>Strategy</th><th>Won-Lost</th><th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
+      return '<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+r.w+'-'+r.l+'</td><td class="rr-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>';
+  }
+  function paint(j){
+    var body=document.getElementById('rrBody'),rep=j.report,h='';
+    document.getElementById('rrRefresh').disabled=!!j.running;
+    if(j.running)h+='<p><b>Updating'+(j.total?' '+j.done+' of '+j.total:'')+'...</b> This can take a few minutes. You can close this and come back.</p>';
+    if(j.error)h+='<p><b>'+esc(j.error)+'</b></p>';
+    if(rep){
+      var good=(rep.rows||[]).filter(function(r){return r.roi!=null&&r.roi>0;}).sort(function(a,b){return b.roi-a.roi;});
+      var main=good.filter(function(r){return r.w+r.l>=20;}),early=good.filter(function(r){return r.w+r.l<20;});
+      h+='<p>Last updated '+esc(rep.updated)+'. Strategy and Bank Systems only, positive ROI only. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
+      h+=main.length?table(main):'<p>No strategy with 20 or more settled bets is positive.</p>';
+      if(early.length)h+='<h4>Too early to judge (under 20 settled bets)</h4>'+table(early);
+      if(rep.missing&&rep.missing.length)h+='<p>Did not load: '+esc(rep.missing.join(', '))+'.</p>';
+    }else if(!j.running&&!j.error){h+='<p>No saved rankings yet. Press Refresh.</p>';}
+    body.innerHTML=h;
+  }
+  window.rrLoad=function(refresh){
+    var mine=++seq;clearTimeout(timer);
+    var q=new URLSearchParams(window.location.search),p=new URLSearchParams();
+    ['admin','token'].forEach(function(k){if(q.get(k))p.set(k,q.get(k));});
+    if(refresh)p.set('refresh','true');
+    fetch('/api/roi-rankings?'+p.toString(),{credentials:'include',cache:'no-store'})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if(mine!==seq)return;
+        if(j.running===undefined){document.getElementById('rrBody').innerHTML='<p>'+esc(j.error||'Unavailable right now.')+'</p>';return;}
+        paint(j);
+        if(j.running&&document.getElementById('rrOv').style.display==='block')timer=setTimeout(function(){rrLoad(false);},5000);
+      })
+      .catch(function(){if(mine===seq)document.getElementById('rrBody').innerHTML='<p>Unavailable right now. Please try Refresh.</p>';});
+  };
+  window.openRoiRank=function(){document.getElementById('rrOv').style.display='block';document.getElementById('rrBody').innerHTML='<p>Loading...</p>';rrLoad(false);};
+  window.closeRoiRank=function(){document.getElementById('rrOv').style.display='none';clearTimeout(timer);seq++;};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('rrOv').style.display==='block')closeRoiRank();});
+})();
+</script>
+"""
+
+
+def _rr_add_page(page: str) -> str:
+    head = re.search(r'<div class="nhl-menu-head records"[^>]*>[^<]*</div>', page)
+    if not head or "</body>" not in page:
+        print("[menu] ROI Rankings not added: menu layout changed")
+        return page
+    button = ('\n      <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#c29530" '
+              'onclick="_nhlNavGo(openRoiRank)">&#128200; ROI Rankings</button>')
+    page = page[:head.end()] + button + page[head.end():]
+    start, end = page.rsplit("</body>", 1)
+    return start + _RR_UI + "</body>" + end
+
+
+HTML = _rr_add_page(HTML)
