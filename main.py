@@ -35025,6 +35025,15 @@ _CP_START = "2026-12-08"
 _CP_SNAP_CAT = "__consensus_plays__"
 
 
+def _cp_rule_ok(p) -> bool:
+    """Saved plays captured under an older rule are not shown."""
+    try:
+        return int(p.get("boards_n") or 0) >= _CP_MIN_BOARDS and _CP_LO <= float(p.get("odds")) <= _CP_HI
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+
 def _cp_line(p) -> str:
     try:
         return f"{float(p.get('line')):g}"
@@ -43285,11 +43294,71 @@ def _fc_rows():
                             name += " - " + side
                         rows.append({"g": group["label"], "s": start, "n": size, "name": name,
                                      "sec": str(c.get("section") or ""), "w": c["wins"], "l": c["losses"],
-                                     "roi": c["roi"]})
+                                     "roi": c["roi"], "k": c["keys"][0]})
         rows.sort(key=lambda r: (-r["roi"], -(r["w"] + r["l"]), r["name"]))
         data = {"as_of": idx["as_of"], "min": mn, "groups": list(_T3_GROUPS), "rows": rows}
         _FC_CACHE.update(ts=idx["ts"], data=data)
         return data
+
+
+_FC_TODAY = {"at": 0.0, "date": "", "boards": None}
+_FC_TODAY_LOCK = __import__("threading").Lock()
+
+
+def _fc_today_plays(key, size, start):
+    """Today's saved picks for one category, in the same fixed groups. Read-only."""
+    with _FC_TODAY_LOCK:
+        date_str = _t3_today()
+        now = __import__("time").time()
+        if _FC_TODAY["date"] != date_str or _FC_TODAY["boards"] is None or now - _FC_TODAY["at"] > 180:
+            _FC_TODAY.update(at=now, date=date_str, boards=_x_today_boards(date_str) or {})
+        boards = _FC_TODAY["boards"]
+    rows = boards.get(key)
+    if not rows:
+        # Identical categories are merged across systems, so match on the name too.
+        want = _t3_key_parts(key)
+        for k in sorted(boards):
+            try:
+                parts = _t3_key_parts(k)
+            except ValueError:
+                continue
+            if boards[k] and all(parts[f] == want[f] for f in ("group", "section", "board", "side")):
+                rows = boards[k]
+                break
+    top = _t3_top(rows or [])
+    if start == 2:
+        top = top[1:]
+    tickets = []
+    for i in range(0, len(top) - size + 1, size):
+        legs, dec, priced = [], 1.0, True
+        for p in top[i:i + size]:
+            o = _t3_odds(p.get("odds"))
+            if o is None:
+                priced = False
+            else:
+                dec *= _t3_dec(o)
+            legs.append({"name": p.get("name"), "team": p.get("team"), "opp": p.get("opp"),
+                         "market": p.get("market"), "side": p.get("_side"), "line": p.get("line"),
+                         "odds": None if o is None else int(o), "book": p.get("book") or "",
+                         "result": _t3_result(p.get("result")) or ""})
+        total = None
+        if priced:
+            total = legs[0]["odds"] if size == 1 else _t3_amer(dec)
+        tickets.append({"legs": legs, "odds": total})
+    return {"date": date_str, "picks": len(top), "tickets": tickets}
+
+
+@app.get("/api/full-category-roi/today")
+async def full_category_roi_today(key: str = "", size: int = 1, start: int = 1):
+    from fastapi.responses import JSONResponse as _JR
+    if not key or size not in _R30_SIZES or start not in (1, 2):
+        return _JR({"error": "Choose a category."}, status_code=400)
+    try:
+        return _JR(await asyncio.to_thread(_fc_today_plays, key, size, start),
+                   headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        print(f"[full category roi] today failed: {exc!r}")
+        return _JR({"error": "Could not load today's picks. Tap again to retry."}, status_code=503)
 
 
 @app.get("/api/full-category-roi")
@@ -43320,17 +43389,22 @@ _FC_UI = """
 #fcBox th,#fcBox td{padding:7px 5px;text-align:left;color:#ffffff;border-bottom:1px solid #374151}
 #fcBox td small{display:block;font-size:.78rem;color:#ffffff}
 #fcBox td.fc-roi{font-weight:900;color:#4ade80;white-space:nowrap}
+#fcBox tr.fc-row{cursor:pointer}
+#fcBox .fc-name{text-decoration:underline}
+#fcBox .fc-tk{border:1px solid #c29530;border-radius:8px;padding:8px 10px;margin:6px 0;color:#ffffff}
+#fcBox .fc-tk b{display:block;margin-bottom:4px}
+#fcBox .fc-tk div{padding:2px 0}
 </style>
 <div id="fcOv" role="dialog" aria-modal="true" aria-label="Full Category ROI" onclick="if(event.target===this)closeFcRoi()">
   <div id="fcBox">
     <div class="fc-bar"><span class="fc-title">&#128200; Full Category ROI</span><button type="button" onclick="closeFcRoi()">&#10005; Close</button></div>
-    <p>The best categories when you bet the whole category (all its Top 10 picks), best to worst by ROI (return on each dollar bet). Start at #2 leaves out the #1 pick.</p>
+    <p>The best categories when you bet the whole category (all its Top 10 picks), best to worst by ROI (return on each dollar bet). Start at #2 leaves out the #1 pick. <b>Tap a category to see today's picks.</b></p>
     <div id="fcBody"></div>
   </div>
 </div>
 <script>
 (function(){
-  var data=null,pick={g:null,s:0,n:0};
+  var data=null,pick={g:null,s:0,n:0},shown=[];
   function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function tabs(key,opts){return '<div class="fc-tabs">'+opts.map(function(o){return '<button type="button" data-k="'+key+'" data-v="'+esc(o[0])+'"'+(String(pick[key])===String(o[0])?' class="on"':'')+'>'+esc(o[1])+'</button>';}).join('')+'</div>';}
   function paint(){
@@ -43339,22 +43413,55 @@ _FC_UI = """
     h+=tabs('s',[[0,'Both starts'],[1,'Start at #1'],[2,'Start at #2']]);
     h+=tabs('n',[[0,'All legs'],[1,'1 leg'],[2,'2 legs'],[3,'3 legs'],[4,'4 legs'],[5,'5 legs']]);
     var list=data.rows.filter(function(r){return (data.groups.length<2||r.g===pick.g)&&(!pick.s||r.s===pick.s)&&(!pick.n||r.n===pick.n);}).slice(0,30);
+    shown=list;
     h+=list.length?'<table><thead><tr><th>#</th><th>Category</th><th>Won-Lost</th><th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
-      return '<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'<small>'+(r.n===1?'1 leg':r.n+' legs')+' &middot; Start at #'+r.s+' &middot; '+esc(r.sec)+'</small></td><td>'+r.w+'-'+r.l+'</td><td class="fc-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>'
+      return '<tr class="fc-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="fc-name">'+esc(r.name)+'</span><small>'+(r.n===1?'1 leg':r.n+' legs')+' &middot; Start at #'+r.s+' &middot; '+esc(r.sec)+'</small></td><td>'+r.w+'-'+r.l+'</td><td class="fc-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>'
       :'<p>No profitable category here yet.</p>';
     h+='<p>Top 30 shown. All Time results through '+esc(data.as_of)+', at least '+data.min+' settled tickets; pending bets are left out. Records are short, so a high number is not proven.</p>';
     document.getElementById('fcBody').innerHTML=h;
   }
+  function params(){
+    var q=new URLSearchParams(window.location.search),p=new URLSearchParams();
+    ['admin','token'].forEach(function(k){if(q.get(k))p.set(k,q.get(k));});
+    return p;
+  }
+  function won(v){return v==='WIN'?' &#9989;':v==='LOSS'?' &#10060;':v?' ('+esc(v)+')':'';}
+  function leg(l){
+    var bits=[l.side,l.line,l.market].filter(function(x){return x!=null&&x!=='';}).join(' ');
+    var price=l.odds==null?'no price':(l.odds>0?'+'+l.odds:l.odds)+(l.book?' '+l.book:'');
+    return '<div>'+esc(l.name)+(l.team?' ('+esc(l.team)+(l.opp?' vs '+esc(l.opp):'')+')':'')+' &mdash; '+esc(bits)+' &middot; '+esc(price)+won(l.result)+'</div>';
+  }
+  function today(row){
+    var open=row.nextElementSibling;
+    if(open&&open.className==='fc-open'){open.remove();return;}
+    var r=shown[Number(row.getAttribute('data-i'))],tr=document.createElement('tr');
+    tr.className='fc-open';tr.innerHTML='<td colspan="4">Loading today’s picks...</td>';
+    row.parentNode.insertBefore(tr,row.nextSibling);
+    var p=params();p.set('key',r.k);p.set('size',r.n);p.set('start',r.s);
+    fetch('/api/full-category-roi/today?'+p.toString(),{credentials:'include',cache:'no-store'})
+      .then(function(x){return x.json();})
+      .then(function(j){
+        var c=tr.firstChild;
+        if(!j.tickets){c.textContent=j.error||'Unavailable right now.';return;}
+        if(!j.tickets.length){c.textContent=j.picks?'Not enough picks today for a '+r.n+'-leg ticket.':'No picks saved for this category today ('+j.date+').';return;}
+        c.innerHTML='<b>Today, '+esc(j.date)+'</b>'+j.tickets.map(function(t,i){
+          var head=(r.n===1?'Pick ':'Ticket ')+(i+1)+(t.odds==null?' &middot; not bet, a pick has no price':r.n>1?' &middot; pays '+(t.odds>0?'+':'')+t.odds:'');
+          return '<div class="fc-tk"><b>'+head+'</b>'+t.legs.map(leg).join('')+'</div>';}).join('');
+      })
+      .catch(function(){tr.firstChild.textContent='Unavailable right now. Tap twice to retry.';});
+  }
+  document.getElementById('fcBody').addEventListener('keydown',function(e){
+    var row=e.target.closest('tr.fc-row');if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();today(row);}
+  });
   document.getElementById('fcBody').addEventListener('click',function(e){
+    var row=e.target.closest('tr.fc-row');if(row){today(row);return;}
     var b=e.target.closest('button[data-k]');if(!b)return;
     var k=b.getAttribute('data-k'),v=b.getAttribute('data-v');pick[k]=k==='g'?v:Number(v);paint();
   });
   window.openFcRoi=function(){
     document.getElementById('fcOv').style.display='block';
     var body=document.getElementById('fcBody');body.innerHTML='<p>Loading... this can take a few seconds.</p>';
-    var q=new URLSearchParams(window.location.search),p=new URLSearchParams();
-    ['admin','token'].forEach(function(k){if(q.get(k))p.set(k,q.get(k));});
-    fetch('/api/full-category-roi?'+p.toString(),{credentials:'include',cache:'no-store'})
+    fetch('/api/full-category-roi?'+params().toString(),{credentials:'include',cache:'no-store'})
       .then(function(r){return r.json();})
       .then(function(j){
         if(!j.rows){body.innerHTML='<p>'+esc(j.error||'Unavailable right now.')+'</p>';return;}
