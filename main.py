@@ -43439,6 +43439,7 @@ _RR_UI = """
 <div id="rrOv" role="dialog" aria-modal="true" aria-label="ROI Rankings" onclick="if(event.target===this)closeRoiRank()">
   <div id="rrBox">
     <div class="rr-bar"><span class="rr-title">&#128200; ROI Rankings</span><button type="button" id="rrRefresh" onclick="rrLoad(true)">Refresh</button><button type="button" onclick="closeRoiRank()">&#10005; Close</button></div>
+    <p>See which of your Strategy and Bank tools are making money. They are ranked by ROI (return on each dollar bet), best to worst, using their saved results. Start at #1 and Start at #2 are listed separately. Only tools with a profit are shown.</p>
     <div id="rrBody"></div>
   </div>
 </div>
@@ -43458,7 +43459,7 @@ _RR_UI = """
     if(rep){
       var good=(rep.rows||[]).filter(function(r){return r.roi!=null&&r.roi>0;}).sort(function(a,b){return b.roi-a.roi;});
       var main=good.filter(function(r){return r.w+r.l>=20;}),early=good.filter(function(r){return r.w+r.l<20;});
-      h+='<p>Last updated '+esc(rep.updated)+'. Strategy and Bank Systems only, positive ROI only. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
+      h+='<p>Last updated '+esc(rep.updated)+'. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
       h+=main.length?table(main):'<p>No strategy with 20 or more settled bets is positive.</p>';
       if(early.length)h+='<h4>Too early to judge (under 20 settled bets)</h4>'+table(early);
       if(rep.missing&&rep.missing.length)h+='<p>Did not load: '+esc(rep.missing.join(', '))+'.</p>';
@@ -43488,14 +43489,22 @@ _RR_UI = """
 """
 
 
+def _rr_add_tip(script: str) -> str:
+    """Hover description for the menu button, like the other buttons."""
+    tip = ('if(/openRoiRank/.test(el.getAttribute("onclick")||""))return "Shows which strategy and bank tools '
+           'are making money, ranked best to worst.";')
+    return script.replace("function explain(el){", "function explain(el){\n  " + tip, 1)
+
+
 def _rr_add_page(page: str) -> str:
-    head = re.search(r'<div class="nhl-menu-head records"[^>]*>[^<]*</div>', page)
-    if not head or "</body>" not in page:
+    top30 = re.search(r'<button[^<>]*>[^<]*Top 30 ROI Categories</button>', page)
+    if not top30 or "</body>" not in page:
         print("[menu] ROI Rankings not added: menu layout changed")
         return page
     button = ('\n      <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#c29530" '
               'onclick="_nhlNavGo(openRoiRank)">&#128200; ROI Rankings</button>')
-    page = page[:head.end()] + button + page[head.end():]
+    page = page[:top30.end()] + button + page[top30.end():]
+    page = _rr_add_tip(page)
     start, end = page.rsplit("</body>", 1)
     return start + _RR_UI + "</body>" + end
 
