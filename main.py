@@ -44580,7 +44580,229 @@ def _rr_specs() -> list:
     if sport == "nba":
         out += [("Top 30 Scorers vs Team", ["/api/top30-ppg/record"]),
                 ("Rest & Altitude", [angle + "rest_alt/record"]), ("Easy Line Plays", [angle + "easy/record"])]
+    return _rr_more_specs(out, sport)
+
+
+def _rr_more_specs(out: list, sport: str) -> list:
+    """The switches inside each tool: Mix, Over/Under and Singles / 2-Leg Parlays."""
+    mix = " - Mix (#1 / #2)"
+    out += [("Top 3 ROI Plays" + mix, ["/api/top3-roi/record?mix=true"]),
+            ("Top 3 by Win % Plays" + mix, ["/api/top3-roi/win/record?mix=true"])]
+    for label, key in (("Building Bank Protocol", "bank-protocol"), ("New Banking Test Protocol", "new-bank-test"),
+                       ("Day of Week Win % Bank", "dow-win-bank"), ("Day of Week Singles Bank", "dow-singles-bank"),
+                       ("Top Picks Parlays", "top-picks-parlays")):
+        out.append((label + mix, [f"/api/{key}/record?mode=mix"]))
+    for label, key in {"nba": [("Big Nights", "big"), ("Small Nights", "small")],
+                       "nfl": [("Thursday", "thu"), ("Sunday", "sun"), ("Monday", "mon")]}.get(sport, []):
+        out.append((f"Top 3 ROI Plays ({label} only){mix}", [f"/api/top3-roi/record?slate={key}&mix=true"]))
+    if sport == "nba":
+        for label, kind in (("Easy Line Plays", "easy"), ("Rest & Altitude Plays", "rest_alt")):
+            out += [(f"{label} - {tab}", [f"/api/edge-angles/{kind}/record?side={side}"])
+                    for side, tab in (("OVER", "Overs"), ("UNDER", "Unders"))]
+    sides = (("", "All"), ("OVER", "Overs"), ("UNDER", "Unders"))
+    for side, tab in sides[1:]:
+        out.append((f"Consensus Plays - Singles, {tab}", [f"/api/consensus-plays/record#side={side}&top=10"]))
+    out += [(f"Consensus Plays - 2-Leg Parlays, {tab}",
+             [f"/api/consensus-plays/record#side={side}&top=10&legs=2&from=2026-12-01"]) for side, tab in sides]
+    out += [(f"Top Dogs - {tab}, 2-Leg Parlays", [f"/api/{path}/record#legs=2&from=2026-12-01"])
+            for tab, path in (("Unders", "top-dog"), ("Overs", "top-dog-overs"))]
+    for name, path in {"nfl": [("Top 10 League Leaders", "league-leaders")],
+                       "nba": [("Top 30 Scorers vs Team", "top30-ppg")]}.get(sport, []):
+        out += [(f"{name} - {tab}, {mode}", [f"/api/{path}/record#side={side}{extra}"])
+                for side, tab in (("UNDER", "Under picks"), ("OVER", "Over leans"), ("", "All"))
+                for mode, extra in (("Singles", ""), ("2-Leg Parlays", "&legs=2&priced=1"))]
     return out
+
+
+def _rr_two_leg(plays: list) -> list:
+    """The screens' 2-Leg Parlays: ranked order, different players and teams."""
+    used, out = set(), []
+    for i, a in enumerate(plays):
+        if i in used:
+            continue
+        for j in range(i + 1, len(plays)):
+            b = plays[j]
+            if (j not in used and str(b.get("name", "")).lower().strip() != str(a.get("name", "")).lower().strip()
+                    and not (a.get("team") and a.get("team") == b.get("team"))):
+                break
+        else:
+            continue
+        used.update((i, j))
+        results = [str(x.get("result") or "PENDING").upper() for x in (a, b)]
+        prices = []
+        for x in (a, b):
+            o = _rr_num(x.get("odds"))
+            prices.append(None if not o else 1 + (o / 100 if o > 0 else 100 / -o))
+        dec = prices[0] * prices[1] if all(prices) else None
+        if "LOSS" in results:
+            result = "LOSS"
+        elif all(r == "PUSH" for r in results):
+            result = "PUSH"
+        elif all(r in ("WIN", "PUSH") for r in results):
+            result = "WIN"
+            if "PUSH" in results:
+                dec = prices[1] if results[0] == "PUSH" else prices[0]
+        else:
+            result = "PENDING"
+        amer = None if not dec or dec <= 1 else round((dec - 1) * 100 if dec >= 2 else -100 / (dec - 1))
+        out.append({"result": result, "dec": dec, "odds": amer, "legs_n": 2, "legs": [a, b]})
+    return out
+
+
+def _rr_view(path: str, data: dict) -> dict:
+    """Apply a screen switch (written after #) to that screen's record."""
+    if "#" not in path:
+        return data
+    opts = dict(x.split("=", 1) for x in path.split("#", 1)[1].split("&"))
+    start = str(opts.get("from") or data.get("start") or "")
+    days = []
+    for d in data.get("days") or []:
+        if start and str(d.get("date") or "") < start:
+            continue
+        plays = [p for p in d.get("plays") or [] if not opts.get("side")
+                 or str(p.get("side") or "").upper() == opts["side"]]
+        if opts.get("side") and opts.get("top"):
+            plays = plays[:int(opts["top"])]
+        if opts.get("priced"):
+            plays = [p for p in plays if _rr_num(p.get("odds"))]
+        days.append({"date": d.get("date"), "tickets": _rr_two_leg(plays) if opts.get("legs") == "2" else plays})
+    return {"days": days}
+
+
+def _rr_day_tickets(data: dict) -> list:
+    start = str(data.get("start") or "")   # screens that show "Tracking only (from ...)"
+    return [(day, t) for day, t in _rr_saved_tickets(data.get("days") if "days" in data else data.get("groups"))
+            if not start or str(day or "") >= start]
+
+
+def _rr_by_legs(name: str, datas: list) -> list:
+    """One extra line for each ticket size a tool bets."""
+    if name.endswith("Line Gaps Record"):
+        return []
+    sized = {}
+    for data in datas:
+        start = str(data.get("start") or "")
+        for r in _rr_tickets(data.get("days") if "days" in data else data.get("groups"), None,
+                             _rr_num(data.get("stake"))):
+            if not start or str(r[0] or "") >= start:
+                sized.setdefault(r[1], []).append(r)
+    if len(sized) < 2:
+        return []
+    out = []
+    for n, rows in sorted(sized.items()):
+        done = [r for r in rows if r[2] in ("WIN", "LOSS")]
+        wins = sum(r[2] == "WIN" for r in done)
+        out.append({"name": name, "legs": n, "key": f"{name}|{n}", "w": wins, "l": len(done) - wins,
+                    "pending": sum(r[2] == "PENDING" for r in rows),
+                    "roi": round(sum(r[3] for r in done) / len(done) * 100, 1) if done else None})
+    return out
+
+
+def _rr_size(n: int) -> str:
+    return "1 leg" if n == 1 else f"{n} legs"
+
+
+async def _rr_category_rows(client, auth: dict, missing: list) -> list:
+    """The category screens have 1-5 leg switches: the best category for each size competes."""
+    sport = "nhl"
+    rows = []
+
+    def add(kind, method, slate, size, title, c_key, name, w, l, roi):
+        rows.append({"name": title, "label": f"{title}, {_rr_size(size)}: {name}",
+                     "key": f"cat~{kind}~{method}~{slate}~{size}~{c_key}", "w": w, "l": l, "pending": 0, "roi": roi})
+
+    def label(c):
+        name, side = str(c.get("board") or ""), str(c.get("side") or "")
+        return name if not side or side.rstrip("s").lower() in name.lower() else f"{name} - {side}"
+
+    try:
+        full = (await _rr_fetch_json(client, "/api/full-category-roi", auth)).get("rows") or []
+        for start in (1, 2):
+            for size in (1, 2, 3, 4, 5):
+                pool = [r for r in full if r["s"] == start and r["n"] == size and r["w"] + r["l"] >= 10]
+                if pool:
+                    r = max(pool, key=lambda x: x["roi"])
+                    add("fc", str(start), "", size, f"Full Category ROI (from #{start})", r["k"], r["name"],
+                        r["w"], r["l"], r["roi"])
+    except Exception as exc:
+        print(f"[roi rankings] full category did not load: {exc!r}")
+        missing.append("Full Category ROI")
+    slates = {"nba": [("big", "Big Nights"), ("small", "Small Nights")],
+              "nfl": [("thu", "Thursday"), ("sun", "Sunday"), ("mon", "Monday")]}.get(sport, [])
+    tool = "Thu vs Sun vs Mon ROI" if sport == "nfl" else "Big vs Small Nights ROI"
+    for method, tab in (("top", "Top Picks"), ("top2", "Start at #2")):
+        for size in (1, 2, 3, 4, 5):
+            try:
+                data = await _rr_fetch_json(client, f"/api/top30-roi?mode={method}&size={size}", auth)
+                pool = [c for g in data.get("groups") or [] for c in g.get("categories") or []
+                        if c.get("roi") is not None and c.get("wins", 0) + c.get("losses", 0) >= 10 and c.get("keys")]
+                if pool:
+                    c = max(pool, key=lambda x: x["roi"])
+                    add("r30", method, "", size, f"Top 30 ROI Categories ({tab})", c["keys"][0], label(c),
+                        c["wins"], c["losses"], c["roi"])
+                if not slates or method != "top":
+                    continue
+                data = await _rr_fetch_json(client, f"/api/top30-roi/slates?mode={method}&size={size}", auth)
+                cats = [c for g in data.get("groups") or [] for c in g.get("categories") or [] if c.get("keys")]
+                for slate, title in slates:
+                    pool = [(c, c["buckets"][slate]) for c in cats if (c.get("buckets") or {}).get(slate)]
+                    pool = [(c, b) for c, b in pool if b.get("roi") is not None and (b.get("decided") or 0) >= 10]
+                    if pool:
+                        c, b = max(pool, key=lambda x: x[1]["roi"])
+                        add("r30", method, slate, size, f"{tool} ({title})", c["keys"][0], label(c),
+                            b.get("wins", 0), b.get("losses", 0), b["roi"])
+            except Exception as exc:
+                print(f"[roi rankings] top 30 {method} {size} did not load: {exc!r}")
+                missing.append(f"Top 30 ROI Categories ({tab}, {_rr_size(size)})")
+    return rows
+
+
+async def _rr_category_plays(client, auth: dict, key: str, today: str) -> list:
+    _, kind, method, slate, size, c_key = key.split("~", 5)
+    if kind == "fc":
+        url = httpx.URL("/api/full-category-roi/today", params={"key": c_key, "size": size, "start": method})
+        data = await _rr_fetch_json(client, str(url), auth)
+        if str(data.get("date") or "")[:10] != today:
+            return []
+        return [{"result": "PENDING", "odds": t.get("odds"), "legs": [_rr_play(x) for x in t.get("legs") or []]}
+                for t in data.get("tickets") or []]
+    return await asyncio.to_thread(_rr_top30_today, method, slate, int(size), c_key, today)
+
+
+def _rr_top30_today(method: str, slate: str, size: int, c_key: str, today: str) -> list:
+    """Today's ticket for one Top 30 category, from the same saved picks."""
+    boards = _r30_boards_today(today)
+    counts = _roi_slate_counts(boards) if slate else None
+    if slate and not _roi_day_ok(today, "", "", slate, counts):
+        return []
+    rows = (boards.get(c_key) or {}).get(today) or []
+    out = []
+    for _, plays in _r30_tickets(rows, size, False, 2 if method == "top2" else 1):
+        legs = [_rr_play(dict(p, side=p.get("side") or p.get("_side") or "")) for p in plays]
+        dec = 1.0
+        for leg in legs:
+            o = leg["odds"]
+            dec = dec * (1 + (o / 100 if o > 0 else 100 / -o)) if o and dec else None
+        results = [str(leg["result"] or "PENDING").upper() for leg in legs]
+        result = ("PENDING" if "PENDING" in results else "LOSS" if "LOSS" in results
+                  else "PUSH" if set(results) == {"PUSH"} else "WIN")
+        amer = None if not dec or dec <= 1 else round((dec - 1) * 100 if dec >= 2 else -100 / (dec - 1))
+        out.append({"result": result, "odds": amer, "legs": legs})
+    return out
+
+
+async def _rr_fetch_json(client, path: str, auth: dict) -> dict:
+    deadline = time.monotonic() + 420
+    url = httpx.URL(path.split("#", 1)[0]).copy_merge_params(auth)
+    while True:
+        reply = await asyncio.wait_for(client.get(url), timeout=max(1, deadline - time.monotonic()))
+        if reply.status_code != 202:
+            break
+        if time.monotonic() > deadline - 10:
+            raise TimeoutError("still calculating")
+        await asyncio.sleep(8)
+    reply.raise_for_status()
+    return reply.json()
 
 
 def _rr_label(name: str) -> str:
@@ -44672,20 +44894,10 @@ def _rr_stats(name: str, datas: list) -> dict:
 
 
 async def _rr_fetch(client, path: str, auth: dict) -> dict:
-    deadline = time.monotonic() + 420
-    url = httpx.URL(path).copy_merge_params(auth)
-    while True:
-        reply = await asyncio.wait_for(client.get(url), timeout=max(1, deadline - time.monotonic()))
-        if reply.status_code != 202:
-            break
-        if time.monotonic() > deadline - 10:
-            raise TimeoutError("still calculating")
-        await asyncio.sleep(8)
-    reply.raise_for_status()
-    data = reply.json()
+    data = await _rr_fetch_json(client, path, auth)
     if not isinstance(data, dict) or ("days" not in data and "groups" not in data):
         raise ValueError("no record data")
-    return data
+    return _rr_view(path, data)
 
 
 def _rr_load() -> dict:
@@ -44706,10 +44918,12 @@ async def _rr_build(headers: dict, auth: dict) -> None:
                 try:
                     datas = [await _rr_fetch(client, p, auth) for p in paths]
                     rows.append(_rr_stats(name, datas))
+                    rows += _rr_by_legs(name, datas)
                 except Exception as exc:
                     print(f"[roi rankings] {name} did not load: {exc!r}")
                     missing.append(name)
                 _RR_STATE["done"] += 1
+            rows += await _rr_category_rows(client, auth, missing)
         if not rows:
             _RR_STATE["error"] = "No records could be loaded. Press Refresh to try again."
             return
@@ -44746,7 +44960,9 @@ async def roi_rankings(request: Request, refresh: bool = False):
         _RR_STATE["task"] = asyncio.create_task(_rr_build(keep, auth))
     report = _RR_STATE["saved"]
     if report:
-        report = dict(report, rows=[dict(r, key=r["name"], name=_rr_label(r["name"])) for r in report.get("rows") or []],
+        report = dict(report, rows=[dict(r, key=r.get("key") or r["name"],
+                                        name=r.get("label") or _rr_label(r["name"]) + (f", {_rr_size(r['legs'])}" if r.get("legs") else ""))
+                                   for r in report.get("rows") or []],
                       missing=[_rr_label(n) for n in report.get("missing") or []])
     return _JR({"running": _RR_STATE["running"], "done": _RR_STATE["done"], "total": _RR_STATE["total"],
                 "error": _RR_STATE["error"], "report": report},
@@ -44784,32 +45000,34 @@ def _rr_saved_tickets(node, day=None):
 async def roi_rankings_plays(request: Request, key: str = ""):
     """Today's picks behind one ranked line."""
     from fastapi.responses import JSONResponse as _JR
-    paths = dict(_rr_specs()).get(key)
-    if not paths:
+    category = key.startswith("cat~")
+    name, _, size = (key, "", "") if category else key.partition("|")
+    paths = [] if category else dict(_rr_specs()).get(name)
+    if not category and not paths:
         return _JR({"error": "That line is no longer listed. Press Refresh."}, status_code=404)
     keep = {k: v for k, v in request.headers.items() if k.lower() in ("cookie", "authorization")}
     auth = {k: v for k, v in request.query_params.items() if k in ("admin", "token")}
-    days = {}
+    from zoneinfo import ZoneInfo
+    today = datetime.now(ZoneInfo("America/Toronto")).strftime("%Y-%m-%d")
+    tickets = []
     try:
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
         async with httpx.AsyncClient(transport=transport, base_url="http://records.local", headers=keep,
                                      timeout=None) as client:
+            if category:
+                tickets = await _rr_category_plays(client, auth, key, today)
             for path in paths:
                 data = await _rr_fetch(client, path, auth)
-                if key.endswith("Line Gaps Record"):
+                if name.endswith("Line Gaps Record"):
                     data = {"days": [{"date": d.get("date"), "tickets": [
                         {"result": p.get("result"), "odds": p.get("best_odds"), "legs": [p]}
                         for p in d.get("plays") or []]} for d in data.get("days") or []]}
-                start = str(data.get("start") or "")
-                for day, ticket in _rr_saved_tickets(data.get("days") if "days" in data else data.get("groups")):
-                    if day and (not start or str(day) >= start):
-                        days.setdefault(str(day), []).append(ticket)
+                tickets += [t for day, t in _rr_day_tickets(data) if str(day)[:10] == today
+                            and (not size or str(len(t["legs"])) == size)]
     except Exception as exc:
         print(f"[roi rankings] plays for {key} did not load: {exc!r}")
         return _JR({"error": "Could not load these plays. Tap the line twice to try again."}, status_code=503)
-    from zoneinfo import ZoneInfo
-    today = datetime.now(ZoneInfo("America/Toronto")).strftime("%Y-%m-%d")
-    return _JR({"date": today, "tickets": days.get(today, [])}, headers={"Cache-Control": "no-store"})
+    return _JR({"date": today, "tickets": tickets}, headers={"Cache-Control": "no-store"})
 
 
 _RR_UI = """
