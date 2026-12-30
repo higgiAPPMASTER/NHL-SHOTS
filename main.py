@@ -44551,8 +44551,15 @@ def _rr_specs() -> list:
                        ("Top Picks Parlays", "top-picks-parlays")):
         out += both(label, f"/api/{key}/record?mode=top", f"/api/{key}/record?mode=top2")
     out += both("Daily Master Plan", "/api/daily-master-plan/record?mode=1", "/api/daily-master-plan/record?mode=2")
-    out += [("Sportsbook Line Gaps", ["/api/sportsbook-gaps/record"]),
-            ("Consensus Plays", ["/api/consensus-plays/record"])]
+    gaps = "/api/sportsbook-gaps/record"
+    out += [("Sportsbook Line Gaps - " + tab, [f"{gaps}?scope={scope}&sort_by={order}"])
+            for tab, scope, order in (("Today's Weekday Top 3, By ROI", "dow", "roi"),
+                                      ("Today's Weekday Top 3, By Win %", "dow", "win"),
+                                      ("All-Time Top 3, By ROI", "all", "roi"),
+                                      ("All-Time Top 3, By Win %", "all", "win"))]
+    if sport == "nba":
+        out += [("Sportsbook Line Gaps - Line Gaps Record", [gaps.replace("/record", "/gaps-record")])]
+    out += [("Consensus Plays", ["/api/consensus-plays/record"])]
     if sport == "nfl":
         out += [("Top Dog", ["/api/top-dog/record"]), ("Top 10 League Leaders", ["/api/league-leaders/record"])]
     else:
@@ -44639,6 +44646,10 @@ def _rr_tickets(node, day=None, stake=None):
 def _rr_stats(name: str, datas: list) -> dict:
     rows = []
     for data in datas:
+        if name.endswith("Line Gaps Record"):     # single plays, not tickets
+            data = {"days": [{"date": d.get("date"), "tickets": [
+                {"result": p.get("result"), "odds": p.get("best_odds"), "legs_n": 1}
+                for p in d.get("plays") or []]} for d in data.get("days") or []]}
         start = str(data.get("start") or "")   # screens that show "Tracking only (from ...)"
         rows += [r for r in _rr_tickets(data.get("days") if "days" in data else data.get("groups"), None,
                                         _rr_num(data.get("stake")))
