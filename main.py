@@ -45037,7 +45037,7 @@ _RR_UI = """
 <div id="rrOv" role="dialog" aria-modal="true" aria-label="ROI Rankings" onclick="if(event.target===this)closeRoiRank()">
   <div id="rrBox">
     <div class="rr-bar"><span class="rr-title">&#128200; ROI Rankings</span><button type="button" id="rrRefresh" onclick="rrLoad(true)">Refresh</button><button type="button" onclick="closeRoiRank()">&#10005; Close</button></div>
-    <p>See which of your Strategy and Bank tools are making money. They are ranked by ROI (return on each dollar bet), best to worst, using their saved results. Each name matches the menu, followed by the tab inside it. Only tools with a profit are shown. <b>Tap a line to see today&#39;s picks, and tap a player for his card.</b></p>
+    <p>See which of your Strategy and Bank tools are making money. They are ranked best to worst by ROI (return on each dollar bet) or by Win % (how often they win), using their saved results. Each name matches the menu, followed by the tab inside it. Only tools with a profit are shown. <b>Tap a line to see today&#39;s picks, and tap a player for his card.</b></p>
     <div id="rrBody"></div>
   </div>
 </div>
@@ -45046,10 +45046,12 @@ _RR_UI = """
   var timer=null,seq=0;
   function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function table(list){
-    return '<table><thead><tr><th>#</th><th>Strategy</th><th>Won-Lost</th><th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
-      return '<tr class="rr-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="rr-name">'+esc(r.name)+'</span></td><td>'+r.w+'-'+r.l+'</td><td class="rr-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>';
+    return '<table><thead><tr><th>#</th><th>Strategy</th><th>Won-Lost</th><th>Win %</th><th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
+      return '<tr class="rr-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="rr-name">'+esc(r.name)+'</span></td><td>'+r.w+'-'+r.l+'</td><td>'+winPct(r).toFixed(1)+'%</td><td class="rr-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>';
   }
-  var shown=[];
+  var shown=[],sortBy='roi',last=null;
+  function winPct(r){return r.w+r.l?r.w/(r.w+r.l)*100:0;}
+  function sortButton(k,label){var on=sortBy===k;return '<button type="button" data-rrsort="'+k+'" aria-pressed="'+on+'"'+(on?'':' style="background:transparent;color:#ffffff;border:1px solid #c29530"')+'>'+label+'</button>';}
   function won(v){return v==='WIN'?' &#9989;':v==='LOSS'?' &#10060;':v&&v!=='PENDING'?' ('+esc(v)+')':'';}
   function price(o){return o==null?'':(o>0?'+':'')+o;}
   function market(m){
@@ -45086,26 +45088,30 @@ _RR_UI = """
     if(open&&open.className==='rr-open'){open.remove();return;}
     var r=shown[Number(row.getAttribute('data-i'))],tr=document.createElement('tr');
     if(!r)return;
-    tr.className='rr-open';tr.innerHTML='<td colspan="4"></td>';
+    tr.className='rr-open';tr.innerHTML='<td colspan="5"></td>';
     row.parentNode.insertBefore(tr,row.nextSibling);
     plays(tr.firstChild,r.key);
   }
   document.getElementById('rrBody').addEventListener('click',function(e){
+    var pick=e.target.closest('[data-rrsort]');
+    if(pick){sortBy=pick.getAttribute('data-rrsort');if(last)paint(last);return;}
     var row=e.target.closest('tr.rr-row');if(row)toggle(row);
   });
   document.getElementById('rrBody').addEventListener('keydown',function(e){
     if(e.target.classList.contains('rr-row')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(e.target);}
   });
   function paint(j){
-    var body=document.getElementById('rrBody'),rep=j.report,h='';
+    last=j;var body=document.getElementById('rrBody'),rep=j.report,h='';
     document.getElementById('rrRefresh').disabled=!!j.running;
     if(j.running)h+='<p><b>Updating'+(j.total?' '+j.done+' of '+j.total:'')+'...</b> This can take a few minutes. You can close this and come back.</p>';
     if(j.error)h+='<p><b>'+esc(j.error)+'</b></p>';
     if(rep){
       var good=(rep.rows||[]).filter(function(r){return r.roi!=null&&r.roi>0;}).sort(function(a,b){return b.roi-a.roi;});
       var main=good.filter(function(r){return r.w+r.l>=10;});
+      if(sortBy==='win')main.sort(function(a,b){return winPct(b)-winPct(a)||b.roi-a.roi;});
       shown=main;
       h+='<p>Last updated '+esc(rep.updated)+'. Shows only results with 10 or more settled bets. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
+      h+='<div class="rr-bar">'+sortButton('roi','Rank by ROI')+sortButton('win','Rank by Win %')+'</div>';
       h+=main.length?table(main):'<p>No strategy with 10 or more settled bets is positive.</p>';
       if(rep.missing&&rep.missing.length)h+='<p>Did not load: '+esc(rep.missing.join(', '))+'.</p>';
     }else if(!j.running&&!j.error){h+='<p>No saved rankings yet. Press Refresh.</p>';}
@@ -45126,7 +45132,7 @@ _RR_UI = """
       })
       .catch(function(){if(mine===seq)document.getElementById('rrBody').innerHTML='<p>Unavailable right now. Please try Refresh.</p>';});
   };
-  window.openRoiRank=function(){document.getElementById('rrOv').style.display='block';document.getElementById('rrBody').innerHTML='<p>Loading...</p>';rrLoad(false);};
+  window.openRoiRank=function(){sortBy='roi';last=null;document.getElementById('rrOv').style.display='block';document.getElementById('rrBody').innerHTML='<p>Loading...</p>';rrLoad(false);};
   window.closeRoiRank=function(){document.getElementById('rrOv').style.display='none';clearTimeout(timer);seq++;};
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('rrOv').style.display==='block')closeRoiRank();});
 })();
