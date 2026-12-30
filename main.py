@@ -44781,8 +44781,8 @@ def _rr_saved_tickets(node, day=None):
 
 
 @app.get("/api/roi-rankings/plays")
-async def roi_rankings_plays(request: Request, key: str = "", skip: int = 0):
-    """The plays behind one ranked line, newest day first."""
+async def roi_rankings_plays(request: Request, key: str = ""):
+    """Today's picks behind one ranked line."""
     from fastapi.responses import JSONResponse as _JR
     paths = dict(_rr_specs()).get(key)
     if not paths:
@@ -44807,10 +44807,9 @@ async def roi_rankings_plays(request: Request, key: str = "", skip: int = 0):
     except Exception as exc:
         print(f"[roi rankings] plays for {key} did not load: {exc!r}")
         return _JR({"error": "Could not load these plays. Tap the line twice to try again."}, status_code=503)
-    order = sorted(days, reverse=True)
-    skip = max(0, skip)
-    return _JR({"days": [{"date": d, "tickets": days[d]} for d in order[skip:skip + 3]],
-                "more": len(order) > skip + 3}, headers={"Cache-Control": "no-store"})
+    from zoneinfo import ZoneInfo
+    today = datetime.now(ZoneInfo("America/Toronto")).strftime("%Y-%m-%d")
+    return _JR({"date": today, "tickets": days.get(today, [])}, headers={"Cache-Control": "no-store"})
 
 
 _RR_UI = """
@@ -44837,7 +44836,7 @@ _RR_UI = """
 <div id="rrOv" role="dialog" aria-modal="true" aria-label="ROI Rankings" onclick="if(event.target===this)closeRoiRank()">
   <div id="rrBox">
     <div class="rr-bar"><span class="rr-title">&#128200; ROI Rankings</span><button type="button" id="rrRefresh" onclick="rrLoad(true)">Refresh</button><button type="button" onclick="closeRoiRank()">&#10005; Close</button></div>
-    <p>See which of your Strategy and Bank tools are making money. They are ranked by ROI (return on each dollar bet), best to worst, using their saved results. Each name matches the menu, followed by the tab inside it. Only tools with a profit are shown. <b>Tap a line to see its plays, and tap a player for his card.</b></p>
+    <p>See which of your Strategy and Bank tools are making money. They are ranked by ROI (return on each dollar bet), best to worst, using their saved results. Each name matches the menu, followed by the tab inside it. Only tools with a profit are shown. <b>Tap a line to see today&#39;s picks, and tap a player for his card.</b></p>
     <div id="rrBody"></div>
   </div>
 </div>
@@ -44864,26 +44863,22 @@ _RR_UI = """
     return '<div class="rr-leg">'+name+(l.team?' ('+esc(l.team)+(l.opp?' vs '+esc(l.opp):'')+')':'')+' &mdash; '+esc(bits)+(l.odds==null?'':' &middot; '+esc(price(l.odds)+(l.book?' '+l.book:'')))+won(l.result)+'</div>';
   }
   function dayHtml(d){
-    return '<div class="rr-day"><b class="rr-date">'+esc(d.date)+'</b>'+d.tickets.map(function(t,i){
+    return '<div class="rr-day"><b class="rr-date">Today, '+esc(d.date)+'</b>'+d.tickets.map(function(t,i){
       var one=t.legs.length===1;
       return '<div class="rr-tk"><b>'+(one?'Pick ':'Ticket ')+(i+1)+(one||t.odds==null?'':' &middot; pays '+esc(price(t.odds)))+won(t.result)+'</b>'+t.legs.map(play).join('')+'</div>';}).join('')+'</div>';
   }
-  function plays(cell,key,skip){
-    var wait=document.createElement('p');wait.textContent='Loading plays...';cell.appendChild(wait);
+  function plays(cell,key){
+    cell.innerHTML='<p>Loading today’s picks...</p>';
     var q=new URLSearchParams(window.location.search),p=new URLSearchParams();
     ['admin','token'].forEach(function(k){if(q.get(k))p.set(k,q.get(k));});
-    p.set('key',key);p.set('skip',skip);
+    p.set('key',key);
     fetch('/api/roi-rankings/plays?'+p.toString(),{credentials:'include',cache:'no-store'})
       .then(function(r){return r.json();})
       .then(function(j){
-        if(!j.days){wait.textContent=j.error||'Unavailable right now.';return;}
-        wait.remove();
-        if(!j.days.length&&!skip){cell.innerHTML='<p>No saved plays yet.</p>';return;}
-        cell.insertAdjacentHTML('beforeend',j.days.map(dayHtml).join(''));
-        if(j.more){var b=document.createElement('button');b.type='button';b.textContent='Show older days';
-          b.onclick=function(){b.remove();plays(cell,key,skip+3);};cell.appendChild(b);}
+        if(!j.tickets){cell.firstChild.textContent=j.error||'Unavailable right now.';return;}
+        cell.innerHTML=j.tickets.length?dayHtml(j):'<p>No picks saved for today ('+esc(j.date)+').</p>';
       })
-      .catch(function(){wait.textContent='Unavailable right now. Tap the line twice to try again.';});
+      .catch(function(){cell.firstChild.textContent='Unavailable right now. Tap the line twice to try again.';});
   }
   function toggle(row){
     var open=row.nextElementSibling;
@@ -44892,7 +44887,7 @@ _RR_UI = """
     if(!r)return;
     tr.className='rr-open';tr.innerHTML='<td colspan="4"></td>';
     row.parentNode.insertBefore(tr,row.nextSibling);
-    plays(tr.firstChild,r.key,0);
+    plays(tr.firstChild,r.key);
   }
   document.getElementById('rrBody').addEventListener('click',function(e){
     var row=e.target.closest('tr.rr-row');if(row)toggle(row);
