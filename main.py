@@ -25338,7 +25338,7 @@ async def api_nhl_live_plays_record(request: Request, token: str = "", admin: st
             r = await c.get(f"{url}/rest/v1/mpa_track_ledger",
                             params={"app": f"eq.{_nhl_LIVE_LEDGER_APP}",
                                     "category": f"eq.{_nhl_LIVE_LEDGER_CAT}",
-                                    "side": "eq.ALL", "select": "date,detail", "order": "date.desc", "limit": "90"},
+                                    "side": "eq.ALL", "select": "date,detail", "order": "date.desc", "limit": "400"},
                             headers=hdrs)
             if r.status_code == 200:
                 rows = r.json() or []
@@ -43261,6 +43261,224 @@ def _menu_top30_in_records(page: str) -> str:
 
 HTML = _menu_top30_in_records(HTML)
 
+
+# ===== Live + Odd record screens =====
+_LR_UI = r"""
+<style>
+#lrOv{position:fixed;inset:0;z-index:100002;background:#0a0a0a;display:none;overflow-y:auto;color:#ffffff;font-family:system-ui,sans-serif;font-size:.9rem;line-height:1.45;text-align:left}
+#lrOv.open{display:block}
+#lrBox{max-width:1100px;margin:0 auto;padding:0 12px 60px}
+#lrHead{position:sticky;top:0;z-index:2;background:#0a0a0a;padding:12px 0 8px;border-bottom:2px solid #c29530}
+#lrBox .lr-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#lrBox .lr-top b{font-size:1.35rem;color:#c29530}
+#lrBox button{background:#1f2937;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:8px 13px;font-weight:800;cursor:pointer;font-size:.82rem}
+#lrBox button.on{background:#c29530;color:#111111}
+#lrBox .lr-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#lrBox .lr-bar{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;align-items:flex-end}
+#lrBox label{display:block;font-weight:700;font-size:.78rem;color:#ffffff}
+#lrBox input,#lrBox select{box-sizing:border-box;background:#000000;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:8px;font-size:.95rem;max-width:190px}
+#lrBox .lr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+#lrBox .lr-stat{background:#121212;border:1px solid #c29530;border-radius:12px;padding:12px;text-align:center}
+#lrBox .lr-stat em{display:block;font-style:normal;font-size:1.4rem;font-weight:900;color:#c29530}
+#lrBox .lr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:10px}
+#lrBox .lr-card{background:#121212;border:1px solid #c29530;border-radius:12px;padding:12px 14px;margin:0 0 10px;min-width:0}
+#lrBox .lr-grid .lr-card{margin:0}
+#lrBox h3{margin:0 0 8px;font-size:1.05rem;color:#c29530}
+#lrBox .lr-scroll{overflow-x:auto}
+#lrBox table{width:100%;border-collapse:collapse;font-size:.84rem;color:#ffffff}
+#lrBox th,#lrBox td{border-bottom:1px solid #374151;padding:7px 6px;text-align:right;white-space:nowrap;color:#ffffff}
+#lrBox th{color:#c29530}
+#lrBox th:first-child,#lrBox td:first-child{text-align:left}
+#lrBox .lr-day{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-top:6px;text-align:left}
+#lrBox .lr-play{border:1px solid #374151;border-radius:8px;padding:8px 10px;margin-top:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#lrBox .lr-good{color:#4ade80;font-weight:900}
+#lrBox .lr-bad{color:#f87171;font-weight:900}
+#lrBox svg{width:100%;height:auto;display:block}
+</style>
+<div id="lrOv" role="dialog" aria-modal="true" aria-label="Record"><div id="lrBox">
+  <div id="lrHead"><div class="lr-top"><b id="lrTitle"></b><button type="button" onclick="mpaRecClose()">&#10005; Close</button></div>
+  <div class="lr-row" id="lrTabs"></div></div><div id="lrBody"></div>
+</div></div>
+<script>
+(function(){
+  var SPORT='NHL';
+  var CFG={
+    live:{title:SPORT+' Live Plays Record',path:'/api/nhl/live-plays-record',empty:'No live plays saved yet. They save every 10 minutes during live games.',
+      about:'Every live play the app saved during games, graded from the final box score. Money assumes you got the listed price.'},
+    odd:{title:SPORT+' Odd Number Record',path:'',empty:'Nothing saved yet. Plays are saved at halftime while the app is running.',
+      about:'Halftime plays where one book was well away from the others, saved the first time seen and graded from the final box score. Money assumes you got the listed price.'}};
+  var kind='live',tab='record',show='all',plays=null,err='',open={},seq=0,F;
+  function reset(){F={when:'',side:'',market:'',book:'',part:'',size:''};show='all';open={};tab='record';}
+  function store(k,d){try{var v=localStorage.getItem('lr_'+k);return v===null?d:v;}catch(e){return d;}}
+  function keep(k,v){try{localStorage.setItem('lr_'+k,v);}catch(e){}}
+  var bank=store('bank','1000'),stake=store('stake','100');
+  function el(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function money(n){return (n<0?'-$':'$')+Math.abs(Number(n)).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function signed(n){return '<span class="'+(n<0?'lr-bad':'lr-good')+'">'+(n>0?'+':'')+money(n)+'</span>';}
+  function pct(n){return Number(n).toFixed(1)+'%';}
+  function od(n){n=Number(n);return n>0?'+'+n:String(n);}
+  function each(){var s=Number(stake);return s>0?s:100;}
+  function monthName(m){var p=m.split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][p[1]-1]+' '+p[0];}
+  function part(clock){var m=String(clock||'').match(/halftime|\b[1-4](st|nd|rd|th)\b|\bP[1-3]( INT)?|\bQ[1-4]\b|\bOT\b/i);return m?m[0]:(clock?'Other':'Not saved');}
+  function normalise(data){
+    var out=[];
+    (data.days||[]).forEach(function(day){
+      (day.picks||day.detail||day.plays||[]).forEach(function(p){
+        var r=String(p.result||'PENDING').toUpperCase(),o=Number(p.odds)||-110;
+        out.push({d:String(day.date).slice(0,10),player:p.player||'',team:p.team||'',opp:p.opponent||'',market:p.market||'',side:String(p.side||'').toUpperCase(),
+          line:p.line,odds:o,book:p.book||'Book not saved',r:r==='WIN'?'W':r==='LOSS'?'L':r==='PUSH'?'P':'',actual:p.actual,clock:p.clock||'',score:p.score||'',
+          edge:p.liveEdge==null?null:Number(p.liveEdge),gap:p.gap==null?null:Number(p.gap),others:p.others,
+          unit:r==='WIN'?(o>0?o/100:100/-o):r==='LOSS'?-1:0});
+      });
+    });
+    return out;
+  }
+  function sizeOf(p){
+    if(kind==='odd')return p.gap==null?'Not saved':'Off by '+p.gap;
+    var e=p.edge;return e==null?'Not saved':e>=40?'40%+ edge':e>=30?'30% to 39.9%':e>=20?'20% to 29.9%':'Under 20%';
+  }
+  function filtered(){
+    var cut='';
+    if(F.when==='7'||F.when==='30')cut=new Date(Date.now()-Number(F.when)*864e5).toLocaleDateString('en-CA');
+    return plays.filter(function(p){
+      return (!F.when||(cut?p.d>=cut:p.d.slice(0,7)===F.when))&&(!F.side||p.side===F.side)&&(!F.market||p.market===F.market)&&(!F.book||p.book===F.book)&&(!F.part||part(p.clock)===F.part)&&(!F.size||sizeOf(p)===F.size);
+    });
+  }
+  function sum(list){
+    var s={n:0,w:0,l:0,p:0,open:0,unit:0};
+    list.forEach(function(p){if(!p.r){s.open++;return;}s.n++;if(p.r==='W')s.w++;else if(p.r==='L')s.l++;else s.p++;s.unit+=p.unit;});
+    s.net=s.unit*each();s.win=s.w+s.l?100*s.w/(s.w+s.l):0;s.roi=s.w+s.l?100*s.unit/(s.w+s.l):0;
+    return s;
+  }
+  function group(list,key){
+    var g={};list.forEach(function(p){var k=key(p);(g[k]=g[k]||[]).push(p);});
+    return Object.keys(g).map(function(k){return {k:k,s:sum(g[k]),list:g[k]};});
+  }
+  function days(list){return group(list,function(p){return p.d;}).sort(function(a,b){return b.k<a.k?-1:1;});}
+  function byWin(out){return out.sort(function(a,b){return (b.s.w+b.s.l?b.s.win:-1)-(a.s.w+a.s.l?a.s.win:-1)||b.s.n-a.s.n;});}
+  function table(title,out,label){
+    return '<div class="lr-card"><h3>'+title+'</h3><div class="lr-scroll"><table><tr><th></th><th>W-L-P</th><th>Win %</th><th>Net</th><th>ROI</th></tr>'+out.map(function(o){
+      var s=o.s;return '<tr><td>'+esc(label?label(o.k):o.k)+(s.open?' ('+s.open+' open)':'')+'</td><td>'+s.w+'-'+s.l+'-'+s.p+'</td><td>'+(s.w+s.l?pct(s.win):'-')+'</td><td>'+(s.n?signed(s.net):'-')+'</td><td>'+(s.w+s.l?pct(s.roi):'-')+'</td></tr>';
+    }).join('')+'</table></div></div>';
+  }
+  function uniq(key){var s={};plays.forEach(function(p){var v=key(p);if(v)s[v]=1;});return Object.keys(s).sort();}
+  function select(name,label,values,all){
+    return '<label>'+label+'<br><select data-f="'+name+'"><option value="">'+all+'</option>'+values.map(function(v){
+      var val=v.value!==undefined?v.value:v,text=v.label||v;return '<option value="'+esc(val)+'"'+(F[name]===val?' selected':'')+'>'+esc(text)+'</option>';}).join('')+'</select></label>';
+  }
+  function filters(){
+    var months=uniq(function(p){return p.d.slice(0,7);}).reverse().map(function(m){return {value:m,label:monthName(m)};});
+    return '<div class="lr-bar">'+select('when','Period',[{value:'7',label:'Last 7 days'},{value:'30',label:'Last 30 days'}].concat(months),'All time')
+      +select('side','Over / Under',uniq(function(p){return p.side;}),'Both')
+      +select('market','Stat',uniq(function(p){return p.market;}),'All stats')
+      +select('book','Sportsbook',uniq(function(p){return p.book;}),'All books')
+      +select('part','Time in game',uniq(function(p){return part(p.clock);}),'Any time')
+      +select('size',kind==='odd'?'Number is off by':'Edge size',uniq(sizeOf),'Any')
+      +'<label>Stake per play ($)<br><input id="lrStake" inputmode="decimal" value="'+esc(stake)+'"></label></div>';
+  }
+  function playRow(p){
+    var res=!p.r?'Pending':(p.r==='W'?'WIN':p.r==='L'?'LOSS':'PUSH')+(p.actual!=null?' &middot; final '+esc(p.actual):'');
+    return '<div class="lr-play"><div><b class="lr-name">'+esc(p.player)+'</b>'+(p.team?' ('+esc(p.team)+' vs '+esc(p.opp)+')':'')+'<div><b>'+esc(p.side)+' '+esc(p.line)+' '+esc(p.market)+'</b> '+od(p.odds)+' '+esc(p.book)+'</div>'
+      +'<div>'+[p.clock,p.score,p.edge!=null?'edge '+pct(p.edge):'',p.others!=null?'other books '+p.others:''].filter(Boolean).map(esc).join(' &middot; ')+'</div></div>'
+      +'<div style="text-align:right">'+res+'<br>'+(p.r?signed(p.unit*each()):'-')+'</div></div>';
+  }
+  function dayList(list){
+    var shown=days(list).filter(function(o){return show==='all'||(show==='win'&&o.s.n&&o.s.net>0)||(show==='loss'&&o.s.n&&o.s.net<0)||(show==='open'&&o.s.open);});
+    var h='<div class="lr-card"><h3>Day by day</h3><div class="lr-row">'+[['all','All days'],['win','Winning days'],['loss','Losing days'],['open','Pending'],['expand','Expand all'],['collapse','Collapse all']].map(function(b){
+      return '<button type="button" data-show="'+b[0]+'"'+(b[0]===show?' class="on"':'')+'>'+b[1]+'</button>';}).join('')+'</div>';
+    if(!shown.length)h+='<p>No days here.</p>';
+    return h+shown.map(function(o){
+      var s=o.s,on=open[o.k];
+      return '<button type="button" class="lr-day" data-day="'+o.k+'"><span>'+o.k+' '+(on?'&#9650;':'&#9660;')+'</span><span>'+s.w+'-'+s.l+(s.p?'-'+s.p:'')+(s.open?' &middot; '+s.open+' pending':'')+(s.n?' &middot; '+signed(s.net):'')+'</span></button>'+(on?o.list.map(playRow).join(''):'');
+    }).join('')+'</div>';
+  }
+  function streak(list){
+    var d=days(list).filter(function(o){return o.s.n&&o.s.net!==0;});
+    if(!d.length)return '-';
+    var up=d[0].s.net>0,n=0;while(n<d.length&&(d[n].s.net>0)===up)n++;
+    return n+(up?' winning':' losing')+(n===1?' day':' days');
+  }
+  function record(list){
+    var s=sum(list),d=days(list),done=d.filter(function(o){return o.s.n;});
+    var nets=done.map(function(o){return o.s.net;});
+    function tile(a,b){return '<div class="lr-stat">'+a+'<em>'+b+'</em></div>';}
+    var h='<div class="lr-stats">'+tile('Record (W-L-P)',s.w+'-'+s.l+'-'+s.p)+tile('Win %',s.w+s.l?pct(s.win):'-')+tile('Net',s.n?signed(s.net):'-')+tile('ROI',s.w+s.l?pct(s.roi):'-')+tile('Pending',s.open)
+      +tile('Days',d.length)+tile('Winning days',done.length?done.filter(function(o){return o.s.net>0;}).length+' of '+done.length:'-')+tile('Current run',streak(list))
+      +tile('Best day',nets.length?signed(Math.max.apply(null,nets)):'-')+tile('Worst day',nets.length?signed(Math.min.apply(null,nets)):'-')+'</div>';
+    if(!list.length)return h+'<p><b>No plays match these filters.</b></p>';
+    return h+'<div class="lr-grid">'+table('Over / Under',byWin(group(list,function(p){return p.side;})))+table('By stat',byWin(group(list,function(p){return p.market;})))
+      +table('By sportsbook',byWin(group(list,function(p){return p.book;})))+table('By time in game',byWin(group(list,function(p){return part(p.clock);})))
+      +table(kind==='odd'?'By how far off':'By edge size',byWin(group(list,sizeOf)))+table('By month',group(list,function(p){return p.d.slice(0,7);}).sort(function(a,b){return b.k<a.k?-1:1;}),monthName)+'</div><div style="height:10px"></div>'+dayList(list);
+  }
+  function chart(points,start){
+    var all=points.concat([start]),lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);
+    if(hi===lo){hi+=1;lo-=1;}
+    function y(v){return 190-(v-lo)/(hi-lo)*165;}
+    function x(i){return 10+i*(780/Math.max(1,points.length-1));}
+    return '<svg viewBox="0 0 800 210" role="img" aria-label="Bankroll over time"><line x1="10" x2="790" y1="'+y(start)+'" y2="'+y(start)+'" stroke="#ffffff" stroke-dasharray="4 6"/><polyline fill="none" stroke="#c29530" stroke-width="3" points="'+points.map(function(v,i){return x(i).toFixed(1)+','+y(v).toFixed(1);}).join(' ')+'"/><text x="10" y="16" fill="#ffffff" font-size="14">High '+money(hi)+'</text><text x="10" y="207" fill="#ffffff" font-size="14">Low '+money(lo)+'</text></svg>';
+  }
+  function bankOut(list){
+    var start=Number(bank)>0?Number(bank):0,done=days(list.filter(function(p){return p.r;})).reverse();
+    if(!done.length)return '<p><b>No finished plays match yet.</b></p>';
+    var now=start,peak=start,drop=0,need=0,risk=0,path=[start],lines=[];
+    done.forEach(function(o){
+      var bet=o.list.length*each();need=Math.max(need,bet);risk+=(o.s.w+o.s.l)*each();now+=o.s.net;peak=Math.max(peak,now);drop=Math.max(drop,peak-now);path.push(now);
+      lines.push('<tr><td>'+o.k+'</td><td>'+o.list.length+'</td><td>'+money(bet)+'</td><td>'+signed(o.s.net)+'</td><td>'+money(now)+'</td></tr>');
+    });
+    function tile(a,b){return '<div class="lr-stat">'+a+'<em>'+b+'</em></div>';}
+    var h='<div class="lr-stats">'+tile('Bankroll now',money(now))+tile('Profit',signed(now-start))+tile('ROI',risk?pct(100*(now-start)/risk):'-')+tile('Biggest drop',money(drop))+tile('Most bet in one day',money(need))+'</div>';
+    if(need>start)h+='<p class="lr-bad">Your bankroll is too small to place every play on the busiest day. Lower the stake or narrow the filters.</p>';
+    return h+'<div class="lr-card">'+chart(path,start)+'</div><div class="lr-card"><div class="lr-scroll"><table><tr><th>Day</th><th>Plays</th><th>Bet</th><th>Result</th><th>Bankroll</th></tr>'+lines.reverse().join('')+'</table></div></div>';
+  }
+  function body(){
+    var list=filtered();
+    if(tab==='bank')return '<label>Starting bankroll ($)<br><input id="lrBank" inputmode="decimal" value="'+esc(bank)+'"></label><div id="lrBankOut">'+bankOut(list)+'</div>';
+    return record(list);
+  }
+  function paint(){
+    el('lrTitle').textContent=CFG[kind].title;
+    el('lrTabs').innerHTML=[['record','Record'],['bank','Bank']].map(function(t){return '<button type="button" data-t="'+t[0]+'"'+(t[0]===tab?' class="on"':'')+'>'+t[1]+'</button>';}).join('')+'<button type="button" data-t="refresh">&#8635; Refresh</button>';
+    var b=el('lrBody');
+    if(err){b.innerHTML='<p>'+esc(err)+'</p>';return;}
+    if(!plays){b.innerHTML='<p>Loading and grading...</p>';return;}
+    b.innerHTML='<p>'+CFG[kind].about+'</p>'+(plays.length?filters()+'<div id="lrOut">'+body()+'</div>':'<p><b>'+CFG[kind].empty+'</b></p>');
+  }
+  function out(){el('lrOut').innerHTML=body();}
+  function load(){
+    var mine=++seq,q=new URLSearchParams(location.search),a=q.get('admin')||'',t='';
+    try{t=localStorage.getItem('__mpa_token')||q.get('token')||q.get('_tok')||'';}catch(e){}
+    plays=null;err='';paint();
+    fetch(CFG[kind].path+'?token='+encodeURIComponent(t)+'&_tok='+encodeURIComponent(t)+'&admin='+encodeURIComponent(a),{credentials:'include',cache:'no-store'})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.detail||'Please retry.');return d;});})
+      .then(function(d){if(mine!==seq)return;plays=normalise(d);paint();})
+      .catch(function(e){if(mine!==seq)return;err=e.message;paint();});
+  }
+  function start(k){kind=k;reset();el('lrOv').classList.add('open');el('lrOv').scrollTop=0;load();}
+  window.mpaRecClose=function(){el('lrOv').classList.remove('open');};
+  window.mpaRecOpen=start;
+  window.openNhlLivePlaysRecord=function(){start('live');};
+  el('lrBox').addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    var t=b.getAttribute('data-t'),d=b.getAttribute('data-day'),s=b.getAttribute('data-show');
+    if(t==='refresh')load();
+    else if(t){tab=t;paint();}
+    else if(d){open[d]=!open[d];out();}
+    else if(s==='expand'){days(filtered()).forEach(function(o){open[o.k]=true;});out();}
+    else if(s==='collapse'){open={};out();}
+    else if(s){show=s;out();}
+  });
+  el('lrBox').addEventListener('input',function(e){
+    if(e.target.id==='lrStake'){stake=e.target.value;keep('stake',stake);out();}
+    else if(e.target.id==='lrBank'){bank=e.target.value;keep('bank',bank);el('lrBankOut').innerHTML=bankOut(filtered());}
+  });
+  el('lrBox').addEventListener('change',function(e){var f=e.target.getAttribute('data-f');if(f){F[f]=e.target.value;out();}});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')mpaRecClose();});
+})();
+</script>
+"""
+HTML = (lambda h, i: h[:i] + _LR_UI + h[i:])(HTML, HTML.rindex("</body>"))
+# ===== end Live + Odd record screens =====
 
 # ===== Betting Tools =====
 # Arbitrage, middles, value bets and line moves worked out from the player-line
