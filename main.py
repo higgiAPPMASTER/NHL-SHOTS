@@ -44784,10 +44784,9 @@ _RR_UI = """
     if(j.error)h+='<p><b>'+esc(j.error)+'</b></p>';
     if(rep){
       var good=(rep.rows||[]).filter(function(r){return r.roi!=null&&r.roi>0;}).sort(function(a,b){return b.roi-a.roi;});
-      var main=good.filter(function(r){return r.w+r.l>=20;}),early=good.filter(function(r){return r.w+r.l<20;});
-      h+='<p>Last updated '+esc(rep.updated)+'. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
-      h+=main.length?table(main):'<p>No strategy with 20 or more settled bets is positive.</p>';
-      if(early.length)h+='<h4>Too early to judge (under 20 settled bets)</h4>'+table(early);
+      var main=good.filter(function(r){return r.w+r.l>=10;});
+      h+='<p>Last updated '+esc(rep.updated)+'. Shows only results with 10 or more settled bets. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
+      h+=main.length?table(main):'<p>No strategy with 10 or more settled bets is positive.</p>';
       if(rep.missing&&rep.missing.length)h+='<p>Did not load: '+esc(rep.missing.join(', '))+'.</p>';
     }else if(!j.running&&!j.error){h+='<p>No saved rankings yet. Press Refresh.</p>';}
     body.innerHTML=h;
