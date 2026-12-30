@@ -44318,13 +44318,13 @@ _FC_UI = """
 <div id="fcOv" role="dialog" aria-modal="true" aria-label="Full Category ROI" onclick="if(event.target===this)closeFcRoi()">
   <div id="fcBox">
     <div class="fc-bar"><span class="fc-title" id="fcTitle">&#128200; Full Category ROI</span><button type="button" onclick="closeFcRoi()">&#10005; Close</button></div>
-    <p id="fcIntro">The best categories when you bet the whole category (all its Top 10 picks), best to worst by ROI (return on each dollar bet). Start at #2 leaves out the #1 pick. <b>Tap a category to see today's picks.</b></p>
+    <p id="fcIntro">The best categories when you bet the whole category (all its Top 10 picks), ranked by ROI (return on each dollar bet) or by Win % (how often the ticket wins). Start at #2 leaves out the #1 pick. <b>Tap a category to see today's picks.</b></p>
     <div id="fcBody"></div>
   </div>
 </div>
 <script>
 (function(){
-  var data=null,pick={g:null,s:0,n:0},shown=[],win=false,intro='';
+  var data=null,pick={g:null,s:0,n:0,w:0},shown=[],win=false,intro='';
   function pct(r){return r.w+r.l?r.w/(r.w+r.l)*100:0;}
   function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function tabs(key,opts){return '<div class="fc-tabs">'+opts.map(function(o){return '<button type="button" data-k="'+key+'" data-v="'+esc(o[0])+'"'+(String(pick[key])===String(o[0])?' class="on"':'')+'>'+esc(o[1])+'</button>';}).join('')+'</div>';}
@@ -44333,14 +44333,15 @@ _FC_UI = """
     if(data.groups.length>1)h+=tabs('g',data.groups.map(function(g){return [g,g];}));
     h+=tabs('s',[[0,'Both starts'],[1,'Start at #1'],[2,'Start at #2']]);
     h+=tabs('n',[[0,'All legs'],[1,'1 leg'],[2,'2 legs'],[3,'3 legs'],[4,'4 legs'],[5,'5 legs']]);
-    var list=data.rows.filter(function(r){return (data.groups.length<2||r.g===pick.g)&&(!pick.s||r.s===pick.s)&&(!pick.n||r.n===pick.n)&&(!win||r.roi>15);});
-    if(win)list.sort(function(a,b){return pct(b)-pct(a)||(b.w+b.l)-(a.w+a.l)||b.roi-a.roi;});
-    list=list.slice(0,30);
+    if(!win)h+=tabs('w',[[0,'Rank by ROI'],[1,'Rank by Win %']]);
+    var byWin=win||pick.w===1;
+    var list=data.rows.filter(function(r){return (data.groups.length<2||r.g===pick.g)&&(!pick.s||r.s===pick.s)&&(!pick.n||r.n===pick.n)&&r.roi>15;});
+    if(byWin)list.sort(function(a,b){return pct(b)-pct(a)||(b.w+b.l)-(a.w+a.l)||b.roi-a.roi;});
     shown=list;
-    h+=list.length?'<table><thead><tr><th>#</th><th>Category</th><th>Won-Lost</th>'+(win?'<th>Win %</th>':'')+'<th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
-      return '<tr class="fc-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="fc-name">'+esc(r.name)+'</span><small>'+(r.n===1?'1 leg':r.n+' legs')+' &middot; Start at #'+r.s+' &middot; '+esc(r.sec)+'</small></td><td>'+r.w+'-'+r.l+'</td>'+(win?'<td class="fc-roi">'+pct(r).toFixed(1)+'%</td>':'')+'<td class="fc-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>'
-      :'<p>'+(win?'No category here has ROI over 15% yet.':'No profitable category here yet.')+'</p>';
-    h+='<p>Top 30 shown. All Time results through '+esc(data.as_of)+', at least '+data.min+' settled tickets; pending bets are left out. Records are short, so a high number is not proven.</p>';
+    h+=list.length?'<table><thead><tr><th>#</th><th>Category</th><th>Won-Lost</th>'+(byWin?'<th>Win %</th>':'')+'<th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
+      return '<tr class="fc-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="fc-name">'+esc(r.name)+'</span><small>'+(r.n===1?'1 leg':r.n+' legs')+' &middot; Start at #'+r.s+' &middot; '+esc(r.sec)+'</small></td><td>'+r.w+'-'+r.l+'</td>'+(byWin?'<td class="fc-roi">'+pct(r).toFixed(1)+'%</td>':'')+'<td class="fc-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>'
+      :'<p>No category here has ROI over 15% yet.</p>';
+    h+='<p>'+list.length+' shown: every category with ROI over 15%. All Time results through '+esc(data.as_of)+', at least '+data.min+' settled tickets; pending bets are left out. Records are short, so a high number is not proven.</p>';
     document.getElementById('fcBody').innerHTML=h;
   }
   function params(){
@@ -44358,7 +44359,7 @@ _FC_UI = """
     var open=row.nextElementSibling;
     if(open&&open.className==='fc-open'){open.remove();return;}
     var r=shown[Number(row.getAttribute('data-i'))],tr=document.createElement('tr');
-    tr.className='fc-open';tr.innerHTML='<td colspan="'+(win?5:4)+'">Loading today’s picks...</td>';
+    tr.className='fc-open';tr.innerHTML='<td colspan="'+(win||pick.w===1?5:4)+'">Loading today’s picks...</td>';
     row.parentNode.insertBefore(tr,row.nextSibling);
     var p=params();p.set('key',r.k);p.set('size',r.n);p.set('start',r.s);
     fetch('/api/full-category-roi/today?'+p.toString(),{credentials:'include',cache:'no-store'})
@@ -44384,7 +44385,7 @@ _FC_UI = """
   window.openFcRoi=function(){open(false);};
   window.openFcWin=function(){open(true);};
   function open(asWin){
-    win=asWin;
+    win=asWin;pick.w=0;
     var note=document.getElementById('fcIntro');if(!intro)intro=note.innerHTML;
     document.getElementById('fcTitle').innerHTML=win?'&#127919; Full Category Win %':'&#128200; Full Category ROI';
     note.innerHTML=win?'Bet the whole category (all its Top 10 picks). Only categories with ROI over 15% are listed, ranked by win % (how often the ticket wins). Start at #2 leaves out the #1 pick. <b>Tap a category to see today\u2019s picks.</b>':intro;
