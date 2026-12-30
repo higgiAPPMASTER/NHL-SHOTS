@@ -24185,7 +24185,11 @@ _TH_FINISH += r"""<script>
   add();
 })();
 </script>"""
-_TH_FINISH += r"""<style>#frankAiCard .frank-f:has(#frankAiCategory){display:none!important}#frankAiCard .frank-filter .mpk{order:-1;margin:0}</style>
+_TH_FINISH += r"""<style>#frankAiCard .frank-f:has(#frankAiCategory){display:none!important}#frankAiCard .frank-filter .mpk{display:contents}
+#frankAiCard .frank-filter{gap:6px}
+#frankAiCard .frank-filter .mpk-btn{order:1;padding:7px 10px}
+#frankAiCard .frank-filter #frankGeneratePicks.ncx-gen{order:5;padding:8px 10px!important;white-space:nowrap}
+#frankAiCard .frank-filter .mpk-panel{order:9}</style>
 <script>
 (function(){
   var s=document.getElementById('frankAiCategory');if(!s)return;
