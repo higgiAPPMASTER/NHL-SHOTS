@@ -44703,7 +44703,7 @@ def _rr_size(n: int) -> str:
 
 
 async def _rr_category_rows(client, auth: dict, missing: list) -> list:
-    """The category screens have 1-5 leg switches: the best category for each size competes."""
+    """Big vs Small Nights / Thu vs Sun vs Mon: every tab and size, best category each."""
     sport = "nhl"
     rows = []
 
@@ -44715,33 +44715,13 @@ async def _rr_category_rows(client, auth: dict, missing: list) -> list:
         name, side = str(c.get("board") or ""), str(c.get("side") or "")
         return name if not side or side.rstrip("s").lower() in name.lower() else f"{name} - {side}"
 
-    try:
-        full = (await _rr_fetch_json(client, "/api/full-category-roi", auth)).get("rows") or []
-        for start in (1, 2):
-            for size in (1, 2, 3, 4, 5):
-                pool = [r for r in full if r["s"] == start and r["n"] == size and r["w"] + r["l"] >= 10]
-                if pool:
-                    r = max(pool, key=lambda x: x["roi"])
-                    add("fc", str(start), "", size, f"Full Category ROI (from #{start})", r["k"], r["name"],
-                        r["w"], r["l"], r["roi"])
-    except Exception as exc:
-        print(f"[roi rankings] full category did not load: {exc!r}")
-        missing.append("Full Category ROI")
     slates = {"nba": [("big", "Big Nights"), ("small", "Small Nights")],
               "nfl": [("thu", "Thursday"), ("sun", "Sunday"), ("mon", "Monday")]}.get(sport, [])
     tool = "Thu vs Sun vs Mon ROI" if sport == "nfl" else "Big vs Small Nights ROI"
-    for method, tab in (("top", "Top Picks"), ("top2", "Start at #2")):
+    modes = (("top", "Top Picks"), ("top2", "Start at #2"), ("mix", "Mix (#1 / #2)"), ("full", "Full Category"))
+    for method, tab in modes if slates else ():
         for size in (1, 2, 3, 4, 5):
             try:
-                data = await _rr_fetch_json(client, f"/api/top30-roi?mode={method}&size={size}", auth)
-                pool = [c for g in data.get("groups") or [] for c in g.get("categories") or []
-                        if c.get("roi") is not None and c.get("wins", 0) + c.get("losses", 0) >= 10 and c.get("keys")]
-                if pool:
-                    c = max(pool, key=lambda x: x["roi"])
-                    add("r30", method, "", size, f"Top 30 ROI Categories ({tab})", c["keys"][0], label(c),
-                        c["wins"], c["losses"], c["roi"])
-                if not slates or method != "top":
-                    continue
                 data = await _rr_fetch_json(client, f"/api/top30-roi/slates?mode={method}&size={size}", auth)
                 cats = [c for g in data.get("groups") or [] for c in g.get("categories") or [] if c.get("keys")]
                 for slate, title in slates:
@@ -44749,23 +44729,23 @@ async def _rr_category_rows(client, auth: dict, missing: list) -> list:
                     pool = [(c, b) for c, b in pool if b.get("roi") is not None and (b.get("decided") or 0) >= 10]
                     if pool:
                         c, b = max(pool, key=lambda x: x[1]["roi"])
-                        add("r30", method, slate, size, f"{tool} ({title})", c["keys"][0], label(c),
+                        start = f"mix{2 if b.get('start_rank') == 2 else 1}" if method == "mix" else method
+                        add("r30", start, slate, size, f"{tool} ({title}) - {tab}", c["keys"][0], label(c),
                             b.get("wins", 0), b.get("losses", 0), b["roi"])
             except Exception as exc:
-                print(f"[roi rankings] top 30 {method} {size} did not load: {exc!r}")
-                missing.append(f"Top 30 ROI Categories ({tab}, {_rr_size(size)})")
+                print(f"[roi rankings] {tool} {method} {size} did not load: {exc!r}")
+                missing.append(f"{tool} - {tab}, {_rr_size(size)}")
     return rows
 
 
+def _rr_listed(key: str) -> bool:
+    """Full Category ROI and Top 30 ROI Categories are Records, not Strategy and Bank."""
+    parts = str(key).split("~")
+    return parts[0] != "cat" or (len(parts) > 3 and parts[1] == "r30" and bool(parts[3]))
+
+
 async def _rr_category_plays(client, auth: dict, key: str, today: str) -> list:
-    _, kind, method, slate, size, c_key = key.split("~", 5)
-    if kind == "fc":
-        url = httpx.URL("/api/full-category-roi/today", params={"key": c_key, "size": size, "start": method})
-        data = await _rr_fetch_json(client, str(url), auth)
-        if str(data.get("date") or "")[:10] != today:
-            return []
-        return [{"result": "PENDING", "odds": t.get("odds"), "legs": [_rr_play(x) for x in t.get("legs") or []]}
-                for t in data.get("tickets") or []]
+    _, _, method, slate, size, c_key = key.split("~", 5)
     return await asyncio.to_thread(_rr_top30_today, method, slate, int(size), c_key, today)
 
 
@@ -44777,7 +44757,7 @@ def _rr_top30_today(method: str, slate: str, size: int, c_key: str, today: str) 
         return []
     rows = (boards.get(c_key) or {}).get(today) or []
     out = []
-    for _, plays in _r30_tickets(rows, size, False, 2 if method == "top2" else 1):
+    for _, plays in _r30_tickets(rows, size, method == "full", 2 if method in ("top2", "mix2") else 1):
         legs = [_rr_play(dict(p, side=p.get("side") or p.get("_side") or "")) for p in plays]
         dec = 1.0
         for leg in legs:
@@ -44962,7 +44942,7 @@ async def roi_rankings(request: Request, refresh: bool = False):
     if report:
         report = dict(report, rows=[dict(r, key=r.get("key") or r["name"],
                                         name=r.get("label") or _rr_label(r["name"]) + (f", {_rr_size(r['legs'])}" if r.get("legs") else ""))
-                                   for r in report.get("rows") or []],
+                                   for r in report.get("rows") or [] if _rr_listed(r.get("key") or r["name"])],
                       missing=[_rr_label(n) for n in report.get("missing") or []])
     return _JR({"running": _RR_STATE["running"], "done": _RR_STATE["done"], "total": _RR_STATE["total"],
                 "error": _RR_STATE["error"], "report": report},
@@ -45003,7 +44983,7 @@ async def roi_rankings_plays(request: Request, key: str = ""):
     category = key.startswith("cat~")
     name, _, size = (key, "", "") if category else key.partition("|")
     paths = [] if category else dict(_rr_specs()).get(name)
-    if not category and not paths:
+    if (not category and not paths) or not _rr_listed(key):
         return _JR({"error": "That line is no longer listed. Press Refresh."}, status_code=404)
     keep = {k: v for k, v in request.headers.items() if k.lower() in ("cookie", "authorization")}
     auth = {k: v for k, v in request.query_params.items() if k in ("admin", "token")}
