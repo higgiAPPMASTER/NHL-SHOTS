@@ -44565,10 +44565,14 @@ def _rr_specs() -> list:
     else:
         out += [("Top Dog Unders", ["/api/top-dog/record"]), ("Top Dog Overs", ["/api/top-dog-overs/record"])]
     angle = "/api/edge-angles/"
-    out += [("Fade the Public", [angle + "fade/record"]), ("Correlated Stacks", [angle + "stacks/record"]),
-            ("Book Mistakes", [angle + "mistakes/record", angle + "mistakes/record?legs=2"]),
-            ("Team Warriors", [f"{angle}warriors/record?side={s}&legs={n}"
-                               for s in ("HOME_OVER", "HOME_UNDER", "AWAY_OVER", "AWAY_UNDER") for n in (1, 2)])]
+    out += [("Fade the Public", [angle + "fade/record"]), ("Correlated Stacks", [angle + "stacks/record"])]
+    out += [(f"Book Mistakes - {mode}, {tab}", [f"{angle}mistakes/record?legs={n}{query}"])
+            for n, mode in ((1, "Singles"), (2, "2-Leg Parlays"))
+            for tab, query in (("All", ""), ("Top 10 Overs", "&side=OVER"), ("Top 10 Unders", "&side=UNDER"))]
+    out += [(f"Team Warriors - {tab}, {mode}", [f"{angle}warriors/record?side={side}&legs={n}"])
+            for side, tab in (("HOME_OVER", "Home Warriors"), ("HOME_UNDER", "Home Duds"),
+                              ("AWAY_OVER", "Away Warriors"), ("AWAY_UNDER", "Away Missing Home Duds"))
+            for n, mode in ((1, "Singles"), (2, "2-Leg Parlays"))]
     if sport == "nba":
         out += [("Top 30 Scorers vs Team", ["/api/top30-ppg/record"]),
                 ("Rest & Altitude", [angle + "rest_alt/record"]), ("Easy Line Plays", [angle + "easy/record"])]
