@@ -44293,7 +44293,7 @@ async def full_category_roi():
 
 _FC_UI = """
 <style>
-#fcOv{display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.8);overflow:auto;padding:24px 10px}
+#fcOv{display:none;position:fixed;inset:0;z-index:10100;background:rgba(0,0,0,.8);overflow:auto;padding:24px 10px}
 #fcBox{max-width:760px;margin:0 auto;background:#111827;border:2px solid #c29530;border-radius:14px;padding:14px;color:#ffffff;font-family:system-ui,sans-serif}
 #fcBox .fc-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #fcBox .fc-title{font-size:1.05rem;font-weight:900;margin-right:auto;color:#ffffff}
@@ -44742,16 +44742,76 @@ async def roi_rankings(request: Request, refresh: bool = False):
         _RR_STATE["task"] = asyncio.create_task(_rr_build(keep, auth))
     report = _RR_STATE["saved"]
     if report:
-        report = dict(report, rows=[dict(r, name=_rr_label(r["name"])) for r in report.get("rows") or []],
+        report = dict(report, rows=[dict(r, key=r["name"], name=_rr_label(r["name"])) for r in report.get("rows") or []],
                       missing=[_rr_label(n) for n in report.get("missing") or []])
     return _JR({"running": _RR_STATE["running"], "done": _RR_STATE["done"], "total": _RR_STATE["total"],
                 "error": _RR_STATE["error"], "report": report},
                headers={"Cache-Control": "no-store"})
 
 
+def _rr_play(p: dict) -> dict:
+    odds = p.get("odds")
+    for key in ("odds_num", "best_odds"):
+        odds = p.get(key) if p.get(key) is not None else odds
+    return {"name": p.get("name") or p.get("player") or "", "team": p.get("team") or "", "opp": p.get("opp") or "",
+            "market": p.get("market") or p.get("stat") or p.get("category") or "", "side": p.get("side") or "",
+            "line": p.get("line"), "odds": _rr_num(odds), "book": p.get("book") or p.get("best_book") or "",
+            "result": p.get("result") or "", "actual": p.get("actual"), "pid": p.get("pid") or ""}
+
+
+def _rr_saved_tickets(node, day=None):
+    """The same saved bets _rr_tickets counts, with their players."""
+    if isinstance(node, dict):
+        day = node.get("date") or day
+        if "result" in node and ("legs" in node or "odds" in node):
+            legs = node.get("legs") if isinstance(node.get("legs"), list) else [node]
+            yield day, {"result": node.get("result") or "PENDING",
+                        "odds": _rr_num(node.get("parlay_odds", node.get("comb_odds", node.get("odds")))),
+                        "legs": [_rr_play(x) for x in legs if isinstance(x, dict)]}
+            return
+        for value in node.values():
+            yield from _rr_saved_tickets(value, day)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _rr_saved_tickets(value, day)
+
+
+@app.get("/api/roi-rankings/plays")
+async def roi_rankings_plays(request: Request, key: str = "", skip: int = 0):
+    """The plays behind one ranked line, newest day first."""
+    from fastapi.responses import JSONResponse as _JR
+    paths = dict(_rr_specs()).get(key)
+    if not paths:
+        return _JR({"error": "That line is no longer listed. Press Refresh."}, status_code=404)
+    keep = {k: v for k, v in request.headers.items() if k.lower() in ("cookie", "authorization")}
+    auth = {k: v for k, v in request.query_params.items() if k in ("admin", "token")}
+    days = {}
+    try:
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://records.local", headers=keep,
+                                     timeout=None) as client:
+            for path in paths:
+                data = await _rr_fetch(client, path, auth)
+                if key.endswith("Line Gaps Record"):
+                    data = {"days": [{"date": d.get("date"), "tickets": [
+                        {"result": p.get("result"), "odds": p.get("best_odds"), "legs": [p]}
+                        for p in d.get("plays") or []]} for d in data.get("days") or []]}
+                start = str(data.get("start") or "")
+                for day, ticket in _rr_saved_tickets(data.get("days") if "days" in data else data.get("groups")):
+                    if day and (not start or str(day) >= start):
+                        days.setdefault(str(day), []).append(ticket)
+    except Exception as exc:
+        print(f"[roi rankings] plays for {key} did not load: {exc!r}")
+        return _JR({"error": "Could not load these plays. Tap the line twice to try again."}, status_code=503)
+    order = sorted(days, reverse=True)
+    skip = max(0, skip)
+    return _JR({"days": [{"date": d, "tickets": days[d]} for d in order[skip:skip + 3]],
+                "more": len(order) > skip + 3}, headers={"Cache-Control": "no-store"})
+
+
 _RR_UI = """
 <style>
-#rrOv{display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.8);overflow:auto;padding:24px 10px}
+#rrOv{display:none;position:fixed;inset:0;z-index:10100;background:rgba(0,0,0,.8);overflow:auto;padding:24px 10px}
 #rrBox{max-width:760px;margin:0 auto;background:#111827;border:2px solid #c29530;border-radius:14px;padding:14px;color:#ffffff;font-family:system-ui,sans-serif}
 #rrBox .rr-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #rrBox .rr-title{font-size:1.05rem;font-weight:900;margin-right:auto;color:#ffffff}
@@ -44761,11 +44821,19 @@ _RR_UI = """
 #rrBox table{width:100%;border-collapse:collapse;font-size:.82rem}
 #rrBox th,#rrBox td{padding:7px 6px;text-align:left;color:#ffffff;border-bottom:1px solid #374151}
 #rrBox td.rr-roi{font-weight:900;color:#4ade80;white-space:nowrap}
+#rrBox tr.rr-row{cursor:pointer}
+#rrBox .rr-name{text-decoration:underline}
+#rrBox .rr-date{display:block;margin:8px 0 2px;color:#ffffff}
+#rrBox .rr-tk{border:1px solid #c29530;border-radius:8px;padding:8px 10px;margin:6px 0}
+#rrBox .rr-leg{padding:2px 0}
+#rrBox tr.rr-open td{white-space:normal;overflow-wrap:anywhere}
+#rrBox .rr-tk,#rrBox .rr-tk b,#rrBox .rr-leg{color:#ffffff!important;white-space:normal}
+#rrBox .rr-leg .mpa-pl-btn{background:none;color:#ffffff;border:0;padding:0;font-weight:800}
 </style>
 <div id="rrOv" role="dialog" aria-modal="true" aria-label="ROI Rankings" onclick="if(event.target===this)closeRoiRank()">
   <div id="rrBox">
     <div class="rr-bar"><span class="rr-title">&#128200; ROI Rankings</span><button type="button" id="rrRefresh" onclick="rrLoad(true)">Refresh</button><button type="button" onclick="closeRoiRank()">&#10005; Close</button></div>
-    <p>See which of your Strategy and Bank tools are making money. They are ranked by ROI (return on each dollar bet), best to worst, using their saved results. Each name matches the menu, followed by the tab inside it. Only tools with a profit are shown.</p>
+    <p>See which of your Strategy and Bank tools are making money. They are ranked by ROI (return on each dollar bet), best to worst, using their saved results. Each name matches the menu, followed by the tab inside it. Only tools with a profit are shown. <b>Tap a line to see its plays, and tap a player for his card.</b></p>
     <div id="rrBody"></div>
   </div>
 </div>
@@ -44775,8 +44843,59 @@ _RR_UI = """
   function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function table(list){
     return '<table><thead><tr><th>#</th><th>Strategy</th><th>Won-Lost</th><th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
-      return '<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+r.w+'-'+r.l+'</td><td class="rr-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>';
+      return '<tr class="rr-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="rr-name">'+esc(r.name)+'</span></td><td>'+r.w+'-'+r.l+'</td><td class="rr-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>';
   }
+  var shown=[];
+  function won(v){return v==='WIN'?' &#9989;':v==='LOSS'?' &#10060;':v&&v!=='PENDING'?' ('+esc(v)+')':'';}
+  function price(o){return o==null?'':(o>0?'+':'')+o;}
+  function market(m){
+    var s=String(m||'');if(s.indexOf('player_')!==0)return s;
+    s=s.slice(7).replace('reception_yds','receiving_yds').replace(/_yds/g,'_yards').replace(/_tds/g,'_TDs').replace('anytime_td','anytime_TD');
+    return s.split('_').map(function(w){return w.charAt(0).toUpperCase()+w.slice(1);}).join(' ');
+  }
+  function play(l){
+    l.market=market(l.market);
+    var name=typeof window.mpaPlBtn==='function'?window.mpaPlBtn(l):'<b>'+esc(l.name)+'</b>';
+    var bits=[String(l.side||'').toUpperCase(),l.line,l.market].filter(function(x){return x!=null&&x!=='';}).join(' ');
+    return '<div class="rr-leg">'+name+(l.team?' ('+esc(l.team)+(l.opp?' vs '+esc(l.opp):'')+')':'')+' &mdash; '+esc(bits)+(l.odds==null?'':' &middot; '+esc(price(l.odds)+(l.book?' '+l.book:'')))+won(l.result)+'</div>';
+  }
+  function dayHtml(d){
+    return '<div class="rr-day"><b class="rr-date">'+esc(d.date)+'</b>'+d.tickets.map(function(t,i){
+      var one=t.legs.length===1;
+      return '<div class="rr-tk"><b>'+(one?'Pick ':'Ticket ')+(i+1)+(one||t.odds==null?'':' &middot; pays '+esc(price(t.odds)))+won(t.result)+'</b>'+t.legs.map(play).join('')+'</div>';}).join('')+'</div>';
+  }
+  function plays(cell,key,skip){
+    var wait=document.createElement('p');wait.textContent='Loading plays...';cell.appendChild(wait);
+    var q=new URLSearchParams(window.location.search),p=new URLSearchParams();
+    ['admin','token'].forEach(function(k){if(q.get(k))p.set(k,q.get(k));});
+    p.set('key',key);p.set('skip',skip);
+    fetch('/api/roi-rankings/plays?'+p.toString(),{credentials:'include',cache:'no-store'})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if(!j.days){wait.textContent=j.error||'Unavailable right now.';return;}
+        wait.remove();
+        if(!j.days.length&&!skip){cell.innerHTML='<p>No saved plays yet.</p>';return;}
+        cell.insertAdjacentHTML('beforeend',j.days.map(dayHtml).join(''));
+        if(j.more){var b=document.createElement('button');b.type='button';b.textContent='Show older days';
+          b.onclick=function(){b.remove();plays(cell,key,skip+3);};cell.appendChild(b);}
+      })
+      .catch(function(){wait.textContent='Unavailable right now. Tap the line twice to try again.';});
+  }
+  function toggle(row){
+    var open=row.nextElementSibling;
+    if(open&&open.className==='rr-open'){open.remove();return;}
+    var r=shown[Number(row.getAttribute('data-i'))],tr=document.createElement('tr');
+    if(!r)return;
+    tr.className='rr-open';tr.innerHTML='<td colspan="4"></td>';
+    row.parentNode.insertBefore(tr,row.nextSibling);
+    plays(tr.firstChild,r.key,0);
+  }
+  document.getElementById('rrBody').addEventListener('click',function(e){
+    var row=e.target.closest('tr.rr-row');if(row)toggle(row);
+  });
+  document.getElementById('rrBody').addEventListener('keydown',function(e){
+    if(e.target.classList.contains('rr-row')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(e.target);}
+  });
   function paint(j){
     var body=document.getElementById('rrBody'),rep=j.report,h='';
     document.getElementById('rrRefresh').disabled=!!j.running;
@@ -44785,6 +44904,7 @@ _RR_UI = """
     if(rep){
       var good=(rep.rows||[]).filter(function(r){return r.roi!=null&&r.roi>0;}).sort(function(a,b){return b.roi-a.roi;});
       var main=good.filter(function(r){return r.w+r.l>=10;});
+      shown=main;
       h+='<p>Last updated '+esc(rep.updated)+'. Shows only results with 10 or more settled bets. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
       h+=main.length?table(main):'<p>No strategy with 10 or more settled bets is positive.</p>';
       if(rep.missing&&rep.missing.length)h+='<p>Did not load: '+esc(rep.missing.join(', '))+'.</p>';
