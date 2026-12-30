@@ -45030,6 +45030,9 @@ _RR_UI = """
 #rrBox tr.rr-open td{white-space:normal;overflow-wrap:anywhere}
 #rrBox .rr-tk,#rrBox .rr-tk b,#rrBox .rr-leg{color:#ffffff!important;white-space:normal}
 #rrBox .rr-leg .mpa-pl-btn{background:none;color:#ffffff;border:0;padding:0;font-weight:800}
+#rrBox table{min-width:0!important;max-width:100%!important;table-layout:auto!important}
+#rrBox th,#rrBox td{white-space:normal!important;overflow-wrap:anywhere;min-width:0!important}
+#rrBox th:not(:nth-child(2)),#rrBox td:not(:nth-child(2)):not([colspan]){white-space:nowrap!important;overflow-wrap:normal}
 </style>
 <div id="rrOv" role="dialog" aria-modal="true" aria-label="ROI Rankings" onclick="if(event.target===this)closeRoiRank()">
   <div id="rrBox">
