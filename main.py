@@ -43641,9 +43641,6 @@ async def _tl_record_api(request: _px_Request):
 
 _TL_UI = r"""
 <style>
-#tlHero{display:block;box-sizing:border-box;width:100%;max-width:960px;margin:0 auto 16px;padding:14px 16px;background:#121212;color:#ffffff;border:2px solid #c29530;border-radius:14px;cursor:pointer;text-align:center;font-family:system-ui,sans-serif}
-#tlHero b{display:block;font-size:1.15rem;color:#c29530}
-#tlHero span{font-size:.85rem}
 #tlOv{position:fixed;inset:0;z-index:100001;background:#0a0a0a;display:none;overflow-y:auto;color:#ffffff;font-family:system-ui,sans-serif;font-size:.9rem;line-height:1.45;text-align:left}
 #tlOv.open{display:block}
 #tlBox{max-width:1100px;margin:0 auto;padding:0 12px 60px}
@@ -43956,17 +43953,6 @@ def _tl_add_page(page: str) -> str:
     if not count or "</body>" not in page:
         print("[menu] Betting Tools not added: menu layout changed")
         return page
-    hero = ('<button type="button" id="tlHero" onclick="openEdgeTools()"><b>&#9878;&#65039; Betting Tools</b>'
-            '<span>Live arbitrage, middles and value bets, with a track record and bank tracker</span></button>')
-    # above the Get Picks box; the top bar is fixed, so nothing can sit right under it
-    card = _re.search(r'<div class="card[^<>]*>(?=\s*<h2[^<>]*>Get [A-Z]{3} )', page)
-    title = _re.search(r"MLB Daily Picks</p>\s*</div>", page)
-    if card:
-        page = page[:card.start()] + hero + "\n" + page[card.start():]
-    elif title:
-        page = page[:title.end()] + "\n" + hero + page[title.end():]
-    else:
-        print("[menu] Betting Tools banner not added: page layout changed")
     start, end = page.rsplit("</body>", 1)
     return start + _TL_UI + "</body>" + end
 
