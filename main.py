@@ -44333,6 +44333,7 @@ _FC_UI = """
 #fcBox .fc-tk{border:1px solid #c29530;border-radius:8px;padding:8px 10px;margin:6px 0;color:#ffffff}
 #fcBox .fc-tk b{display:block;margin-bottom:4px}
 #fcBox .fc-tk div{padding:2px 0}
+#fcBox .fc-tk .mpa-pl-btn{background:none;color:#ffffff;border:0;padding:0;font-weight:800;font-size:inherit}
 </style>
 <div id="fcOv" role="dialog" aria-modal="true" aria-label="Full Category ROI" onclick="if(event.target===this)closeFcRoi()">
   <div id="fcBox">
@@ -44372,9 +44373,12 @@ _FC_UI = """
   }
   function won(v){return v==='WIN'?' &#9989;':v==='LOSS'?' &#10060;':v?' ('+esc(v)+')':'';}
   function leg(l){
+    var mk=String(l.market||'');
+    if(mk.indexOf('player_')===0)l.market=mk.slice(7).replace('reception_yds','receiving_yds').replace(/_yds/g,'_yards').replace(/_tds/g,'_TDs').replace('anytime_td','anytime_TD').split('_').map(function(w){return w.charAt(0).toUpperCase()+w.slice(1);}).join(' ');
     var bits=[l.side,l.line,l.market].filter(function(x){return x!=null&&x!=='';}).join(' ');
     var price=l.odds==null?'no price':(l.odds>0?'+'+l.odds:l.odds)+(l.book?' '+l.book:'');
-    return '<div>'+esc(l.name)+(l.team?' ('+esc(l.team)+(l.opp?' vs '+esc(l.opp):'')+')':'')+' &mdash; '+esc(bits)+' &middot; '+esc(price)+won(l.result)+'</div>';
+    var who=typeof window.mpaPlBtn==='function'?window.mpaPlBtn(l):esc(l.name);   // the name carries this exact pick
+    return '<div>'+who+(l.team?' ('+esc(l.team)+(l.opp?' vs '+esc(l.opp):'')+')':'')+' &mdash; '+esc(bits)+' &middot; '+esc(price)+won(l.result)+'</div>';
   }
   function today(row){
     var open=row.nextElementSibling;
