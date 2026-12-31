@@ -40302,6 +40302,7 @@ def _t3_run_jobs() -> list:
     jobs += [("dmp", lambda m=m: _dmp_build(m, True)) for m in ("1", "2")]
     jobs += [("gaps", lambda a=a, b=b: _slg_build(a, b, True, True)) for a in ("dow", "all") for b in ("roi", "win")]
     jobs += [("consensus", lambda: _cp_today(capture=True))]
+    jobs.append(("proven", lambda: _prv_capture()))
     return jobs
 
 
@@ -45162,3 +45163,288 @@ def _rr_add_page(page: str) -> str:
 
 
 HTML = _rr_add_page(HTML)
+
+
+# ===== Proven Plays (Edge Coach): fixed methods, saved before the games, never changed =====
+_PRV_APP = "nhl_proven"
+_PRV_CAT = "__proven_plays__"
+# (name shown, tool name in ROI Rankings, ticket size; 0 = singles as listed)
+_PRV_METHODS = [('Line Gaps Weekday Top 3 by ROI, singles', "Sportsbook Line Gaps - Today's Weekday Top 3, By ROI", 1), ('Line Gaps All-Time Top 3 by Win %, singles', 'Sportsbook Line Gaps - All-Time Top 3, By Win %', 1), ('Line Gaps All-Time Top 3 by Win %, 2 legs', 'Sportsbook Line Gaps - All-Time Top 3, By Win %', 2), ('Consensus Plays Unders, singles', 'Consensus Plays - Singles, Unders', 0)]
+_PRV_LOCK = __import__("threading").Lock()
+_PRV_LAST = {"at": 0.0}
+
+
+def _prv_name(v) -> str:
+    return "".join(c for c in str(v or "").lower() if c.isalnum())
+
+
+def _prv_key(day, leg) -> tuple:
+    market = str(leg.get("market") or "").lower().replace("player_", "")
+    try:
+        line = float(leg.get("line"))
+    except (TypeError, ValueError):
+        line = None
+    return (str(day)[:10], _prv_name(leg.get("name")), str(leg.get("side") or leg.get("_side") or "").upper(),
+            line, _prv_name(market))
+
+
+def _prv_time(v):
+    from datetime import datetime as _d
+    try:
+        t = _d.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None
+
+
+def _prv_starts(node, out: dict) -> None:
+    """Earliest known start time for every player named in saved data."""
+    if isinstance(node, dict):
+        who = node.get("name") or node.get("player")
+        for k in ("start", "tipoff", "start_time", "commence_time", "game_start"):
+            t = _prv_time(node.get(k)) if who and node.get(k) else None
+            if t:
+                n = _prv_name(who)
+                out[n] = min(out.get(n, t), t)
+        for v in node.values():
+            _prv_starts(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            _prv_starts(v, out)
+
+
+def _prv_day(day: str) -> dict:
+    rows = list(_t3_iter({"app": f"eq.{_PRV_APP}", "category": f"eq.{_PRV_CAT}", "side": "eq.ALL",
+                          "date": f"eq.{day}", "select": "date,detail"}, page=1))
+    return dict((rows[0].get("detail") if rows else None) or {})
+
+
+def _prv_put(day: str, detail: dict) -> None:
+    _t3_upsert([{"app": _PRV_APP, "date": day, "category": _PRV_CAT, "side": "ALL",
+                 "wins": 0, "losses": 0, "locked": False, "detail": detail}])
+
+
+async def _prv_tickets(client, auth: dict, name: str, legs: int):
+    """Every ticket the tool has, with its date; players' start times come along."""
+    starts, found = {}, []
+    for path in dict(_rr_specs()).get(name) or []:
+        data = await _rr_fetch_json(client, path, auth)
+        _prv_starts(data, starts)
+        found += [(str(day)[:10], t) for day, t in _rr_day_tickets(_rr_view(path, data))
+                  if not legs or len(t["legs"]) == legs]
+    return found, starts
+
+
+async def _prv_capture_async(auth: dict) -> None:
+    """Add today's tickets for methods not saved yet. A saved method is never touched again."""
+    from datetime import datetime as _d, timezone as _tz
+    day = str(_t3_today())
+    saved = await asyncio.to_thread(_prv_day, day)       # a failed read stops here
+    methods = dict(saved.get("methods") or {})
+    missing = [m for m in _PRV_METHODS if m[0] not in methods]
+    if not missing:
+        return
+    starts = {}
+    _prv_starts(await asyncio.to_thread(_x_today_boards, day) or {}, starts)
+    boards = await asyncio.to_thread(_x_today_boards, day) or {}
+    for rows in boards.values():
+        _prv_starts(rows, starts)
+    new = {}
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://records.local", timeout=None) as client:
+        for label, name, legs in missing:
+            try:
+                found, more = await _prv_tickets(client, auth, name, legs)
+            except Exception as exc:
+                print(f"[proven] {label} not read: {exc!r}")
+                continue
+            now = _d.now(_tz.utc)
+            keep = [t for d, t in found if d == day and t["legs"]
+                    and str(t.get("result") or "PENDING").upper() == "PENDING"
+                    and all((more.get(_prv_name(x["name"])) or starts.get(_prv_name(x["name"])) or now) > now
+                            for x in t["legs"])]
+            if keep:
+                new[label] = {"at": now.isoformat(), "tickets": keep}
+    if new:
+        with _PRV_LOCK:
+            saved = await asyncio.to_thread(_prv_day, day)
+            methods = dict(saved.get("methods") or {})
+            for label, value in new.items():
+                methods.setdefault(label, value)
+            await asyncio.to_thread(_prv_put, day, {"methods": methods})
+
+
+def _prv_auth() -> dict:
+    token = __import__("os").environ.get("INTERNAL_API_TOKEN", "")
+    return {"admin": token} if token else {}
+
+
+def _prv_capture() -> None:
+    """Called after every picks run."""
+    asyncio.run(_prv_capture_async(_prv_auth()))
+
+
+async def _prv_report(auth: dict) -> dict:
+    today = str(_t3_today())
+    rows = await asyncio.to_thread(lambda: list(_t3_iter(
+        {"app": f"eq.{_PRV_APP}", "category": f"eq.{_PRV_CAT}", "side": "eq.ALL", "select": "date,detail"}, page=20)))
+    days = {str(r.get("date"))[:10]: (r.get("detail") or {}).get("methods") or {} for r in rows}
+    open_days = {d for d, m in days.items() for v in m.values() for t in v["tickets"] if not t.get("final")}
+    if open_days:
+        results, whole = {}, {}
+
+        def note(day, leg):
+            r = str(leg.get("result") or "").upper()
+            r = {"W": "WIN", "L": "LOSS"}.get(r, r)
+            if r in ("WIN", "LOSS", "PUSH"):
+                results[_prv_key(day, leg)] = r
+        boards = await asyncio.to_thread(_rc_boards)
+        for per_day in boards.values():
+            for d in open_days:
+                for leg in per_day.get(d) or []:
+                    note(d, leg)
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://records.local", timeout=None) as client:
+            for label, name, legs in _PRV_METHODS:
+                try:
+                    for d, t in (await _prv_tickets(client, auth, name, legs))[0]:
+                        r = str(t.get("result") or "").upper()
+                        if r in ("WIN", "LOSS", "PUSH"):   # the same ticket, graded by the tool itself
+                            whole[frozenset(_prv_key(d, x) for x in t["legs"])] = r
+                            if r == "WIN" or len(t["legs"]) == 1:
+                                for x in t["legs"]:
+                                    results.setdefault(_prv_key(d, x), r)
+                        for leg in t["legs"]:
+                            note(d, leg)
+                except Exception as exc:
+                    print(f"[proven] {label} results not read: {exc!r}")
+        for d in open_days:
+            changed = False
+            for value in days[d].values():
+                for t in value["tickets"]:
+                    if t.get("final"):
+                        continue
+                    got = [results.get(_prv_key(d, x)) for x in t["legs"]]
+                    same = whole.get(frozenset(_prv_key(d, x) for x in t["legs"]))
+                    if same:
+                        t["final"] = same
+                    elif "LOSS" in got:
+                        t["final"] = "LOSS"
+                    elif all(got):
+                        t["final"] = "PUSH" if set(got) == {"PUSH"} else "WIN"
+                        if "PUSH" in got and t["final"] == "WIN":
+                            t["odds"] = None              # reduced payout: keep the win, skip the price
+                    else:
+                        continue
+                    changed = True
+            if changed:
+                await asyncio.to_thread(_prv_put, d, {"methods": days[d]})
+    record = []
+    for label, _, _ in _PRV_METHODS:
+        w = l = pending = bets = 0
+        net = 0.0
+        for d, methods in days.items():
+            for t in (methods.get(label) or {}).get("tickets") or []:
+                res, odds = t.get("final"), t.get("odds")
+                w += res == "WIN"
+                l += res == "LOSS"
+                pending += not res
+                if res in ("WIN", "LOSS") and odds:
+                    bets += 1
+                    net += (odds / 100 if odds > 0 else 100 / -odds) if res == "WIN" else -1
+        record.append({"name": label, "w": w, "l": l, "pending": pending,
+                       "roi": round(net / bets * 100, 1) if bets else None})
+    todays = days.get(today) or {}
+    return {"date": today, "since": min(days) if days else today, "record": record,
+            "today": [{"name": m[0], "tickets": (todays.get(m[0]) or {}).get("tickets") or []} for m in _PRV_METHODS]}
+
+
+@app.get("/api/proven")
+async def proven_plays(request: Request):
+    from fastapi.responses import JSONResponse as _JR
+    auth = {k: v for k, v in request.query_params.items() if k in ("admin", "token")} or _prv_auth()
+    try:
+        if time.time() - _PRV_LAST["at"] > 600:
+            _PRV_LAST["at"] = time.time()
+            try:
+                await _prv_capture_async(auth)
+            except Exception as exc:
+                print(f"[proven] save failed: {exc!r}")
+        return _JR(await _prv_report(auth), headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        print(f"[proven] failed: {exc!r}")
+        return _JR({"error": "Proven Plays could not load. Please try again."}, status_code=503)
+
+
+_PRV_UI = r"""
+<style>
+.prv-open{display:block;width:100%;margin:0 0 12px;background:#c29530;color:#111111;border:0;border-radius:10px;padding:13px;font-weight:900;font-size:1rem;cursor:pointer}
+#prvOv{display:none;position:fixed;inset:0;z-index:10090;background:rgba(0,0,0,.82);overflow:auto;padding:24px 10px}
+#prvBox{max-width:760px;margin:0 auto;background:#111827;border:2px solid #c29530;border-radius:14px;padding:14px;color:#ffffff;font-family:system-ui,sans-serif}
+#prvBox .prv-bar{display:flex;gap:8px;align-items:center}
+#prvBox .prv-title{font-size:1.05rem;font-weight:900;margin-right:auto}
+#prvBox .prv-bar button{background:#1f2937;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer}
+#prvBox .prv-m{border:1px solid #c29530;border-radius:10px;padding:10px 12px;margin:10px 0}
+#prvBox .prv-t{margin:7px 0 0;padding-top:6px;border-top:1px solid #374151;font-size:.86rem}
+#prvBox p{font-size:.84rem;color:#ffffff;margin:10px 0}
+#prvBox .mpa-pl-btn{background:none;color:#ffffff;border:0;padding:0;font-weight:800}
+</style>
+<div id="prvOv" role="dialog" aria-modal="true" aria-label="Proven Plays" onclick="if(event.target===this)closeProven()">
+  <div id="prvBox">
+    <div class="prv-bar"><span class="prv-title">&#127942; Proven Plays</span><button type="button" onclick="closeProven()">&#10005; Close</button></div>
+    <div id="prvBody"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var seq=0;
+  function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function price(o){return o==null?'':(o>0?'+':'')+o;}
+  function leg(l){
+    var who=typeof window.mpaPlBtn==='function'?window.mpaPlBtn(l):'<b>'+esc(l.name)+'</b>';
+    var bits=[String(l.side||'').toUpperCase(),l.line,String(l.market||'').replace('player_','').replace(/_/g,' ')].filter(function(x){return x!=null&&x!=='';}).join(' ');
+    return '<div>'+who+(l.team?' ('+esc(l.team)+')':'')+' &mdash; '+esc(bits)+(l.odds==null?'':' &middot; '+esc(price(l.odds)+(l.book?' '+l.book:'')))+'</div>';
+  }
+  window.openProven=function(){
+    var mine=++seq,body=document.getElementById('prvBody');
+    document.getElementById('prvOv').style.display='block';
+    body.innerHTML='<p>Loading... this can take a minute.</p>';
+    var q=new URLSearchParams(window.location.search),p=new URLSearchParams();
+    ['admin','token'].forEach(function(k){if(q.get(k))p.set(k,q.get(k));});
+    fetch('/api/proven?'+p.toString(),{credentials:'include',cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+      if(mine!==seq)return;
+      if(!j.record){body.innerHTML='<p>'+esc(j.error||'Unavailable right now.')+'</p>';return;}
+      var h='<p>Fixed methods. Picks are saved before the games and never changed. Record counted from '+esc(j.since)+'; ROI is for the same stake on every ticket.</p>';
+      j.record.forEach(function(r,i){
+        var t=j.today[i].tickets;
+        h+='<div class="prv-m"><b>'+esc(r.name)+'</b><div>Record: '+r.w+'-'+r.l+(r.w+r.l?' ('+(r.w/(r.w+r.l)*100).toFixed(1)+'%)':'')+(r.roi==null?'':' &middot; ROI '+(r.roi>0?'+':'')+r.roi.toFixed(1)+'%')+(r.pending?' &middot; '+r.pending+' pending':'')+'</div>';
+        h+=t.length?t.map(function(x){return '<div class="prv-t"><b>'+(x.legs.length>1?x.legs.length+'-leg ticket':'Pick')+(x.odds==null||x.legs.length<2?'':' &middot; pays '+esc(price(x.odds)))+(x.final?' &middot; '+esc(x.final):'')+'</b>'+x.legs.map(leg).join('')+'</div>';}).join(''):'<div class="prv-t">No picks saved for today.</div>';
+        h+='</div>';
+      });
+      body.innerHTML=h;
+    }).catch(function(){if(mine===seq)body.innerHTML='<p>Unavailable right now. Please try again.</p>';});
+  };
+  window.closeProven=function(){document.getElementById('prvOv').style.display='none';seq++;};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('prvOv').style.display==='block')closeProven();});
+})();
+</script>
+"""
+
+
+def _prv_add_button(card_html: str) -> str:
+    import re as _re
+    card = _re.search(r'<(?:div|section)[^<>]*id="frankAiCard"[^<>]*>', card_html)
+    if not card:
+        print("[proven] button not added: Edge Coach layout changed")
+        return card_html
+    button = '\n<button type="button" class="prv-open" onclick="openProven()">&#127942; Proven Plays</button>'
+    return card_html[:card.end()] + button + card_html[card.end():]
+
+
+def _prv_add_ui(page: str) -> str:
+    start, end = page.rsplit("</body>", 1)
+    return start + _PRV_UI + "</body>" + end
+
+
+HTML = _prv_add_button(HTML)
+HTML = _prv_add_ui(HTML)
