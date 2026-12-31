@@ -44287,8 +44287,11 @@ async def full_category_roi_today(key: str = "", size: int = 1, start: int = 1):
 
 
 @app.get("/api/full-category-roi")
-async def full_category_roi():
+async def full_category_roi(fresh: bool = False):
     from fastapi.responses import JSONResponse as _JR
+    if fresh:      # after Refresh or Get Results
+        _FC_CACHE.update(data=None)
+        _FC_TODAY.update(boards=None)
     try:
         data = await asyncio.to_thread(_fc_rows)
     except Exception as exc:
@@ -44322,8 +44325,9 @@ _FC_UI = """
 </style>
 <div id="fcOv" role="dialog" aria-modal="true" aria-label="Full Category ROI" onclick="if(event.target===this)closeFcRoi()">
   <div id="fcBox">
-    <div class="fc-bar"><span class="fc-title" id="fcTitle">&#128200; Full Category ROI</span><button type="button" onclick="closeFcRoi()">&#10005; Close</button></div>
+    <div class="fc-bar"><span class="fc-title" id="fcTitle">&#128200; Full Category ROI</span><button type="button" id="fcRefresh" onclick="fcRun(false)">&#8635; Refresh</button><button type="button" id="fcResults" onclick="fcRun(true)">&#9989; Get Results</button><button type="button" onclick="closeFcRoi()">&#10005; Close</button></div>
     <p id="fcIntro">The best categories when you bet the whole category (all its Top 10 picks), ranked by ROI (return on each dollar bet) or by Win % (how often the ticket wins). Start at #2 leaves out the #1 pick. <b>Tap a category to see today's picks.</b></p>
+    <p id="fcStatus" role="status"></p>
     <div id="fcBody"></div>
   </div>
 </div>
@@ -44396,14 +44400,38 @@ _FC_UI = """
     note.innerHTML=win?'Bet the whole category (all its Top 10 picks). Only categories with ROI over 15% are listed, ranked by win % (how often the ticket wins). Start at #2 leaves out the #1 pick. <b>Tap a category to see today\u2019s picks.</b>':intro;
     document.getElementById('fcOv').style.display='block';
     var body=document.getElementById('fcBody');body.innerHTML='<p>Loading... this can take a few seconds.</p>';
-    fetch('/api/full-category-roi?'+params().toString(),{credentials:'include',cache:'no-store'})
+    document.getElementById('fcStatus').textContent=busy?status:'';
+    load(false);
+  }
+  var busy=false,status='',version=0;
+  function load(fresh){
+    var mine=++version,body=document.getElementById('fcBody'),p=params();
+    if(fresh)p.set('fresh','true');
+    return fetch('/api/full-category-roi?'+p.toString(),{credentials:'include',cache:'no-store'})
       .then(function(r){return r.json();})
       .then(function(j){
+        if(mine!==version)return;
         if(!j.rows){body.innerHTML='<p>'+esc(j.error||'Unavailable right now.')+'</p>';return;}
         data=j;if(j.groups.indexOf(pick.g)<0)pick.g=j.groups[0];paint();
       })
-      .catch(function(){body.innerHTML='<p>Unavailable right now. Close and reopen to retry.</p>';});
+      .catch(function(){if(mine===version)body.innerHTML='<p>Unavailable right now. Close and reopen to retry.</p>';});
   }
+  function say(text){status=text;document.getElementById('fcStatus').textContent=text;}
+  function lock(on){busy=on;document.getElementById('fcRefresh').disabled=on;document.getElementById('fcResults').disabled=on;}
+  window.fcRun=function(settle){
+    if(busy)return;
+    lock(true);say(settle?'Getting final results... this can take a few minutes.':'Refreshing... this can take a minute.');
+    var p=params(),tries=0;p.set('mode','full');p.set('size','1');if(!settle)p.set('refresh','true');
+    var url=(settle?'/api/top30-roi/results?':'/api/top30-roi?')+p.toString();
+    function fail(){lock(false);say((settle?'Get Results':'Refresh')+' did not finish. Please try again. Saved picks are unchanged.');}
+    (function go(){
+      fetch(url,{method:settle?'POST':'GET',credentials:'include',cache:'no-store'}).then(function(r){
+        if(r.status===202){if(++tries>200){fail();return;}setTimeout(go,4000);return;}
+        if(!r.ok){fail();return;}
+        return load(true).then(function(){lock(false);say(settle?'Results updated.':'Refreshed.');});
+      }).catch(fail);
+    })();
+  };
   window.closeFcRoi=function(){document.getElementById('fcOv').style.display='none';};
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('fcOv').style.display==='block')closeFcRoi();});
 })();
