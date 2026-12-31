@@ -44741,9 +44741,8 @@ async def _rr_category_rows(client, auth: dict, missing: list) -> list:
 
 
 def _rr_listed(key: str) -> bool:
-    """Full Category ROI and Top 30 ROI Categories are Records, not Strategy and Bank."""
-    parts = str(key).split("~")
-    return parts[0] != "cat" or (len(parts) > 3 and parts[1] == "r30" and bool(parts[3]))
+    """ROI Rankings is Strategy and Bank only: no Top 30 lines (Big vs Small, Thu/Sun/Mon)."""
+    return not str(key).startswith("cat~")
 
 
 async def _rr_category_plays(client, auth: dict, key: str, today: str) -> list:
@@ -44905,7 +44904,6 @@ async def _rr_build(headers: dict, auth: dict) -> None:
                     print(f"[roi rankings] {name} did not load: {exc!r}")
                     missing.append(name)
                 _RR_STATE["done"] += 1
-            rows += await _rr_category_rows(client, auth, missing)
         if not rows:
             _RR_STATE["error"] = "No records could be loaded. Press Refresh to try again."
             return
@@ -45449,3 +45447,26 @@ def _prv_add_ui(page: str) -> str:
 
 HTML = _prv_add_button(HTML)
 HTML = _prv_add_ui(HTML)
+
+def _menu_slates_in_records(page: str) -> str:
+    """The nights/days ROI screen is built from Top 30, so its menu item sits under Records."""
+    import re as _re
+    head = _re.search(r'<div class="nhl-menu-head records"[^>]*>[^<]*</div>', page)
+    item = _re.search(r'<button[^<>]*openSlateSplits[^<>]*>[^<]*</button>', page)
+    if item:
+        button = item[0]
+    else:
+        top30 = _re.search(r'<button[^<>]*openRoi30[^<>]*>[^<]*Top 30 ROI Categories</button>', page)
+        button = top30 and top30[0].replace("openRoi30", "openSlateSplits")
+        button = button and _re.sub(r">[^<]*</button>$", ">&#127769; Big vs Small Nights ROI</button>", button)
+    if not head or not button:
+        print("[menu] nights ROI not moved: menu layout changed")
+        return page
+    if item:
+        page = page[:item.start()] + page[item.end():]
+    end = _re.search(r'<div class="nhl-menu-head records"[^>]*>[^<]*</div>', page).end()
+    return page[:end] + "\n      " + button + page[end:]
+
+
+HTML = _menu_slates_in_records(HTML)
+
