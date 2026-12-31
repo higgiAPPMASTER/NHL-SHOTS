@@ -39174,7 +39174,8 @@ def _dmp_build(mode: str = "1", capture: bool = True) -> dict:
                 continue
 
             picked = elig[start_i:start_i + sz]
-            if len(picked) == sz:
+            # A later save never records a ticket whose game has already started.
+            if len(picked) == sz and not (getattr(_T3_RUN, "late", False) and any(l["started"] for l in picked)):
                 _tsig = tuple(sorted(str(lg.get("gk") or "").lower() for lg in picked))
                 if _tsig in used_ticket_sigs:
                     continue
@@ -40476,8 +40477,11 @@ def _t3_run_watch() -> None:
     _t3_time.sleep(150)
     while True:
         try:
-            if not _T3_RUN_STATE["running"] and _t3_pending():
-                _t3_run_start()
+            if not _T3_RUN_STATE["running"]:
+                if _t3_pending():
+                    _t3_run_start()
+                else:
+                    _ls_save()
         except Exception as exc:
             print(f"[run-save] watcher: {exc!r}")
         _t3_time.sleep(300)
@@ -45469,4 +45473,46 @@ def _menu_slates_in_records(page: str) -> str:
 
 
 HTML = _menu_slates_in_records(HTML)
+
+
+# ===== Late saves: screens with nothing to save when the picks run finished =====
+# Some picks only exist after later sportsbook price checks. Once a run is done,
+# any of these screens still empty for today is tried again, before game time.
+_LS_STATE = {"at": 0.0}
+
+
+def _ls_jobs() -> list:
+    jobs = [("Daily Master Plan #" + m, _dmp_snap_cat(m), lambda m=m: _dmp_build(m, True)) for m in ("1", "2")]
+    jobs += [(f"Line Gaps {a}/{b}", _SLG_SNAP_CATS[(a, b)], lambda a=a, b=b: _slg_build(a, b, True))
+             for a in ("dow", "all") for b in ("roi", "win")]
+    jobs += [("Consensus Plays", _CP_SNAP_CAT, lambda: _cp_today(capture=True))]
+    return jobs
+
+
+def _ls_save() -> None:
+    if _t3_time.time() - _LS_STATE["at"] < 540:
+        return
+    _LS_STATE["at"] = _t3_time.time()
+    today = _t3_today()
+    if not _t3_read({"app": f"eq.{_T3_APP}", "category": f"eq.{_T3_RUN_MARK}", "side": "eq.ALL",
+                     "date": f"eq.{today}", "select": "date"}):
+        return                                   # no picks run today
+    _T3_RUN.late = True
+    try:
+        for label, cat, job in _ls_jobs():
+            try:
+                saved = _t3_snap_read(today, cat) or {}
+                if saved.get("tickets") or saved.get("plays"):
+                    continue
+                with _t3_hv():
+                    job()
+            except Exception as exc:
+                print(f"[late-save] {label} failed: {exc!r}")
+        try:
+            with _t3_hv():
+                _prv_capture()                   # Proven Plays adds only what is missing
+        except Exception as exc:
+            print(f"[late-save] extra screens failed: {exc!r}")
+    finally:
+        _T3_RUN.late = False
 
