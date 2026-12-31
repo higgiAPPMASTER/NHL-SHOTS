@@ -45453,7 +45453,7 @@ def _mt_leg(raw):
             "market": str(raw.get("market") or "")[:60], "side": str(raw.get("side") or "").upper()[:6],
             "line": _mt_num(raw.get("line")), "odds": None if odds is None or abs(odds) < 100 else int(odds),
             "book": str(raw.get("book") or "")[:40], "result": res if res in _MT_DONE else "PENDING",
-            "actual": _mt_num(raw.get("actual"))}
+            "actual": _mt_num(raw.get("actual")), "key": str(raw.get("key") or "")[:30]}
 
 
 def _mt_settle(slip):
@@ -45704,7 +45704,11 @@ _MT_UI = r"""
 .mpt-acts .mpt-btn{padding:5px 9px;font-size:.74rem}
 .mpt-add{display:inline-flex;align-items:center;gap:7px;background:#1c1c1c;color:#ffffff;border:1px solid #c29530;border-radius:999px;padding:5px 12px 5px 8px;margin:6px 6px 6px 0;font-weight:800;font-size:.76rem;cursor:pointer;font-family:inherit}
 .mpt-add i{width:15px;height:15px;border-radius:50%;background:#c29530;color:#111111;font-style:normal;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;line-height:1}
-.mpt-add.all{background:#c29530;color:#111111}.mpt-add.all i{background:#111111;color:#c29530}
+.mpt-add.mpt-in{flex:0 0 auto;margin:0;white-space:nowrap}.mpt-add.mpt-line{float:none;align-self:flex-end;grid-column:1/-1;flex-basis:auto}
+.mpt-host.mpt-host{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.mpt-main{flex:1 1 230px;min-width:0;white-space:normal}
+#fcBox tr.fc-open td,#fcBox tr.fc-open td *:not(button){white-space:normal}
+@media (max-width:600px){.mpt-host.mpt-host{display:block}#fcBox .fc-tk{max-width:calc(100vw - 96px)}.mpt-host .mpt-add.mpt-in{margin-top:8px}}
+.mpt-add.all{display:flex;width:max-content;max-width:100%;margin:8px 0;background:#c29530;color:#111111}.mpt-add.all i{background:#111111;color:#c29530}
 button.mpt-dot.mpt-dot{width:22px!important;height:22px!important;min-width:22px!important;border-radius:50%!important;background:#c29530!important;color:#111111!important;border:0!important;font-size:15px!important;font-weight:900!important;cursor:pointer;margin:0 7px 0 0!important;vertical-align:middle;padding:0!important;line-height:22px!important;text-align:center}
 .mpt-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:100700;background:#c29530;color:#111111;font-weight:900;padding:11px 18px;border-radius:10px;max-width:90vw}
 </style>
@@ -45908,16 +45912,17 @@ window.mptDay=function(v){
   if(d&&!isNaN(d))return d.toLocaleDateString('en-CA',{timeZone:'America/New_York'});
   var m=/^\d{4}-\d{2}-\d{2}/.exec(v);return m?m[0]:today();
 };
-window.mptTrack=function(l,source){
-  openAsk([[{sport:SPORT,date:window.mptDay(l.date),name:l.name,team:l.team,opp:l.opp,market:l.market,side:l.side,line:l.line,odds:l.odds,book:l.book}]],source||'');
-};
+function legFrom(l){return {sport:SPORT,date:window.mptDay(l.date),name:l.name,team:l.team,opp:l.opp,market:l.market,side:l.side,line:l.line,odds:l.odds,book:l.book,key:l.key};}
+window.mptTrack=function(l,source){openAsk([[legFrom(l)]],source||'');};
+window.mptTrackTicket=function(legs,source){openAsk([legs.map(legFrom)],source||'');};
 
 /* put the add buttons on every ticket that shows full picks */
 var SKIP='#mptOv,#mptAsk,#mpaPlOv,#nflLadOv,#nhlLadOv,#ladderOverlay';
 function ticketOf(b){
   var tr=b.closest('tr');
   if(tr&&!tr.classList.contains('fc-open'))return tr.closest('table');
-  var row=b.parentElement;return row?row.parentElement:null;
+  var row=b.parentElement,t=row?row.parentElement:null;
+  return t&&t.classList.contains('mpt-main')?t.parentElement:t;
 }
 function legsIn(t){return Array.prototype.filter.call(t.querySelectorAll('.mpa-pl-btn[data-mpapl]'),function(b){return info(b)&&ticketOf(b)===t;}).map(legOf);}
 function sourceOf(t){
@@ -45936,10 +45941,19 @@ function decorate(){
     if(b.closest(SKIP)||!info(b))return;var t=ticketOf(b);if(t&&found.indexOf(t)<0)found.push(t);
   });
   found.forEach(function(t){
-    var prev=t.previousElementSibling;
-    if(prev&&prev.classList.contains('mpt-add')&&!prev.classList.contains('all'))return;
+    var table=t.tagName==='TABLE'||t.tagName==='TBODY';
+    if(table){var prev=t.previousElementSibling;if(prev&&prev.classList.contains('mpt-in'))return;}
+    else if(t.querySelector(':scope > .mpt-in'))return;
     var n=legsIn(t).length;if(!n)return;
-    t.parentNode.insertBefore(button(n>1?'Add this ticket ('+n+' legs)':'Add this pick','',function(){openAsk([legsIn(t)],sourceOf(t));}),t);
+    var b=button(n>1?'Add ticket ('+n+')':'Add this pick','mpt-in',function(){openAsk([legsIn(t)],sourceOf(t));});
+    if(table){t.parentNode.insertBefore(b,t);return;}
+    var shape=getComputedStyle(t).display;
+    if(shape.indexOf('flex')>=0||shape.indexOf('grid')>=0){b.classList.add('mpt-line');t.appendChild(b);}
+    else{
+      var main=document.createElement('div');main.className='mpt-main';
+      while(t.firstChild)main.appendChild(t.firstChild);
+      t.classList.add('mpt-host');t.appendChild(main);t.appendChild(b);
+    }
   });
   // "Add all" for a group of tickets shown together
   var groups=[];
@@ -45981,7 +45995,7 @@ function menu(){
 }
 var timer=0;
 function tick(){timer=0;try{menu();decorate();}catch(x){console.error('tracker',x);}}
-new MutationObserver(function(){if(!timer)timer=setTimeout(tick,300);}).observe(document.body,{childList:true,subtree:true});
+new MutationObserver(function(){if(!timer)timer=requestAnimationFrame(tick);}).observe(document.body,{childList:true,subtree:true});
 tick();
 })();
 </script>
