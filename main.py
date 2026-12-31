@@ -44361,7 +44361,7 @@ _FC_UI = """
     if(byWin)list.sort(function(a,b){return pct(b)-pct(a)||(b.w+b.l)-(a.w+a.l)||b.roi-a.roi;});
     shown=list;
     h+=list.length?'<table><thead><tr><th>#</th><th>Category</th><th>Won-Lost</th>'+(byWin?'<th>Win %</th>':'')+'<th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
-      return '<tr class="fc-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="fc-name">'+esc(r.name)+'</span><small>'+(r.n===1?'1 leg':r.n+' legs')+' &middot; Start at #'+r.s+' &middot; '+esc(r.sec)+'</small></td><td>'+r.w+'-'+r.l+'</td>'+(byWin?'<td class="fc-roi">'+pct(r).toFixed(1)+'%</td>':'')+'<td class="fc-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>'
+      return '<tr class="fc-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td>'+(r.t!==false?'<button type="button" class="mpt-dot mpa-pl-skip" data-k="'+esc(r.k)+'" data-n="'+r.n+'" data-s="'+r.s+'" data-name="'+esc(r.name)+'" title="Add today\u2019s tickets to my tracker">+</button>':'')+'<span class="fc-name">'+esc(r.name)+'</span><small>'+(r.n===1?'1 leg':r.n+' legs')+' &middot; Start at #'+r.s+' &middot; '+esc(r.sec)+'</small></td><td>'+r.w+'-'+r.l+'</td>'+(byWin?'<td class="fc-roi">'+pct(r).toFixed(1)+'%</td>':'')+'<td class="fc-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>'
       :'<p>'+(pick.d?'No category here with ROI over 15% has a ticket today.':'No category here has ROI over 15% yet.')+'</p>';
     h+='<p>'+list.length+' shown: every category with ROI over 15%'+(pick.d?' that has a ticket today':'')+'. All Time results through '+esc(data.as_of)+', at least '+data.min+' settled tickets; pending bets are left out. Records are short, so a high number is not proven.</p>';
     document.getElementById('fcBody').innerHTML=h;
@@ -45563,3 +45563,648 @@ def _ls_save() -> None:
     finally:
         _T3_RUN.late = False
 
+
+# ═══ BET TRACKER (shared by all four apps) ═══
+# Private per member. One ledger row per saved bet, so apps never overwrite each other.
+import base64 as _mt_b64, hashlib as _mt_hash, json as _mt_json, os as _mt_os, re as _mt_re, time as _mt_time
+from datetime import datetime as _mt_dt
+from zoneinfo import ZoneInfo as _mt_Zone
+
+from fastapi.responses import JSONResponse
+_MT_SPORT = "NHL"
+_MT_PIDS = {}
+def _mt_grade_fields(leg):
+    m = leg["market"].lower().replace("_", " ")
+    key = ""
+    for words, k in (("power play", "PP_POINTS"), ("pp point", "PP_POINTS"), ("plus", "PLUS_MINUS"), ("+/-", "PLUS_MINUS"),
+                     ("save", "SAVES"), ("goalie", "SAVES"), ("shot", "SHOTS"), ("assist", "ASSISTS"), ("goal", "GOALS"), ("point", "POINTS")):
+        if words in m:
+            key = k
+            break
+    name = leg["name"].lower()
+    if name not in _MT_PIDS:
+        hits = httpx.get("https://search.d3.nhle.com/api/v1/search/player",
+                         params={"culture": "en-us", "limit": 20, "q": leg["name"]}, timeout=10).json()
+        ids = [h.get("playerId") for h in hits if str(h.get("name") or "").lower() == name]
+        if len(ids) != 1:
+            ids = [h.get("playerId") for h in hits if str(h.get("name") or "").lower() == name and h.get("active")]
+        if len(ids) != 1:
+            return {"stat_key": key, "pid": ""}
+        _MT_PIDS[name] = str(ids[0])
+    return {"stat_key": key, "pid": _MT_PIDS[name]}
+def _mt_grade_batch(bets):
+    _nhl_settle_batch(bets)
+
+_MT_APP = "mpa_tracker"
+_MT_PEERS = {
+    "NBA": "https://nba-money-buckets.onrender.com",
+    "NHL": "https://nhl-shots.onrender.com",
+    "NFL": "https://nfl-money-bombs.onrender.com",
+    "MLB": "https://moneyball-1.onrender.com",
+}
+_MT_DONE = ("WIN", "LOSS", "PUSH", "VOID")
+
+
+def _mt_today():
+    return _mt_dt.now(_mt_Zone("America/Toronto")).date().isoformat()
+
+
+def _mt_user(request):
+    """Signed-in member's private key, or 401."""
+    q = request.query_params
+    tok = q.get("token") or request.headers.get("authorization", "").replace("Bearer ", "").strip()
+    admin = q.get("admin") or ""
+    who = ""
+    if tok and _verify_hub_token(tok):
+        try:
+            part = tok.split(".")[1]
+            claims = _mt_json.loads(_mt_b64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+            who = str(claims.get("email") or claims.get("sub") or "").strip().lower()
+        except Exception:
+            who = ""
+    if not who:
+        secret = _mt_os.environ.get("INTERNAL_API_TOKEN", "")
+        if secret and admin == secret:
+            who = "__admin__"
+    if not who:
+        raise HTTPException(status_code=401, detail="Please log in at moneypicksarena.com to use your tracker.")
+    return "u:" + _mt_hash.sha256(who.encode()).hexdigest()[:32]
+
+
+def _mt_sb():
+    url = _mt_os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = _mt_os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not url or not key:
+        raise HTTPException(status_code=503, detail="Tracker storage is not set up.")
+    return url + "/rest/v1/mpa_track_ledger", {"apikey": key, "Authorization": "Bearer " + key}
+
+
+def _mt_call(method, **kw):
+    url, headers = _mt_sb()
+    headers.update(kw.pop("extra", {}))
+    try:
+        r = httpx.request(method, url, headers=headers, timeout=20, **kw)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Your tracker could not be reached. Please try again.")
+    if r.status_code >= 300:
+        raise HTTPException(status_code=503, detail="Your tracker could not be saved or loaded. Please try again.")
+    return r
+
+
+def _mt_rows(user):
+    out, offset = [], 0
+    while True:
+        rows = _mt_call("GET", params={"app": "eq." + _MT_APP, "category": "like." + user + ":*",
+                                       "select": "date,category,detail", "order": "date.desc,category.asc",
+                                       "limit": "1000", "offset": str(offset)}).json()
+        out.extend(rows)
+        if len(rows) < 1000:
+            return out
+        offset += 1000
+
+
+def _mt_save(user, slips):
+    if not slips:
+        return
+    rows = [{"app": _MT_APP, "date": s["date"], "category": user + ":" + s["id"], "side": "ALL",
+             "wins": 0, "losses": 0, "locked": False, "detail": s} for s in slips]
+    _mt_call("POST", params={"on_conflict": "app,date,category,side"}, json=rows,
+             extra={"Prefer": "resolution=merge-duplicates,return=minimal"})
+
+
+def _mt_slips(user):
+    return [r["detail"] for r in _mt_rows(user)
+            if isinstance(r.get("detail"), dict) and r["detail"].get("legs")]
+
+
+def _mt_unit(user):
+    rows = _mt_call("GET", params={"app": "eq." + _MT_APP, "category": "eq." + user + ":__unit",
+                                   "select": "detail", "limit": "1"}).json()
+    try:
+        return float(rows[0]["detail"]["unit"])
+    except Exception:
+        return 10.0
+
+
+def _mt_dec(o):
+    return 1 + (o / 100.0 if o > 0 else 100.0 / abs(o))
+
+
+def _mt_amer(d):
+    return int(round((d - 1) * 100)) if d >= 2 else int(round(-100 / (d - 1)))
+
+
+def _mt_num(v, default=None):
+    try:
+        n = float(v)
+        return default if n != n or n in (float("inf"), float("-inf")) else n
+    except Exception:
+        return default
+
+
+def _mt_leg(raw):
+    name = str(raw.get("name") or "").strip()[:80]
+    if not name:
+        return None
+    sport = str(raw.get("sport") or "").upper()
+    if sport not in _MT_PEERS:
+        sport = _MT_SPORT
+    date_str = str(raw.get("date") or "")
+    if not _mt_re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_str):
+        date_str = _mt_today()
+    odds = _mt_num(raw.get("odds"))
+    res = str(raw.get("result") or "").upper()
+    return {"sport": sport, "date": date_str, "name": name,
+            "team": str(raw.get("team") or "")[:8], "opp": str(raw.get("opp") or "")[:8],
+            "market": str(raw.get("market") or "")[:60], "side": str(raw.get("side") or "").upper()[:6],
+            "line": _mt_num(raw.get("line")), "odds": None if odds is None or abs(odds) < 100 else int(odds),
+            "book": str(raw.get("book") or "")[:40], "result": res if res in _MT_DONE else "PENDING",
+            "actual": _mt_num(raw.get("actual"))}
+
+
+def _mt_settle(slip):
+    """Ticket result from its legs. A hand-set result always wins."""
+    if slip.get("manual"):
+        res = slip.get("result") or "PENDING"
+        payout = slip.get("odds")
+    else:
+        results = [l.get("result") for l in slip["legs"]]
+        payout = slip.get("odds")
+        if "LOSS" in results:
+            res = "LOSS"
+        elif any(r not in _MT_DONE for r in results):
+            res = "PENDING"
+        elif all(r in ("PUSH", "VOID") for r in results):
+            res = "PUSH"
+        else:
+            res = "WIN"
+            dropped = [l for l in slip["legs"] if l.get("result") in ("PUSH", "VOID")]
+            # a pushed leg comes out of the parlay price
+            if dropped and payout and all(l.get("odds") for l in dropped):
+                d = _mt_dec(payout)
+                for l in dropped:
+                    d /= _mt_dec(l["odds"])
+                payout = _mt_amer(d) if d > 1.0001 else payout
+    stake, profit = float(slip.get("stake") or 0), None
+    if res == "LOSS":
+        profit = -stake
+    elif res in ("PUSH", "VOID"):
+        profit = 0.0
+    elif res == "WIN" and payout:
+        profit = stake * (_mt_dec(payout) - 1)
+    slip["result"] = res
+    slip["profit"] = None if profit is None else round(profit, 2)
+    return slip
+
+
+@app.get("/api/tracker")
+def bet_tracker_list(request: Request):
+    user = _mt_user(request)
+    return JSONResponse({"slips": _mt_slips(user), "unit": _mt_unit(user), "today": _mt_today()},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/tracker/add")
+async def bet_tracker_add(request: Request):
+    user = _mt_user(request)
+    body = await request.json()
+
+    def work():
+        have = {s["id"] for s in _mt_slips(user)}
+        new, dupes = [], 0
+        for raw in (body.get("slips") or [])[:200]:
+            legs = [l for l in (_mt_leg(x) for x in (raw.get("legs") or [])[:20]) if l]
+            stake = _mt_num(raw.get("stake"), 0)
+            if not legs or stake <= 0 or stake > 1000000:
+                continue
+            day = max(l["date"] for l in legs)
+            key = "|".join(sorted("%s:%s:%s:%s:%s:%s" % (l["sport"], l["date"], l["name"].lower(),
+                                  l["market"].lower(), l["side"], l["line"]) for l in legs))
+            sid = _mt_hash.sha256(key.encode()).hexdigest()[:20]
+            if sid in have:
+                dupes += 1
+                continue
+            have.add(sid)
+            odds = _mt_num(raw.get("odds"))
+            if odds is None and all(l["odds"] for l in legs):
+                d = 1.0
+                for l in legs:
+                    d *= _mt_dec(l["odds"])
+                odds = legs[0]["odds"] if len(legs) == 1 else _mt_amer(d)
+            new.append(_mt_settle({"id": sid, "date": day, "legs": legs, "stake": round(stake, 2),
+                                   "odds": None if odds is None or abs(odds) < 100 else int(odds),
+                                   "source": str(raw.get("source") or "")[:120],
+                                   "added": _mt_today(), "manual": False, "result": "PENDING"}))
+        _mt_save(user, new)
+        return {"added": len(new), "duplicates": dupes}
+
+    return JSONResponse(await asyncio.to_thread(work))
+
+
+@app.post("/api/tracker/update")
+async def bet_tracker_update(request: Request):
+    user = _mt_user(request)
+    body = await request.json()
+
+    def work():
+        if "unit" in body:
+            unit = _mt_num(body.get("unit"), 0)
+            if not 0 < unit <= 1000000:
+                raise HTTPException(status_code=400, detail="Unit size must be more than 0.")
+            _mt_call("POST", params={"on_conflict": "app,date,category,side"},
+                     json=[{"app": _MT_APP, "date": "2000-01-01", "category": user + ":__unit", "side": "ALL",
+                            "wins": 0, "losses": 0, "locked": False, "detail": {"unit": round(unit, 2)}}],
+                     extra={"Prefer": "resolution=merge-duplicates,return=minimal"})
+            return {"ok": True}
+        slip = next((s for s in _mt_slips(user) if s["id"] == body.get("id")), None)
+        if not slip:
+            raise HTTPException(status_code=404, detail="That bet was not found.")
+        if body.get("delete"):
+            _mt_call("DELETE", params={"app": "eq." + _MT_APP, "category": "eq." + user + ":" + slip["id"]})
+            return {"ok": True}
+        if "stake" in body:
+            stake = _mt_num(body.get("stake"), 0)
+            if not 0 < stake <= 1000000:
+                raise HTTPException(status_code=400, detail="Stake must be more than 0.")
+            slip["stake"] = round(stake, 2)
+        if "odds" in body:
+            odds = _mt_num(body.get("odds"), 0)
+            if abs(odds) < 100:
+                raise HTTPException(status_code=400, detail="Odds must look like -110 or +150.")
+            slip["odds"] = int(odds)
+        if "result" in body:
+            res = str(body.get("result") or "").upper()
+            slip["manual"] = res in _MT_DONE
+            slip["result"] = res if res in _MT_DONE else "PENDING"
+        _mt_save(user, [_mt_settle(slip)])
+        return {"ok": True}
+
+    return JSONResponse(await asyncio.to_thread(work))
+
+
+def _mt_grade_mine(user):
+    """Grade this app's sport on finished days, using the same checks as My Bets."""
+    today = _mt_today()
+    slips = [s for s in _mt_slips(user) if not s.get("manual")]
+    todo = []
+    for s in slips:
+        for leg in s["legs"]:
+            if leg["sport"] == _MT_SPORT and leg["result"] == "PENDING" and leg["date"] < today:
+                todo.append((s, leg))
+    if not todo:
+        return 0
+    bets = []
+    for _, leg in todo[:400]:
+        bet = {"date": leg["date"], "name": leg["name"], "side": leg["side"] or "OVER",
+               "line": leg["line"], "odds": leg["odds"], "stake": 1, "result": "PENDING"}
+        try:
+            bet.update(_mt_grade_fields(leg))
+        except Exception as exc:
+            print(f"[tracker] could not prepare {leg['name']}: {exc}")
+        bets.append(bet)
+    try:
+        _mt_grade_batch(bets)
+    except Exception as exc:
+        print(f"[tracker] grading failed: {exc}")
+        return 0
+    changed = {}
+    for (slip, leg), bet in zip(todo, bets):
+        if bet.get("result") in _MT_DONE:
+            leg["result"], leg["actual"] = bet["result"], bet.get("actual")
+            changed[slip["id"]] = slip
+    _mt_save(user, [_mt_settle(s) for s in changed.values()])
+    return len(changed)
+
+
+@app.post("/api/tracker/grade")
+async def bet_tracker_grade(request: Request, everywhere: int = 0):
+    user = _mt_user(request)
+    graded = await asyncio.to_thread(_mt_grade_mine, user)
+    failed = []
+    if everywhere:
+        # each sport is graded by its own app
+        today = _mt_today()
+        slips = await asyncio.to_thread(_mt_slips, user)
+        sports = {l["sport"] for s in slips if not s.get("manual") for l in s["legs"]
+                  if l["result"] == "PENDING" and l["date"] < today and l["sport"] != _MT_SPORT}
+        q = {k: v for k, v in request.query_params.items() if k in ("token", "admin")}
+        auth = request.headers.get("authorization")
+        async with httpx.AsyncClient(timeout=60) as client:
+            for sport in sports:
+                try:
+                    r = await client.post(_MT_PEERS[sport] + "/api/tracker/grade", params=q,
+                                          headers={"Authorization": auth} if auth else {})
+                    r.raise_for_status()
+                    graded += int(r.json().get("graded") or 0)
+                except Exception:
+                    failed.append(sport)
+    return JSONResponse({"graded": graded, "failed": failed})
+
+
+_MT_UI = r"""
+<style>
+#mptOv,#mptAsk{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:10150;overflow:auto;display:none;color:#ffffff;font-family:inherit;-webkit-overflow-scrolling:touch}
+#mptAsk{z-index:100600}
+.mpt-box{max-width:1100px;margin:14px auto;background:#111111;border:2px solid #c29530;border-radius:14px;padding:16px;box-sizing:border-box}
+#mptAsk .mpt-box{max-width:520px}
+.mpt-box *{box-sizing:border-box}
+.mpt-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.mpt-title{font-size:1.5rem;font-weight:900;color:#ffffff}.mpt-title b{color:#c29530}
+.mpt-btn{background:#1c1c1c;color:#ffffff;border:1px solid #c29530;border-radius:9px;padding:8px 14px;font-weight:800;cursor:pointer;font-size:.85rem;font-family:inherit}
+.mpt-btn.gold{background:#c29530;color:#111111}
+.mpt-tabs{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.mpt-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.mpt-row label{font-size:.7rem;font-weight:800;display:flex;flex-direction:column;gap:4px;text-transform:uppercase}
+.mpt-box input,.mpt-box select{background:#1c1c1c;color:#ffffff;border:1px solid #c29530;border-radius:8px;padding:7px 9px;font-family:inherit;color-scheme:dark}
+.mpt-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.mpt-tile{background:#1c1c1c;border:1px solid #c29530;border-radius:12px;padding:13px;min-width:0}
+.mpt-tile .k{font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.mpt-tile .v{font-size:1.5rem;font-weight:900;margin:8px 0 4px;overflow-wrap:anywhere}
+.mpt-tile .s{font-size:.75rem;color:#c29530;font-weight:700}
+.mpt-up{color:#4ade80!important}.mpt-dn{color:#f87171!important}
+.mpt-card{background:#1c1c1c;border:1px solid #c29530;border-radius:12px;padding:12px;margin-top:12px}
+.mpt-card h4{margin:0 0 8px;color:#c29530;font-size:1rem}
+.mpt-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mpt-day{min-height:58px;border:1px solid #444444;border-radius:8px;padding:4px;font-size:.72rem;font-weight:800;cursor:pointer;overflow:hidden}
+.mpt-day.has{border-color:#c29530}.mpt-day.sel{background:#2a2414}
+.mpt-bet{border:1px solid #c29530;border-radius:10px;padding:10px;margin-top:8px;background:#111111}
+.mpt-bet .h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:800;font-size:.85rem}
+.mpt-leg{font-size:.8rem;padding:4px 0;border-bottom:1px solid #333333}
+.mpt-tag{border:1px solid currentColor;border-radius:6px;padding:1px 7px;font-size:.7rem}
+.mpt-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.mpt-acts .mpt-btn{padding:5px 9px;font-size:.74rem}
+.mpt-add{display:inline-flex;align-items:center;gap:7px;background:#1c1c1c;color:#ffffff;border:1px solid #c29530;border-radius:999px;padding:5px 12px 5px 8px;margin:6px 6px 6px 0;font-weight:800;font-size:.76rem;cursor:pointer;font-family:inherit}
+.mpt-add i{width:15px;height:15px;border-radius:50%;background:#c29530;color:#111111;font-style:normal;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;line-height:1}
+.mpt-add.all{background:#c29530;color:#111111}.mpt-add.all i{background:#111111;color:#c29530}
+button.mpt-dot.mpt-dot{width:22px!important;height:22px!important;min-width:22px!important;border-radius:50%!important;background:#c29530!important;color:#111111!important;border:0!important;font-size:15px!important;font-weight:900!important;cursor:pointer;margin:0 7px 0 0!important;vertical-align:middle;padding:0!important;line-height:22px!important;text-align:center}
+.mpt-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:100700;background:#c29530;color:#111111;font-weight:900;padding:11px 18px;border-radius:10px;max-width:90vw}
+</style>
+<div id="mptOv" role="dialog" aria-modal="true" aria-label="Bet Tracker"><div class="mpt-box" id="mptBox"></div></div>
+<div id="mptAsk" role="dialog" aria-modal="true" aria-label="Add to tracker"><div class="mpt-box mpa-pl-skip" id="mptAskBox"></div></div>
+<script>
+(function(){
+var SPORT='__SPORT__';
+var D=null,TAB='dash',FROM='',TO='',SPT='',GRP='day',MONTH='',DAY='',ASK=null,SHOWN=60;
+function $(id){return document.getElementById(id);}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function money(v){var n=Number(v)||0;return (n<0?'-$':'$')+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function sgn(v){return (v>0?'+':'')+money(v);}
+function am(o){return o==null?'-':(o>0?'+':'')+o;}
+function cl(v){return v>0?'mpt-up':v<0?'mpt-dn':'';}
+function dec(o){return 1+(o>0?o/100:100/Math.abs(o));}
+function amer(d){return d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));}
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function api(path,body,extra){
+  var q=new URLSearchParams(location.search),p=new URLSearchParams(extra||{}),h={};
+  var t=q.get('token')||'';try{t=t||localStorage.getItem('__mpa_token')||'';}catch(x){}
+  if(q.get('admin'))p.set('admin',q.get('admin'));
+  if(t)h['Authorization']='Bearer '+t;
+  var o={headers:h,cache:'no-store'};
+  if(body!==undefined){o.method='POST';h['Content-Type']='application/json';o.body=JSON.stringify(body);}
+  var s=p.toString();
+  return fetch(path+(s?'?'+s:''),o).then(function(r){return r.json().catch(function(){return {};}).then(function(j){
+    if(!r.ok)throw new Error(j.detail||'Something went wrong. Please try again.');return j;});});
+}
+function toast(msg){var t=document.createElement('div');t.className='mpt-toast';t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove();},3500);}
+function load(){return api('/api/tracker').then(function(j){D=j;});}
+
+/* ── tracker screen ── */
+function list(){return (D.slips||[]).filter(function(s){
+  return (!FROM||s.date>=FROM)&&(!TO||s.date<=TO)&&(!SPT||s.legs.some(function(l){return l.sport===SPT;}));});}
+function stats(a){
+  var r={w:0,l:0,p:0,pe:0,net:0,risk:0,pending:0,today:0,units:0,odds:0,no:0,stake:0};
+  a.forEach(function(s){
+    r.stake+=s.stake;
+    if(s.odds){r.odds+=dec(s.odds);r.no++;}
+    if(s.result==='PENDING'||s.profit==null){r.pe++;r.pending+=s.stake;return;}
+    if(s.result==='WIN')r.w++;else if(s.result==='LOSS')r.l++;else r.p++;
+    r.net+=s.profit;if(s.result!=='PUSH'&&s.result!=='VOID')r.risk+=s.stake;
+    if(s.date===D.today)r.today+=s.profit;
+  });
+  return r;
+}
+function tile(k,v,s,c){return '<div class="mpt-tile"><div class="k">'+k+'</div><div class="v '+(c||'')+'">'+v+'</div><div class="s">'+s+'</div></div>';}
+function tiles(a){
+  var r=stats(a),n=r.w+r.l;
+  return '<div class="mpt-tiles">'
+    +tile('Total profit',sgn(r.net),'Pending '+money(r.pending),cl(r.net))
+    +tile("Today's profit",sgn(r.today),D.today,cl(r.today))
+    +tile('Win rate',n?(r.w/n*100).toFixed(1)+'%':'-',r.w+'W - '+r.l+'L'+(r.p?' - '+r.p+'P':''))
+    +tile('ROI',r.risk?(r.net/r.risk*100).toFixed(1)+'%':'-',a.length+' total bets',cl(r.net))
+    +tile('Units',(r.net>0?'+':'')+(r.net/(D.unit||1)).toFixed(1),'Unit '+money(D.unit),cl(r.net))
+    +tile('Average odds',r.no?am(amer(r.odds/r.no)):'-',a.length?'Avg stake '+money(r.stake/a.length):'No bets yet')
+    +'</div>';
+}
+function bucket(d){
+  if(GRP==='month')return d.slice(0,7);
+  if(GRP==='week'){var x=new Date(d+'T12:00:00');x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2);}
+  return d;
+}
+function chart(a){
+  var m={};a.forEach(function(s){if(s.profit!=null&&s.result!=='PENDING'){var k=bucket(s.date);m[k]=(m[k]||0)+s.profit;}});
+  var keys=Object.keys(m).sort().slice(-60);
+  var h='<div class="mpt-card"><div class="mpt-top"><h4>Profit &amp; Loss</h4><select aria-label="Chart period" onchange="mptSet(\'grp\',this.value)">'
+    +['day|Daily','week|Weekly','month|Monthly'].map(function(o){var p=o.split('|');return '<option value="'+p[0]+'"'+(GRP===p[0]?' selected':'')+'>'+p[1]+'</option>';}).join('')+'</select></div>';
+  if(!keys.length)return h+'<div>No graded bets yet. Your chart starts after your first result.</div></div>';
+  var max=Math.max.apply(null,keys.map(function(k){return Math.abs(m[k]);}))||1,W=1000,H=220,step=W/keys.length,bw=Math.max(2,Math.min(40,step*.7));
+  h+='<div style="font-size:.7rem">'+money(max)+'</div><svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:220px;display:block"><line x1="0" y1="'+H/2+'" x2="'+W+'" y2="'+H/2+'" stroke="#c29530" stroke-width="1"/>';
+  keys.forEach(function(k,i){var v=m[k],ph=Math.abs(v)/max*(H/2-4);h+='<rect x="'+(i*step+(step-bw)/2)+'" y="'+(v>=0?H/2-ph:H/2)+'" width="'+bw+'" height="'+Math.max(1,ph)+'" fill="'+(v>=0?'#4ade80':'#f87171')+'"><title>'+k+': '+sgn(v)+'</title></rect>';});
+  return h+'</svg><div class="mpt-top" style="font-size:.7rem"><span>'+keys[0]+'</span><span>-'+money(max)+'</span><span>'+keys[keys.length-1]+'</span></div></div>';
+}
+function tag(r){return '<span class="mpt-tag '+(r==='WIN'?'mpt-up':r==='LOSS'?'mpt-dn':'')+'">'+r+'</span>';}
+function bet(s){
+  return '<div class="mpt-bet"><div class="h"><span>'+s.date+' &middot; '+(s.legs.length>1?s.legs.length+'-leg parlay':'Single')+' &middot; '+am(s.odds)+' &middot; '+money(s.stake)+'</span><span>'+tag(s.result)+(s.profit!=null&&s.result!=='PENDING'?' <span class="'+cl(s.profit)+'">'+sgn(s.profit)+'</span>':'')+'</span></div>'
+    +(s.source?'<div style="font-size:.72rem;color:#c29530;font-weight:700;margin:3px 0">'+esc(s.source)+'</div>':'')
+    +s.legs.map(function(l){return '<div class="mpt-leg">'+(window.mpaPlBtn?window.mpaPlBtn(l):'<b>'+esc(l.name)+'</b>')+' '+esc(l.sport)+(l.team?' &middot; '+esc(l.team)+(l.opp?' vs '+esc(l.opp):''):'')+' &mdash; '+esc([l.side,l.line==null?'':l.line,l.market].join(' ').trim())+' &middot; '+am(l.odds)+(l.book?' '+esc(l.book):'')+' '+(l.result!=='PENDING'?tag(l.result)+(l.actual!=null?' actual '+l.actual:''):'')+'</div>';}).join('')
+    +'<div class="mpt-acts">'+['WIN','LOSS','PUSH'].map(function(r){return '<button type="button" class="mpt-btn" onclick="mptMark(\''+s.id+'\',\''+r+'\')">Mark '+r.toLowerCase()+'</button>';}).join('')
+    +(s.manual?'<button type="button" class="mpt-btn" onclick="mptMark(\''+s.id+'\',\'PENDING\')">Auto grade</button>':'')
+    +'<button type="button" class="mpt-btn" onclick="mptEdit(\''+s.id+'\')">Edit stake / odds</button>'
+    +'<button type="button" class="mpt-btn" onclick="mptDel(\''+s.id+'\')">Delete</button></div></div>';
+}
+function bets(a){
+  if(!a.length)return '<div class="mpt-card">No bets here yet. Open a picks list and tap <b>Add</b> to track a ticket.</div>';
+  return a.slice(0,SHOWN).map(bet).join('')+(a.length>SHOWN?'<div class="mpt-acts"><button type="button" class="mpt-btn gold" onclick="mptMore()">Show more ('+(a.length-SHOWN)+')</button></div>':'');
+}
+function calendar(a){
+  if(!MONTH)MONTH=D.today.slice(0,7);
+  var y=+MONTH.slice(0,4),mo=+MONTH.slice(5,7),days=new Date(y,mo,0).getDate(),lead=new Date(y,mo-1,1).getDay(),m={},n={},total=0;
+  a.forEach(function(s){if(s.date.slice(0,7)!==MONTH)return;n[s.date]=(n[s.date]||0)+1;if(s.profit!=null&&s.result!=='PENDING'){m[s.date]=(m[s.date]||0)+s.profit;total+=s.profit;}});
+  var h='<div class="mpt-card"><div class="mpt-top"><button type="button" class="mpt-btn" onclick="mptMonth(-1)">&#8249; Previous</button><b>'+new Date(y,mo-1,1).toLocaleString('en-US',{month:'long',year:'numeric'})+' <span class="'+cl(total)+'">'+sgn(total)+'</span></b><button type="button" class="mpt-btn" onclick="mptMonth(1)">Next &#8250;</button></div><div class="mpt-cal" style="margin-top:10px">'
+    +['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(d){return '<div style="text-align:center;font-size:.68rem;font-weight:900;color:#c29530">'+d+'</div>';}).join('');
+  for(var i=0;i<lead;i++)h+='<div></div>';
+  for(var d=1;d<=days;d++){var k=MONTH+'-'+('0'+d).slice(-2);
+    h+='<div class="mpt-day'+(n[k]?' has':'')+(DAY===k?' sel':'')+'" onclick="mptSet(\'day\',\''+k+'\')">'+d+(m[k]!=null?'<div class="'+cl(m[k])+'">'+(m[k]>0?'+':'')+Math.round(m[k])+'</div>':'')+(n[k]?'<div>'+n[k]+' bet'+(n[k]>1?'s':'')+'</div>':'')+'</div>';}
+  h+='</div></div>';
+  if(DAY&&DAY.slice(0,7)===MONTH)h+=bets(a.filter(function(s){return s.date===DAY;}));
+  return h;
+}
+function render(){
+  var box=$('mptBox');
+  var h='<div class="mpt-top"><div class="mpt-title">My Bet <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptClose()">&#10005; Close</button></div>';
+  if(!D){box.innerHTML=h+'<div class="mpt-card">Loading your tracker...</div>';return;}
+  h+='<div class="mpt-tabs">'+['dash|Dashboard','cal|Calendar View','hist|Bet History'].map(function(t){var p=t.split('|');return '<button type="button" class="mpt-btn'+(TAB===p[0]?' gold':'')+'" onclick="mptSet(\'tab\',\''+p[0]+'\')">'+p[1]+'</button>';}).join('')+'</div>';
+  h+='<div class="mpt-row"><label>Start date<input type="date" value="'+FROM+'" onchange="mptSet(\'from\',this.value)"></label><label>End date<input type="date" value="'+TO+'" onchange="mptSet(\'to\',this.value)"></label>'
+    +'<label>Sport<select onchange="mptSet(\'sport\',this.value)">'+['','NBA','NHL','NFL','MLB'].map(function(s){return '<option value="'+s+'"'+(SPT===s?' selected':'')+'>'+(s||'All sports')+'</option>';}).join('')+'</select></label>'
+    +'<label>My unit size ($)<input type="number" min="1" step="1" value="'+D.unit+'" style="width:110px" onchange="mptUnit(this.value)"></label>'
+    +'<button type="button" class="mpt-btn" onclick="mptGrade()">Get Results</button></div>';
+  var a=list();
+  if(TAB==='dash')h+=tiles(a)+chart(a)+'<div class="mpt-card"><h4>Latest bets</h4>'+bets(a.slice(0,5))+'</div>';
+  else if(TAB==='cal')h+=calendar(a);
+  else h+=bets(a);
+  box.innerHTML=h;
+}
+function fail(e){toast(e.message||'Something went wrong.');}
+window.mptOpen=function(){$('mptOv').style.display='block';render();load().then(render).catch(function(e){$('mptBox').innerHTML='<div class="mpt-top"><div class="mpt-title">My Bet <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptClose()">&#10005; Close</button></div><div class="mpt-card">'+esc(e.message)+'</div>';});};
+window.mptClose=function(){$('mptOv').style.display='none';};
+window.mptSet=function(k,v){if(k==='tab'){TAB=v;SHOWN=60;}else if(k==='from')FROM=v;else if(k==='to')TO=v;else if(k==='sport')SPT=v;else if(k==='grp')GRP=v;else if(k==='day')DAY=v;render();};
+window.mptMore=function(){SHOWN+=60;render();};
+window.mptMonth=function(n){var d=new Date(+MONTH.slice(0,4),+MONTH.slice(5,7)-1+n,1);MONTH=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);DAY='';render();};
+function change(body){return api('/api/tracker/update',body).then(load).then(render).catch(fail);}
+window.mptUnit=function(v){change({unit:v});};
+window.mptMark=function(id,r){change({id:id,result:r});};
+window.mptDel=function(id){if(confirm('Delete this bet from your tracker?'))change({id:id,delete:true});};
+window.mptEdit=function(id){var s=D.slips.filter(function(x){return x.id===id;})[0];if(!s)return;
+  var st=prompt('Stake ($)',s.stake);if(st===null)return;var od=prompt('Odds you got (like -110 or +150)',s.odds==null?'':s.odds);if(od===null)return;
+  var b={id:id,stake:st};if(od!=='')b.odds=od;change(b);};
+window.mptGrade=function(){toast('Checking results...');api('/api/tracker/grade',{},{everywhere:1}).then(function(j){return load().then(function(){render();toast(j.graded+' bet'+(j.graded===1?'':'s')+' updated'+(j.failed.length?'. Could not check '+j.failed.join(', '):''));});}).catch(fail);};
+
+/* ── one-click adding ── */
+function info(b){try{var i=JSON.parse(b.getAttribute('data-mpapl')||'{}');return (i.n&&i.s&&i.l!=null&&i.l!==''&&!i.auto)?i:null;}catch(x){return null;}}
+function dayOf(b){
+  var el=b.parentElement;
+  for(var k=0;k<7&&el&&el!==document.body;k++){var m=/\d{4}-\d{2}-\d{2}/.exec((el.textContent||'').slice(0,300));if(m)return m[0];el=el.parentElement;}
+  return today();
+}
+function legOf(b){var i=info(b);return {sport:SPORT,date:(i.r&&i.r!=='PENDING')?dayOf(b):today(),name:i.n,team:i.t,opp:i.o,market:i.m,side:i.s,line:i.l,odds:i.od,book:i.b,result:i.r,actual:i.a};}
+function openAsk(tickets,source){
+  tickets=tickets.filter(function(t){return t.length;});
+  if(!tickets.length){toast('There are no picks to add here.');return;}
+  ASK={tickets:tickets,source:source||'',mode:'ticket',stake:null,busy:false};
+  $('mptAsk').style.display='block';
+  $('mptAskBox').innerHTML='<div>Loading...</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
+  load().then(function(){if(!ASK)return;ASK.stake=D.unit;askRender();}).catch(function(e){$('mptAskBox').innerHTML='<div>'+esc(e.message)+'</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Close</button></div>';});
+}
+function slips(){
+  var out=[];
+  ASK.tickets.forEach(function(t){
+    if(ASK.mode==='single')t.forEach(function(l){out.push([l]);});else out.push(t);
+  });
+  return out.map(function(legs){
+    var d=1,ok=true;legs.forEach(function(l){var o=Number(l.odds);if(!o||Math.abs(o)<100)ok=false;else d*=dec(o);});
+    return {legs:legs,odds:ok?(legs.length===1?Number(legs[0].odds):amer(d)):null,stake:ASK.stake,source:ASK.source};
+  });
+}
+function askRender(){
+  var s=slips(),multi=ASK.tickets.some(function(t){return t.length>1;});
+  $('mptAskBox').innerHTML='<div class="mpt-top"><div class="mpt-title" style="font-size:1.15rem">Add to <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptAskClose()">&#10005;</button></div>'
+    +'<div class="mpt-row" style="margin-top:10px"><label>Stake per bet ($)<input type="number" min="1" step="1" value="'+ASK.stake+'" style="width:110px" onchange="mptAskSet(\'stake\',this.value)"></label>'
+    +(multi?'<label>Add as<select onchange="mptAskSet(\'mode\',this.value)"><option value="ticket"'+(ASK.mode==='ticket'?' selected':'')+'>Parlay tickets</option><option value="single"'+(ASK.mode==='single'?' selected':'')+'>Separate singles</option></select></label>':'')+'</div>'
+    +'<div style="max-height:45vh;overflow:auto">'+s.map(function(x){return '<div class="mpt-bet"><div class="h"><span>'+(x.legs.length>1?x.legs.length+'-leg parlay':'Single')+' &middot; '+esc(x.legs[0].date)+'</span><span>'+am(x.odds)+'</span></div>'+x.legs.map(function(l){return '<div class="mpt-leg"><b>'+esc(l.name)+'</b> '+esc(l.side)+' '+esc(l.line)+' '+esc(l.market)+' &middot; '+am(l.odds==null?null:Number(l.odds))+'</div>';}).join('')+'</div>';}).join('')+'</div>'
+    +(s.some(function(x){return x.odds==null;})?'<div style="color:#c29530;font-size:.75rem;margin-top:6px">A bet with no saved price can have its odds typed in under Bet History.</div>':'')
+    +'<div class="mpt-acts" style="margin-top:12px"><button type="button" class="mpt-btn gold" onclick="mptAskSave()">Add '+s.length+' bet'+(s.length>1?'s':'')+' &middot; '+money(s.length*ASK.stake)+' total</button><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
+}
+window.mptAskClose=function(){ASK=null;$('mptAsk').style.display='none';};
+window.mptAskSet=function(k,v){if(!ASK)return;if(k==='stake')ASK.stake=Math.max(0,Number(v)||0);else ASK.mode=v;askRender();};
+window.mptAskSave=function(){
+  if(!ASK||ASK.busy)return;if(!(ASK.stake>0)){toast('Enter a stake first.');return;}
+  ASK.busy=true;
+  api('/api/tracker/add',{slips:slips()}).then(function(j){mptAskClose();toast(j.added+' added to your tracker'+(j.duplicates?'. '+j.duplicates+' already there':''));}).catch(function(e){if(ASK)ASK.busy=false;fail(e);});
+};
+
+/* put the add buttons on every ticket that shows full picks */
+var SKIP='#mptOv,#mptAsk,#mpaPlOv,#nflLadOv,#nhlLadOv,#ladderOverlay';
+function ticketOf(b){
+  var tr=b.closest('tr');
+  if(tr&&!tr.classList.contains('fc-open'))return tr.closest('table');
+  var row=b.parentElement;return row?row.parentElement:null;
+}
+function legsIn(t){return Array.prototype.filter.call(t.querySelectorAll('.mpa-pl-btn[data-mpapl]'),function(b){return info(b)&&ticketOf(b)===t;}).map(legOf);}
+function sourceOf(t){
+  var el=t;
+  for(var k=0;k<7&&el&&el!==document.body;k++){
+    var h=el.querySelector('h2,h3,h4,h5,[class*="title"]');
+    if(h&&!h.contains(t)){var s=h.textContent.replace(/\s+/g,' ').trim();if(s.length>2&&s.length<110)return s;}
+    el=el.parentElement;
+  }
+  return '';
+}
+function button(label,cls,fn){var b=document.createElement('button');b.type='button';b.className='mpt-add mpa-pl-skip '+cls;b.innerHTML='<i>+</i>'+label;b.onclick=function(ev){ev.preventDefault();ev.stopPropagation();fn();};return b;}
+function decorate(){
+  var found=[];
+  document.querySelectorAll('.mpa-pl-btn[data-mpapl]').forEach(function(b){
+    if(b.closest(SKIP)||!info(b))return;var t=ticketOf(b);if(t&&found.indexOf(t)<0)found.push(t);
+  });
+  found.forEach(function(t){
+    var prev=t.previousElementSibling;
+    if(prev&&prev.classList.contains('mpt-add')&&!prev.classList.contains('all'))return;
+    var n=legsIn(t).length;if(!n)return;
+    t.parentNode.insertBefore(button(n>1?'Add this ticket ('+n+' legs)':'Add this pick','',function(){openAsk([legsIn(t)],sourceOf(t));}),t);
+  });
+  // "Add all" for a group of tickets shown together
+  var groups=[];
+  found.forEach(function(t){
+    var box=t.parentElement;if(!box)return;var sec=box.classList.contains('fc-tk')?box.parentElement:box.parentElement;
+    if(found.filter(function(x){return x.parentElement===box;}).length>1)sec=box;
+    if(!sec)return;var g=groups.filter(function(x){return x.sec===sec;})[0];if(!g){g={sec:sec,items:[]};groups.push(g);}g.items.push(t);
+  });
+  groups.forEach(function(g){
+    if(g.items.length<2)return;
+    var have=null;Array.prototype.forEach.call(g.sec.children,function(c){if(c.classList.contains('all'))have=c;});
+    if(have&&have.getAttribute('data-n')===String(g.items.length))return;
+    if(have)have.remove();
+    var items=g.items.slice(),btn=button('Add all '+items.length+' tickets','all',function(){openAsk(items.map(legsIn),sourceOf(items[0]));});
+    btn.setAttribute('data-n',items.length);
+    g.sec.insertBefore(btn,g.sec.firstChild);
+  });
+}
+/* a dot on ROI list rows that have picks today */
+window.mptAddRow=function(key,size,start,name){
+  var p={key:key,size:size,start:start};
+  api('/api/full-category-roi/today',undefined,p).then(function(j){
+    openAsk((j.tickets||[]).map(function(t){return t.legs.map(function(l){return {sport:SPORT,date:j.date,name:l.name,team:l.team,opp:l.opp,market:l.market,side:l.side,line:l.line,odds:l.odds,book:l.book,result:l.result};});}),name);
+  }).catch(fail);
+};
+document.addEventListener('click',function(ev){
+  var d=ev.target&&ev.target.closest?ev.target.closest('.mpt-dot'):null;if(!d)return;
+  ev.preventDefault();ev.stopPropagation();
+  mptAddRow(d.getAttribute('data-k'),d.getAttribute('data-n'),d.getAttribute('data-s'),d.getAttribute('data-name'));
+},true);
+/* menu entry */
+function menu(){
+  if(document.querySelector('.mpt-menu'))return;
+  var item=document.querySelector('[role="menuitem"]');if(!item)return;
+  var b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.className=item.className+' mpt-menu';
+  b.style.cssText=item.style.cssText;b.style.setProperty('--c','#c29530');b.innerHTML='&#128200; Bet Tracker';b.onclick=function(){mptOpen();};
+  item.parentNode.insertBefore(b,item);
+}
+var timer=0;
+function tick(){timer=0;try{menu();decorate();}catch(x){console.error('tracker',x);}}
+new MutationObserver(function(){if(!timer)timer=setTimeout(tick,300);}).observe(document.body,{childList:true,subtree:true});
+tick();
+})();
+</script>
+"""
+
+
+async def _mt_inject(request: Request, call_next):
+    response = await call_next(request)
+    kind = response.headers.get("content-type", "")
+    if (request.method != "GET" or response.status_code != 200 or "text/html" not in kind
+            or response.headers.get("content-encoding")):
+        return response
+    raw = b"".join([chunk async for chunk in response.body_iterator])
+    text = raw.decode("utf-8", "replace")
+    headers = {k: v for k, v in response.headers.items() if k.lower() not in ("content-length", "etag", "last-modified")}
+    cut = text.rfind("</body>")
+    if cut >= 0 and 'role="menuitem"' in text:
+        text = text[:cut] + _MT_UI.replace("__SPORT__", _MT_SPORT) + text[cut:]
+        headers["cache-control"] = "no-store"
+    from starlette.responses import Response as _Raw
+    return _Raw(content=text.encode("utf-8"), status_code=200, headers=headers)
+
+
+# innermost, so the colour-theme step recolours the tracker like the rest of the page
+from starlette.middleware import Middleware as _mt_Middleware
+from starlette.middleware.base import BaseHTTPMiddleware as _mt_Base
+app.user_middleware.append(_mt_Middleware(_mt_Base, dispatch=_mt_inject))
+# ═══ END BET TRACKER ═══
