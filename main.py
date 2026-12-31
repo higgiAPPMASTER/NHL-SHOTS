@@ -10383,7 +10383,6 @@ body.is-admin .nhl-menu-item.admin-only{display:flex !important}
         <button type="button" role="menuitem" class="nhl-menu-item admin-only" style="--c:#d97706" onclick="_nhlNavGo(openNhlParlay)">🎰 Auto Parlay Builder</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#7c3aed" onclick="_nhlNavGo(openFrankParlay)">🧠 Edge Coach Parlay Builder</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(openNhlGameSim)">🎲 10K Game Simulator</button>
-        <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(openNhlMyBets)">💰 My Bets</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#0e7490" onclick="_nhlNavGo(function(){_nhlPanOpen('gp');})">🔮 Game Predictor</button>
         <button type="button" role="menuitem" class="nhl-menu-item" style="--c:#2563eb" onclick="_nhlNavGo(function(){_nhlPanOpen('team');})">📊 Team Rankings</button>
       </div>
@@ -10734,16 +10733,6 @@ body.is-admin .frank-ai-systems{display:flex!important}
 @media(max-width:620px){.ncx .frank-ai-head{display:flex;flex-wrap:wrap}.ncx .frank-head-right{width:100%;justify-content:space-between}.ncx .frank-tab{font-size:.66rem;padding:8px 4px}.ncx .frank-tab i{display:none}.ncx .frank-f{width:100%}.ncx-select{flex:1;min-width:0}.ncx .frank-filter #frankGeneratePicks.ncx-gen{margin-left:0;width:100%}.ncx .frank-ai-row{display:flex;flex-wrap:wrap}.ncx .frank-ai-send{width:100%;margin-top:0}.ncx .frank-panes .frank-ai-presets{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.ncx .frank-panes .frank-ai-presets{grid-template-columns:1fr}}
 </style>
-<div id="nhl-mybets-card" style="display:none;max-width:960px;margin:0 auto 24px;padding:0 16px">
-  <div class="card" style="padding:20px 22px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-      <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:#fff">&#128176; My Bets</h2>
-      <button onclick="_nhlRecClose()" style="background:#1e293b;border:none;color:#ffffff;border-radius:8px;padding:8px 11px;font-size:.9rem;cursor:pointer">&#215;</button>
-    </div>
-    <div id="nhl-mybets-body"><p style="color:#ffffff;font-size:.85rem">Loading&#8230;</p></div>
-  </div>
-</div>
-
 <div class="page">
   <div class="app-hdr">
     <h1>NHL <span>Money Shots</span></h1>
@@ -16079,160 +16068,11 @@ function _nhlBetBtn(p,forceSide){
     category:p.formCategory||mk[1],side:side,stat_key:mk[0],stat_label:mk[1],
     line:p.realLine,odds:(odds!=null?odds:null),book:_nhlBookName(p,side),date:(window.__NHL_DATE__||'')
   };
-  return '<button data-betkey="'+k+'" class="admin-only" onclick="event.stopPropagation();_nhlBetForm(this.dataset.betkey)" style="background:#0e7490;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:.7rem;font-weight:800;cursor:pointer">Track Bet</button>';
+  return '<button data-betkey="'+k+'" onclick="event.stopPropagation();_nhlBetForm(this.dataset.betkey)" style="background:#0e7490;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:.7rem;font-weight:800;cursor:pointer">Track Bet</button>';
 }
 function _nhlBetForm(key){
   var src=(window.__NHL_BET_SRC__||{})[key]; if(!src) return;
-  window.__NHL_BET_CUR__=src;
-  var ov=document.getElementById('nhl-bet-modal');
-  if(!ov){
-    ov=document.createElement('div'); ov.id='nhl-bet-modal';
-    ov.style.cssText='position:fixed;inset:0;background:rgba(2,6,23,.82);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
-    ov.onclick=function(e){if(e.target===ov)ov.style.display='none';};
-    document.body.appendChild(ov);
-  }
-  var pickTxt=src.side+' '+src.line+' '+(src.stat_label||'');
-  ov.innerHTML=`<div style="background:#0f172a;border:1px solid #0e7490;border-radius:16px;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.6)">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:16px 18px;border-bottom:1px solid #1e293b">
-      <div>
-        <div style="font-weight:800;color:#fff;font-size:1.02rem">${_nhlEsc(src.name)}</div>
-        <div style="color:#67e8f9;font-size:.82rem;font-weight:800;margin-top:2px">${_nhlEsc(pickTxt)}</div>
-        <div style="color:#ffffff;font-size:.72rem;margin-top:2px">${_nhlEsc(src.category||'')}${src.opp?' &middot; vs '+_nhlEsc(src.opp):''}${src.date?' &middot; '+src.date:''}${_nhlBookBadge(src,src.side)}</div>
-      </div>
-      <button onclick="document.getElementById('nhl-bet-modal').style.display='none'" style="background:#1e293b;border:none;color:#ffffff;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:1rem">&#215;</button>
-    </div>
-    <div style="padding:16px 18px;display:grid;gap:12px">
-      <label style="font-size:.72rem;color:#ffffff;font-weight:600">Odds (American)<input id="nhl-bet-odds" type="number" value="${src.odds!=null?src.odds:''}" style="display:block;width:100%;margin-top:5px;background:#0b1120;border:1px solid #334155;border-radius:8px;padding:9px 11px;color:#fbbf24;font-family:monospace;font-weight:700;font-size:.95rem"></label>
-      <label style="font-size:.72rem;color:#ffffff;font-weight:600">Bet size ($)<input id="nhl-bet-stake" type="number" min="0" step="0.01" placeholder="e.g. 50" style="display:block;width:100%;margin-top:5px;background:#0b1120;border:1px solid #334155;border-radius:8px;padding:9px 11px;color:#fff;font-weight:700;font-size:.95rem"></label>
-      <div id="nhl-bet-payout" style="font-size:.78rem;color:#ffffff;min-height:1em"></div>
-      <div id="nhl-bet-msg" style="font-size:.76rem;color:#f87171;min-height:1em"></div>
-      <button id="nhl-bet-save" onclick="_nhlSaveBet()" style="background:#0e7490;color:#fff;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer;font-size:.92rem">Log Bet</button>
-    </div>
-  </div>`;
-  ov.style.display='flex';
-  var so=document.getElementById('nhl-bet-odds'),ss=document.getElementById('nhl-bet-stake');
-  function _calc(){
-    var o=parseFloat(so.value),s=parseFloat(ss.value);
-    var pay=document.getElementById('nhl-bet-payout');
-    if(!isFinite(o)||!isFinite(s)||s<=0){pay.textContent='';return;}
-    var win=o>0?s*(o/100):s*(100/Math.abs(o));
-    pay.innerHTML='To win <strong style="color:#4ade80">$'+win.toFixed(2)+'</strong> &middot; total payout <strong style="color:#ffffff">$'+(s+win).toFixed(2)+'</strong>';
-  }
-  so.oninput=_calc;ss.oninput=_calc;_calc();
-  setTimeout(function(){ss.focus();},50);
-}
-async function _nhlSaveBet(){
-  var src=window.__NHL_BET_CUR__;if(!src) return;
-  var o=parseFloat(document.getElementById('nhl-bet-odds').value);
-  var s=parseFloat(document.getElementById('nhl-bet-stake').value);
-  var msg=document.getElementById('nhl-bet-msg');
-  if(!isFinite(o)){msg.textContent='Enter the odds.';return;}
-  if(!isFinite(s)||s<=0){msg.textContent='Enter a bet size greater than 0.';return;}
-  var btn=document.getElementById('nhl-bet-save');btn.disabled=true;btn.textContent='Saving\u2026';
-  try{
-    var body=Object.assign({},src,{odds:Math.round(o),book:Number(src.odds)===Math.round(o)?src.book:'',stake:s,placed_at:new Date().toISOString()});
-    var res=await fetch('/api/bets'+_nhlBetAuthQS(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!res.ok){throw new Error(await res.text());}
-    document.getElementById('nhl-bet-modal').style.display='none';
-    _nhlBetToast('\u2705 Bet logged');
-    var mb=document.getElementById('nhl-mybets-card');
-    if(mb&&mb.classList.contains('nhl-rec-open')) openNhlMyBets(false);
-  }catch(e){msg.textContent=(e.message||'Save failed');btn.disabled=false;btn.textContent='Log Bet';}
-}
-async function openNhlMyBets(scroll){
-  var card=document.getElementById('nhl-mybets-card');if(!card) return;
-  if(scroll!==false) _nhlRecOpen('nhl-mybets-card');
-  else if(!card.classList.contains('nhl-rec-open')) return;
-  document.getElementById('nhl-mybets-body').innerHTML='<p style="color:#ffffff;font-size:.85rem">Loading\u2026</p>';
-  try{
-    var res=await fetch('/api/bets'+_nhlBetAuthQS());
-    if(!res.ok){
-      var t=await res.text();
-      if(res.status===403) t='Session expired \u2014 reopen from hub';
-      throw new Error(t);
-    }
-    window.__NHL_MYBETS__=await res.json();
-    renderNhlMyBets(window.__NHL_MYBETS__);
-  }catch(e){
-    document.getElementById('nhl-mybets-body').innerHTML='<p style="color:#f87171;padding:16px">'+(e.message||'Error loading bets')+'</p>';
-  }
-}
-function _nhlBetOddsDisp(o){return o!=null?((o>0?'+':'')+o):'\u2014';}
-function _nhlResColor(r){return r==='WIN'?'#4ade80':(r==='LOSS'?'#f87171':(r==='PUSH'?'#facc15':'#ffffff'));}
-function _nhlStatBox(lbl,val,clr){
-  return '<div style="background:#111;border-radius:10px;padding:10px 14px;min-width:92px">'
-    +'<div style="font-size:.64rem;color:#ffffff;text-transform:uppercase;letter-spacing:.08em">'+lbl+'</div>'
-    +'<div style="font-size:1.12rem;font-weight:800;color:'+(clr||'#ffffff')+'">'+val+'</div></div>';
-}
-function renderNhlMyBets(d){
-  var s=d.summary||{};var bets=d.bets||[];
-  var roiTxt=s.roi!=null?((s.roi>0?'+':'')+s.roi+'%'):'\u2014';
-  var roiClr=s.roi==null?'#ffffff':(s.roi>0?'#4ade80':(s.roi<0?'#f87171':'#facc15'));
-  var netClr=(s.profit||0)>0?'#4ade80':((s.profit||0)<0?'#f87171':'#ffffff');
-  var recTxt=(s.wins||0)+'-'+(s.losses||0)+(s.push?('-'+s.push+'P'):'');
-  var head='<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px">'
-    +_nhlStatBox('Record',recTxt,'#ffffff')
-    +_nhlStatBox('Pending',(s.pending||0),'#ffffff')
-    +_nhlStatBox('Staked',_nhlMoney(s.staked||0),'#ffffff')
-    +_nhlStatBox('Net',_nhlMoney(s.profit||0),netClr)
-    +_nhlStatBox('Returned',_nhlMoney(s.returned||0),'#ffffff')
-    +_nhlStatBox('ROI',roiTxt,roiClr)
-    +'<div style="margin-left:auto"><button onclick="downloadNhlMyBetsCSV()" style="background:#0e7490;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:.78rem;font-weight:700;cursor:pointer">&#11015; CSV</button></div>'
-    +'</div>';
-  var bc=_nhlWinOrder(s.by_category||[],function(c){return {w:c.wins,l:c.losses};}).map(function(c){
-    var croi=c.roi!=null?((c.roi>0?'+':'')+c.roi+'%'):'\u2014';
-    var cclr=c.roi==null?'#ffffff':(c.roi>0?'#4ade80':(c.roi<0?'#f87171':'#facc15'));
-    return '<tr><td style="font-weight:600">'+_nhlEsc(c.category)+'</td>'
-      +'<td style="font-family:monospace">'+c.wins+'-'+c.losses+(c.push?('-'+c.push+'P'):'')+'</td>'
-      +'<td style="font-family:monospace;color:#ffffff">'+(c.pending||0)+'</td>'
-      +'<td style="font-family:monospace">'+_nhlMoney(c.staked)+'</td>'
-      +'<td style="font-family:monospace;color:'+((c.profit||0)>=0?'#4ade80':'#f87171')+'">'+_nhlMoney(c.profit)+'</td>'
-      +'<td style="font-family:monospace;font-weight:700;color:'+cclr+'">'+croi+'</td></tr>';
-  }).join('');
-  var bcHtml=bc?'<div style="overflow-x:auto;margin-bottom:18px"><table class="nhl-bets-tbl"><thead><tr><th>Category</th><th>W-L</th><th>Pend</th><th>Staked</th><th>Net</th><th>ROI</th></tr></thead><tbody>'+bc+'</tbody></table></div>':'';
-  var rows=bets.map(function(b){
-    var res=b.result||'pending';
-    var delBtn='<button data-delid="'+b.id+'" onclick="_nhlDeleteBet(this.dataset.delid)" title="Remove" style="background:none;border:none;color:#ffffff;cursor:pointer;font-size:1rem">&#10006;</button>';
-    var pk=b.side+' '+b.line+' '+(b.stat_label||'');
-    var actTxt=b.actual!=null?(' <span style="color:#ffffff;font-weight:400;font-size:.72rem">('+b.actual+')</span>'):'';
-    return '<tr>'
-      +'<td style="white-space:nowrap;color:#ffffff;font-family:monospace;font-size:.76rem">'+(b.date||'')+'</td>'
-      +'<td style="font-weight:600">'+_nhlEsc(b.name||'')+'<div style="font-size:.68rem;color:#ffffff">'+_nhlEsc(b.category||'')+'</div></td>'
-      +'<td style="font-size:.82rem">'+_nhlEsc(pk)+'</td>'
-      +'<td style="font-family:monospace">'+_nhlBetOddsDisp(b.odds)+_nhlBookBadge(b)+'</td>'
-      +'<td style="font-family:monospace">'+_nhlMoney(b.stake)+'</td>'
-      +'<td style="font-weight:800;color:'+_nhlResColor(res)+'">'+(res==='pending'?'pending':res)+actTxt+'</td>'
-      +'<td style="font-family:monospace;font-weight:700;color:'+((b.profit||0)>=0?'#4ade80':'#f87171')+'">'+(b.profit!=null?_nhlMoney(b.profit):'\u2014')+'</td>'
-      +'<td>'+delBtn+'</td></tr>';
-  }).join('');
-  var rowsHtml=bets.length
-    ?'<div style="overflow-x:auto"><table class="nhl-bets-tbl"><thead><tr><th>Date</th><th>Player</th><th>Pick</th><th>Odds</th><th>Stake</th><th>Result</th><th>Profit</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    :'<p style="color:#ffffff;padding:16px">No bets logged yet. Click <strong style="color:#67e8f9">Track Bet</strong> on any pick card to start.</p>';
-  document.getElementById('nhl-mybets-body').innerHTML=head+bcHtml+rowsHtml;
-}
-async function _nhlDeleteBet(id){
-  if(!confirm('Remove this bet from your log?')) return;
-  try{
-    var res=await fetch('/api/bets/'+encodeURIComponent(id)+_nhlBetAuthQS(),{method:'DELETE'});
-    if(!res.ok) throw new Error(await res.text());
-    openNhlMyBets(false);
-  }catch(e){alert(e.message||'Delete failed');}
-}
-function downloadNhlMyBetsCSV(){
-  var d=window.__NHL_MYBETS__;if(!d){alert('Open My Bets first.');return;}
-  var rows=[['Date','Player','Team','Category','Side','Pick','Odds','Stake','Result','Actual','Profit','Sportsbook']];
-  (d.bets||[]).forEach(function(b){
-    rows.push([b.date||'',b.name||'',b.team||'',b.category||'',b.side||'',
-      b.side+' '+b.line+' '+(b.stat_label||''),
-      b.odds!=null?b.odds:'',b.stake!=null?b.stake:'',
-      b.result||'',b.actual!=null?b.actual:'',b.profit!=null?b.profit:'',_nhlBookName(b)]);
-  });
-  function _c(v){var sv=String(v==null?'':v);if(/[,"\\n]/.test(sv))sv='"'+sv.replace(/"/g,'""')+'"';return sv;}
-  var csv=rows.map(function(r){return r.map(_c).join(',');}).join('\\r\\n');
-  var blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
-  var url=URL.createObjectURL(blob);
-  var a=document.createElement('a');a.href=url;a.download='nhl-my-bets.csv';
-  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  mptTrack({date:src.date,name:src.name,team:src.team,opp:src.opp,market:src.stat_label||src.category,side:src.side,line:src.line,odds:src.odds,book:src.book},src.category);
 }
 // ── NHL Track Record ──────────────────────────────────────────────────────────
 function _nhlPeriodValue(id){var el=document.getElementById(id);return el?el.value:'day';}
@@ -21005,122 +20845,6 @@ def _nhl_summarize_bets(bets: list) -> dict:
             "returned": round(tot_staked + tot_profit, 2),
             "roi": round(roi, 1) if roi is not None else None,
             "by_category": by_cat}
-
-
-@app.get("/api/bets")
-async def nhl_get_bets(request: Request, token: str = "", admin: str = "", settle: bool = True):
-    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
-    if not _nhl_bet_admin_ok(tok, admin):
-        raise HTTPException(status_code=403, detail="Admin only")
-    key = _nhl_bet_user_key(tok, admin)
-    # load + release lock before settling (network calls must not hold the lock)
-    with _NHL_BET_LOCK:
-        data = _nhl_load_bets()
-        bets = list(data.get(key, []))
-    if settle:
-        loop = asyncio.get_running_loop()
-        changed, _ = await loop.run_in_executor(None, _nhl_settle_batch, bets)
-        if changed:
-            # merge terminal-only: apply WIN/LOSS/PUSH onto still-pending on-disk bets
-            with _NHL_BET_LOCK:
-                data2 = _nhl_load_bets()
-                disk = {b["id"]: b for b in data2.get(key, [])}
-                for b in bets:
-                    if b.get("result") in ("WIN", "LOSS", "PUSH"):
-                        d = disk.get(b["id"])
-                        if d and d.get("result") not in ("WIN", "LOSS", "PUSH"):
-                            d.update({"result": b["result"], "actual": b.get("actual"),
-                                      "profit": b.get("profit"), "settled_at": b.get("settled_at")})
-                data2[key] = list(disk.values())
-                _nhl_save_bets(data2)
-    bets.sort(key=lambda b: (b.get("date", ""), b.get("placed_at", "")), reverse=True)
-    return {"bets": bets, "summary": _nhl_summarize_bets(bets)}
-
-
-@app.post("/api/bets")
-async def nhl_add_bet(request: Request, token: str = "", admin: str = ""):
-    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
-    if not _nhl_bet_admin_ok(tok, admin):
-        raise HTTPException(status_code=403, detail="Admin only")
-    body = await request.json()
-    try:
-        stake = round(float(body.get("stake")), 2)
-        odds = int(round(float(body.get("odds"))))
-        line = float(body.get("line"))
-    except Exception:
-        raise HTTPException(status_code=400, detail="stake, odds and line must be numbers")
-    if stake <= 0:
-        raise HTTPException(status_code=400, detail="Bet size must be greater than 0")
-    name = (body.get("name") or "").strip()
-    stat_key = (body.get("stat_key") or "").strip().upper()
-    side = (body.get("side") or "OVER").strip().upper()
-    if not name or stat_key not in _NHL_BET_STAT_KEYS or side not in ("OVER", "UNDER"):
-        raise HTTPException(status_code=400, detail="Invalid bet")
-    bdate = (body.get("date") or date.today().isoformat()).strip()
-    bet = {"id": _bt_uuid.uuid4().hex[:12], "date": bdate,
-           "name": name, "pid": str(body.get("pid") or ""),
-           "team": (body.get("team") or "").strip(),
-           "opp": (body.get("opp") or "").strip(),
-           "category": (body.get("category") or _NHL_STAT_LABEL.get(stat_key, "?")).strip(),
-           "side": side, "stat_key": stat_key,
-           "stat_label": (body.get("stat_label") or _NHL_STAT_LABEL.get(stat_key, "")).strip(),
-           "line": line, "odds": odds, "stake": stake,
-           "book": _nhl_side_book(body, side),
-           "placed_at": (body.get("placed_at") or date.today().isoformat()),
-           "result": "pending", "actual": None, "profit": None, "settled_at": None}
-    try:
-        _nhl_settle_bet(bet)
-    except Exception:
-        pass
-    with _NHL_BET_LOCK:
-        data = _nhl_load_bets()
-        key = _nhl_bet_user_key(tok, admin)
-        data.setdefault(key, []).append(bet)
-        _nhl_save_bets(data)
-    return {"ok": True, "bet": bet}
-
-
-@app.delete("/api/bets/{bet_id}")
-async def nhl_delete_bet(bet_id: str, request: Request, token: str = "", admin: str = ""):
-    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
-    if not _nhl_bet_admin_ok(tok, admin):
-        raise HTTPException(status_code=403, detail="Admin only")
-    with _NHL_BET_LOCK:
-        data = _nhl_load_bets()
-        key = _nhl_bet_user_key(tok, admin)
-        bets = data.get(key, [])
-        new_bets = [b for b in bets if b.get("id") != bet_id]
-        if len(new_bets) != len(bets):
-            data[key] = new_bets
-            _nhl_save_bets(data)
-    return {"ok": True}
-
-
-@app.get("/api/bets/summary")
-async def nhl_bets_summary(request: Request, token: str = "", admin: str = "", settle: bool = True):
-    tok = token or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
-    if not _nhl_bet_admin_ok(tok, admin):
-        raise HTTPException(status_code=403, detail="Admin only")
-    key = _nhl_bet_user_key(tok, admin)
-    with _NHL_BET_LOCK:
-        data = _nhl_load_bets()
-        bets = list(data.get(key, []))
-    if settle:
-        loop = asyncio.get_running_loop()
-        changed, _ = await loop.run_in_executor(None, _nhl_settle_batch, bets)
-        if changed:
-            with _NHL_BET_LOCK:
-                data2 = _nhl_load_bets()
-                disk = {b["id"]: b for b in data2.get(key, [])}
-                for b in bets:
-                    if b.get("result") in ("WIN", "LOSS", "PUSH"):
-                        d = disk.get(b["id"])
-                        if d and d.get("result") not in ("WIN", "LOSS", "PUSH"):
-                            d.update({"result": b["result"], "actual": b.get("actual"),
-                                      "profit": b.get("profit"), "settled_at": b.get("settled_at")})
-                data2[key] = list(disk.values())
-                _nhl_save_bets(data2)
-    return {"sport": "NHL", "summary": _nhl_summarize_bets(bets)}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -42065,7 +41789,7 @@ function paintCat(){
   if(why||sigs)body+='<div class="nba-pc-sec"><div class="nba-pc-k">Pick history</div>'+why+sigs+'</div>';
   if(window.IS_ADMIN&&side){
     var bm=_nhlBetBtn(Object.assign({},v,{mkt:cat}),side).match(/data-betkey="([^"]+)"/);
-    if(bm)body+='<button type="button" class="nba-pc-bet admin-only" onclick="_nhlCardBet(&#39;'+bm[1]+'&#39;)">Open exact bet form</button>';
+    if(bm)body+='<button type="button" class="nba-pc-bet" onclick="_nhlCardBet(&#39;'+bm[1]+'&#39;)">Track Bet</button>';
   }
   box.innerHTML=body;
   box.querySelectorAll('.nba-sl').forEach(function(el){_nhlSliderDraw(el.id);});
@@ -45912,6 +45636,39 @@ async def bet_tracker_grade(request: Request, everywhere: int = 0):
     return JSONResponse({"graded": graded, "failed": failed})
 
 
+@app.get("/api/bets")
+async def bet_tracker_summary(request: Request):
+    """Read by the hub's My Record: this sport's totals from the Bet Tracker."""
+    user = _mt_user(request)
+
+    def work():
+        try:
+            _mt_grade_mine(user)
+        except Exception as exc:
+            print(f"[tracker] summary grading failed: {exc}")
+        out = {"wins": 0, "losses": 0, "push": 0, "pending": 0, "staked": 0.0, "profit": 0.0, "returned": 0.0, "roi": None}
+        risk = 0.0
+        for s in _mt_slips(user):
+            if min(l["sport"] for l in s["legs"]) != _MT_SPORT:
+                continue
+            res, stake = s.get("result"), float(s.get("stake") or 0)
+            if res not in _MT_DONE or s.get("profit") is None:
+                out["pending"] += 1
+                continue
+            out["wins" if res == "WIN" else "losses" if res == "LOSS" else "push"] += 1
+            out["staked"] += stake
+            out["profit"] += s["profit"]
+            out["returned"] += stake + s["profit"]
+            if res in ("WIN", "LOSS"):
+                risk += stake
+        for k in ("staked", "profit", "returned"):
+            out[k] = round(out[k], 2)
+        out["roi"] = round(out["profit"] / risk * 100, 1) if risk else None
+        return {"bets": [], "summary": out}
+
+    return JSONResponse(await asyncio.to_thread(work))
+
+
 _MT_UI = r"""
 <style>
 #mptOv,#mptAsk{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:10150;overflow:auto;display:none;color:#ffffff;font-family:inherit;-webkit-overflow-scrolling:touch}
@@ -46143,6 +45900,16 @@ window.mptAskSave=function(){
   if(!ASK||ASK.busy)return;if(!(ASK.stake>0)){toast('Enter a stake first.');return;}
   ASK.busy=true;
   api('/api/tracker/add',{slips:slips()}).then(function(j){mptAskClose();toast(j.added+' added to your tracker'+(j.duplicates?'. '+j.duplicates+' already there':''));}).catch(function(e){if(ASK)ASK.busy=false;fail(e);});
+};
+
+/* the Track Bet button on pick cards */
+window.mptDay=function(v){
+  v=String(v||'');var d=v.indexOf('T')>0?new Date(v):null;
+  if(d&&!isNaN(d))return d.toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+  var m=/^\d{4}-\d{2}-\d{2}/.exec(v);return m?m[0]:today();
+};
+window.mptTrack=function(l,source){
+  openAsk([[{sport:SPORT,date:window.mptDay(l.date),name:l.name,team:l.team,opp:l.opp,market:l.market,side:l.side,line:l.line,odds:l.odds,book:l.book}]],source||'');
 };
 
 /* put the add buttons on every ticket that shows full picks */
