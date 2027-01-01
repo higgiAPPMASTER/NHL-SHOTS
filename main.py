@@ -46753,7 +46753,11 @@ _CSH_UI = r"""
 .csh-rate{text-align:right;white-space:nowrap;font-weight:900}
 .csh-filters{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
 .csh-filters label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:800;flex:1 1 180px}
-#cshBox .csh-filters select{background:#1c1c1c;color:#ffffff;border:1px solid #c29530;border-radius:10px;padding:10px;font-family:inherit;font-size:.9rem;font-weight:700}
+.csh-filters details{flex:1 1 220px;align-self:flex-start}
+.csh-filters summary{background:#1c1c1c;color:#ffffff;border:1px solid #c29530;border-radius:10px;padding:10px;font-size:.9rem;font-weight:800;cursor:pointer}
+.csh-opts{background:#1c1c1c;border:1px solid #c29530;border-radius:10px;margin-top:4px;padding:4px 10px;max-height:240px;overflow-y:auto}
+.csh-filters .csh-opts label{display:flex;flex-direction:row;align-items:center;gap:10px;flex:none;padding:8px 0;font-size:.88rem;color:#ffffff;cursor:pointer}
+.csh-opts input{width:19px;height:19px;flex:none;accent-color:#c29530;cursor:pointer}
 .csh-row .mpa-pl-btn{background:none;border:0;padding:0;font-weight:800;font-size:inherit}
 </style>
 <div id="cshOv" role="dialog" aria-modal="true" aria-label="Hit Finder"><div id="cshBox">
@@ -46816,35 +46820,49 @@ function cshBands(floor){
 }
 function cshInBand(r,band){return band[0]==='all'||(r.odds>=band[2]&&r.odds<=band[3]);}
 function result(j){
-  var seen={},games=[],bands=cshBands(j.floor);
+  var seen={},games=[],bands=cshBands(j.floor).slice(1),pickG=[],pickB=[];
   j.rows.forEach(function(r){if(!seen[r.gid]){seen[r.gid]={id:String(r.gid),name:r.game,start:r.start,when:r.when};games.push(seen[r.gid]);}});
   games.sort(function(a,b){return a.when-b.when||a.name.localeCompare(b.name);});
-  $('cshBody').innerHTML='<h3>Your Hit Finder</h3><p id="cshCount"></p>'
-    +(j.rows.length?'<div class="csh-filters"><label>Game<select id="cshGame"></select></label><label>Odds<select id="cshOdds"></select></label></div>':'')
+  function box(group,value,label){
+    return '<label><input type="checkbox" data-g="'+group+'" value="'+esc(value)+'"><span>'+esc(label)+' <b></b></span></label>';
+  }
+  var filters='<div class="csh-filters">'
+    +'<details><summary id="cshGameSum"></summary><div class="csh-opts">'+box('game','*','All games')
+    +games.map(function(g){return box('game',g.id,g.name+' - '+g.start);}).join('')+'</div></details>'
+    +'<details><summary id="cshOddsSum"></summary><div class="csh-opts">'+box('odds','*','Any odds')
+    +bands.map(function(b){return box('odds',b[0],b[1]);}).join('')+'</div></details></div>';
+  $('cshBody').innerHTML='<h3>Your Hit Finder</h3><p id="cshCount"></p>'+(j.rows.length?filters:'')
     +'<div id="cshList"></div><p><button type="button" class="csh-b on" data-new="1">New Hit Finder</button></p>';
-  var gameSel=$('cshGame'),oddsSel=$('cshOdds'),game='all',band=bands[0];
-  function inGame(r,id){return id==='all'||String(r.gid)===id;}
+  // nothing ticked means everything
+  function inGames(r,ids){return !ids.length||ids.indexOf(String(r.gid))>=0;}
+  function inOdds(r,ids){return !ids.length||bands.some(function(b){return ids.indexOf(b[0])>=0&&cshInBand(r,b);});}
+  function count(test){return j.rows.filter(test).length;}
   function show(){
-    var list=j.rows.filter(function(r){return inGame(r,game)&&cshInBand(r,band);}),shown=list.slice(0,200);
-    if(gameSel){
-      // each pulldown counts what it would show with the other one's choice kept
-      gameSel.innerHTML=[{id:'all',name:'All games'}].concat(games).map(function(g){
-        var n=j.rows.filter(function(r){return inGame(r,g.id)&&cshInBand(r,band);}).length;
-        return '<option value="'+esc(g.id)+'">'+esc(g.name)+(g.start?' - '+esc(g.start):'')+' ('+n+')</option>';
-      }).join('');
-      oddsSel.innerHTML=bands.map(function(b){
-        var n=j.rows.filter(function(r){return inGame(r,game)&&cshInBand(r,b);}).length;
-        return '<option value="'+b[0]+'">'+esc(b[1])+' ('+n+')</option>';
-      }).join('');
-      gameSel.value=game;oddsSel.value=band[0];
+    var list=j.rows.filter(function(r){return inGames(r,pickG)&&inOdds(r,pickB);}),shown=list.slice(0,200);
+    Array.prototype.forEach.call($('cshBody').querySelectorAll('.csh-filters input'),function(c){
+      var game=c.getAttribute('data-g')==='game',chosen=game?pickG:pickB,v=c.value;
+      c.checked=v==='*'?!chosen.length:chosen.indexOf(v)>=0;
+      // each box counts what it holds with the other pulldown's choice kept
+      var ids=v==='*'?[]:[v];
+      c.parentNode.querySelector('b').textContent='('+count(function(r){
+        return game?inGames(r,ids)&&inOdds(r,pickB):inGames(r,pickG)&&inOdds(r,ids);})+')';
+    });
+    if(j.rows.length){
+      var one=function(id){return games.filter(function(g){return g.id===id;})[0].name;};
+      var odd=function(id){return bands.filter(function(b){return b[0]===id;})[0][1];};
+      $('cshGameSum').textContent='Games: '+(!pickG.length?'All':pickG.length===1?one(pickG[0]):pickG.length+' picked');
+      $('cshOddsSum').textContent='Odds: '+(!pickB.length?'Any':pickB.length===1?odd(pickB[0]):pickB.length+' ranges');
     }
     $('cshCount').textContent=shown.length+' plays shown'+(list.length>shown.length?' of '+list.length:'')+', all 70% or better, highest hit rate first. The count shows how many games it is based on. A high rate does not guarantee a win.';
-    $('cshList').innerHTML=list.length?cshRows(shown):'<p>'+(j.rows.length?'No plays match that game and odds range.':'No plays hit 70% or better. Try more games, props or sportsbooks, or a different timeframe.')+'</p>';
+    $('cshList').innerHTML=list.length?cshRows(shown):'<p>'+(j.rows.length?'No plays match those games and odds ranges.':'No plays hit 70% or better. Try more games, props or sportsbooks, or a different timeframe.')+'</p>';
   }
-  if(gameSel){
-    gameSel.onchange=function(){game=gameSel.value;show();};
-    oddsSel.onchange=function(){band=bands.filter(function(b){return b[0]===oddsSel.value;})[0];show();};
-  }
+  Array.prototype.forEach.call($('cshBody').querySelectorAll('.csh-filters input'),function(c){
+    c.onchange=function(){
+      var chosen=c.getAttribute('data-g')==='game'?pickG:pickB,i=chosen.indexOf(c.value);
+      if(c.value==='*')chosen.length=0;else if(c.checked&&i<0)chosen.push(c.value);else if(!c.checked&&i>=0)chosen.splice(i,1);
+      show();
+    };
+  });
   show();
 }
 function fail(e){$('cshBody').innerHTML='<p>'+esc(e&&e.message||'Unavailable right now.')+'</p><button type="button" class="csh-b" data-back="1">Back</button>';}
