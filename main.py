@@ -46229,9 +46229,11 @@ button.mpt-dot.mpt-dot{width:22px!important;height:22px!important;min-width:22px
 .mpt-book:hover,.mpt-book.on{border-color:#c29530}.mpt-book.on{background:#2a2414}
 .mpt-newbook{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .mpt-newbook .mpt-btn{padding:6px 10px;font-size:.76rem}
-.mpt-pick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px;max-height:30vh;overflow:auto}
+.mpt-pick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px;max-height:44vh;overflow:auto}
 .mpt-cell{display:flex;flex-direction:column;gap:5px;width:140px}
 .mpt-cell .mpt-book{width:100%}.mpt-cell input{width:100%}
+.mpt-box .mpt-cell label,.mpt-prices label{font-size:.68rem;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;gap:3px;margin:0;color:#ffffff}
+.mpt-prices{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.mpt-prices input{width:130px}
 .mpt-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:100700;background:#c29530;color:#111111;font-weight:900;padding:11px 18px;border-radius:10px;max-width:90vw}
 </style>
 <div id="mptOv" role="dialog" aria-modal="true" aria-label="Bet Tracker"><div class="mpt-box" id="mptBox"></div></div>
@@ -46510,7 +46512,7 @@ function legOf(b){var i=info(b);return {sport:SPORT,date:(i.r&&i.r!=='PENDING')?
 function openAsk(tickets,source){
   tickets=tickets.filter(function(t){return t.length;});
   if(!tickets.length){toast('There are no picks to add here.');return;}
-  ASK={tickets:tickets,source:source||'',mode:'ticket',books:null,stakes:{},busy:false};
+  ASK={tickets:tickets,source:source||'',mode:'ticket',books:null,stakes:{},prices:{},busy:false};
   $('mptAsk').style.display='block';
   $('mptAskBox').innerHTML='<div>Loading...</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
   load().then(function(){if(!ASK)return;ASK.books=startBooks();askRender();}).catch(function(e){$('mptAskBox').innerHTML='<div>'+esc(e.message)+'</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Close</button></div>';});
@@ -46545,42 +46547,58 @@ function tickets(){
 }
 /* a typed amount wins; otherwise that book's recommended size, otherwise the unit size */
 function stakeFor(k,n){return ASK.stakes[k]!=null?ASK.stakes[k]:(recStake(n,k)||D.unit);}
+/* the price typed for this book, otherwise the price on the pick */
+function priceFor(k,t){var v=ASK.prices[t.i+'|'+k];return v==null?t.odds:Number(v);}
+function priceBox(k,t,label){
+  var v=ASK.prices[t.i+'|'+k];if(v==null)v=t.odds==null?'':am(t.odds);
+  return '<label>'+label+'<input type="text" autocomplete="off" placeholder="-110" value="'+esc(v)+'" oninput="mptAskPrice('+t.i+',\''+esc(k)+'\',this.value)"></label>';
+}
+function goLabel(){
+  var s=slips(),total=s.reduce(function(a,x){return a+x.stake;},0);
+  return s.length?'Add '+s.length+' bet'+(s.length>1?'s':'')+' &middot; '+money(total)+' total':'Tick a sportsbook';
+}
 function slips(){
   var out=[];
-  tickets().forEach(function(t){
-    ASK.books.forEach(function(k){out.push({legs:t.legs,book:k,odds:t.odds,stake:stakeFor(k,t.legs.length),source:ASK.source});});
+  tickets().forEach(function(t,i){
+    t.i=i;
+    ASK.books.forEach(function(k){out.push({legs:t.legs,book:k,odds:priceFor(k,t),stake:stakeFor(k,t.legs.length),source:ASK.source});});
   });
   return out;
 }
 function askRender(){
-  var t=tickets(),s=slips(),multi=ASK.tickets.some(function(x){return x.length>1;});
-  var total=s.reduce(function(a,x){return a+x.stake;},0),shown=shownBooks(),rest=allBooks().filter(function(k){return shown.indexOf(k)<0;});
+  var t=tickets(),multi=ASK.tickets.some(function(x){return x.length>1;});
+  t.forEach(function(x,i){x.i=i;});
+  var shown=shownBooks(),rest=allBooks().filter(function(k){return shown.indexOf(k)<0;});
   var cells=shown.map(function(k,i){
     var on=ASK.books.indexOf(k)>=0,b=bankNow(k),h='<div class="mpt-cell"><button type="button" class="mpt-book'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="mptAskBook(\''+esc(k)+'\')">'+(on?'&#10003; ':'')+esc(k)+'<small>'+(b?'Bank '+money(b.now):'No bank yet')+'</small></button>';
     if(on){
       var all=t.map(function(x){return stakeFor(k,x.legs.length);}),same=all.every(function(v){return v===all[0];});
-      h+='<input type="number" min="1" step="any" aria-label="Bet amount at '+esc(k)+'" placeholder="Auto" value="'+(same?all[0]:'')+'" onchange="mptAskStake(\''+esc(k)+'\',this.value)">';
+      h+='<label>Amount $<input type="number" min="1" step="any" aria-label="Bet amount at '+esc(k)+'" placeholder="Auto" value="'+(same?all[0]:'')+'" oninput="mptAskStake(\''+esc(k)+'\',this.value)"></label>';
+      if(t.length===1)h+=priceBox(k,t[0],'Odds');
     }
     return h+'</div>';
   }).join('');
   $('mptAskBox').innerHTML='<div class="mpt-top"><div class="mpt-title" style="font-size:1.15rem">Add to <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptAskClose()">&#10005;</button></div>'
-    +'<div style="font-size:.8rem;font-weight:800;margin-top:10px">Tick every sportsbook you bet this at. Change the amount if you bet more or less.</div>'
+    +'<div style="font-size:.8rem;font-weight:800;margin-top:10px">Tick every sportsbook you bet this at. Change the amount or odds to match what each book gave you.</div>'
     +'<div class="mpt-pick">'+cells+'</div>'
     +'<div class="mpt-row">'+(rest.length?'<label>Another book<select onchange="mptAskBook(this.value)"><option value="">Choose...</option>'+rest.map(function(k){return '<option>'+esc(k)+'</option>';}).join('')+'</select></label>':'')
     +(multi?'<label>Add as<select onchange="mptAskSet(\'mode\',this.value)"><option value="ticket"'+(ASK.mode==='ticket'?' selected':'')+'>Parlay tickets</option><option value="single"'+(ASK.mode==='single'?' selected':'')+'>Separate singles</option></select></label>':'')+'</div>'
     +'<div style="max-height:32vh;overflow:auto">'+t.map(function(x){return '<div class="mpt-bet"><div class="h"><span>'+(x.legs.length>1?x.legs.length+'-leg parlay':'Single')+' &middot; '+esc(x.legs[0].date)+'</span><span>'+am(x.odds)+'</span></div>'
-      +x.legs.map(function(l){return '<div class="mpt-leg"><b>'+esc(l.name)+'</b> '+esc([l.side,l.line==null?'':l.line,l.market].join(' ').trim())+(l.odds?' &middot; '+am(l.odds):'')+'</div>';}).join('')+'</div>';}).join('')+'</div>'
-    +(t.some(function(x){return x.odds==null;})?'<div style="color:#c29530;font-size:.75rem;margin-top:6px">A bet with no saved price can have its odds typed in under Bet History.</div>':'')
-    +'<div class="mpt-acts" style="margin-top:12px"><button type="button" class="mpt-btn gold" onclick="mptAskSave()">'+(s.length?'Add '+s.length+' bet'+(s.length>1?'s':'')+' &middot; '+money(total)+' total':'Tick a sportsbook')+'</button><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
+      +x.legs.map(function(l){return '<div class="mpt-leg"><b>'+esc(l.name)+'</b> '+esc([l.side,l.line==null?'':l.line,l.market].join(' ').trim())+(l.odds?' &middot; '+am(l.odds):'')+'</div>';}).join('')
+        +(t.length>1&&ASK.books.length?'<div class="mpt-prices">'+ASK.books.map(function(k){return priceBox(k,x,esc(k)+' odds');}).join('')+'</div>':'')+'</div>';}).join('')+'</div>'
+    
+    +'<div class="mpt-acts" style="margin-top:12px"><button type="button" class="mpt-btn gold" id="mptAskGo" onclick="mptAskSave()">'+goLabel()+'</button><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
 }
 window.mptAskClose=function(){ASK=null;$('mptAsk').style.display='none';};
-window.mptAskSet=function(k,v){if(!ASK)return;ASK.mode=v;askRender();};
+window.mptAskSet=function(k,v){if(!ASK)return;ASK.mode=v;ASK.prices={};askRender();};
+window.mptAskPrice=function(i,k,v){if(!ASK)return;if(v.trim()==='')delete ASK.prices[i+'|'+k];else ASK.prices[i+'|'+k]=v.trim();};
 window.mptAskBook=function(k){if(!ASK||!k)return;var i=ASK.books.indexOf(k);if(i<0)ASK.books.push(k);else ASK.books.splice(i,1);askRender();};
-window.mptAskStake=function(k,v){if(!ASK)return;if(v==='')delete ASK.stakes[k];else ASK.stakes[k]=Math.max(0,Number(v)||0);askRender();};
+window.mptAskStake=function(k,v){if(!ASK)return;if(v==='')delete ASK.stakes[k];else ASK.stakes[k]=Math.max(0,Number(v)||0);$('mptAskGo').innerHTML=goLabel();};
 window.mptAskSave=function(){
   if(!ASK||ASK.busy||!ASK.books)return;var s=slips();
   if(!s.length){toast('Tick a sportsbook first.');return;}
   if(!s.every(function(x){return x.stake>0;})){toast('Enter an amount first.');return;}
+  for(var k in ASK.prices)if(!(Math.abs(Number(ASK.prices[k]))>=100)){toast('Odds must look like -110 or +150.');return;}
   ASK.busy=true;var ticked=ASK.books.slice();
   api('/api/tracker/add',{slips:s}).then(function(j){LAST=ticked;mptAskClose();toast(j.added+' added to your tracker'+(j.duplicates?'. '+j.duplicates+' already there':''));}).catch(function(e){if(ASK)ASK.busy=false;fail(e);});
 };
