@@ -22194,6 +22194,13 @@ _NHL_COACH_TOP10_LABEL = "Coach Edge Top 10"
 _NHL_COACH_OVF_LABEL = "Coach Edge Overflow · 11–20"
 
 
+# Old market names with no "· Top 10" (last picks Oct 6, 2026). Hidden from the record; saved rows are kept.
+_NHL_COACH_RETIRED_LABELS = frozenset(
+    f"{market} {side}"
+    for market in ("Shots on Goal", "Points", "Assists", "Goals", "Goalie Saves")
+    for side in ("OVER", "UNDER"))
+
+
 def _nhl_coach_cap_record(days: list) -> list:
     """Display/totals only: cap ten-play lists at 10 per date, derive Overflow
     (ranks 11-20) from the saved full pool and leave the pool itself out.
@@ -22214,6 +22221,8 @@ def _nhl_coach_cap_record(days: list) -> list:
             if _nhl_is_pm(p):
                 continue
             label = str(p.get("preset") or "")
+            if label in _NHL_COACH_RETIRED_LABELS:
+                continue
             if label == _NHL_COACH_POOL_LABEL:
                 pool.append(p)
                 continue
