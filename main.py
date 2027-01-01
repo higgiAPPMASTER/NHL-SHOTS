@@ -45831,6 +45831,28 @@ def _mt_unit(user):
         return 10.0
 
 
+def _mt_bank(user):
+    rows = _mt_call("GET", params={"app": "eq." + _MT_APP, "category": "eq." + user + ":__bank",
+                                   "select": "detail", "limit": "1"}).json()
+    d = rows[0].get("detail") if rows else None
+    return d if isinstance(d, dict) and d.get("start") else None
+
+
+def _mt_save_bank(user, raw):
+    start = _mt_num((raw or {}).get("start"), 0)
+    if not 0 < start <= 100000000:
+        raise HTTPException(status_code=400, detail="Starting bank must be more than 0.")
+    since = str(raw.get("from") or "")
+    if not _mt_re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+        since = _mt_today()
+    risk = raw.get("risk") if raw.get("risk") in ("safe", "standard", "aggressive") else "standard"
+    _mt_call("POST", params={"on_conflict": "app,date,category,side"},
+             json=[{"app": _MT_APP, "date": "2000-01-01", "category": user + ":__bank", "side": "ALL",
+                    "wins": 0, "losses": 0, "locked": False,
+                    "detail": {"start": round(start, 2), "from": since, "risk": risk}}],
+             extra={"Prefer": "resolution=merge-duplicates,return=minimal"})
+
+
 def _mt_dec(o):
     return 1 + (o / 100.0 if o > 0 else 100.0 / abs(o))
 
@@ -45905,7 +45927,7 @@ def _mt_settle(slip):
 @app.get("/api/tracker")
 def bet_tracker_list(request: Request):
     user = _mt_user(request)
-    return JSONResponse({"slips": _mt_slips(user), "unit": _mt_unit(user), "today": _mt_today()},
+    return JSONResponse({"slips": _mt_slips(user), "unit": _mt_unit(user), "bank": _mt_bank(user), "today": _mt_today()},
                         headers={"Cache-Control": "no-store"})
 
 
@@ -45952,6 +45974,9 @@ async def bet_tracker_update(request: Request):
     body = await request.json()
 
     def work():
+        if "bank" in body:
+            _mt_save_bank(user, body.get("bank"))
+            return {"ok": True}
         if "unit" in body:
             unit = _mt_num(body.get("unit"), 0)
             if not 0 < unit <= 1000000:
@@ -46124,6 +46149,13 @@ _MT_UI = r"""
 #rrBox button.mpt-add.all{display:inline-flex;background:#c29530;color:#111111;margin:4px 0;vertical-align:middle}
 #rrBox .rr-day>.rr-date{display:inline-block;margin:8px 10px 4px 0;vertical-align:middle}
 button.mpt-dot.mpt-dot{width:22px!important;height:22px!important;min-width:22px!important;border-radius:50%!important;background:#c29530!important;color:#111111!important;border:0!important;font-size:15px!important;font-weight:900!important;cursor:pointer;margin:0 7px 0 0!important;vertical-align:middle;padding:0!important;line-height:22px!important;text-align:center}
+.mpt-sports{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:14px 0}
+.mpt-sport{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;background:#1c1c1c;color:#ffffff;border:2px solid #444444;border-radius:12px;padding:13px;cursor:pointer;font-family:inherit;min-width:0}
+.mpt-sport:hover,.mpt-sport.on{border-color:#c29530}.mpt-sport.on{background:#2a2414}
+.mpt-sport .nm{font-family:'Playfair Display',serif;font-weight:900;font-size:1rem}
+.mpt-sport .pl{font-size:1.45rem;font-weight:900}.mpt-sport .sm{font-size:.76rem;font-weight:700;color:#ffffff}
+@media (max-width:560px){.mpt-sports{grid-template-columns:repeat(2,minmax(0,1fr))}.mpt-sports .mpt-sport:first-child{grid-column:1/-1}}
+.mpt-bank{margin:0 0 14px}.mpt-bank .mpt-row{margin:10px 0 0}
 .mpt-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:100700;background:#c29530;color:#111111;font-weight:900;padding:11px 18px;border-radius:10px;max-width:90vw}
 </style>
 <div id="mptOv" role="dialog" aria-modal="true" aria-label="Bet Tracker"><div class="mpt-box" id="mptBox"></div></div>
@@ -46154,6 +46186,56 @@ function api(path,body,extra){
 }
 function toast(msg){var t=document.createElement('div');t.className='mpt-toast';t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove();},3500);}
 function load(){return api('/api/tracker').then(function(j){D=j;});}
+
+/* ── bank ── */
+var PCT={1:1.5,2:1,3:0.5,4:0.4,5:0.25},RISK={safe:0.5,standard:1,aggressive:2};
+function bankNow(){
+  var b=D&&D.bank;if(!b)return null;
+  var net=0,pend=0;
+  (D.slips||[]).forEach(function(s){
+    if(s.date<b.from)return;
+    if(s.result==='PENDING'||s.profit==null)pend+=s.stake;else net+=s.profit;
+  });
+  return {start:b.start,from:b.from,risk:b.risk||'standard',net:net,pending:pend,now:b.start+net,free:b.start+net-pend};
+}
+function pctFor(n,risk){return PCT[Math.min(5,Math.max(1,n))]*RISK[risk||'standard'];}
+function recStake(n){
+  var b=bankNow();if(!b||b.now<=0)return null;
+  return Math.max(1,Math.round(b.now*pctFor(n,b.risk))/100);
+}
+function bankPanel(){
+  var b=bankNow();
+  var h='<div class="mpt-card mpt-bank"><h4>&#127974; My Bank</h4>';
+  function inputs(start,from,risk,label){
+    return '<div class="mpt-row"><label>Starting bank ($)<input type="number" min="1" step="1" id="mptBankStart" value="'+start+'" style="width:140px"></label>'
+      +'<label>Start date<input type="date" id="mptBankFrom" value="'+from+'"></label>'
+      +'<label>Bet size style<select id="mptBankRisk">'+['safe|Safe (half size)','standard|Standard','aggressive|Aggressive (double)'].map(function(o){var p=o.split('|');return '<option value="'+p[0]+'"'+(risk===p[0]?' selected':'')+'>'+p[1]+'</option>';}).join('')+'</select></label>'
+      +'<button type="button" class="mpt-btn gold" onclick="mptBankSave()">'+label+'</button></div>';
+  }
+  if(!b)return h+'<div>Enter your starting bank to see your running balance and how much to bet on each ticket.</div>'+inputs('',D.today,'standard','Save my bank')+'</div>';
+  h+='<div class="mpt-tiles">'
+    +tile('Current bank',money(b.now),'Started with '+money(b.start),cl(b.net))
+    +tile('Profit since start',sgn(b.net),'Since '+esc(b.from)+(b.start?' &middot; '+(b.net>0?'+':'')+(b.net/b.start*100).toFixed(1)+'%':''),cl(b.net))
+    +tile('In play',money(b.pending),'Pending bets')
+    +tile('Available',money(b.free),'Bank less pending')
+    +'</div><h4 style="margin-top:14px">Recommended bet size</h4><div style="overflow-x:auto"><table class="mpt-perf"><tr><th>Ticket</th><th>% of bank</th><th>Bet</th></tr>';
+  [1,2,3,4,5].forEach(function(n){
+    var s=recStake(n);
+    h+='<tr><td>'+(n===1?'Single':n+'-leg parlay'+(n===5?' or more':''))+'</td><td>'+(Math.round(pctFor(n,b.risk)*100)/100)+'%</td><td>'+(s==null?'-':money(s))+'</td></tr>';
+  });
+  return h+'</table></div>'+inputs(b.start,esc(b.from),b.risk,'Update bank')+'</div>';
+}
+var SPORTS=[['','All Sports','&#127942;'],['NHL','Hockey','&#127954;'],['NBA','Basketball','&#127936;'],['NFL','Football','&#127944;'],['MLB','Baseball','&#9918;']];
+function sportCards(){
+  var all=(D.slips||[]).filter(function(s){return (!FROM||s.date>=FROM)&&(!TO||s.date<=TO);});
+  return '<div class="mpt-sports">'+SPORTS.map(function(p){
+    var a=all.filter(function(s){return !p[0]||s.legs.some(function(l){return l.sport===p[0];});}),r=stats(a),n=r.w+r.l;
+    return '<button type="button" class="mpt-sport'+(SPT===p[0]?' on':'')+'" aria-pressed="'+(SPT===p[0])+'" onclick="mptSet(\'sport\',\''+p[0]+'\')">'
+      +'<span class="nm">'+p[2]+' '+p[1]+'</span><span class="pl '+cl(r.net)+'">'+sgn(r.net)+'</span>'
+      +'<span class="sm">'+r.w+'W - '+r.l+'L'+(r.p?' - '+r.p+'P':'')+(n?' &middot; '+(r.w/n*100).toFixed(1)+'%':'')+'</span>'
+      +'<span class="sm">ROI '+(r.risk?(r.net>0?'+':'')+(r.net/r.risk*100).toFixed(1)+'%':'-')+' &middot; '+a.length+' bet'+(a.length===1?'':'s')+(r.pe?' &middot; '+r.pe+' pending':'')+'</span></button>';
+  }).join('')+'</div>';
+}
 
 /* ── tracker screen ── */
 function list(){return (D.slips||[]).filter(function(s){
@@ -46251,9 +46333,9 @@ function render(){
   var box=$('mptBox');
   var h='<div class="mpt-top"><div class="mpt-title">My Bet <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptClose()">&#10005; Close</button></div>';
   if(!D){box.innerHTML=h+'<div class="mpt-card">Loading your tracker...</div>';return;}
+  h+=sportCards()+bankPanel();
   h+='<div class="mpt-tabs">'+['dash|Dashboard','cal|Calendar View','hist|Bet History'].map(function(t){var p=t.split('|');return '<button type="button" class="mpt-btn'+(TAB===p[0]?' gold':'')+'" onclick="mptSet(\'tab\',\''+p[0]+'\')">'+p[1]+'</button>';}).join('')+'</div>';
   h+='<div class="mpt-row"><label>Start date<input type="date" value="'+FROM+'" onchange="mptSet(\'from\',this.value)"></label><label>End date<input type="date" value="'+TO+'" onchange="mptSet(\'to\',this.value)"></label>'
-    +'<label>Sport<select onchange="mptSet(\'sport\',this.value)">'+['','NBA','NHL','NFL','MLB'].map(function(s){return '<option value="'+s+'"'+(SPT===s?' selected':'')+'>'+(s||'All sports')+'</option>';}).join('')+'</select></label>'
     +'<label>My unit size ($)<input type="number" min="1" step="1" value="'+D.unit+'" style="width:110px" onchange="mptUnit(this.value)"></label>'
     +'<button type="button" class="mpt-btn" onclick="mptGrade()">Get Results</button></div>';
   var a=list();
@@ -46270,6 +46352,11 @@ window.mptMore=function(){SHOWN+=60;render();};
 window.mptMonth=function(n){var d=new Date(+MONTH.slice(0,4),+MONTH.slice(5,7)-1+n,1);MONTH=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);DAY='';render();};
 function change(body){return api('/api/tracker/update',body).then(load).then(render).catch(fail);}
 window.mptUnit=function(v){change({unit:v});};
+window.mptBankSave=function(){
+  var v=Number($('mptBankStart').value);
+  if(!(v>0)){toast('Enter your starting bank first.');return;}
+  change({bank:{start:v,from:$('mptBankFrom').value,risk:$('mptBankRisk').value}});
+};
 window.mptMark=function(id,r){change({id:id,result:r});};
 window.mptDel=function(id){if(confirm('Delete this bet from your tracker?'))change({id:id,delete:true});};
 window.mptEdit=function(id){var s=D.slips.filter(function(x){return x.id===id;})[0];if(!s)return;
@@ -46288,10 +46375,10 @@ function legOf(b){var i=info(b);return {sport:SPORT,date:(i.r&&i.r!=='PENDING')?
 function openAsk(tickets,source){
   tickets=tickets.filter(function(t){return t.length;});
   if(!tickets.length){toast('There are no picks to add here.');return;}
-  ASK={tickets:tickets,source:source||'',mode:'ticket',stake:null,busy:false};
+  ASK={tickets:tickets,source:source||'',mode:'ticket',stake:null,typed:false,busy:false};
   $('mptAsk').style.display='block';
   $('mptAskBox').innerHTML='<div>Loading...</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
-  load().then(function(){if(!ASK)return;ASK.stake=D.unit;askRender();}).catch(function(e){$('mptAskBox').innerHTML='<div>'+esc(e.message)+'</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Close</button></div>';});
+  load().then(function(){if(!ASK)return;ASK.stake=D.unit;ASK.typed=false;askRender();}).catch(function(e){$('mptAskBox').innerHTML='<div>'+esc(e.message)+'</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Close</button></div>';});
 }
 function slips(){
   var out=[];
@@ -46300,22 +46387,24 @@ function slips(){
   });
   return out.map(function(legs){
     var d=1,ok=true;legs.forEach(function(l){var o=Number(l.odds);if(!o||Math.abs(o)<100)ok=false;else d*=dec(o);});
-    return {legs:legs,odds:ok?(legs.length===1?Number(legs[0].odds):amer(d)):null,stake:ASK.stake,source:ASK.source};
+    return {legs:legs,odds:ok?(legs.length===1?Number(legs[0].odds):amer(d)):null,stake:(!ASK.typed&&recStake(legs.length))||ASK.stake,source:ASK.source};
   });
 }
 function askRender(){
   var s=slips(),multi=ASK.tickets.some(function(t){return t.length>1;});
+  var auto=!ASK.typed&&recStake(1)!=null,total=s.reduce(function(t,x){return t+x.stake;},0);
   $('mptAskBox').innerHTML='<div class="mpt-top"><div class="mpt-title" style="font-size:1.15rem">Add to <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptAskClose()">&#10005;</button></div>'
-    +'<div class="mpt-row" style="margin-top:10px"><label>Stake per bet ($)<input type="number" min="1" step="1" value="'+ASK.stake+'" style="width:110px" onchange="mptAskSet(\'stake\',this.value)"></label>'
+    +'<div class="mpt-row" style="margin-top:10px"><label>Stake per bet ($)<input type="number" min="1" step="1" value="'+(auto?'':ASK.stake)+'" placeholder="'+(auto?'Auto':'')+'" style="width:110px" onchange="mptAskSet(\'stake\',this.value)"></label>'
     +(multi?'<label>Add as<select onchange="mptAskSet(\'mode\',this.value)"><option value="ticket"'+(ASK.mode==='ticket'?' selected':'')+'>Parlay tickets</option><option value="single"'+(ASK.mode==='single'?' selected':'')+'>Separate singles</option></select></label>':'')+'</div>'
-    +'<div style="max-height:45vh;overflow:auto">'+s.map(function(x){return '<div class="mpt-bet"><div class="h"><span>'+(x.legs.length>1?x.legs.length+'-leg parlay':'Single')+' &middot; '+esc(x.legs[0].date)+'</span><span>'+am(x.odds)+'</span></div>'+x.legs.map(function(l){return '<div class="mpt-leg"><b>'+esc(l.name)+'</b> '+esc(l.side)+' '+esc(l.line)+' '+esc(l.market)+' &middot; '+am(l.odds==null?null:Number(l.odds))+'</div>';}).join('')+'</div>';}).join('')+'</div>'
+    +(auto?'<div style="color:#c29530;font-size:.78rem;font-weight:800;margin-bottom:6px">Using your recommended bet size for each ticket. Type a stake to change it.</div>':'')
+    +'<div style="max-height:45vh;overflow:auto">'+s.map(function(x){return '<div class="mpt-bet"><div class="h"><span>'+(x.legs.length>1?x.legs.length+'-leg parlay':'Single')+' &middot; '+esc(x.legs[0].date)+'</span><span>'+am(x.odds)+' &middot; '+money(x.stake)+'</span></div>'+x.legs.map(function(l){return '<div class="mpt-leg"><b>'+esc(l.name)+'</b> '+esc(l.side)+' '+esc(l.line)+' '+esc(l.market)+' &middot; '+am(l.odds==null?null:Number(l.odds))+'</div>';}).join('')+'</div>';}).join('')+'</div>'
     +(s.some(function(x){return x.odds==null;})?'<div style="color:#c29530;font-size:.75rem;margin-top:6px">A bet with no saved price can have its odds typed in under Bet History.</div>':'')
-    +'<div class="mpt-acts" style="margin-top:12px"><button type="button" class="mpt-btn gold" onclick="mptAskSave()">Add '+s.length+' bet'+(s.length>1?'s':'')+' &middot; '+money(s.length*ASK.stake)+' total</button><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
+    +'<div class="mpt-acts" style="margin-top:12px"><button type="button" class="mpt-btn gold" onclick="mptAskSave()">Add '+s.length+' bet'+(s.length>1?'s':'')+' &middot; '+money(total)+' total</button><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
 }
 window.mptAskClose=function(){ASK=null;$('mptAsk').style.display='none';};
-window.mptAskSet=function(k,v){if(!ASK)return;if(k==='stake')ASK.stake=Math.max(0,Number(v)||0);else ASK.mode=v;askRender();};
+window.mptAskSet=function(k,v){if(!ASK)return;if(k==='stake'){ASK.typed=v!=='';ASK.stake=ASK.typed?Math.max(0,Number(v)||0):D.unit;}else ASK.mode=v;askRender();};
 window.mptAskSave=function(){
-  if(!ASK||ASK.busy)return;if(!(ASK.stake>0)){toast('Enter a stake first.');return;}
+  if(!ASK||ASK.busy)return;if(!slips().every(function(x){return x.stake>0;})){toast('Enter a stake first.');return;}
   ASK.busy=true;
   api('/api/tracker/add',{slips:slips()}).then(function(j){mptAskClose();toast(j.added+' added to your tracker'+(j.duplicates?'. '+j.duplicates+' already there':''));}).catch(function(e){if(ASK)ASK.busy=false;fail(e);});
 };
