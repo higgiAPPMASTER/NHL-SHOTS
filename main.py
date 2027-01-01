@@ -34145,17 +34145,17 @@ _MATCHUP_UI = r"""<script>
 // Today's games read the same everywhere: the visiting team shows "AWAY @ HOME",
 // the home team shows "HOME vs AWAY", and a game on its own shows "AWAY @ HOME".
 (function(){
-var pairs={},codes=[],slate='',asked='',re=null,cache={};
+var pairs={},codes=[],slate='',asked='',re=null,cache={},waitUntil={};
 function today(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date());}catch(e){return '';}}
 function picked(){var d=document.getElementById('datePicker');return (d&&d.value)||today();}
 function load(){
-  var d=picked();if(!d||d===asked)return;asked=d;
+  var d=picked();if(!d||d===asked||Date.now()<(waitUntil[d]||0))return;asked=d;
   var use=function(p){if(asked!==d)return;slate=d;pairs=p;codes=[];for(var a in p){codes.push(a,p[a]);}
     var c=codes.join('|');re=c?new RegExp('(^|[^A-Za-z])('+c+')(\\s*)(vs\\.?|VS|Vs|at|@)(\\s+)('+c+')(?![A-Za-z])','g'):null;sweep(document.body);};
   if(cache[d]){use(cache[d]);return;}
   fetch('/api/nhl/slate-pairs?date='+encodeURIComponent(d)).then(function(r){return r.ok?r.json():null;})
-    .then(function(j){if(j&&j.pairs&&Object.keys(j.pairs).length){cache[d]=j.pairs;use(j.pairs);}else{asked='';}})
-    .catch(function(){asked='';});
+    .then(function(j){if(j&&j.pairs&&Object.keys(j.pairs).length){cache[d]=j.pairs;use(j.pairs);}else{waitUntil[d]=j?Infinity:Date.now()+60000;asked='';}})
+    .catch(function(){waitUntil[d]=Date.now()+60000;asked='';});
 }
 var SKIP=/^(SCRIPT|STYLE|TEXTAREA|INPUT|NOSCRIPT)$/;
 function otherDay(el){
