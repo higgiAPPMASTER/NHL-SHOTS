@@ -46168,6 +46168,7 @@ _CSH_BOOKS = [("bet99_ca_on", "Bet99"), ("thescore", "theScore Bet"), ("bet365",
               ("fanduel", "FanDuel"), ("betmgm", "BetMGM"), ("williamhill_us", "Caesars"), ("betrivers", "BetRivers"),
               ("ballybet", "Bally Bet"), ("sportsinteraction_ca_on", "Sports Interaction")]
 _CSH_ALT_CAP = -550   # shortest price shown for alternate lines
+_CSH_MIN_PCT = 70     # lowest hit rate listed
 _CSH_CACHE = {}
 _CSH_JOBS = {}
 
@@ -46366,7 +46367,7 @@ async def _csh_build(job, side, lines, basis, game_ids, markets, books):
                     skipped += 1
                     continue
                 rate = _csh_rate(player, chosen[key][2], line, pick, basis)
-                if rate:
+                if rate and rate[0] * 100 >= _CSH_MIN_PCT * rate[1]:
                     hits, total = rate
                     rows.append({"name": player["name"], "team": player["team"], "opp": player["opp_label"],
                                  "market": chosen[key][1], "line": line, "side": pick, "odds": quote["odds"],
@@ -46500,8 +46501,8 @@ function draw(){
 }
 function market(r){return r.market.indexOf('Anytime')===0?(r.side==='UNDER'?'No ':'')+r.market:(r.side==='OVER'?'Over ':'Under ')+r.line+' '+r.market;}
 function result(j){
-  var h='<h3>Your Hit Finder</h3><p>'+j.rows.length+' plays shown'+(j.found>j.rows.length?' of '+j.found:'')+', highest hit rate first. The count shows how many games it is based on. A high rate does not guarantee a win.</p>';
-  if(!j.rows.length)h+='<p>No plays matched. Try more games, props or sportsbooks, or a different timeframe.</p>';
+  var h='<h3>Your Hit Finder</h3><p>'+j.rows.length+' plays shown'+(j.found>j.rows.length?' of '+j.found:'')+', all 70% or better, highest hit rate first. The count shows how many games it is based on. A high rate does not guarantee a win.</p>';
+  if(!j.rows.length)h+='<p>No plays hit 70% or better. Try more games, props or sportsbooks, or a different timeframe.</p>';
   h+=j.rows.map(function(r){
     var l={name:r.name,team:r.team,opp:r.opp,market:r.market,side:r.side,line:r.line,odds:r.odds,book:r.book};
     var who=typeof window.mpaPlBtn==='function'?window.mpaPlBtn(l):'<b>'+esc(r.name)+'</b>';
