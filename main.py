@@ -46360,7 +46360,7 @@ async def _csh_build(job, side, lines, basis, game_ids, markets, books):
         chosen = {m[0]: m for m in _CSH_MARKETS if m[0] in markets}
         keys = [k + "_alternate" if lines == "alt" else k for k, m in chosen.items() if lines == "main" or m[3]]
         keys += [k for k, m in chosen.items() if lines == "alt" and not m[3]]   # yes/no markets have one line
-        rows, skipped = [], 0
+        rows, skipped = {}, 0    # one row per player per stat
         for number, game in enumerate(games, 1):
             job["status"] = f"Checking game {number} of {len(games)}: {game['away']} at {game['home']}"
             payloads = await _csh_event_odds(client, game["id"], keys, books)
@@ -46381,11 +46381,17 @@ async def _csh_build(job, side, lines, basis, game_ids, markets, books):
                 rate = _csh_rate(player, chosen[key][2], line, pick, basis)
                 if rate and rate[0] * 100 >= _CSH_MIN_PCT * rate[1]:
                     hits, total = rate
-                    rows.append({"name": player["name"], "team": player["team"], "opp": player["opp_label"],
+                    row = ({"name": player["name"], "team": player["team"], "opp": player["opp_label"],
                                  "market": chosen[key][1], "line": line, "side": pick, "odds": quote["odds"],
                                  "book": quote["book"], "hits": hits, "games": total,
                                  "span": _csh_span(player, basis, hits, total),
                                  "pct": round(hits / total * 100, 1)})
+                    # Same player, same stat (e.g. Over 0.5 Goals and Anytime Goal): keep the best odds.
+                    slot = (game["id"], name, chosen[key][4], chosen[key][2])
+                    kept = rows.get(slot)
+                    if not kept or (row["odds"], row["pct"], row["games"]) > (kept["odds"], kept["pct"], kept["games"]):
+                        rows[slot] = row
+        rows = list(rows.values())
         rows.sort(key=lambda r: (-r["pct"], -r["games"], -r["odds"], r["name"]))
         return {"rows": rows[:200], "found": len(rows), "skipped": skipped}
 
