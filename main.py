@@ -46665,8 +46665,9 @@ _TIPS = {
     "Perfect Parlay": "Builds a 2 to 10 leg parlay from Edge Coach plays with a positive edge.",
 }
 _TIPS_UI = r"""
-<style>#mnTip{position:fixed;z-index:2147483000;max-width:330px;background:#f8fafc;color:#0f172a;border:2px solid #c29530;border-radius:10px;padding:10px 12px;font:600 13px/1.45 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45);pointer-events:none;display:none}
-#mnTip b{display:block;margin-bottom:3px;font-size:13.5px}</style>
+<style>#mnTip{position:fixed;z-index:2147483000;max-width:330px;background:#27272a;color:#ffffff;border:2px solid #c29530;border-radius:10px;padding:10px 12px;font:600 13px/1.45 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45);pointer-events:none;display:none}
+#mnTip b{display:block;margin-bottom:3px;font-size:13.5px}
+#mnTip#mnTip{background:#27272a!important;color:#ffffff!important}</style>
 <script>
 (function(){
 if(!window.matchMedia||!window.matchMedia('(hover: hover)').matches)return;
