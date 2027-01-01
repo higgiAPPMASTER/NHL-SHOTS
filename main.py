@@ -11474,7 +11474,7 @@ function _paintNhlParlay(legs,n,randomize){
     +'<div style="font-weight:900;color:#f59e0b">'+n+'-LEG PARLAY</div>'
      +'<div style="text-align:right">'+(missing?'<div style="color:#fbbf24;font-size:.72rem">MODEL / UNPRICED LEGS · not a bettable parlay</div>':am?('<div style="font-weight:900;color:#4ade80;font-size:1.05rem">'+am+'</div><div style="color:#ffffff;font-size:.7rem">$100 → $'+payout.toFixed(2)+'</div>'):('<div style="color:#ffffff;font-size:.78rem">No book odds available for these legs</div>'))+'</div>'
     +'</div>';
-  out.innerHTML='<div style="background:#0e0e0e;border:1px solid #262626;border-radius:12px;overflow:hidden">'+header+rows+summary+'</div>';
+  out.innerHTML='<div style="background:#0e0e0e;border:1px solid #262626;border-radius:12px;overflow:hidden">'+header+rows+summary+'</div><button type="button" class="mpt-add all mpa-pl-skip" onclick="mptAddAuto()"><i>+</i>Add to Tracker</button>';
 }
 function replaceNhlParlayLeg(index){
   var legs=window.__NHL_CURRENT_PARLAY__||[];
@@ -11980,7 +11980,7 @@ function _frankPaintParlay(message){
   out.innerHTML=(message?'<div role="status" style="color:#fbbf24;font-size:.72rem;margin-bottom:6px">'+_nhlSafe(message)+'</div>':'')
     +rows+'<div style="text-align:right;color:#ffffff;font-size:.78rem;font-weight:900;margin-top:9px">'
     +'Combined '+_nhlSafe(_decToAm(decimal))+' · $100 returns $'+(decimal*100).toFixed(2)
-    +'</div><div style="color:#ffffff;font-size:.65rem;margin-top:5px">Display-only; one play per player. Prices may change before placement.</div>';
+    +'</div><div style="color:#ffffff;font-size:.65rem;margin-top:5px">Display-only; one play per player. Prices may change before placement.</div><button type="button" class="mpt-add all mpa-pl-skip" onclick="mptAddCoach()"><i>+</i>Add to Tracker</button>';
 }
 function _frankReplaceParlayLeg(index){
   var legs=window.__NHL_FRANK_PARLAY_LEGS__||[],current=legs[index];
@@ -41729,8 +41729,9 @@ function _pbSlip(){
     var dec=_pbDec(legs);
     h+='<div class="pbx-ticket"><div class="pbx-th"><b>'+(_PB.slips.length>1?'Ticket '+(t+1)+' &middot; ':'')+legs.length+' leg'+(legs.length===1?'':'s')+'</b><span>'+_nbaPerfectParlayAmerican(dec)+'</span></div>'+
       legs.map(function(x,i){return _pbLegHtml(x,t,i);}).join('')+
-      '<div class="pbx-pay"><div><small>To win</small><b data-win="'+dec+'">$'+(_PB.stake*(dec-1)).toFixed(2)+'</b></div><div><small>Total return</small><b data-ret="'+dec+'">$'+(_PB.stake*dec).toFixed(2)+'</b></div><button type="button" data-pb="copy" data-v="'+t+'" data-pbtip="Copies this ticket as text.">Copy</button></div></div>';
+      '<div class="pbx-pay"><div><small>To win</small><b data-win="'+dec+'">$'+(_PB.stake*(dec-1)).toFixed(2)+'</b></div><div><small>Total return</small><b data-ret="'+dec+'">$'+(_PB.stake*dec).toFixed(2)+'</b></div><button type="button" data-pb="copy" data-v="'+t+'" data-pbtip="Copies this ticket as text.">Copy</button></div><button type="button" class="mpt-add all mpa-pl-skip" data-pb="track" data-v="'+t+'"><i>+</i>Add to Tracker</button></div>';
   });
+  if(_PB.slips.length>1)h+='<button type="button" class="mpt-add all mpa-pl-skip" data-pb="track" data-v="all"><i>+</i>Add all '+_PB.slips.length+' tickets</button>';
   if(_PB.slips.length)h+='<label class="pbx-stake">Bet per ticket ($)<input type="number" min="0.01" step="0.01" value="'+_PB.stake+'" data-pbstake></label><div class="pbx-fine">Estimate if every leg wins. Prices can come from different sportsbooks. Not a guarantee.</div>';
   el.innerHTML=h+'</div>';
   var st=el.querySelector('[data-pbstake]');
@@ -41763,7 +41764,8 @@ function _pbBind(w){
     if(act==='close'){nbaPbClose();return;}
     if(act==='jump'){var a=w.querySelector('[data-pbslip]');if(a.scrollIntoView)a.scrollIntoView({behavior:'smooth',block:'start'});return;}
     if(act==='tab'){_PB.tab=v;_pbTabs();_pbMain();return;}
-    if(/^(detail|swap|lock|remove|fresh|copy|add)$/.test(act)&&_pbStale())return;
+    if(/^(detail|swap|lock|remove|fresh|copy|add|track)$/.test(act)&&_pbStale())return;
+    if(act==='track'){window.mptAddBuilt(v==='all'?_PB.slips:[_PB.slips[Number(v)]],'category','Parlay Builder');return;}
     var at=String(v||'').split('|'),t=Number(at[0]),i=Number(at[1]),leg=_PB.slips[t]&&_PB.slips[t][i];
     if(act==='detail'){try{S.detail(leg.raw,leg);}catch(e){console.error('leg detail failed',e);}return;}
     if(act==='lock'){var k=leg.playerKey;if(_PB.locked[k])delete _PB.locked[k];else _PB.locked[k]=1;_pbSlip();return;}
@@ -45850,7 +45852,7 @@ def _mt_book(name, have=()):
     name = _mt_re.sub(r"(?i)\bCA\s*-?\s*ON\b\s*$", "", name.strip())
     clean = " ".join(_mt_re.sub(r"[^\w .&+-]|_", "", name).split())[:30].strip()
     key = _mt_norm(clean)
-    if not key:
+    if not key or key.startswith("sportsbook") or key in ("bookunavailable", "unknown", "na"):
         return ""
     return next((h for h in have if _mt_norm(h) == key), None) or _MT_KNOWN.get(key, clean)
 
@@ -46278,7 +46280,7 @@ function myBooks(){
 }
 function bookOf(name){
   var clean=String(name||'').replace(/\([^)]*\)/g,' ').trim().replace(/\bCA\s*-?\s*ON\b\s*$/i,'').replace(/[^a-zA-Z0-9\u00c0-\u024f .&+-]/g,'').replace(/\s+/g,' ').trim().slice(0,30).trim(),k=norm(clean);
-  if(!k)return 'Other';
+  if(!k||/^(sportsbook|bookunavailable$|unknown$|na$)/.test(k))return 'Other';
   var hit=myBooks().concat(KNOWN).filter(function(b){return norm(b)===k;})[0];
   return hit||ALIAS[k]||clean;
 }
@@ -46612,6 +46614,26 @@ window.mptDay=function(v){
 function legFrom(l){return {sport:SPORT,date:window.mptDay(l.date),name:l.name,team:l.team,opp:l.opp,market:l.market,side:l.side,line:l.line,odds:l.odds,book:l.book,key:l.key};}
 window.mptTrack=function(l,source){openAsk([[legFrom(l)]],source||'');};
 window.mptTrackTicket=function(legs,source){openAsk([legs.map(legFrom)],source||'');};
+
+/* the parlay builders */
+function pickedDay(o){
+  var r=o.raw||{},c=o.coachDetail||r.coachDetail||{},list=[o,r,r.detail||o.detail||{},c,c.source||{},o.source||{},o.src||{}];
+  for(var i=0;i<list.length;i++){var x=list[i],v=x.slate_date||x.game_date||x.game_start||x.date;if(v)return window.mptDay(v);}
+  var el=$('datePicker')||$('date-picker');return window.mptDay(el&&el.value);
+}
+function built(legs,field){
+  return (legs||[]).map(function(o){return {sport:SPORT,date:pickedDay(o),name:o.player||o.name,team:o.team,opp:o.opp||o.opponent,
+    market:o[field],side:o.side||o.dir,line:o.line,odds:o.odds,book:o.book,key:o.key};});
+}
+window.mptAddBuilt=function(tickets,field,source){openAsk(tickets.map(function(t){return built(t,field);}),source||'Parlay Builder');};
+window.mptAddAuto=function(){window.mptAddBuilt([SPORT==='NHL'?window.__NHL_CURRENT_PARLAY__:window._nflParlayLegs],'market','Auto Parlay');};
+window.mptAddCoach=function(){window.mptAddBuilt([window.__NHL_FRANK_PARLAY_LEGS__],'market','Coach Parlay');};
+var MLBKEY={'Pitcher Strikeouts':'strikeOuts','Batter Strikeouts':'bat_strikeOuts','RBIs':'rbi'};
+window.mptAddPerfect=function(){
+  var legs=SPORT==='MLB'?window.__mlbPerfectParlayLegs:__nflPerfectParlayLegs;
+  if(SPORT==='MLB')legs=(legs||[]).map(function(p){return Object.assign({},p,{key:p.stat_key||MLBKEY[p.market]||''});});
+  window.mptAddBuilt([legs],'market','Perfect Parlay');
+};
 
 /* put the add buttons on every ticket that shows full picks */
 var SKIP='#mptOv,#mptAsk,#mpaPlOv,#nflLadOv,#nhlLadOv,#ladderOverlay';
