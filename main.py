@@ -45839,6 +45839,9 @@ _MT_UI = r"""
 #fcBox tr.fc-open td,#fcBox tr.fc-open td *:not(button){white-space:normal}
 @media (max-width:600px){.mpt-host.mpt-host{display:block}#fcBox .fc-tk{max-width:calc(100vw - 96px)}.mpt-host .mpt-add.mpt-in{margin-top:8px}}
 .mpt-add.all{display:flex;width:max-content;max-width:100%;margin:8px 0;background:#c29530;color:#111111}.mpt-add.all i{background:#111111;color:#c29530}
+#rrBox button.mpt-add{background:#1c1c1c;color:#ffffff;border:1px solid #c29530;border-radius:999px;padding:5px 12px 5px 8px;font-size:.76rem}
+#rrBox button.mpt-add.all{display:inline-flex;background:#c29530;color:#111111;margin:4px 0;vertical-align:middle}
+#rrBox .rr-day>.rr-date{display:inline-block;margin:8px 10px 4px 0;vertical-align:middle}
 button.mpt-dot.mpt-dot{width:22px!important;height:22px!important;min-width:22px!important;border-radius:50%!important;background:#c29530!important;color:#111111!important;border:0!important;font-size:15px!important;font-weight:900!important;cursor:pointer;margin:0 7px 0 0!important;vertical-align:middle;padding:0!important;line-height:22px!important;text-align:center}
 .mpt-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:100700;background:#c29530;color:#111111;font-weight:900;padding:11px 18px;border-radius:10px;max-width:90vw}
 </style>
@@ -46050,7 +46053,7 @@ window.mptTrackTicket=function(legs,source){openAsk([legs.map(legFrom)],source||
 var SKIP='#mptOv,#mptAsk,#mpaPlOv,#nflLadOv,#nhlLadOv,#ladderOverlay';
 function ticketOf(b){
   var tr=b.closest('tr');
-  if(tr&&!tr.classList.contains('fc-open'))return tr.closest('table');
+  if(tr&&!tr.classList.contains('fc-open')&&!tr.classList.contains('rr-open'))return tr.closest('table');
   var row=b.parentElement,t=row?row.parentElement:null;
   return t&&t.classList.contains('mpt-main')?t.parentElement:t;
 }
@@ -46099,6 +46102,8 @@ function decorate(){
     if(have)have.remove();
     var items=g.items.slice(),btn=button('Add all '+items.length+' tickets','all',function(){openAsk(items.map(legsIn),sourceOf(items[0]));});
     btn.setAttribute('data-n',items.length);
+    var date=g.sec.querySelector(':scope > .rr-date');
+    if(date){btn.innerHTML='<i>+</i>Add all '+items.reduce(function(s,t){return s+legsIn(t).length;},0);g.sec.insertBefore(btn,date.nextSibling);return;}
     g.sec.insertBefore(btn,g.sec.firstChild);
   });
 }
