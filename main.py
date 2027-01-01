@@ -44616,6 +44616,98 @@ def _fc_add_page(page: str) -> str:
 
 HTML = _fc_add_page(HTML)
 
+# ═══ ONE-SCREEN PARLAY BUILDER ═══
+_OS_UI = r"""<style id="one-screen-pb">
+.pbx select.os-sel,.pbx button.os-games{display:none}
+@media (min-width:901px){
+#nbaPbWin{padding:8px;overflow:hidden}
+#nbaPbWin .pbx{height:100%;max-width:1500px;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:8px}
+.pbx .pbx-head{display:contents}
+.pbx .pbx-head>div{grid-column:1;grid-row:1;align-self:center}
+.pbx .pbx-head h2{font-size:1.1rem}.pbx .pbx-head p{font-size:.7rem}
+.pbx .pbx-close{grid-column:3;grid-row:1;align-self:center;padding:7px 11px;font-size:.82rem}
+.pbx .pbx-tabs{grid-column:2;grid-row:1;flex-wrap:nowrap;gap:5px;padding:0;border:0}
+.pbx .pbx-tabs button{flex:1 1 auto;min-width:0;padding:7px 4px;font-size:.76rem;border-radius:8px;white-space:nowrap}
+.pbx .pbx-tabs button i{display:inline;font-size:.85rem;margin:0 3px 0 0}
+.pbx .pbx-body{grid-column:1/-1;grid-row:2;min-height:0;grid-template-columns:minmax(230px,.9fr) minmax(0,1.4fr) minmax(280px,1.15fr);grid-template-rows:minmax(0,1fr);gap:8px;padding:0;align-items:stretch}
+.pbx .pbx-body>main,.pbx .pbx-body>div{display:contents}
+.pbx [data-pbopts],.pbx [data-pbmain],.pbx [data-pbslip]{grid-row:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pbx [data-pbopts]{grid-column:1}.pbx [data-pbmain]{grid-column:2;display:flex;flex-direction:column}.pbx [data-pbslip]{grid-column:3}
+.pbx .pbx-box{margin:0;padding:8px;border-radius:10px}.pbx .pbx-box h3{font-size:.9rem}
+.pbx .pbx-opts{grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.pbx .pbx-opts .wide{grid-column:auto}
+.pbx .pbx-opts label{font-size:.66rem;text-transform:uppercase;margin:0 0 2px}
+.pbx .pbx-seg{display:none}.pbx select.os-sel{display:block;width:100%;box-sizing:border-box}
+.pbx [data-pbopts] select{padding:4px;font-size:.8rem;border-radius:7px;width:100%;box-sizing:border-box}
+.pbx button.os-games{display:block;width:100%;text-align:left;background:#020617;border:1px solid #64748b;border-radius:7px;padding:5px 7px;font-size:.8rem;font-weight:700}
+.pbx .pbx-games{display:none}.pbx .pbx-games.os-open{display:flex;margin-top:4px}.pbx .pbx-games button{padding:4px 7px;font-size:.74rem}
+.pbx .pbx-build{margin-top:8px;padding:9px;font-size:.95rem;border-radius:9px;position:sticky;bottom:0}
+.pbx .pbx-sub{font-size:.72rem;margin-top:3px}
+.pbx .pbx-title{margin:0 0 6px;gap:5px}.pbx .pbx-title h3{font-size:.95rem}.pbx .pbx-title p{font-size:.74rem}
+.pbx .pbx-bulk button{padding:4px 7px;font-size:.72rem}
+.pbx .pbx-quick{flex:1;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(74px,1fr);gap:6px}
+.pbx .pbx-quick button{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4px;border-radius:9px;transform:none}
+.pbx .pbx-quick i{font-size:1.25rem}.pbx .pbx-quick b{font-size:.84rem;margin:2px 0 0}.pbx .pbx-quick small{font-size:.68rem;line-height:1.2}
+.pbx .pbx-cards{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}
+.pbx .pbx-card{padding:5px;border-radius:9px}.pbx .pbx-cname{font-size:.78rem;padding:0 1px 4px}
+.pbx .pbx-sides button{padding:4px;font-size:.74rem}
+.pbx .pbx-find{padding:6px;font-size:.85rem;margin-bottom:6px}
+.pbx .pbx-row{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 62px 48px 30px;gap:5px;padding:4px 2px}
+.pbx .pbx-row b,.pbx .pbx-row span{font-size:.82rem}.pbx .pbx-row small{font-size:.68rem}.pbx .pbx-row button{width:28px;height:28px;font-size:1rem}
+.pbx aside{position:static;max-height:none}
+.pbx .pbx-slip{padding:8px;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;border-radius:10px}
+.pbx .pbx-sh h3{font-size:.95rem}.pbx .pbx-sh button{padding:4px 8px;font-size:.74rem}
+.pbx .pbx-empty{font-size:.84rem;padding:10px 4px}.pbx .pbx-note{font-size:.76rem;margin-top:5px}
+.pbx .pbx-ticket{margin-top:6px;padding:6px 8px}.pbx .pbx-th b{font-size:.85rem}.pbx .pbx-th span{font-size:1.1rem}
+.pbx .pbx-leg{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"top acts" "mid acts" "meta acts";column-gap:8px;margin-top:3px;padding:4px 0 0}
+.pbx .pbx-leg .top{grid-area:top}.pbx .pbx-leg .mid{grid-area:mid;font-size:.78rem;margin:0}.pbx .pbx-leg .meta{grid-area:meta;font-size:.66rem;margin:0}
+.pbx .pbx-leg .who{font-size:.86rem}.pbx .pbx-leg .odds{font-size:.84rem}
+.pbx .pbx-leg .acts{grid-area:acts;flex-direction:column;gap:2px;margin:0;justify-content:center}.pbx .pbx-leg .acts button{padding:0 6px;font-size:.62rem;line-height:1.55;text-align:left}
+.pbx .pbx-ticket{padding-bottom:0 !important}
+.pbx .pbx-pay{position:sticky;bottom:62px;background:inherit;gap:12px;padding:4px 0}.pbx .pbx-pay small{font-size:.64rem}.pbx .pbx-pay b{font-size:.95rem}.pbx .pbx-pay button{padding:4px 11px;font-size:.76rem}
+.pbx .pbx-ticket>.mpt-add{position:sticky;bottom:32px;margin:0;width:100% !important;max-width:none;height:30px;justify-content:center;border-radius:8px}
+.pbx .pbx-slip>.mpt-add{margin:4px 0}
+.pbx .pbx-stake{position:sticky;bottom:0;background:inherit;display:flex;align-items:center;gap:8px;margin:auto 0 0;padding:4px 0;font-size:.74rem}
+.pbx .pbx-stake input{display:inline-block;width:88px;margin:0;padding:3px 6px;font-size:.84rem}
+.pbx .pbx-fine{font-size:.6rem;margin-top:2px}
+.pbx .pbx-jump{display:none}
+}
+</style>
+<script>
+(function(){
+var open=false,wait=0;
+function gamesText(box){var n=box.querySelectorAll('button').length,on=box.querySelectorAll('button.on').length;return (on?on+' of '+n+' games':'All '+n+' games')+(open?' \u25B4':' \u25BE');}
+function tidy(){
+  wait=0;var w=document.getElementById('nbaPbWin');if(!w)return;
+  Array.prototype.forEach.call(w.querySelectorAll('.pbx-seg:not([data-os])'),function(seg){
+    seg.setAttribute('data-os','1');
+    var btns=seg.querySelectorAll('button'),sel=document.createElement('select');sel.className='os-sel';
+    var lab=seg.parentNode.querySelector('label');if(lab)sel.setAttribute('aria-label',lab.textContent);
+    Array.prototype.forEach.call(btns,function(b,i){var o=document.createElement('option');o.value=i;o.textContent=b.textContent;if(b.classList.contains('on'))o.selected=true;sel.appendChild(o);});
+    sel.onchange=function(){btns[Number(sel.value)].click();};
+    seg.parentNode.insertBefore(sel,seg.nextSibling);
+  });
+  var box=w.querySelector('.pbx-games:not([data-os])');
+  if(box){
+    box.setAttribute('data-os','1');if(open)box.classList.add('os-open');
+    var t=document.createElement('button');t.type='button';t.className='os-games';t.textContent=gamesText(box);
+    t.onclick=function(){open=!open;box.classList.toggle('os-open',open);t.textContent=gamesText(box);};
+    box.parentNode.insertBefore(t,box);
+  }
+}
+new MutationObserver(function(){if(!wait)wait=requestAnimationFrame(tidy);}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+"""
+
+
+def _os_add(page):
+    i = page.rfind("</body>")
+    return page[:i] + _OS_UI + page[i:] if i >= 0 else page
+
+
+HTML = _os_add(HTML)
+# ═══ END ONE-SCREEN PARLAY BUILDER ═══
+
 
 # ===== Readable card small print =====
 _RD_UI = r"""
