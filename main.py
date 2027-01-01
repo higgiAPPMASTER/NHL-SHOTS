@@ -46662,7 +46662,11 @@ async def _csh_build(job, side, lines, basis, game_ids, markets, books):
                                  "market": chosen[key][1], "line": line, "side": pick, "odds": quote["odds"],
                                  "book": quote["book"], "hits": hits, "games": total,
                                  "span": _csh_span(player, basis, hits, total),
-                                 "pct": round(hits / total * 100, 1)})
+                                 "pct": round(hits / total * 100, 1), "gid": game["id"],
+                                 "game": (f"{player['opp_label']} @ {player['team']}" if player["home"]
+                                          else f"{player['team']} @ {player['opp_label']}"),
+                                 "start": game["start"].astimezone(_csh_Zone("America/Toronto")).strftime("%a %I:%M %p"),
+                                 "when": game["start"].timestamp()})
                     # Same player, same stat (e.g. Over 0.5 Goals and Anytime Goal): keep the best odds.
                     slot = (game["id"], name, chosen[key][4], chosen[key][2])
                     kept = rows.get(slot)
@@ -46670,7 +46674,7 @@ async def _csh_build(job, side, lines, basis, game_ids, markets, books):
                         rows[slot] = row
         rows = list(rows.values())
         rows.sort(key=lambda r: (-r["pct"], -r["games"], -r["odds"], r["name"]))
-        return {"rows": rows[:200], "found": len(rows), "skipped": skipped}
+        return {"rows": rows[:2000], "found": len(rows), "skipped": skipped, "floor": _CSH_FLOOR}
 
 
 async def _csh_run(job, args):
@@ -46747,6 +46751,9 @@ _CSH_UI = r"""
 .csh-row{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #374151}
 .csh-row small{display:block;font-size:.8rem;margin-top:3px}
 .csh-rate{text-align:right;white-space:nowrap;font-weight:900}
+.csh-filters{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.csh-filters label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:800;flex:1 1 180px}
+#cshBox .csh-filters select{background:#1c1c1c;color:#ffffff;border:1px solid #c29530;border-radius:10px;padding:10px;font-family:inherit;font-size:.9rem;font-weight:700}
 .csh-row .mpa-pl-btn{background:none;border:0;padding:0;font-weight:800;font-size:inherit}
 </style>
 <div id="cshOv" role="dialog" aria-modal="true" aria-label="Hit Finder"><div id="cshBox">
@@ -46796,15 +46803,49 @@ function draw(){
   $('cshBody').innerHTML=h;
 }
 function market(r){return r.market.indexOf('Anytime')===0?(r.side==='UNDER'?'No ':'')+r.market:(r.side==='OVER'?'Over ':'Under ')+r.line+' '+r.market;}
-function result(j){
-  var h='<h3>Your Hit Finder</h3><p>'+j.rows.length+' plays shown'+(j.found>j.rows.length?' of '+j.found:'')+', all 70% or better, highest hit rate first. The count shows how many games it is based on. A high rate does not guarantee a win.</p>';
-  if(!j.rows.length)h+='<p>No plays hit 70% or better. Try more games, props or sportsbooks, or a different timeframe.</p>';
-  h+=j.rows.map(function(r){
+function cshRows(list){
+  return list.map(function(r){
     var l={name:r.name,team:r.team,opp:r.opp,market:r.market,side:r.side,line:r.line,odds:r.odds,book:r.book};
     var who=typeof window.mpaPlBtn==='function'?window.mpaPlBtn(l):'<b>'+esc(r.name)+'</b>';
     return '<div class="csh-row"><div>'+who+' <span>('+esc(r.team)+' vs '+esc(r.opp)+')</span><small>'+esc(market(r))+' &middot; '+(r.odds>0?'+':'')+r.odds+' '+esc(r.book)+'</small></div><div class="csh-rate">'+r.pct+'%<small>'+r.hits+'/'+r.games+'</small><small>'+esc(r.span)+'</small></div></div>';
   }).join('');
-  $('cshBody').innerHTML=h+'<p><button type="button" class="csh-b on" data-new="1">New Hit Finder</button></p>';
+}
+function cshBands(floor){
+  return [['all','Any odds'],['a',floor+' to -301',-100000,-301],['b','-300 to -201',-300,-201],['c','-200 to -151',-200,-151],
+    ['d','-150 to -100',-150,-100],['e','+100 to +199',100,199],['f','+200 or higher',200,100000]];
+}
+function cshInBand(r,band){return band[0]==='all'||(r.odds>=band[2]&&r.odds<=band[3]);}
+function result(j){
+  var seen={},games=[],bands=cshBands(j.floor);
+  j.rows.forEach(function(r){if(!seen[r.gid]){seen[r.gid]={id:String(r.gid),name:r.game,start:r.start,when:r.when};games.push(seen[r.gid]);}});
+  games.sort(function(a,b){return a.when-b.when||a.name.localeCompare(b.name);});
+  $('cshBody').innerHTML='<h3>Your Hit Finder</h3><p id="cshCount"></p>'
+    +(j.rows.length?'<div class="csh-filters"><label>Game<select id="cshGame"></select></label><label>Odds<select id="cshOdds"></select></label></div>':'')
+    +'<div id="cshList"></div><p><button type="button" class="csh-b on" data-new="1">New Hit Finder</button></p>';
+  var gameSel=$('cshGame'),oddsSel=$('cshOdds'),game='all',band=bands[0];
+  function inGame(r,id){return id==='all'||String(r.gid)===id;}
+  function show(){
+    var list=j.rows.filter(function(r){return inGame(r,game)&&cshInBand(r,band);}),shown=list.slice(0,200);
+    if(gameSel){
+      // each pulldown counts what it would show with the other one's choice kept
+      gameSel.innerHTML=[{id:'all',name:'All games'}].concat(games).map(function(g){
+        var n=j.rows.filter(function(r){return inGame(r,g.id)&&cshInBand(r,band);}).length;
+        return '<option value="'+esc(g.id)+'">'+esc(g.name)+(g.start?' - '+esc(g.start):'')+' ('+n+')</option>';
+      }).join('');
+      oddsSel.innerHTML=bands.map(function(b){
+        var n=j.rows.filter(function(r){return inGame(r,game)&&cshInBand(r,b);}).length;
+        return '<option value="'+b[0]+'">'+esc(b[1])+' ('+n+')</option>';
+      }).join('');
+      gameSel.value=game;oddsSel.value=band[0];
+    }
+    $('cshCount').textContent=shown.length+' plays shown'+(list.length>shown.length?' of '+list.length:'')+', all 70% or better, highest hit rate first. The count shows how many games it is based on. A high rate does not guarantee a win.';
+    $('cshList').innerHTML=list.length?cshRows(shown):'<p>'+(j.rows.length?'No plays match that game and odds range.':'No plays hit 70% or better. Try more games, props or sportsbooks, or a different timeframe.')+'</p>';
+  }
+  if(gameSel){
+    gameSel.onchange=function(){game=gameSel.value;show();};
+    oddsSel.onchange=function(){band=bands.filter(function(b){return b[0]===oddsSel.value;})[0];show();};
+  }
+  show();
 }
 function fail(e){$('cshBody').innerHTML='<p>'+esc(e&&e.message||'Unavailable right now.')+'</p><button type="button" class="csh-b" data-back="1">Back</button>';}
 function generate(){
