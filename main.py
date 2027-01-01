@@ -46601,3 +46601,129 @@ async def _csh_inject(request: Request, call_next):
 # after the tracker in the list, so the colour-theme step recolours this page too
 app.user_middleware.append(_mt_Middleware(_mt_Base, dispatch=_csh_inject))
 # ═══ END HIT FINDER ═══
+
+
+# ═══ MENU DESCRIPTIONS (shared by all four apps) ═══
+# Hover text for Records & Tools items. Every new menu item needs a line here.
+_TIPS = {
+    "Hit Finder": "Pick Over or Under, games, props and books to list plays that have hit 70% or better.",
+    "Bet Tracker": "Your own saved bets, with results and profit.",
+    "Colour Theme": "Change the colours of the app.",
+    "Team Warriors": "Players who hit a line in at least 8 of their last 10 home games, or road games when on the road.",
+    "Top Dogs": "Plays priced -150 to +150 that are on 3 or more category Top 10s and ranked #1 on at least 2.",
+    "Top Dog": "Unders priced -150 to +150 that are on 3 or more category Top 10s and ranked #1 on at least 2.",
+    "Top 30 Scorers vs Team": "The league's top 30 scorers, comparing their points line with their averages this season and against tonight's team.",
+    "Closing Line Value": "Shows whether picks got a better price than the last one before the game started.",
+    "Phone Alerts": "Turn on notifications on this device for new plays.",
+    "Arbitrage & Betting Tools": "Compares book prices to find arbitrage, middles, value bets and line moves.",
+    "Top 3 ROI Plays": "Today's tickets ranked for return, from singles to 5 legs.",
+    "Top 3 Categories by Win %": "Today's tickets ranked for winning most often, from singles to 5 legs.",
+    "Building Bank Protocol": "Tonight's suggested bets and stakes based on your bankroll.",
+    "Only #1's (5 Plays/Day)": "Today's tickets from the single top category, from 1 to 5 legs.",
+    "Sportsbook Line Gaps": "Find which sportsbook has the better line for a player.",
+    "Daily Master Plan": "Today's set 2, 3 and 4-leg tickets, with their own record.",
+    "New Banking Test Protocol": "A test betting plan with its own tickets and record.",
+    "Day of Week Win % Bank": "Today's weekday tickets with stakes from your bank.",
+    "Day of Week Singles Bank": "Today's weekday single bets.",
+    "Top Picks Parlays": "Today's single bets and the parlays built from them.",
+    "Consensus Plays": "Plays that show up across several categories.",
+    "League Leaders vs Team": "Top 30 league leaders compared with their average against today's opponent.",
+    "Book Mistakes": "Prices one book has higher than the others.",
+    "Easy Line Plays": "Plays where one book's line is easier to hit than the other books' line.",
+    "Fade the Public": "Unders that go against popular Overs.",
+    "Correlated Stacks": "2-leg parlays using two teammates.",
+    "Live Plays Sniper": "Looks for plays in games happening now.",
+    "Live Plays Record": "Results of past Live Plays.",
+    "Streaks vs Opponent (Home/Away)": "Players with a perfect streak against today's opponent at today's venue.",
+    "Funnels": "Plays based on how much today's opponent gives up, backed by recent form.",
+    "Double Hot / Cold Top 10": "Players who are hot, or cold, both recently and against today's opponent.",
+    "Game Predictor": "See the predicted winner and total for each game.",
+    "80-100% Locks": "Players who have hit their line 80% of the time or more.",
+    "HRR Special": "Hitters who pass all four checks for Hits + Runs + RBIs.",
+    "Hot Hitters Split": "Hitters batting over .270 in all three recent splits.",
+    "Cold Batters": "Slumping hitters, played as Under 1.5 Total Bases.",
+    "Triple Split Club": "Hitters over .275 in today's home/away, day/night and series-game splits.",
+    "5 Star Split": "Split hitters who also hit well against today's team and in their last 10 games.",
+    "Club Plays": "The best single market for each player on the HRR Special, Triple Split and 5 Star boards.",
+    "Picks by Game": "Choose a game to see all its picks.",
+    "Big vs Small Nights ROI": "Compare how categories have done on busy nights and quiet nights.",
+    "Top 30 ROI Categories": "See how the categories rank by results.",
+    "ROI Rankings": "Shows which strategy and bank tools are making money, ranked best to worst.",
+    "Full Category ROI": "Ranks every category when you bet all its picks, starting at #1 or #2, 1 to 5 legs.",
+    "Full Category Win %": "Full categories with ROI over 15%, ranked by how often the ticket wins.",
+    "Track Record": "Results of past picks.",
+    "Overflow Tracker": "Results of picks ranked past each category's Top 10.",
+    "Double Hot / Cold Record": "Results of past Double Hot and Double Cold plays.",
+    "HR Tracker": "Results of past Home Run Over and Under picks.",
+    "Game Predictor Record": "Results of past Game Predictor calls.",
+    "Day-of-Week Report": "Results for every category by day of the week.",
+    "Coach Edge Record": "Results of past Edge Coach lists.",
+    "10K Game Simulator": "See simulated winner, spread and total results for each game.",
+    "Player Lookup": "Search for a player and see his stats.",
+    "Prop Strategy Master Sheet": "A reference sheet of day and trend strategies for props.",
+    "Auto Parlay Builder": "Builds parlays from the categories you choose.",
+    "Perfect Parlay": "Builds a 2 to 10 leg parlay from Edge Coach plays with a positive edge.",
+}
+_TIPS_UI = r"""
+<style>#mnTip{position:fixed;z-index:2147483000;max-width:330px;background:#f8fafc;color:#0f172a;border:2px solid #c29530;border-radius:10px;padding:10px 12px;font:600 13px/1.45 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45);pointer-events:none;display:none}
+#mnTip b{display:block;margin-bottom:3px;font-size:13.5px}</style>
+<script>
+(function(){
+if(!window.matchMedia||!window.matchMedia('(hover: hover)').matches)return;
+var TIPS=__TIPS__;
+function name(el){return String(el.textContent||'').replace(/\s+/g,' ').replace(/^[^A-Za-z0-9]+/,'').trim();}
+function describe(el){
+  var own=window.__nbaExplain||window.__nhlExplain||window.__nflExplain;
+  if(own&&own(el))return '';          // already described by the app
+  return TIPS[name(el)]||'';
+}
+var box,timer,cur;
+function hide(){clearTimeout(timer);cur=null;if(box)box.style.display='none';}
+function show(el,text){
+  if(!el.isConnected)return;
+  if(!box){box=document.createElement('div');box.id='mnTip';box.setAttribute('role','tooltip');document.body.appendChild(box);}
+  if(el.title)el.removeAttribute('title');
+  box.textContent='';
+  var h=document.createElement('b');h.textContent=name(el);box.appendChild(h);box.appendChild(document.createTextNode(text));
+  box.style.display='block';
+  var r=el.getBoundingClientRect(),w=box.offsetWidth,ht=box.offsetHeight;
+  var x=Math.max(8,Math.min(r.left+r.width/2-w/2,window.innerWidth-w-8)),y=r.bottom+8;
+  if(y+ht>window.innerHeight-8)y=Math.max(8,r.top-ht-8);
+  box.style.left=x+'px';box.style.top=y+'px';
+}
+document.addEventListener('mouseover',function(e){
+  var el=e.target&&e.target.closest?e.target.closest('[role=menuitem]'):null;
+  if(el===cur)return;
+  hide();
+  if(!el)return;
+  var text=describe(el);
+  if(!text)return;
+  cur=el;timer=setTimeout(function(){show(el,text);},300);
+});
+document.addEventListener('click',hide,true);
+window.addEventListener('scroll',hide,true);
+window.__menuTip=describe;
+})();
+</script>
+""".replace("__TIPS__", _mt_json.dumps(_TIPS))
+
+
+async def _tips_inject(request: Request, call_next):
+    response = await call_next(request)
+    kind = response.headers.get("content-type", "")
+    if (request.method != "GET" or response.status_code != 200 or "text/html" not in kind
+            or response.headers.get("content-encoding")):
+        return response
+    text = b"".join([chunk async for chunk in response.body_iterator]).decode("utf-8", "replace")
+    headers = {k: v for k, v in response.headers.items() if k.lower() not in ("content-length", "etag", "last-modified")}
+    cut = text.rfind("</body>")
+    if cut >= 0 and 'role="menuitem"' in text:
+        text = text[:cut] + _TIPS_UI + text[cut:]
+        headers["cache-control"] = "no-store"
+    from starlette.responses import Response as _Raw
+    return _Raw(content=text.encode("utf-8"), status_code=200, headers=headers)
+
+
+# after the other page steps in the list, so the colour-theme step recolours this too
+app.user_middleware.append(_mt_Middleware(_mt_Base, dispatch=_tips_inject))
+# ═══ END MENU DESCRIPTIONS ═══
