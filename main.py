@@ -46340,6 +46340,18 @@ def _csh_rate(player, stat, line, side, basis):
     return sum(results), len(results)
 
 
+def _csh_span(player, basis, hits, total):
+    """Plain words for which games the count is from."""
+    games = "game" if total == 1 else "games"
+    if basis == "opp":
+        return f"{total} {games} vs {player['opp_label']}"
+    if basis == "venue":
+        return f"{total} {'home' if player['home'] else 'road'} {games}"
+    if hits == total and total >= 5:
+        return f"{total} straight games"
+    return f"last {total} {games}"
+
+
 async def _csh_build(job, side, lines, basis, game_ids, markets, books):
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
         games = [g for g in await _csh_games(client) if g["id"] in game_ids]
@@ -46372,6 +46384,7 @@ async def _csh_build(job, side, lines, basis, game_ids, markets, books):
                     rows.append({"name": player["name"], "team": player["team"], "opp": player["opp_label"],
                                  "market": chosen[key][1], "line": line, "side": pick, "odds": quote["odds"],
                                  "book": quote["book"], "hits": hits, "games": total,
+                                 "span": _csh_span(player, basis, hits, total),
                                  "pct": round(hits / total * 100, 1)})
         rows.sort(key=lambda r: (-r["pct"], -r["games"], -r["odds"], r["name"]))
         return {"rows": rows[:200], "found": len(rows), "skipped": skipped}
@@ -46506,7 +46519,7 @@ function result(j){
   h+=j.rows.map(function(r){
     var l={name:r.name,team:r.team,opp:r.opp,market:r.market,side:r.side,line:r.line,odds:r.odds,book:r.book};
     var who=typeof window.mpaPlBtn==='function'?window.mpaPlBtn(l):'<b>'+esc(r.name)+'</b>';
-    return '<div class="csh-row"><div>'+who+' <span>('+esc(r.team)+' vs '+esc(r.opp)+')</span><small>'+esc(market(r))+' &middot; '+(r.odds>0?'+':'')+r.odds+' '+esc(r.book)+'</small></div><div class="csh-rate">'+r.pct+'%<small>'+r.hits+'/'+r.games+'</small></div></div>';
+    return '<div class="csh-row"><div>'+who+' <span>('+esc(r.team)+' vs '+esc(r.opp)+')</span><small>'+esc(market(r))+' &middot; '+(r.odds>0?'+':'')+r.odds+' '+esc(r.book)+'</small></div><div class="csh-rate">'+r.pct+'%<small>'+r.hits+'/'+r.games+'</small><small>'+esc(r.span)+'</small></div></div>';
   }).join('');
   $('cshBody').innerHTML=h+'<p><button type="button" class="csh-b on" data-new="1">New Hit Finder</button></p>';
 }
