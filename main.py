@@ -41819,11 +41819,12 @@ function _pbBind(w){
     }
     if(act==='build'){_pbBuild();return;}
     var had=_PB.slips.length>0||/players? match/.test(_PB.note);
-    if(act==='mode'){_pbMode(v);}
-    else if(act==='cat'){if(_pbSelSide(v))delete _PB.sel[v];else _pbSet(v,'ALL');}
+    if(act==='mode'){_pbMode(v===_PB.side?'ALL':v);}
+    else if(act==='cat'){if(_pbSelSide(v)){delete _PB.sel[v];_PB.side='ALL';}else _pbSet(v,'ALL');}
     else if(act==='side'){
       var key=at[0],side=at[1];
-      if(_PB.side===side&&_pbSelSide(key))delete _PB.sel[key];else{if(_PB.side!==side)_pbMode(side);_pbSet(key,side);}
+      var cur=_PB.sel[key]||{};
+      if(cur[side]&&!cur[side==='OVER'?'UNDER':'OVER']){delete _PB.sel[key];_PB.side='ALL';}else{if(_PB.side!==side)_pbMode(side);_pbSet(key,side);}
     }
     else if(act==='tabsel'){_pbTabItems(_PB.tab).forEach(function(it){delete _PB.sel[it.key];if(v)_pbSet(it.key,'ALL');});}
     else if(act==='clear'){_PB.sel={};}
@@ -41834,7 +41835,7 @@ function _pbBind(w){
     else return;
     var y=w.scrollTop;_pbReset();_pbTabs();if(/^(mode|cat|side|tabsel|clear)$/.test(act)||_PB.tab==='browse')_pbMain();_pbOpts();_pbSlip();w.scrollTop=y;
     // a slip on screen is rebuilt for the new side, so no leg from the old side is left behind
-    if(had&&/^(mode|side)$/.test(act)&&Object.keys(_PB.sel).some(_pbSelSide))_pbBuild();
+    if(had&&/^(mode|side|cat)$/.test(act)&&Object.keys(_PB.sel).some(_pbSelSide))_pbBuild();
   });
 }
 window.MPAPbOpen=nbaPbOpen;window.MPAPbClose=nbaPbClose;
