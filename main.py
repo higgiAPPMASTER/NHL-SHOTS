@@ -42748,7 +42748,7 @@ _PX_ICON_512 = "iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAMAAADDpiTIAAAAYFBMVEXClTDBlDC/
 
 
 # ═══ Price checks, Closing Line Value and phone alerts ══════════════════════
-# 1. From 6 hours before each game, prices are read every 15 minutes and again
+# 1. From 6 hours before each game, prices are read every hour and again
 #    just before the start (Book Mistakes refreshes from the same read).
 # 2. The last price before the start is kept, so every category pick can be
 #    compared with it (Closing Line Value).
@@ -42766,7 +42766,7 @@ from datetime import date as _px_date, datetime as _px_dt, timedelta as _px_td, 
 from fastapi import Request as _px_Request
 from fastapi.responses import JSONResponse as _px_JR, Response as _px_Resp
 
-_PX_EVERY = 15 * 60                  # seconds between price reads for one game
+_PX_EVERY = 60 * 60                  # seconds between price reads for one game
 _PX_WINDOW = 6 * 3600                # start reading this long before a game
 _PX_BOOKS = "bet99,bet99_ca_on,thescore,bet365,draftkings,fanduel,betmgm,williamhill_us,betrivers,ballybet"
 _PX_PUSH_APP = f"{_PX_SPORT.lower()}_push"
@@ -44074,7 +44074,7 @@ _TL_UI = r"""
   function uniq(list){var s={};list.forEach(function(v){if(v)s[v]=1;});return Object.keys(s).sort();}
   function liveList(){
     var list=filtered(tab),max=tab==='sharp'?60:200;
-    if(!list.length)return '<p><b>'+(data.games?'Nothing matches right now.':'No games have been price-checked yet.')+'</b> Prices are read every 15 minutes, starting 6 hours before each game. Player props only.</p>';
+    if(!list.length)return '<p><b>'+(data.games?'Nothing matches right now.':'No games have been price-checked yet.')+'</b> Prices are read every hour, starting 6 hours before each game, and again just before the start. Player props only.</p>';
     return '<div class="tl-grid">'+list.slice(0,max).map(function(x){return card(x,tab);}).join('')+'</div>'+(list.length>max?'<p>Showing '+max+' of '+list.length+'. Search or filter to narrow it.</p>':'');
   }
   function live(){
@@ -44097,7 +44097,7 @@ _TL_UI = r"""
     [['arbs','Top arbitrage',3],['middles','Top middles',3],['value','Top value bets',6]].forEach(function(g){
       if(data[g[0]].length)h+='<h3>'+g[1]+'</h3><div class="tl-grid">'+data[g[0]].slice(0,g[2]).map(function(x){return card(x,g[0]);}).join('')+'</div>';
     });
-    if(!data.games)h+='<p><b>No games have been price-checked yet.</b> Prices are read every 15 minutes, starting 6 hours before each game.</p>';
+    if(!data.games)h+='<p><b>No games have been price-checked yet.</b> Prices are read every hour, starting 6 hours before each game, and again just before the start.</p>';
     return h;
   }
 
