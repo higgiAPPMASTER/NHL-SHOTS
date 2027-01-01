@@ -23999,6 +23999,322 @@ def _th_tone(page):
 _CS = [('Brown & Gold', '1b6b4a', '0e3b2a', '201c16', '2c261d', '17140f', 'd99a2b'), ('Charcoal & Gold', '3a3a3e', '1f1f22', '1b1b1d', '27272a', '121213', 'd4a53a'), ('Midnight Navy', '1d3a6b', '0d1b36', '10182a', '192338', '0a101d', 'd8b25a'), ('Black & Silver', '33363b', '141517', '161719', '222428', '0e0f10', 'c3c9d1'), ('Forest & Tan', '2f5d3a', '183320', '151d17', '1f2a21', '0e140f', 'c9a66b'), ('Burgundy & Cream', '7a1f2b', '430f17', '201214', '2f1b1e', '150b0c', 'e3cfa4'), ('Steel & Ice', '3b5a72', '1f3242', '151b21', '212a33', '0e1216', '9fd0e8'), ('Army Olive', '56602c', '2e3416', '1a1c12', '262a1a', '11130b', 'c2b75a'), ('Espresso & Copper', '6b3f27', '3a2014', '1d1410', '2a1e18', '130d0a', 'd08a5a'), ('Deep Teal', '10636a', '073539', '0f1c1d', '172a2b', '091213', 'd6b56a'), ('Graphite & Red', '8f1d1d', '4a0e0e', '191919', '262626', '101010', 'e25b5b'), ('Slate & Orange', '4a525c', '282d33', '181b1f', '252a30', '101215', 'e08a3c'), ('Black & Emerald', '0f6b4f', '06372a', '0e1211', '18201d', '080b0a', '3ecf9a'), ('Royal Purple & Gold', '4b2a86', '28154a', '181225', '241c36', '100c19', 'd9ae4a'), ('Rose Gold', '9a5b63', '5c333a', '21181a', '302326', '161012', 'e8b4a6'), ('Blush & Cream', 'b06a80', '6e3c4d', '24191e', '35252c', '181014', 'f3c9d3'), ('Plum & Pink', '7d2d6b', '451739', '1f121c', '2f1c2a', '150c13', 'ee8fc4'), ('Lavender Night', '6a5a9e', '3b3160', '1a1724', '272336', '110f18', 'c7b8f5'), ('Berry & Champagne', '8c2250', '4d102b', '1f1117', '2e1a22', '140a0f', 'e9cf9a'), ('Aqua & Coral', '1c7f86', '0c474b', '101c1e', '192b2e', '0a1314', 'ff9e8a')]
 # team colours: (key, name, banner, banner shade, page, box, inner, trim)
 _CS_TEAMS = {'nhl': [('nhl-anaheimducks', 'Anaheim Ducks', 'd64d00', '101010', '22120a', '351d0f', '160c06', 'c9b087'), ('nhl-bostonbruins', 'Boston Bruins', '181818', '101010', '161616', '222222', '0e0e0e', 'ffb81c'), ('nhl-buffalosabres', 'Buffalo Sabres', '00468b', '002e5a', '0a1622', '0f2335', '060e16', 'fdb71a'), ('nhl-calgaryflames', 'Calgary Flames', 'c6102e', '101010', '220a0e', '350f16', '160609', 'f1be48'), ('nhl-carolinahurricanes', 'Carolina Hurricanes', 'cc0a2f', '101010', '220a0e', '350f17', '160609', 'a1b1ba'), ('nhl-chicagoblackhawks', 'Chicago Blackhawks', 'cc0a2b', '101010', '220a0e', '350f16', '160609', 'ffd100'), ('nhl-coloradoavalanche', 'Colorado Avalanche', '6f263d', '481928', '200b12', '33121c', '15070b', '4a90c8'), ('nhl-columbusbluejackets', 'Columbus Blue Jackets', '002d62', '001d40', '0a1522', '0f2135', '060d16', 'e31937'), ('nhl-dallasstars', 'Dallas Stars', '006847', '00442e', '0a221a', '0f3529', '061611', 'a7adb0'), ('nhl-detroitredwings', 'Detroit Red Wings', 'c61025', '810b18', '220a0c', '350f14', '160608', 'adadad'), ('nhl-edmontonoilers', 'Edmonton Oilers', '00388c', '00245b', '0a1322', '0f1f35', '060c16', 'ff4c00'), ('nhl-floridapanthers', 'Florida Panthers', 'c6102e', '810a1e', '220a0e', '350f16', '160609', 'c9a96a'), ('nhl-losangeleskings', 'Los Angeles Kings', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'a2aaad'), ('nhl-minnesotawild', 'Minnesota Wild', '154734', '0e2e22', '0a2119', '103527', '061610', 'c8233a'), ('nhl-montrealcanadiens', 'Montreal Canadiens', 'af1e2d', '72141d', '220a0c', '350f13', '160608', '3a6fd8'), ('nhl-nashvillepredators', 'Nashville Predators', 'd69300', '8b6000', '221a0a', '352a0f', '161106', '0c57c0'), ('nhl-newjerseydevils', 'New Jersey Devils', 'c61025', '101010', '220a0c', '350f14', '160608', 'adadad'), ('nhl-newyorkislanders', 'New York Islanders', '00539b', '003665', '0a1722', '0f2435', '060f16', 'f47d31'), ('nhl-newyorkrangers', 'New York Rangers', '0038a8', '00246d', '0a1222', '0f1c35', '060b16', 'e51937'), ('nhl-ottawasenators', 'Ottawa Senators', '141414', '101010', '161616', '222222', '0e0e0e', 'da1a32'), ('nhl-philadelphiaflyers', 'Philadelphia Flyers', 'ce4009', '101010', '22100a', '351a0f', '160b06', 'adadad'), ('nhl-pittsburghpenguins', 'Pittsburgh Penguins', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'fcb514'), ('nhl-sanjosesharks', 'San Jose Sharks', '007889', '004e59', '0a1f22', '0f3135', '061416', '12c2d0'), ('nhl-seattlekraken', 'Seattle Kraken', '001f3f', '001429', '0a1522', '0f2235', '060e16', '88d3d3'), ('nhl-stlouisblues', 'St. Louis Blues', '00529c', '003565', '0a1622', '0f2335', '060e16', 'fcb514'), ('nhl-tampabaylightning', 'Tampa Bay Lightning', '00285e', '001a3d', '0a1422', '0f2035', '060d16', '95aac6'), ('nhl-torontomapleleafs', 'Toronto Maple Leafs', '00337a', '00214f', '0a1422', '0f1f35', '060d16', '95a9c6'), ('nhl-utahmammoth', 'Utah Mammoth', '141414', '0f0f0f', '161616', '222222', '0e0e0e', '71afe5'), ('nhl-vancouvercanucks', 'Vancouver Canucks', '00205b', '00153b', '0a1222', '0f1d35', '060c16', '00cc6f'), ('nhl-vegasgoldenknights', 'Vegas Golden Knights', '937943', '604f2c', '1e190e', '2f2716', '131009', '596e73'), ('nhl-washingtoncapitals', 'Washington Capitals', 'c6102e', '810a1e', '220a0e', '350f16', '160609', '2e549e'), ('nhl-winnipegjets', 'Winnipeg Jets', '041e42', '03132b', '0a1422', '0f1f35', '060d16', '4a86c8')], 'nhl-away': [('nhl-anaheimducks-away', 'Anaheim Ducks', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'fc4c02'), ('nhl-bostonbruins-away', 'Boston Bruins', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'ffb81c'), ('nhl-buffalosabres-away', 'Buffalo Sabres', '001e4a', '04080e', '060e19', '0b182c', '040910', 'fdb71a'), ('nhl-calgaryflames-away', 'Calgary Flames', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e8203f'), ('nhl-carolinahurricanes-away', 'Carolina Hurricanes', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e0203a'), ('nhl-chicagoblackhawks-away', 'Chicago Blackhawks', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e31837'), ('nhl-coloradoavalanche-away', 'Colorado Avalanche', '1f1d3a', '06060c', '0b0b15', '141225', '07070e', 'c8486a'), ('nhl-columbusbluejackets-away', 'Columbus Blue Jackets', '001a3d', '04080e', '060e19', '0b192c', '040910', 'e31937'), ('nhl-dallasstars-away', 'Dallas Stars', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '00d68e'), ('nhl-detroitredwings-away', 'Detroit Red Wings', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e31837'), ('nhl-edmontonoilers-away', 'Edmonton Oilers', '00143d', '04070e', '060d19', '0b162c', '040810', 'ff4c00'), ('nhl-floridapanthers-away', 'Florida Panthers', '041330', '04070e', '060d19', '0b162c', '040810', 'e51937'), ('nhl-losangeleskings-away', 'Los Angeles Kings', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'a1b1ba'), ('nhl-minnesotawild-away', 'Minnesota Wild', '0c2e22', '040e0a', '071913', '0b2c20', '04100c', 'c8233a'), ('nhl-montrealcanadiens-away', 'Montreal Canadiens', '101a4a', '04050e', '060a19', '0b112c', '040610', 'd92b3c'), ('nhl-nashvillepredators-away', 'Nashville Predators', '041230', '04070e', '060c19', '0b162c', '040810', 'ffb81c'), ('nhl-newjerseydevils-away', 'New Jersey Devils', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e0203a'), ('nhl-newyorkislanders-away', 'New York Islanders', '002f63', '04090e', '060f19', '0b1b2c', '040a10', 'f47d31'), ('nhl-newyorkrangers-away', 'New York Rangers', '0a1f5c', '04060e', '060b19', '0b132c', '040710', 'e51937'), ('nhl-ottawasenators-away', 'Ottawa Senators', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e31837'), ('nhl-philadelphiaflyers-away', 'Philadelphia Flyers', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'f74902'), ('nhl-pittsburghpenguins-away', 'Pittsburgh Penguins', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'fcb514'), ('nhl-sanjosesharks-away', 'San Jose Sharks', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '00c2d6'), ('nhl-seattlekraken-away', 'Seattle Kraken', '00172e', '04090e', '061019', '0b1c2c', '040a10', '88d3d3'), ('nhl-stlouisblues-away', 'St. Louis Blues', '001a45', '04080e', '060d19', '0b172c', '040910', 'fcb514'), ('nhl-tampabaylightning-away', 'Tampa Bay Lightning', '001433', '04080e', '060e19', '0b182c', '040910', '5b8fd6'), ('nhl-torontomapleleafs-away', 'Toronto Maple Leafs', '001433', '04080e', '060e19', '0b182c', '040910', 'adadad'), ('nhl-utahmammoth-away', 'Utah Mammoth', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '71afe5'), ('nhl-vancouvercanucks-away', 'Vancouver Canucks', '001a33', '04090e', '061019', '0b1c2c', '040a10', '00d674'), ('nhl-vegasgoldenknights-away', 'Vegas Golden Knights', '1e1e1e', '090909', '101010', '1c1c1c', '0a0a0a', 'c5a866'), ('nhl-washingtoncapitals-away', 'Washington Capitals', '06142b', '04080e', '060e19', '0b182c', '040910', 'e0203a'), ('nhl-winnipegjets-away', 'Winnipeg Jets', '04102b', '04070e', '060c19', '0b152c', '040810', '4a86c8')], 'nhl-white': [('nhl-anaheimducks-white', 'Anaheim Ducks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'd64d00', '111111'), ('nhl-bostonbruins-white', 'Boston Bruins', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '1a1718', 'ffb81c'), ('nhl-buffalosabres-white', 'Buffalo Sabres', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00468b', 'fdb71a'), ('nhl-calgaryflames-white', 'Calgary Flames', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6102e', 'f1be48'), ('nhl-carolinahurricanes-white', 'Carolina Hurricanes', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'cc0a2f', '111111'), ('nhl-chicagoblackhawks-white', 'Chicago Blackhawks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'cc0a2b', 'ffd100'), ('nhl-coloradoavalanche-white', 'Colorado Avalanche', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '6f263d', '4a90c8'), ('nhl-columbusbluejackets-white', 'Columbus Blue Jackets', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002d62', 'e31937'), ('nhl-dallasstars-white', 'Dallas Stars', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '006847', '006847'), ('nhl-detroitredwings-white', 'Detroit Red Wings', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c61025', 'c61025'), ('nhl-edmontonoilers-white', 'Edmonton Oilers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00388c', 'ff4c00'), ('nhl-floridapanthers-white', 'Florida Panthers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6102e', 'c9a96a'), ('nhl-losangeleskings-white', 'Los Angeles Kings', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', '141414'), ('nhl-minnesotawild-white', 'Minnesota Wild', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '154734', 'c8233a'), ('nhl-montrealcanadiens-white', 'Montreal Canadiens', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'af1e2d', '3a6fd8'), ('nhl-nashvillepredators-white', 'Nashville Predators', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'd69300', '041e42'), ('nhl-newjerseydevils-white', 'New Jersey Devils', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c61025', '111111'), ('nhl-newyorkislanders-white', 'New York Islanders', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00539b', 'f47d31'), ('nhl-newyorkrangers-white', 'New York Rangers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0038a8', 'e51937'), ('nhl-ottawasenators-white', 'Ottawa Senators', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', 'da1a32'), ('nhl-philadelphiaflyers-white', 'Philadelphia Flyers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'ce4009', '111111'), ('nhl-pittsburghpenguins-white', 'Pittsburgh Penguins', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', 'fcb514'), ('nhl-sanjosesharks-white', 'San Jose Sharks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '007889', '12c2d0'), ('nhl-seattlekraken-white', 'Seattle Kraken', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '001f3f', '001f3f'), ('nhl-stlouisblues-white', 'St. Louis Blues', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00529c', 'fcb514'), ('nhl-tampabaylightning-white', 'Tampa Bay Lightning', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00285e', '00285e'), ('nhl-torontomapleleafs-white', 'Toronto Maple Leafs', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00337a', '00337a'), ('nhl-utahmammoth-white', 'Utah Mammoth', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', '141414'), ('nhl-vancouvercanucks-white', 'Vancouver Canucks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00205b', '00a057'), ('nhl-vegasgoldenknights-white', 'Vegas Golden Knights', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '937943', '333f42'), ('nhl-washingtoncapitals-white', 'Washington Capitals', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6102e', '2a4c8f'), ('nhl-winnipegjets-white', 'Winnipeg Jets', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '041e42', '4a86c8')], 'nba': [('nba-atlantahawks', 'Atlanta Hawks', 'c6102e', '101010', '220a0e', '350f16', '160609', 'fdb927'), ('nba-bostonceltics', 'Boston Celtics', '007a33', '004f21', '0a2214', '0f351f', '06160d', 'c9a45c'), ('nba-brooklynnets', 'Brooklyn Nets', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'adadad'), ('nba-charlottehornets', 'Charlotte Hornets', '00788c', '004e5b', '0a1e22', '0f3035', '061416', '341fad'), ('nba-chicagobulls', 'Chicago Bulls', 'c6103e', '101010', '220a10', '350f19', '16060a', 'adadad'), ('nba-clevelandcavaliers', 'Cleveland Cavaliers', '860038', '570024', '220a14', '350f1f', '16060d', 'fdbb30'), ('nba-dallasmavericks', 'Dallas Mavericks', '00538c', '00365b', '0a1822', '0f2635', '060f16', 'a2b1b9'), ('nba-denvernuggets', 'Denver Nuggets', '0e2240', '09162a', '0a1322', '0f1f35', '060c16', 'fec524'), ('nba-detroitpistons', 'Detroit Pistons', '1d42b9', '132b78', '0a0f22', '0f1835', '060a16', 'e01e3c'), ('nba-goldenstatewarriors', 'Golden State Warriors', '1d428a', '132b5a', '0a1222', '0f1c35', '060c16', 'ffc72c'), ('nba-houstonrockets', 'Houston Rockets', 'c6103e', '101010', '220a10', '350f19', '16060a', 'a1b1ba'), ('nba-indianapacers', 'Indiana Pacers', '002d62', '001d40', '0a1522', '0f2135', '060d16', 'fdbb30'), ('nba-laclippers', 'LA Clippers', '12173f', '0c0f29', '0a0c22', '0f1435', '060816', 'e0203a'), ('nba-losangeleslakers', 'Los Angeles Lakers', '552583', '371855', '160a22', '230f35', '0e0616', 'fdb927'), ('nba-memphisgrizzlies', 'Memphis Grizzlies', '12173f', '0c0f29', '0a0c22', '0f1435', '060816', '7c9ad0'), ('nba-miamiheat', 'Miami Heat', '98002e', '101010', '220a11', '350f1b', '16060b', 'f9a01b'), ('nba-milwaukeebucks', 'Milwaukee Bucks', '00471b', '002e12', '0a2213', '0f351e', '06160c', 'adadad'), ('nba-minnesotatimberwolves', 'Minnesota Timberwolves', '0c2340', '08172a', '0a1422', '0f2035', '060d16', '78be20'), ('nba-neworleanspelicans', 'New Orleans Pelicans', '0c2340', '08172a', '0a1422', '0f2035', '060d16', 'c2a661'), ('nba-newyorkknicks', 'New York Knicks', '006bb6', '004676', '0a1822', '0f2635', '060f16', 'f58426'), ('nba-oklahomacitythunder', 'Oklahoma City Thunder', '007ac1', '004f7d', '0a1922', '0f2735', '061016', 'f25c3d'), ('nba-orlandomagic', 'Orlando Magic', '0077c0', '004d7d', '0a1922', '0f2735', '061016', 'a1b1ba'), ('nba-philadelphia76ers', 'Philadelphia 76ers', '006bb6', '004676', '0a1822', '0f2635', '060f16', 'f01e4b'), ('nba-phoenixsuns', 'Phoenix Suns', '1d1160', '130b3e', '0d0a22', '150f35', '090616', 'e56020'), ('nba-portlandtrailblazers', 'Portland Trail Blazers', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'e03a3e'), ('nba-sacramentokings', 'Sacramento Kings', '5a2d81', '3a1d54', '160b20', '241233', '0f0715', 'a6afb4'), ('nba-sanantoniospurs', 'San Antonio Spurs', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'a1b1ba'), ('nba-torontoraptors', 'Toronto Raptors', 'c6103e', '101010', '220a10', '350f19', '16060a', 'adadad'), ('nba-utahjazz', 'Utah Jazz', '3e2680', '281953', '100a21', '1a1035', '0a0616', '79a3dc'), ('nba-washingtonwizards', 'Washington Wizards', 'c6102e', '810a1e', '220a0e', '350f16', '160609', '005fcc')], 'nba-away': [('nba-atlantahawks-away', 'Atlanta Hawks', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e03a3e'), ('nba-bostonceltics-away', 'Boston Celtics', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '21b561'), ('nba-brooklynnets-away', 'Brooklyn Nets', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'adadad'), ('nba-charlottehornets-away', 'Charlotte Hornets', '140b45', '05040e', '090619', '100b2c', '060410', '00c2de'), ('nba-chicagobulls-away', 'Chicago Bulls', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e31848'), ('nba-clevelandcavaliers-away', 'Cleveland Cavaliers', '230a15', '0e0408', '18070e', '2b0d19', '100509', 'fdbb30'), ('nba-dallasmavericks-away', 'Dallas Mavericks', '071a33', '04080e', '060f19', '0b192c', '040910', '3d8fe0'), ('nba-denvernuggets-away', 'Denver Nuggets', '0b1830', '04070e', '060d19', '0b172c', '040810', 'fec524'), ('nba-detroitpistons-away', 'Detroit Pistons', '0b1228', '04060e', '070b19', '0c132b', '040710', 'e01e3c'), ('nba-goldenstatewarriors-away', 'Golden State Warriors', '0f1e47', '04060e', '060b19', '0b142c', '040710', 'ffc72c'), ('nba-houstonrockets-away', 'Houston Rockets', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e31848'), ('nba-indianapacers-away', 'Indiana Pacers', '071a33', '04080e', '060f19', '0b192c', '040910', 'fdbb30'), ('nba-laclippers-away', 'LA Clippers', '101230', '04050d', '080918', '0e0f29', '05060f', 'e0203a'), ('nba-losangeleslakers-away', 'Los Angeles Lakers', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'fdb927'), ('nba-memphisgrizzlies-away', 'Memphis Grizzlies', '0b0f2a', '04050e', '070919', '0b102c', '040610', '7c9ad0'), ('nba-miamiheat-away', 'Miami Heat', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'f9a01b'), ('nba-milwaukeebucks-away', 'Milwaukee Bucks', '072712', '040e07', '06190d', '0b2c16', '041008', 'adadad'), ('nba-minnesotatimberwolves-away', 'Minnesota Timberwolves', '081830', '04080e', '060e19', '0b182c', '040910', '78be20'), ('nba-neworleanspelicans-away', 'New Orleans Pelicans', '081830', '04080e', '060e19', '0b182c', '040910', 'c2a661'), ('nba-newyorkknicks-away', 'New York Knicks', '0a1e3d', '04080e', '060e19', '0b182c', '040910', 'f58426'), ('nba-oklahomacitythunder-away', 'Oklahoma City Thunder', '06223f', '04090e', '061019', '0b1b2c', '040a10', 'f25c3d'), ('nba-orlandomagic-away', 'Orlando Magic', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '1e9bf0'), ('nba-philadelphia76ers-away', 'Philadelphia 76ers', '071a3d', '04070e', '060d19', '0b172c', '040810', 'f01e4b'), ('nba-phoenixsuns-away', 'Phoenix Suns', '120a38', '05040e', '0a0619', '110b2c', '060410', 'ff6a20'), ('nba-portlandtrailblazers-away', 'Portland Trail Blazers', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e03a3e'), ('nba-sacramentokings-away', 'Sacramento Kings', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '9b6cd8'), ('nba-sanantoniospurs-away', 'San Antonio Spurs', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'a1b1ba'), ('nba-torontoraptors-away', 'Toronto Raptors', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e31848'), ('nba-utahjazz-away', 'Utah Jazz', '160c2e', '07040e', '0c0719', '150b2c', '080410', 'f9a01b'), ('nba-washingtonwizards-away', 'Washington Wizards', '061a33', '04080e', '060f19', '0b1a2c', '040a10', 'e31837')], 'nba-white': [('nba-atlantahawks-white', 'Atlanta Hawks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6102e', 'fdb927'), ('nba-bostonceltics-white', 'Boston Celtics', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '007a33', 'c9a45c'), ('nba-brooklynnets-white', 'Brooklyn Nets', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', '141414'), ('nba-charlottehornets-white', 'Charlotte Hornets', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00788c', '1d1160'), ('nba-chicagobulls-white', 'Chicago Bulls', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6103e', '111111'), ('nba-clevelandcavaliers-white', 'Cleveland Cavaliers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '860038', 'fdbb30'), ('nba-dallasmavericks-white', 'Dallas Mavericks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00538c', '00538c'), ('nba-denvernuggets-white', 'Denver Nuggets', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0e2240', 'fec524'), ('nba-detroitpistons-white', 'Detroit Pistons', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '1d42b9', 'e01e3c'), ('nba-goldenstatewarriors-white', 'Golden State Warriors', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '1d428a', 'ffc72c'), ('nba-houstonrockets-white', 'Houston Rockets', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6103e', '111111'), ('nba-indianapacers-white', 'Indiana Pacers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002d62', 'fdbb30'), ('nba-laclippers-white', 'LA Clippers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '12173f', 'e0203a'), ('nba-losangeleslakers-white', 'Los Angeles Lakers', 'fdb927', 'e9a516', 'f6e2a4', 'fbedc2', 'f1d98f', '552583', '552583'), ('nba-memphisgrizzlies-white', 'Memphis Grizzlies', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '12173f', '12173f'), ('nba-miamiheat-white', 'Miami Heat', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '98002e', 'f9a01b'), ('nba-milwaukeebucks-white', 'Milwaukee Bucks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00471b', '00471b'), ('nba-minnesotatimberwolves-white', 'Minnesota Timberwolves', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0c2340', '78be20'), ('nba-neworleanspelicans-white', 'New Orleans Pelicans', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0c2340', 'c2a661'), ('nba-newyorkknicks-white', 'New York Knicks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '006bb6', 'f58426'), ('nba-oklahomacitythunder-white', 'Oklahoma City Thunder', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '007ac1', 'f25c3d'), ('nba-orlandomagic-white', 'Orlando Magic', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0077c0', '0077c0'), ('nba-philadelphia76ers-white', 'Philadelphia 76ers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '006bb6', 'f01e4b'), ('nba-phoenixsuns-white', 'Phoenix Suns', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '1d1160', 'e56020'), ('nba-portlandtrailblazers-white', 'Portland Trail Blazers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', 'e03a3e'), ('nba-sacramentokings-white', 'Sacramento Kings', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '5a2d81', '5a2d81'), ('nba-sanantoniospurs-white', 'San Antonio Spurs', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', '141414'), ('nba-torontoraptors-white', 'Toronto Raptors', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6103e', '111111'), ('nba-utahjazz-white', 'Utah Jazz', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '3e2680', '3e2680'), ('nba-washingtonwizards-white', 'Washington Wizards', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6102e', '002b5c')], 'nfl': [('nfl-arizonacardinals', 'Arizona Cardinals', '97233f', '101010', '220a10', '350f19', '16060a', 'ffb612'), ('nfl-atlantafalcons', 'Atlanta Falcons', '141414', '101010', '161616', '222222', '0e0e0e', 'c8102e'), ('nfl-baltimoreravens', 'Baltimore Ravens', '241773', '170f4b', '0d0a22', '150f35', '080616', 'c9a227'), ('nfl-buffalobills', 'Buffalo Bills', '00338d', '00215c', '0a1222', '0f1d35', '060c16', 'e0203a'), ('nfl-carolinapanthers', 'Carolina Panthers', '101820', '0a1015', '0e161d', '17222e', '090e13', '0095db'), ('nfl-chicagobears', 'Chicago Bears', '0b162a', '070e1b', '0a1222', '0f1d35', '060c16', 'e64100'), ('nfl-cincinnatibengals', 'Cincinnati Bengals', '161616', '0f0f0f', '161616', '222222', '0e0e0e', 'fb4f14'), ('nfl-clevelandbrowns', 'Cleveland Browns', '472a08', '2e1b05', '22170a', '35240f', '160f06', 'ff3c00'), ('nfl-dallascowboys', 'Dallas Cowboys', '002a5c', '001b3c', '0a1522', '0f2135', '060d16', 'a7afb4'), ('nfl-denverbroncos', 'Denver Broncos', 'd33804', '892502', '22100a', '35190f', '160a06', '1a5db2'), ('nfl-detroitlions', 'Detroit Lions', '0076b6', '004d76', '0a1922', '0f2835', '061016', 'a8adb3'), ('nfl-greenbaypackers', 'Green Bay Packers', '204e32', '153321', '0d1f14', '14311f', '08140d', 'ffb612'), ('nfl-houstontexans', 'Houston Texans', '03202f', '02151f', '0a1922', '0f2835', '061016', 'eb0028'), ('nfl-indianapoliscolts', 'Indianapolis Colts', '002c5f', '001d3e', '0a1522', '0f2135', '060d16', '95acc6'), ('nfl-jacksonvillejaguars', 'Jacksonville Jaguars', '006778', '00434e', '0a1e22', '0f3035', '061416', 'd7a22a'), ('nfl-kansascitychiefs', 'Kansas City Chiefs', 'c2142f', '7e0d1f', '220a0d', '350f15', '160609', 'ffb81c'), ('nfl-lasvegasraiders', 'Las Vegas Raiders', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'a5acaf'), ('nfl-losangeleschargers', 'Los Angeles Chargers', '0080c6', '005381', '0a1922', '0f2835', '061016', 'ffc20e'), ('nfl-losangelesrams', 'Los Angeles Rams', '003594', '002260', '0a1222', '0f1d35', '060c16', 'ffd100'), ('nfl-miamidolphins', 'Miami Dolphins', '008e97', '005c62', '0a2022', '0f3335', '061516', 'fc6a20'), ('nfl-minnesotavikings', 'Minnesota Vikings', '4f2683', '331955', '140a22', '200f35', '0d0616', 'ffc62f'), ('nfl-newenglandpatriots', 'New England Patriots', '002a5c', '001b3c', '0a1522', '0f2135', '060d16', 'd9213d'), ('nfl-neworleanssaints', 'New Orleans Saints', '101820', '0a1015', '0e161d', '17222e', '090e13', 'd2ba89'), ('nfl-newyorkgiants', 'New York Giants', '0b2265', '071642', '0a1022', '0f1935', '060a16', 'd9213d'), ('nfl-newyorkjets', 'New York Jets', '125740', '0c392a', '0a221a', '0f3529', '061611', 'adadad'), ('nfl-philadelphiaeagles', 'Philadelphia Eagles', '004c54', '003137', '0a1f22', '0f3235', '061416', 'a7afb4'), ('nfl-pittsburghsteelers', 'Pittsburgh Steelers', '101820', '0a1015', '0e161d', '17222e', '090e13', 'ffb612'), ('nfl-sanfrancisco49ers', 'San Francisco 49ers', 'aa0000', '6e0000', '220a0a', '350f0f', '160606', 'c2a661'), ('nfl-seattleseahawks', 'Seattle Seahawks', '002244', '00162c', '0a1622', '0f2235', '060e16', '69be28'), ('nfl-tampabaybuccaneers', 'Tampa Bay Buccaneers', 'cd0a0a', '850606', '220a0a', '350f0f', '160606', 'ff7900'), ('nfl-tennesseetitans', 'Tennessee Titans', '0c2340', '08172a', '0a1422', '0f2035', '060d16', '4b92db'), ('nfl-washingtoncommanders', 'Washington Commanders', '5a1414', '3a0d0d', '220a0a', '350f0f', '160606', 'ffb612')], 'nfl-away': [('nfl-arizonacardinals-away', 'Arizona Cardinals', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'd6204a'), ('nfl-atlantafalcons-away', 'Atlanta Falcons', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e0203a'), ('nfl-baltimoreravens-away', 'Baltimore Ravens', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '896bf0'), ('nfl-buffalobills-away', 'Buffalo Bills', '06142e', '04070e', '060d19', '0b172c', '040810', 'e0203a'), ('nfl-carolinapanthers-away', 'Carolina Panthers', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '0095db'), ('nfl-chicagobears-away', 'Chicago Bears', '0b162a', '04070e', '070d19', '0b172c', '040810', 'e64100'), ('nfl-cincinnatibengals-away', 'Cincinnati Bengals', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'fb4f14'), ('nfl-clevelandbrowns-away', 'Cleveland Browns', '2a1a05', '0e0a04', '191106', '2c1e0b', '100b04', 'ff5a14'), ('nfl-dallascowboys-away', 'Dallas Cowboys', '041630', '04080e', '060e19', '0b192c', '040910', 'a7afb4'), ('nfl-denverbroncos-away', 'Denver Broncos', '06142b', '04080e', '060e19', '0b182c', '040910', 'fb4f14'), ('nfl-detroitlions-away', 'Detroit Lions', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '1e9be0'), ('nfl-greenbaypackers-away', 'Green Bay Packers', '0e2017', '060c09', '0a1610', '11261c', '060e0a', 'ffb612'), ('nfl-houstontexans-away', 'Houston Texans', '041c2a', '040a0e', '061319', '0b202c', '040c10', 'eb0028'), ('nfl-indianapoliscolts-away', 'Indianapolis Colts', '03152b', '04080e', '060f19', '0b1a2c', '040a10', 'adadad'), ('nfl-jacksonvillejaguars-away', 'Jacksonville Jaguars', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'd7a22a'), ('nfl-kansascitychiefs-away', 'Kansas City Chiefs', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e31837'), ('nfl-lasvegasraiders-away', 'Las Vegas Raiders', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'a7b0b4'), ('nfl-losangeleschargers-away', 'Los Angeles Chargers', '081630', '04070e', '060d19', '0b172c', '040810', 'ffc20e'), ('nfl-losangelesrams-away', 'Los Angeles Rams', '001a45', '04080e', '060d19', '0b172c', '040910', 'ffd100'), ('nfl-miamidolphins-away', 'Miami Dolphins', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '00ccd6'), ('nfl-minnesotavikings-away', 'Minnesota Vikings', '1e0f38', '08040e', '0d0719', '170c2b', '090410', 'ffc62f'), ('nfl-newenglandpatriots-away', 'New England Patriots', '04132b', '04080e', '060e19', '0b182c', '040910', 'd9213d'), ('nfl-neworleanssaints-away', 'New Orleans Saints', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'd2ba89'), ('nfl-newyorkgiants-away', 'New York Giants', '071436', '04070e', '060c19', '0b142c', '040710', 'd9213d'), ('nfl-newyorkjets-away', 'New York Jets', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '30a66d'), ('nfl-philadelphiaeagles-away', 'Philadelphia Eagles', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '00d6ca'), ('nfl-pittsburghsteelers-away', 'Pittsburgh Steelers', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'ffb612'), ('nfl-sanfrancisco49ers-away', 'San Francisco 49ers', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'd7263d'), ('nfl-seattleseahawks-away', 'Seattle Seahawks', '04142a', '04080e', '060e19', '0b192c', '040910', '69be28'), ('nfl-tampabaybuccaneers-away', 'Tampa Bay Buccaneers', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'ff5a1f'), ('nfl-tennesseetitans-away', 'Tennessee Titans', '081530', '04070e', '060c19', '0b162c', '040810', '4b92db'), ('nfl-washingtoncommanders-away', 'Washington Commanders', '2a0909', '0e0404', '190606', '2c0b0b', '100404', 'ffb612')], 'nfl-white': [('nfl-arizonacardinals-white', 'Arizona Cardinals', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '97233f', 'ffb612'), ('nfl-atlantafalcons-white', 'Atlanta Falcons', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', 'c8102e'), ('nfl-baltimoreravens-white', 'Baltimore Ravens', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '241773', 'c9a227'), ('nfl-buffalobills-white', 'Buffalo Bills', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00338d', 'e0203a'), ('nfl-carolinapanthers-white', 'Carolina Panthers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '101820', '0095db'), ('nfl-chicagobears-white', 'Chicago Bears', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0b162a', 'e64100'), ('nfl-cincinnatibengals-white', 'Cincinnati Bengals', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '161616', 'fb4f14'), ('nfl-clevelandbrowns-white', 'Cleveland Browns', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '472a08', 'ff3c00'), ('nfl-dallascowboys-white', 'Dallas Cowboys', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002a5c', '002a5c'), ('nfl-denverbroncos-white', 'Denver Broncos', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'd33804', '0a2343'), ('nfl-detroitlions-white', 'Detroit Lions', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0076b6', '0076b6'), ('nfl-greenbaypackers-white', 'Green Bay Packers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '204e32', 'ffb612'), ('nfl-houstontexans-white', 'Houston Texans', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '03202f', 'eb0028'), ('nfl-indianapoliscolts-white', 'Indianapolis Colts', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002c5f', '002c5f'), ('nfl-jacksonvillejaguars-white', 'Jacksonville Jaguars', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '006778', 'd7a22a'), ('nfl-kansascitychiefs-white', 'Kansas City Chiefs', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c2142f', 'ffb81c'), ('nfl-lasvegasraiders-white', 'Las Vegas Raiders', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', '141414'), ('nfl-losangeleschargers-white', 'Los Angeles Chargers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0080c6', 'ffc20e'), ('nfl-losangelesrams-white', 'Los Angeles Rams', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '003594', 'ffd100'), ('nfl-miamidolphins-white', 'Miami Dolphins', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '008e97', 'fc6a20'), ('nfl-minnesotavikings-white', 'Minnesota Vikings', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '4f2683', 'ffc62f'), ('nfl-newenglandpatriots-white', 'New England Patriots', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002a5c', 'd9213d'), ('nfl-neworleanssaints-white', 'New Orleans Saints', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '101820', '101820'), ('nfl-newyorkgiants-white', 'New York Giants', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0b2265', 'd9213d'), ('nfl-newyorkjets-white', 'New York Jets', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '125740', '125740'), ('nfl-philadelphiaeagles-white', 'Philadelphia Eagles', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '004c54', '004c54'), ('nfl-pittsburghsteelers-white', 'Pittsburgh Steelers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '101820', 'ffb612'), ('nfl-sanfrancisco49ers-white', 'San Francisco 49ers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'aa0000', 'c2a661'), ('nfl-seattleseahawks-white', 'Seattle Seahawks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002244', '69be28'), ('nfl-tampabaybuccaneers-white', 'Tampa Bay Buccaneers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'cd0a0a', 'ff7900'), ('nfl-tennesseetitans-white', 'Tennessee Titans', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0c2340', '4b92db'), ('nfl-washingtoncommanders-white', 'Washington Commanders', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '5a1414', 'ffb612')], 'mlb': [('mlb-arizonadiamondbacks', 'Arizona Diamondbacks', 'a71930', '101010', '220a0e', '350f16', '160609', 'd5bf85'), ('mlb-athletics', 'Athletics', '003831', '002420', '0a221f', '0f3531', '061614', 'efb21e'), ('mlb-atlantabraves', 'Atlanta Braves', '13274f', '0c1933', '0a1222', '0f1c35', '060b16', 'd9213d'), ('mlb-baltimoreorioles', 'Baltimore Orioles', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'df4601'), ('mlb-bostonredsox', 'Boston Red Sox', '0c2340', '08172a', '0a1422', '0f2035', '060d16', 'd9363f'), ('mlb-chicagocubs', 'Chicago Cubs', '0e3386', '092157', '0a1122', '0f1b35', '060b16', 'db3a3b'), ('mlb-chicagowhitesox', 'Chicago White Sox', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'a1b1ba'), ('mlb-cincinnatireds', 'Cincinnati Reds', 'c6011f', '810114', '220a0d', '350f15', '160609', 'adadad'), ('mlb-clevelandguardians', 'Cleveland Guardians', '00385d', '00243c', '0a1822', '0f2635', '061016', 'e5213f'), ('mlb-coloradorockies', 'Colorado Rockies', '33006f', '101010', '150a22', '210f35', '0d0616', 'a1b1ba'), ('mlb-detroittigers', 'Detroit Tigers', '0c2340', '08172a', '0a1422', '0f2035', '060d16', 'fa4616'), ('mlb-houstonastros', 'Houston Astros', '002d62', '001d40', '0a1522', '0f2135', '060d16', 'eb6e1f'), ('mlb-kansascityroyals', 'Kansas City Royals', '004687', '002d58', '0a1622', '0f2335', '060e16', 'c4a15e'), ('mlb-losangelesangels', 'Los Angeles Angels', 'ba0021', '790015', '220a0e', '350f16', '160609', 'a1b1ba'), ('mlb-losangelesdodgers', 'Los Angeles Dodgers', '005a9c', '003a65', '0a1822', '0f2535', '060f16', '95b1c6'), ('mlb-miamimarlins', 'Miami Marlins', '141414', '0f0f0f', '161616', '222222', '0e0e0e', '00a3e0'), ('mlb-milwaukeebrewers', 'Milwaukee Brewers', '12284b', '0c1a31', '0a1322', '0f1e35', '060c16', 'ffc52f'), ('mlb-minnesotatwins', 'Minnesota Twins', '002b5c', '001c3c', '0a1522', '0f2135', '060e16', 'd9213f'), ('mlb-newyorkmets', 'New York Mets', '002d72', '001d4a', '0a1322', '0f1e35', '060c16', 'ff5910'), ('mlb-newyorkyankees', 'New York Yankees', '132448', '0c172f', '0a1122', '0f1c35', '060b16', 'a1b1ba'), ('mlb-philadelphiaphillies', 'Philadelphia Phillies', 'bf1821', '7c0f15', '220a0b', '350f12', '160607', '3d74d6'), ('mlb-pittsburghpirates', 'Pittsburgh Pirates', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'fdb827'), ('mlb-sandiegopadres', 'San Diego Padres', '262626', '191919', '161616', '222222', '0e0e0e', 'ffc425'), ('mlb-sanfranciscogiants', 'San Francisco Giants', '141414', '0f0f0f', '161616', '222222', '0e0e0e', 'fd5a1e'), ('mlb-seattlemariners', 'Seattle Mariners', '0c2c56', '081d38', '0a1422', '0f2035', '060d16', '00ccc2'), ('mlb-stlouiscardinals', 'St. Louis Cardinals', 'be0a14', '7b070d', '220a0b', '350f12', '160607', 'fedb00'), ('mlb-tampabayrays', 'Tampa Bay Rays', '092c5c', '061d3c', '0a1422', '0f1f35', '060d16', '7aafe1'), ('mlb-texasrangers', 'Texas Rangers', '003278', '00204e', '0a1422', '0f1f35', '060d16', 'd9213f'), ('mlb-torontobluejays', 'Toronto Blue Jays', '134a8e', '0c305c', '0a1422', '0f2035', '060d16', 'e8291c'), ('mlb-washingtonnationals', 'Washington Nationals', 'ab0003', '6f0002', '220a0a', '350f10', '160607', '3f63a8')], 'mlb-away': [('mlb-arizonadiamondbacks-away', 'Arizona Diamondbacks', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'd8244a'), ('mlb-athletics-away', 'Athletics', '052924', '040e0d', '061917', '0b2c27', '04100f', 'efb21e'), ('mlb-atlantabraves-away', 'Atlanta Braves', '0a142a', '04070e', '060c19', '0b152c', '040810', 'd9213d'), ('mlb-baltimoreorioles-away', 'Baltimore Orioles', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'ff5a10'), ('mlb-bostonredsox-away', 'Boston Red Sox', '081530', '04070e', '060c19', '0b162c', '040810', 'd9363f'), ('mlb-chicagocubs-away', 'Chicago Cubs', '071a45', '04070e', '060c19', '0b152c', '040810', 'db3a3b'), ('mlb-chicagowhitesox-away', 'Chicago White Sox', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'a1b1ba'), ('mlb-cincinnatireds-away', 'Cincinnati Reds', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e3132c'), ('mlb-clevelandguardians-away', 'Cleveland Guardians', '061a2b', '04090e', '061119', '0b1d2c', '040b10', 'e5213f'), ('mlb-coloradorockies-away', 'Colorado Rockies', '171717', '090909', '101010', '1c1c1c', '0a0a0a', '8b5cd6'), ('mlb-detroittigers-away', 'Detroit Tigers', '071430', '04070e', '060c19', '0b152c', '040810', 'fa4616'), ('mlb-houstonastros-away', 'Houston Astros', '06142b', '04080e', '060e19', '0b182c', '040910', 'eb6e1f'), ('mlb-kansascityroyals-away', 'Kansas City Royals', '04204a', '04080e', '060e19', '0b182c', '040910', '7ab2dd'), ('mlb-losangelesangels-away', 'Los Angeles Angels', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e0203a'), ('mlb-losangelesdodgers-away', 'Los Angeles Dodgers', '061f3a', '04090e', '060f19', '0b1b2c', '040a10', '3d9be0'), ('mlb-miamimarlins-away', 'Miami Marlins', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'ff4f9a'), ('mlb-milwaukeebrewers-away', 'Milwaukee Brewers', '0a1630', '04070e', '060c19', '0b152c', '040810', 'ffc52f'), ('mlb-minnesotatwins-away', 'Minnesota Twins', '071430', '04070e', '060c19', '0b152c', '040810', 'd9213f'), ('mlb-newyorkmets-away', 'New York Mets', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'ff5910'), ('mlb-newyorkyankees-away', 'New York Yankees', '0a1230', '04060e', '060a19', '0b122c', '040710', 'a1b1ba'), ('mlb-philadelphiaphillies-away', 'Philadelphia Phillies', '0a1a3a', '04070e', '060d19', '0b162c', '040810', 'e8323c'), ('mlb-pittsburghpirates-away', 'Pittsburgh Pirates', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'fdb827'), ('mlb-sandiegopadres-away', 'San Diego Padres', '1d1611', '0b0806', '140f0b', '231a14', '0d0a07', 'ffc425'), ('mlb-sanfranciscogiants-away', 'San Francisco Giants', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'fd5a1e'), ('mlb-seattlemariners-away', 'Seattle Mariners', '06182e', '04080e', '060f19', '0b1a2c', '040a10', '00d6cb'), ('mlb-stlouiscardinals-away', 'St. Louis Cardinals', '0c1230', '04050e', '060919', '0b112c', '040610', 'e0203a'), ('mlb-tampabayrays-away', 'Tampa Bay Rays', '06142b', '04080e', '060e19', '0b182c', '040910', '7aafe1'), ('mlb-texasrangers-away', 'Texas Rangers', '071430', '04070e', '060c19', '0b152c', '040810', 'd9213f'), ('mlb-torontobluejays-away', 'Toronto Blue Jays', '061a3a', '04080e', '060e19', '0b182c', '040910', '4a9be8'), ('mlb-washingtonnationals-away', 'Washington Nationals', '171717', '090909', '101010', '1c1c1c', '0a0a0a', 'e0203a')], 'mlb-white': [('mlb-arizonadiamondbacks-white', 'Arizona Diamondbacks', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'a71930', '111111'), ('mlb-athletics-white', 'Athletics', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '003831', 'efb21e'), ('mlb-atlantabraves-white', 'Atlanta Braves', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '13274f', 'd9213d'), ('mlb-baltimoreorioles-white', 'Baltimore Orioles', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', 'df4601'), ('mlb-bostonredsox-white', 'Boston Red Sox', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0c2340', 'd9363f'), ('mlb-chicagocubs-white', 'Chicago Cubs', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0e3386', 'db3a3b'), ('mlb-chicagowhitesox-white', 'Chicago White Sox', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', '141414'), ('mlb-cincinnatireds-white', 'Cincinnati Reds', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'c6011f', 'c6011f'), ('mlb-clevelandguardians-white', 'Cleveland Guardians', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '00385d', 'e5213f'), ('mlb-coloradorockies-white', 'Colorado Rockies', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '33006f', '111111'), ('mlb-detroittigers-white', 'Detroit Tigers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0c2340', 'fa4616'), ('mlb-houstonastros-white', 'Houston Astros', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002d62', 'eb6e1f'), ('mlb-kansascityroyals-white', 'Kansas City Royals', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '004687', 'c4a15e'), ('mlb-losangelesangels-white', 'Los Angeles Angels', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'ba0021', 'ba0021'), ('mlb-losangelesdodgers-white', 'Los Angeles Dodgers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '005a9c', '005a9c'), ('mlb-miamimarlins-white', 'Miami Marlins', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', '00a3e0'), ('mlb-milwaukeebrewers-white', 'Milwaukee Brewers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '12284b', 'ffc52f'), ('mlb-minnesotatwins-white', 'Minnesota Twins', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002b5c', 'd9213f'), ('mlb-newyorkmets-white', 'New York Mets', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '002d72', 'ff5910'), ('mlb-newyorkyankees-white', 'New York Yankees', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '132448', '132448'), ('mlb-philadelphiaphillies-white', 'Philadelphia Phillies', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'bf1821', '3d74d6'), ('mlb-pittsburghpirates-white', 'Pittsburgh Pirates', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '141414', 'fdb827'), ('mlb-sandiegopadres-white', 'San Diego Padres', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '2f241d', 'ffc425'), ('mlb-sanfranciscogiants-white', 'San Francisco Giants', 'f3e8cc', 'e8dab5', 'ede1c2', 'f5ecd5', 'e4d6b3', '26211c', 'd44a12'), ('mlb-seattlemariners-white', 'Seattle Mariners', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '0c2c56', '00b2a9'), ('mlb-stlouiscardinals-white', 'St. Louis Cardinals', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'be0a14', 'fedb00'), ('mlb-tampabayrays-white', 'Tampa Bay Rays', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '092c5c', '092c5c'), ('mlb-texasrangers-white', 'Texas Rangers', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '003278', 'd9213f'), ('mlb-torontobluejays-white', 'Toronto Blue Jays', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', '134a8e', 'e8291c'), ('mlb-washingtonnationals-white', 'Washington Nationals', 'ffffff', 'eceef1', 'f3f4f6', 'ffffff', 'e8eaee', 'ab0003', '3f63a8')], 'mlb-grey': [('mlb-arizonadiamondbacks-grey', 'Arizona Diamondbacks', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', 'a71930', '111111'), ('mlb-athletics-grey', 'Athletics', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '003831', 'efb21e'), ('mlb-atlantabraves-grey', 'Atlanta Braves', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '13274f', 'd9213d'), ('mlb-baltimoreorioles-grey', 'Baltimore Orioles', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '141414', 'df4601'), ('mlb-bostonredsox-grey', 'Boston Red Sox', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '0c2340', 'd9363f'), ('mlb-chicagocubs-grey', 'Chicago Cubs', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '0e3386', 'db3a3b'), ('mlb-chicagowhitesox-grey', 'Chicago White Sox', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '141414', '141414'), ('mlb-cincinnatireds-grey', 'Cincinnati Reds', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', 'c6011f', 'c6011f'), ('mlb-clevelandguardians-grey', 'Cleveland Guardians', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '00385d', 'e5213f'), ('mlb-coloradorockies-grey', 'Colorado Rockies', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '33006f', '111111'), ('mlb-detroittigers-grey', 'Detroit Tigers', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '0c2340', 'fa4616'), ('mlb-houstonastros-grey', 'Houston Astros', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '002d62', 'eb6e1f'), ('mlb-kansascityroyals-grey', 'Kansas City Royals', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '004687', 'c4a15e'), ('mlb-losangelesangels-grey', 'Los Angeles Angels', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', 'ba0021', 'ba0021'), ('mlb-losangelesdodgers-grey', 'Los Angeles Dodgers', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '005a9c', '005a9c'), ('mlb-miamimarlins-grey', 'Miami Marlins', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '141414', '00a3e0'), ('mlb-milwaukeebrewers-grey', 'Milwaukee Brewers', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '12284b', 'ffc52f'), ('mlb-minnesotatwins-grey', 'Minnesota Twins', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '002b5c', 'd9213f'), ('mlb-newyorkmets-grey', 'New York Mets', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '002d72', 'ff5910'), ('mlb-newyorkyankees-grey', 'New York Yankees', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '132448', '132448'), ('mlb-philadelphiaphillies-grey', 'Philadelphia Phillies', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', 'bf1821', '3d74d6'), ('mlb-pittsburghpirates-grey', 'Pittsburgh Pirates', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '141414', 'fdb827'), ('mlb-sandiegopadres-grey', 'San Diego Padres', 'd8c6a0', 'c8b48c', 'c3b08a', 'd8c8a6', 'cbb993', '2f241d', '8a6a00'), ('mlb-sanfranciscogiants-grey', 'San Francisco Giants', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '141414', 'fd5a1e'), ('mlb-seattlemariners-grey', 'Seattle Mariners', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '0c2c56', '00b2a9'), ('mlb-stlouiscardinals-grey', 'St. Louis Cardinals', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', 'be0a14', 'fedb00'), ('mlb-tampabayrays-grey', 'Tampa Bay Rays', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '092c5c', '092c5c'), ('mlb-texasrangers-grey', 'Texas Rangers', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '003278', 'd9213f'), ('mlb-torontobluejays-grey', 'Toronto Blue Jays', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', '134a8e', 'e8291c'), ('mlb-washingtonnationals-grey', 'Washington Nationals', 'd4d6da', 'c4c7cc', 'bcbfc4', 'd4d6da', 'c7cace', 'ab0003', '3f63a8')]}
+# ---- team jerseys: home and away (drawn, no logos). Team colour looks are made from these. ----
+# kit = [body, sleeve, yoke, sleeve stripes, waist stripes, chest type, chest colour, collar, number, number outline]
+_CS_KIT = {'nhl-anaheimducks': ['fc4c02', '', '', 'b9975b,ffffff', '000000,b9975b,ffffff', 'none', '', '000000', 'ffffff', '000000'],
+    'nhl-anaheimducks-white': ['ffffff', 'fc4c02', '', '000000,b9975b,ffffff', 'fc4c02,000000,b9975b', 'none', '', '000000', 'fc4c02', '000000'],
+    'nhl-bostonbruins': ['000000', '', '', 'ffb81c,ffffff', 'ffb81c,ffffff,ffb81c', 'none', '', 'ffb81c', 'ffb81c', 'ffffff'],
+    'nhl-bostonbruins-white': ['ffffff', '000000', '', 'ffb81c,000000', 'ffb81c,000000,ffb81c', 'none', '', '000000', '000000', 'ffb81c'],
+    'nhl-buffalosabres': ['003087', '', '', 'ffb81c,ffffff', 'ffb81c,ffffff,ffb81c', 'none', '', 'ffb81c', 'ffb81c', 'ffffff'],
+    'nhl-buffalosabres-white': ['ffffff', '', '003087', '003087,ffb81c', '003087,ffb81c,003087', 'none', '', '003087', '003087', 'ffb81c'],
+    'nhl-calgaryflames': ['c8102e', '', '', 'f1be48,ffffff', 'f1be48,ffffff,f1be48', 'none', '', 'f1be48', 'ffffff', 'f1be48'],
+    'nhl-calgaryflames-white': ['ffffff', '', '', 'c8102e,f1be48', 'c8102e,f1be48,c8102e', 'none', '', 'c8102e', 'c8102e', 'f1be48'],
+    'nhl-carolinahurricanes': ['cc0000', '', '', '000000,ffffff', '000000,ffffff,cc0000', 'none', '', '000000', 'ffffff', 'cc0000'],
+    'nhl-carolinahurricanes-white': ['ffffff', 'cc0000', '', '000000,ffffff', 'cc0000,ffffff,000000', 'none', '', 'cc0000', 'cc0000', 'ffffff'],
+    'nhl-chicagoblackhawks': ['cf0a2c', '', '', '000000,ffffff', '000000,ffffff,000000', 'none', '', '000000', 'ffffff', '000000'],
+    'nhl-chicagoblackhawks-white': ['ffffff', '', '', '000000,cf0a2c', '000000,cf0a2c,000000', 'none', '', 'cf0a2c', 'cf0a2c', '000000'],
+    'nhl-coloradoavalanche': ['6f263d', '6f263d', '236192', '236192,ffffff', '236192', 'none', '', '236192', 'ffffff', '6f263d'],
+    'nhl-coloradoavalanche-white': ['ffffff', '', '6f263d', '236192,6f263d', '6f263d,236192', 'none', '', '236192', '6f263d', '236192'],
+    'nhl-columbusbluejackets': ['041e42', '', '', 'c8102e,ffffff', 'c8102e,ffffff', 'none', '', 'c8102e', 'ffffff', 'c8102e'],
+    'nhl-columbusbluejackets-white': ['ffffff', '', '', 'c8102e,041e42', 'c8102e,041e42', 'none', '', '041e42', 'c8102e', '041e42'],
+    'nhl-dallasstars': ['00843d', '', '', '000000,ffffff', '000000,ffffff', 'none', '', '000000', 'ffffff', '000000'],
+    'nhl-dallasstars-white': ['ffffff', '', '', '00843d,000000', '00843d,000000', 'none', '', '00843d', '00843d', '000000'],
+    'nhl-detroitredwings': ['ce1126', '', '', 'ffffff', 'ffffff', 'none', '', 'ffffff', 'ffffff', 'ce1126'],
+    'nhl-detroitredwings-white': ['ffffff', '', '', 'ce1126', 'ce1126', 'none', '', 'ce1126', 'ce1126', 'ffffff'],
+    'nhl-edmontonoilers': ['041e42', '', 'ff4c00', 'ff4c00,ffffff', 'ff4c00,ffffff,ff4c00', 'none', '', 'ff4c00', 'ffffff', 'ff4c00'],
+    'nhl-edmontonoilers-white': ['ffffff', '', '', '041e42,ff4c00', '041e42,ff4c00', 'none', '', '041e42', '041e42', 'ff4c00'],
+    'nhl-floridapanthers': ['c8102e', '', '041e42', 'ffffff', '041e42', 'band', 'ffffff', '041e42', 'ffffff', 'c8102e'],
+    'nhl-floridapanthers-white': ['ffffff', 'c8102e', '', '041e42,c8102e', '041e42', 'band', 'c8102e', '041e42', 'c8102e', 'd6a84f'],
+    'nhl-losangeleskings': ['000000', '', '', 'a2aaad,ffffff', 'a2aaad,ffffff', 'none', '', 'a2aaad', 'ffffff', 'a2aaad'],
+    'nhl-losangeleskings-white': ['ffffff', '', '', '000000,a2aaad', '000000,a2aaad', 'none', '', '000000', '000000', 'a2aaad'],
+    'nhl-minnesotawild': ['154734', '', '', 'a6192e,c5b783', 'a6192e,c5b783', 'band', 'c5b783', 'a6192e', 'c5b783', 'a6192e'],
+    'nhl-minnesotawild-white': ['ffffff', '', '', '154734,a6192e', '154734,a6192e', 'none', '', '154734', 'a6192e', '154734'],
+    'nhl-montrealcanadiens': ['af1e2d', '', '', 'ffffff,192168', 'ffffff,192168,ffffff', 'band', '192168', 'ffffff', 'ffffff', '192168'],
+    'nhl-montrealcanadiens-white': ['ffffff', '', 'af1e2d', 'af1e2d,192168', 'af1e2d,192168,af1e2d', 'none', '', '192168', 'af1e2d', '192168'],
+    'nhl-nashvillepredators': ['ffb81c', '', '', '041e42', '041e42,ffffff', 'none', '', '041e42', 'ffffff', '041e42'],
+    'nhl-nashvillepredators-white': ['ffffff', 'ffb81c', '', '041e42,ffb81c', 'ffb81c', 'none', '', '041e42', '041e42', 'ffb81c'],
+    'nhl-newjerseydevils': ['ce1126', '', '', '000000,ffffff', '000000,ffffff', 'none', '', '000000', 'ffffff', '000000'],
+    'nhl-newjerseydevils-white': ['ffffff', '', '', 'ce1126,000000', '000000', 'none', '', '000000', 'ce1126', '000000'],
+    'nhl-newyorkislanders': ['00539b', '', '', 'f74902,ffffff', 'f74902', 'none', '', 'f74902', 'ffffff', 'f74902'],
+    'nhl-newyorkislanders-white': ['ffffff', 'f74902', '', '00539b,f74902', '00539b,f74902', 'none', '', '00539b', '00539b', 'f74902'],
+    'nhl-newyorkrangers': ['0038a8', '', '', 'ffffff,c8102e', 'ffffff,c8102e', 'none', '', 'c8102e', 'ffffff', 'c8102e'],
+    'nhl-newyorkrangers-white': ['ffffff', '', '', '0038a8,c8102e', '0038a8,c8102e', 'none', '', '0038a8', '0038a8', 'c8102e'],
+    'nhl-ottawasenators': ['000000', '', '', 'c8102e,ffffff', 'c8102e', 'none', '', 'c8102e', 'ffffff', 'c8102e'],
+    'nhl-ottawasenators-white': ['ffffff', '', '', '000000,c8102e', 'c8102e', 'none', '', 'c8102e', 'c8102e', '000000'],
+    'nhl-philadelphiaflyers': ['f74902', '', 'ffffff', '000000,ffffff', '000000', 'none', '', '000000', 'ffffff', '000000'],
+    'nhl-philadelphiaflyers-white': ['ffffff', 'f74902', 'f74902', '000000,f74902', '000000', 'none', '', '000000', 'f74902', '000000'],
+    'nhl-pittsburghpenguins': ['000000', '', '', 'ffffff,ffb81c', 'ffffff,ffb81c', 'none', '', 'ffb81c', 'ffb81c', '000000'],
+    'nhl-pittsburghpenguins-white': ['ffffff', '', 'ffb81c', '000000,ffb81c', '000000,ffb81c', 'none', '', 'ffb81c', '000000', 'ffb81c'],
+    'nhl-sanjosesharks': ['006d75', '', '', '000000,ffffff', '000000,ffffff', 'none', '', '000000', 'ffffff', '000000'],
+    'nhl-sanjosesharks-white': ['ffffff', '', '', '006d75,000000', '006d75,000000', 'none', '', '006d75', '006d75', '000000'],
+    'nhl-seattlekraken': ['001628', '', '', '99d9d9,e9072b', '99d9d9,e9072b', 'none', '', 'e9072b', '99d9d9', '001628'],
+    'nhl-seattlekraken-white': ['ffffff', '', '', '001628,99d9d9', '001628,99d9d9,e9072b', 'none', '', '001628', '001628', '99d9d9'],
+    'nhl-stlouisblues': ['0077c8', '', '', 'ffb81c,ffffff', 'ffb81c,ffffff', 'none', '', 'ffb81c', 'ffb81c', 'ffffff'],
+    'nhl-stlouisblues-white': ['ffffff', '', '', '0077c8,ffb81c', '0077c8,ffb81c', 'none', '', '0077c8', '0077c8', 'ffb81c'],
+    'nhl-tampabaylightning': ['002868', '', '', 'ffffff', 'ffffff', 'none', '', 'ffffff', 'ffffff', '002868'],
+    'nhl-tampabaylightning-white': ['ffffff', '', '', '002868', '002868', 'none', '', '002868', '002868', 'ffffff'],
+    'nhl-torontomapleleafs': ['00205b', '', '', 'ffffff', 'ffffff', 'none', '', 'ffffff', 'ffffff', '003e7e'],
+    'nhl-torontomapleleafs-white': ['ffffff', '', '', '00205b', '00205b', 'none', '', '00205b', '00205b', 'ffffff'],
+    'nhl-utahmammoth': ['000000', '', '', '71afe0,ffffff', '71afe0,ffffff', 'none', '', '71afe0', 'ffffff', '71afe0'],
+    'nhl-utahmammoth-white': ['ffffff', '', '', '000000,71afe0', '000000,71afe0', 'none', '', '000000', '000000', '71afe0'],
+    'nhl-vancouvercanucks': ['00205b', '', '', '00843d,ffffff', '00843d,ffffff', 'none', '', '00843d', 'ffffff', '00843d'],
+    'nhl-vancouvercanucks-white': ['ffffff', '', '', '00205b,00843d', '00205b,00843d', 'none', '', '00205b', '00205b', '00843d'],
+    'nhl-vegasgoldenknights': ['b4975a', '', '', '333f48,ffffff', '333f48,ffffff', 'none', '', '333f48', 'ffffff', '333f48'],
+    'nhl-vegasgoldenknights-white': ['ffffff', '', '', 'b4975a,333f48', 'b4975a,333f48', 'none', '', '333f48', 'b4975a', '333f48'],
+    'nhl-washingtoncapitals': ['c8102e', '', '', 'ffffff,041e42', '041e42', 'none', '', '041e42', 'ffffff', '041e42'],
+    'nhl-washingtoncapitals-white': ['ffffff', '', '', 'c8102e,041e42', 'c8102e,041e42', 'none', '', '041e42', 'c8102e', '041e42'],
+    'nhl-winnipegjets': ['041e42', '', '', 'ffffff,0065a8', 'ffffff,0065a8', 'none', '', 'c8102e', 'ffffff', '0065a8'],
+    'nhl-winnipegjets-white': ['ffffff', '', '', '041e42,0065a8', '041e42,0065a8', 'none', '', 'c8102e', '041e42', '0065a8'],
+    'nfl-arizonacardinals': ['97233f', '', '', 'ffffff', '', 'none', '', '000000', 'ffffff', '000000'],
+    'nfl-arizonacardinals-white': ['ffffff', '', '', '000000,97233f,000000', '', 'none', '', '000000', '97233f', '000000'],
+    'nfl-atlantafalcons': ['000000', 'a71930', '', 'ffffff,a71930', '', 'none', '', '000000', 'ffffff', 'a71930'],
+    'nfl-atlantafalcons-white': ['ffffff', 'a71930', '', '000000,a71930', '', 'none', '', 'a71930', '000000', 'a71930'],
+    'nfl-baltimoreravens': ['241773', '000000', '', '9e7c0c,ffffff', '', 'none', '', '000000', 'ffffff', '9e7c0c'],
+    'nfl-baltimoreravens-white': ['ffffff', '000000', '', '9e7c0c,241773', '', 'none', '', '241773', '241773', '9e7c0c'],
+    'nfl-buffalobills': ['00338d', '', '', 'ffffff,c60c30,ffffff', '', 'none', '', 'c60c30', 'ffffff', 'c60c30'],
+    'nfl-buffalobills-white': ['ffffff', '', '', '00338d,c60c30,00338d', '', 'none', '', '00338d', '00338d', 'c60c30'],
+    'nfl-carolinapanthers': ['000000', '', '', '0085ca,ffffff,0085ca', '', 'none', '', '0085ca', 'ffffff', '0085ca'],
+    'nfl-carolinapanthers-white': ['ffffff', '000000', '000000', '0085ca,ffffff', '', 'none', '', '000000', '000000', '0085ca'],
+    'nfl-chicagobears': ['0b162a', '', '', 'c83803,ffffff,c83803', '', 'none', '', 'c83803', 'ffffff', 'c83803'],
+    'nfl-chicagobears-white': ['ffffff', '0b162a', '', 'c83803,ffffff,c83803', '', 'none', '', '0b162a', '0b162a', 'c83803'],
+    'nfl-cincinnatibengals': ['000000', '000000', '', 'fb4f14,000000,fb4f14', '', 'none', '', '000000', 'ffffff', 'fb4f14'],
+    'nfl-cincinnatibengals-white': ['ffffff', '', '', '000000', '', 'none', '', 'ffffff', '000000', 'fb4f14'],
+    'nfl-clevelandbrowns': ['311d00', '', '', 'ffffff,ff3c00,ffffff', '', 'none', '', '311d00', 'ffffff', 'ff3c00'],
+    'nfl-clevelandbrowns-white': ['ffffff', '311d00', '', 'ffffff,ff3c00,ffffff', '', 'none', '', '311d00', '311d00', 'ff3c00'],
+    'nfl-dallascowboys-white': ['ffffff', '', '', '003594,ffffff,003594', '', 'none', '', '003594', '003594', 'ffffff'],
+    'nfl-dallascowboys': ['0c2340', '', '', 'ffffff,0c2340,ffffff', '', 'none', '', 'ffffff', 'ffffff', '869397'],
+    'nfl-denverbroncos': ['fb4f14', '002244', '', 'ffffff,002244', '', 'none', '', '002244', 'ffffff', '002244'],
+    'nfl-denverbroncos-white': ['ffffff', '002244', '', 'fb4f14,002244', '', 'none', '', '002244', '002244', 'fb4f14'],
+    'nfl-detroitlions': ['0076b6', '', '', 'b0b7bc,ffffff', '', 'none', '', '0076b6', 'ffffff', 'b0b7bc'],
+    'nfl-detroitlions-white': ['ffffff', '', '', '0076b6', '', 'none', '', '0076b6', '0076b6', 'b0b7bc'],
+    'nfl-greenbaypackers': ['203731', '', '', 'ffb612,ffffff,ffb612', '', 'none', '', 'ffb612', 'ffffff', 'ffb612'],
+    'nfl-greenbaypackers-white': ['ffffff', '203731', '', 'ffb612,ffffff,203731', '', 'none', '', '203731', '203731', 'ffb612'],
+    'nfl-houstontexans': ['03202f', '', '', 'a71930,ffffff', '', 'none', '', '03202f', 'ffffff', 'a71930'],
+    'nfl-houstontexans-white': ['ffffff', '03202f', '03202f', 'a71930', '', 'side', '03202f', '03202f', '03202f', 'a71930'],
+    'nfl-indianapoliscolts': ['002c5f', '', '', 'ffffff', '', 'none', '', '002c5f', 'ffffff', '002c5f'],
+    'nfl-indianapoliscolts-white': ['ffffff', '', '', '002c5f', '', 'none', '', '002c5f', '002c5f', '002c5f'],
+    'nfl-jacksonvillejaguars': ['101820', '', '', '006778', '', 'none', '', '101820', 'ffffff', '006778'],
+    'nfl-jacksonvillejaguars-white': ['ffffff', '', '', '101820,006778', '', 'none', '', '101820', '101820', '006778'],
+    'nfl-kansascitychiefs': ['e31837', '', '', 'ffffff,ffb81c,ffffff', '', 'none', '', 'ffffff', 'ffffff', 'ffb81c'],
+    'nfl-kansascitychiefs-white': ['ffffff', '', '', 'e31837,ffb81c,e31837', '', 'none', '', 'e31837', 'e31837', 'ffb81c'],
+    'nfl-lasvegasraiders': ['000000', '', '', 'a5acaf,ffffff,a5acaf', '', 'none', '', 'a5acaf', 'ffffff', 'a5acaf'],
+    'nfl-lasvegasraiders-white': ['ffffff', '', '', '000000,a5acaf,000000', '', 'none', '', '000000', '000000', 'a5acaf'],
+    'nfl-losangeleschargers': ['0080c6', '', '', 'ffffff,ffc20e,ffffff', '', 'none', '', '0080c6', 'ffffff', 'ffc20e'],
+    'nfl-losangeleschargers-white': ['ffffff', '', '', '0080c6,ffc20e,0080c6', '', 'none', '', 'ffffff', '0080c6', 'ffc20e'],
+    'nfl-losangelesrams': ['003594', '', '', 'ffa300', '', 'none', '', '003594', 'ffa300', 'ffa300'],
+    'nfl-losangelesrams-white': ['ffffff', '003594', '003594', 'ffa300', '', 'none', '', '003594', '003594', 'ffa300'],
+    'nfl-miamidolphins': ['ffffff', '', '', '', '', 'none', '', 'ffffff', '008e97', 'fc4c02'],
+    'nfl-miamidolphins-white': ['008e97', '', '', '', '', 'none', '', '008e97', 'ffffff', 'fc4c02'],
+    'nfl-minnesotavikings': ['4f2683', '', '', 'ffc62f,ffffff,ffc62f', '', 'none', '', 'ffc62f', 'ffffff', 'ffc62f'],
+    'nfl-minnesotavikings-white': ['ffffff', '4f2683', '', 'ffc62f,4f2683,ffc62f', '', 'none', '', '4f2683', '4f2683', 'ffc62f'],
+    'nfl-newenglandpatriots': ['002244', '', '', 'c60c30,ffffff', '', 'none', '', '002244', 'ffffff', 'c60c30'],
+    'nfl-newenglandpatriots-white': ['ffffff', '002244', '', 'c60c30,ffffff', '', 'none', '', '002244', '002244', 'c60c30'],
+    'nfl-neworleanssaints': ['101820', '', '', 'd3bc8d,ffffff,d3bc8d', '', 'none', '', 'd3bc8d', 'd3bc8d', '101820'],
+    'nfl-neworleanssaints-white': ['ffffff', '101820', '', 'd3bc8d,101820,d3bc8d', '', 'none', '', '101820', '101820', 'd3bc8d'],
+    'nfl-newyorkgiants': ['0b2265', '', '', 'ffffff,a71930,ffffff', '', 'none', '', 'a71930', 'ffffff', 'a71930'],
+    'nfl-newyorkgiants-white': ['ffffff', '', '', '0b2265,a71930,0b2265', '', 'none', '', '0b2265', 'a71930', '0b2265'],
+    'nfl-newyorkjets': ['125740', '', '', 'ffffff', '', 'none', '', 'ffffff', 'ffffff', '125740'],
+    'nfl-newyorkjets-white': ['ffffff', '', '', '125740', '', 'none', '', '125740', '125740', '125740'],
+    'nfl-philadelphiaeagles': ['004c54', '', '', 'a5acaf,ffffff', '', 'none', '', '004c54', 'ffffff', 'a5acaf'],
+    'nfl-philadelphiaeagles-white': ['ffffff', '004c54', '', 'a5acaf,004c54', '', 'none', '', '004c54', '004c54', 'a5acaf'],
+    'nfl-pittsburghsteelers': ['101820', '', '', 'ffb612', '', 'none', '', 'ffb612', 'ffffff', 'ffb612'],
+    'nfl-pittsburghsteelers-white': ['ffffff', '101820', '', 'ffb612,101820,ffb612', '', 'none', '', '101820', '101820', 'ffb612'],
+    'nfl-sanfrancisco49ers': ['aa0000', '', '', 'ffffff,b3995d,ffffff', '', 'none', '', 'b3995d', 'ffffff', 'b3995d'],
+    'nfl-sanfrancisco49ers-white': ['ffffff', 'aa0000', '', 'b3995d,aa0000,b3995d', '', 'none', '', 'aa0000', 'aa0000', 'b3995d'],
+    'nfl-seattleseahawks': ['002244', '', '', '69be28,a5acaf', '', 'none', '', '002244', 'ffffff', '69be28'],
+    'nfl-seattleseahawks-white': ['ffffff', '002244', '', '69be28,002244', '', 'none', '', '002244', '002244', '69be28'],
+    'nfl-tampabaybuccaneers': ['d50a0a', '', '', '34302b,ff7900,34302b', '', 'none', '', '34302b', 'ffffff', '34302b'],
+    'nfl-tampabaybuccaneers-white': ['ffffff', 'd50a0a', '', '34302b,ff7900,d50a0a', '', 'none', '', 'd50a0a', 'd50a0a', '34302b'],
+    'nfl-tennesseetitans': ['4b92db', '', '', '0c2340,ffffff,c8102e', '', 'none', '', '4b92db', 'ffffff', '0c2340'],
+    'nfl-tennesseetitans-white': ['ffffff', '', '', '4b92db,0c2340,c8102e', '', 'none', '', '4b92db', '0c2340', 'c8102e'],
+    'nfl-washingtoncommanders': ['5a1414', '', '', 'ffb81c,ffffff,ffb81c', '', 'none', '', 'ffb81c', 'ffb81c', 'ffffff'],
+    'nfl-washingtoncommanders-white': ['ffffff', '5a1414', '', 'ffb81c,000000,5a1414', '', 'none', '', '5a1414', '5a1414', '000000'],
+    'nba-atlantahawks-white': ['ffffff', '', '', 'c8102e,fdb927', '', 'none', '', 'c8102e', 'e85a1c', 'c8102e'],
+    'nba-atlantahawks': ['b01030', '', '', 'fdb927,ffffff', '', 'none', '', 'fdb927', 'ffffff', 'fdb927'],
+    'nba-bostonceltics-white': ['ffffff', '', '', '007a33', '', 'none', '', '007a33', '007a33', '007a33'],
+    'nba-bostonceltics': ['007a33', '', '', 'ffffff', '', 'none', '', 'ffffff', 'ffffff', 'ffffff'],
+    'nba-brooklynnets-white': ['ffffff', '', '', '111111', '', 'none', '', '111111', '111111', '111111'],
+    'nba-brooklynnets': ['111111', '', '', 'ffffff', '', 'none', '', 'ffffff', 'ffffff', 'ffffff'],
+    'nba-charlottehornets-white': ['ffffff', '', '', '00788c', '', 'pinstripe', 'cfe6ea', '00788c', '00788c', '00788c'],
+    'nba-charlottehornets': ['00788c', '', '', 'ffffff', '', 'none', '', 'ffffff', 'ffffff', '1d1160'],
+    'nba-chicagobulls-white': ['ffffff', '', '', 'a6192e', '', 'none', '', 'a6192e', 'a6192e', '111111'],
+    'nba-chicagobulls': ['a6192e', '', '', '111111,ffffff', '', 'none', '', '111111', '111111', 'ffffff'],
+    'nba-clevelandcavaliers-white': ['ffffff', '', '', '6f263d', '', 'none', '', '6f263d', '6f263d', '6f263d'],
+    'nba-clevelandcavaliers': ['6f263d', '', '', 'b9975b', '', 'none', '', 'b9975b', 'b9975b', 'b9975b'],
+    'nba-dallasmavericks-white': ['ffffff', '', '', '002b5c', '', 'none', '', '002b5c', '3a5a9c', '002b5c'],
+    'nba-dallasmavericks': ['3b5998', '', '', '002b5c', '', 'none', '', '002b5c', 'c4ced3', '002b5c'],
+    'nba-denvernuggets-white': ['ffffff', '', '', '0e2240', '', 'none', '', '0e2240', '0e2240', '8b2332'],
+    'nba-denvernuggets': ['111c33', '', '', 'ffffff,fec524', '', 'none', '', 'ffffff', 'ffffff', 'fec524'],
+    'nba-detroitpistons-white': ['ffffff', '', '', '1d42ba,c8102e', '', 'none', '', '1d42ba', 'c8102e', '1d42ba'],
+    'nba-detroitpistons': ['1d42ba', '', '', 'c8102e,ffffff', '', 'none', '', 'c8102e', 'c8102e', 'ffffff'],
+    'nba-goldenstatewarriors-white': ['ffffff', '', '', '1d428a,ffc72c', '', 'none', '', '1d428a', 'ffc72c', '1d428a'],
+    'nba-goldenstatewarriors': ['1d428a', '', '', 'ffc72c,ffffff', '', 'none', '', 'ffc72c', 'ffc72c', 'ffc72c'],
+    'nba-houstonrockets-white': ['ffffff', '', '', 'ce1141,f2a900', '', 'none', '', 'ce1141', 'ce1141', 'ce1141'],
+    'nba-houstonrockets': ['ce1141', '', '', 'f2a900,ffffff', '', 'none', '', 'f2a900', 'ffffff', 'ffffff'],
+    'nba-indianapacers-white': ['ffffff', '', '', '002d62,fdbb30', '', 'none', '', '002d62', '002d62', 'fdbb30'],
+    'nba-indianapacers': ['0b1c3d', '', '', 'fdbb30', '', 'none', '', 'fdbb30', 'fdbb30', 'fdbb30'],
+    'nba-laclippers-white': ['ffffff', '', '', '0c2340', '', 'none', '', 'c8102e', 'c8102e', 'c8102e'],
+    'nba-laclippers': ['0c2340', '', '', 'c8102e', '', 'none', '', 'c8102e', 'ffffff', 'ffffff'],
+    'nba-losangeleslakers-white': ['ffffff', '', '', '552583,fdb927', '', 'none', '', '552583', '552583', 'fdb927'],
+    'nba-losangeleslakers': ['fdb927', '', '', '552583,ffffff', '', 'none', '', '552583', '552583', 'ffffff'],
+    'nba-memphisgrizzlies-white': ['ffffff', '', '', '5d76a9', '', 'none', '', '5d76a9', '12173f', '12173f'],
+    'nba-memphisgrizzlies': ['131f3f', '', '', '7c9ad0,f5b112', '', 'none', '', '7c9ad0', '7c9ad0', '7c9ad0'],
+    'nba-miamiheat-white': ['ffffff', '', '', '6d2434', '', 'none', '', '6d2434', '6d2434', '111111'],
+    'nba-miamiheat': ['111111', '', '', '98002e', '', 'none', '', '98002e', 'ffffff', '98002e'],
+    'nba-milwaukeebucks-white': ['ffffff', '', '', '2c5234,eee1c6', '', 'none', '', '2c5234', '2c5234', '2c5234'],
+    'nba-milwaukeebucks': ['2c5234', '', '', 'eee1c6', '', 'none', '', 'eee1c6', 'eee1c6', 'eee1c6'],
+    'nba-minnesotatimberwolves-white': ['ffffff', '', '', '00a651,236192', '', 'none', '', '00a651', '236192', '0c2340'],
+    'nba-minnesotatimberwolves': ['1d4f9c', '', '', '00a651,ffffff', '', 'none', '', '00a651', '00a651', 'ffffff'],
+    'nba-neworleanspelicans-white': ['ffffff', '', '', 'b4975a,0c2340', '', 'none', '', 'b4975a', '0c2340', '0c2340'],
+    'nba-neworleanspelicans': ['0c2340', '', '', 'b4975a', '', 'none', '', 'b4975a', 'ffffff', 'b4975a'],
+    'nba-newyorkknicks-white': ['ffffff', '', '', '006bb6,f58426', '', 'none', '', '006bb6', 'f58426', '006bb6'],
+    'nba-newyorkknicks': ['1d4f9c', '', '', 'f58426', '', 'none', '', 'f58426', 'f58426', 'ffffff'],
+    'nba-oklahomacitythunder-white': ['ffffff', '', '', '007ac1,ef3b24', '', 'none', '', '007ac1', '7fa9d6', '007ac1'],
+    'nba-oklahomacitythunder': ['4b8fd0', '', '', 'ef3b24,002d62', '', 'none', '', 'ef3b24', 'ffffff', 'ef3b24'],
+    'nba-orlandomagic-white': ['ffffff', '', '', '0057b8', '', 'pinstripe', '8a939b', '0057b8', '0057b8', '111111'],
+    'nba-orlandomagic': ['0057b8', '', '', 'ffffff', '', 'pinstripe', '002d6a', 'ffffff', 'ffffff', '111111'],
+    'nba-philadelphia76ers-white': ['ffffff', '', '', '1d428a,c8102e', '', 'none', '', '1d428a', '1d428a', 'c8102e'],
+    'nba-philadelphia76ers': ['1d428a', '', '', 'ffffff,c8102e', '', 'none', '', 'ffffff', 'ffffff', 'c8102e'],
+    'nba-phoenixsuns-white': ['ffffff', '', '', 'e56020', '', 'none', '', '1d1160', '1d1160', '1d1160'],
+    'nba-phoenixsuns': ['1d1160', '', '', 'e56020', '', 'none', '', 'e56020', 'ffffff', 'e56020'],
+    'nba-portlandtrailblazers-white': ['ffffff', '', '', '111111', '', 'sash', 'c8102e', '111111', 'a6192e', '111111'],
+    'nba-portlandtrailblazers': ['111111', '', '', 'c8102e', '', 'sash', 'c8102e', 'c8102e', 'ffffff', 'c8102e'],
+    'nba-sacramentokings-white': ['ffffff', '', '', '5a2d81', '', 'none', '', '5a2d81', '3a1d6e', '3a1d6e'],
+    'nba-sacramentokings': ['111111', '', '', '5a2d81,ffffff', '', 'none', '', '5a2d81', 'ffffff', '5a2d81'],
+    'nba-sanantoniospurs-white': ['ffffff', '', '', '111111,c4ced4', '', 'none', '', '111111', '111111', '111111'],
+    'nba-sanantoniospurs': ['111111', '', '', 'c4ced4', '', 'none', '', 'c4ced4', 'ffffff', 'ffffff'],
+    'nba-torontoraptors-white': ['ffffff', '', '', 'ce1141', '', 'chevron', 'ce1141', 'ce1141', 'ce1141', '111111'],
+    'nba-torontoraptors': ['ce1141', '', '', '111111', '', 'chevron', '111111', '111111', '111111', 'ffffff'],
+    'nba-utahjazz-white': ['ffffff', '', '4b1d7d', '4b1d7d', '', 'none', '', '4b1d7d', '4b1d7d', '4b1d7d'],
+    'nba-utahjazz': ['4b1d7d', '', '8f74c4', 'ffffff', '', 'none', '', 'ffffff', 'ffffff', 'ffffff'],
+    'nba-washingtonwizards-white': ['ffffff', '', 'c8102e', 'c8102e', '', 'band', '0c1f3f', 'c8102e', 'c8102e', '002b5c'],
+    'nba-washingtonwizards': ['c8102e', '', '', '0c1f3f', '', 'band', 'ffffff', '0c1f3f', '002b5c', 'ffffff'],
+    'mlb-arizonadiamondbacks-white': ['ffffff', '', '', 'a71930,000000', '', 'none', '', 'a71930', 'a71930', '000000'],
+    'mlb-arizonadiamondbacks-grey': ['b0b7bc', '', '', '000000,a71930', '', 'none', '', '000000', 'a71930', '000000'],
+    'mlb-athletics-white': ['ffffff', '', '', '003831,efb21e,003831', '', 'none', '', '003831', '003831', 'efb21e'],
+    'mlb-athletics-grey': ['b0b7bc', '', '', '003831,efb21e,003831', '', 'none', '', '003831', '003831', 'efb21e'],
+    'mlb-atlantabraves-white': ['ffffff', '', '', '13274f,ce1141,13274f', '', 'none', '', '13274f', 'ce1141', '13274f'],
+    'mlb-atlantabraves-grey': ['b0b7bc', '', '', '13274f,ce1141,13274f', '', 'none', '', '13274f', 'ce1141', '13274f'],
+    'mlb-baltimoreorioles-white': ['ffffff', '', '', 'df4601,000000', '', 'none', '', 'df4601', 'df4601', '000000'],
+    'mlb-baltimoreorioles-grey': ['b0b7bc', '', '', 'df4601,000000', '', 'none', '', 'df4601', 'df4601', '000000'],
+    'mlb-bostonredsox-white': ['ffffff', '', '', '', '', 'none', '', 'bd3039', 'bd3039', '0c2340'],
+    'mlb-bostonredsox-grey': ['b0b7bc', '', '', '', '', 'none', '', 'bd3039', 'bd3039', '0c2340'],
+    'mlb-chicagocubs-white': ['ffffff', '', '', '0e3386', '', 'pinstripe', '0e3386', '0e3386', '0e3386', 'cc3433'],
+    'mlb-chicagocubs-grey': ['b0b7bc', '', '', '0e3386', '', 'none', '', '0e3386', '0e3386', 'cc3433'],
+    'mlb-chicagowhitesox-white': ['ffffff', '', '', '27251f,ffffff', '', 'pinstripe', '27251f', '27251f', '27251f', 'c4ced4'],
+    'mlb-chicagowhitesox-grey': ['b0b7bc', '', '', '27251f,ffffff', '', 'none', '', '27251f', '27251f', 'c4ced4'],
+    'mlb-cincinnatireds-white': ['ffffff', '', '', 'c6011f,ffffff', '', 'none', '', 'c6011f', 'c6011f', '000000'],
+    'mlb-cincinnatireds-grey': ['b0b7bc', '', '', 'c6011f,ffffff', '', 'none', '', 'c6011f', 'c6011f', '000000'],
+    'mlb-clevelandguardians-white': ['ffffff', '', '', '00385d,e50022,00385d', '', 'none', '', '00385d', 'e50022', '00385d'],
+    'mlb-clevelandguardians-grey': ['b0b7bc', '', '', '00385d,e50022,00385d', '', 'none', '', '00385d', 'e50022', '00385d'],
+    'mlb-coloradorockies-white': ['ffffff', '', '', '333366', '', 'pinstripe', '333366', '333366', '333366', 'c4ced4'],
+    'mlb-coloradorockies-grey': ['b0b7bc', '', '', '333366', '', 'none', '', '333366', '333366', 'c4ced4'],
+    'mlb-detroittigers-white': ['ffffff', '', '', '0c2340', '', 'none', '', '0c2340', '0c2340', '0c2340'],
+    'mlb-detroittigers-grey': ['b0b7bc', '', '', '0c2340,fa4616,0c2340', '', 'none', '', '0c2340', '0c2340', 'fa4616'],
+    'mlb-houstonastros-white': ['ffffff', '', '', 'eb6e1f', '', 'none', '', 'eb6e1f', '002d62', 'eb6e1f'],
+    'mlb-houstonastros-grey': ['b0b7bc', '', '', 'eb6e1f', '', 'none', '', 'eb6e1f', '002d62', 'eb6e1f'],
+    'mlb-kansascityroyals-white': ['ffffff', '', '', '004687,ffffff', '', 'none', '', '004687', '004687', 'bd9b60'],
+    'mlb-kansascityroyals-grey': ['b0b7bc', '', '', '004687,ffffff', '', 'none', '', '004687', '004687', 'bd9b60'],
+    'mlb-losangelesangels-white': ['ffffff', '', '', 'ba0021', '', 'none', '', 'ba0021', 'ba0021', '003263'],
+    'mlb-losangelesangels-grey': ['b0b7bc', '', '', 'ba0021', '', 'none', '', 'ba0021', 'ba0021', '003263'],
+    'mlb-losangelesdodgers-white': ['ffffff', '', '', '005a9c', '', 'none', '', '005a9c', '005a9c', 'ffffff'],
+    'mlb-losangelesdodgers-grey': ['b0b7bc', '', '', '005a9c', '', 'none', '', '005a9c', '005a9c', 'ffffff'],
+    'mlb-miamimarlins-white': ['ffffff', '', '', '000000,00a3e0', '', 'none', '', '000000', '000000', '00a3e0'],
+    'mlb-miamimarlins-grey': ['b0b7bc', '', '', '000000,00a3e0', '', 'none', '', '000000', '000000', '00a3e0'],
+    'mlb-milwaukeebrewers-white': ['f3e6cc', '', '', '12284b,ffc52f,12284b', '', 'none', '', '12284b', '12284b', 'ffc52f'],
+    'mlb-milwaukeebrewers-grey': ['b0b7bc', '', '', '12284b,ffc52f,12284b', '', 'none', '', '12284b', '12284b', 'ffc52f'],
+    'mlb-minnesotatwins-white': ['ffffff', '', '', '002b5c,d31145,002b5c', '', 'none', '', '002b5c', 'd31145', '002b5c'],
+    'mlb-minnesotatwins-grey': ['b0b7bc', '', '', '002b5c,d31145,002b5c', '', 'pinstripe', '002b5c', '002b5c', 'd31145', '002b5c'],
+    'mlb-newyorkmets-white': ['ffffff', '', '', '002d72,ff5910,002d72', '', 'pinstripe', '002d72', '002d72', '002d72', 'ff5910'],
+    'mlb-newyorkmets-grey': ['b0b7bc', '', '', '002d72,ff5910,002d72', '', 'none', '', '002d72', '002d72', 'ff5910'],
+    'mlb-newyorkyankees-white': ['ffffff', '', '', '', '', 'pinstripe', '0c2340', '0c2340', '0c2340', '0c2340'],
+    'mlb-newyorkyankees-grey': ['b0b7bc', '', '', '', '', 'pinstripe', '0c2340', '0c2340', '0c2340', '0c2340'],
+    'mlb-philadelphiaphillies-white': ['ffffff', '', '', 'e81828', '', 'pinstripe', 'e81828', 'e81828', 'e81828', 'ffffff'],
+    'mlb-philadelphiaphillies-grey': ['b0b7bc', '', '', 'e81828', '', 'none', '', 'e81828', 'e81828', 'ffffff'],
+    'mlb-pittsburghpirates-white': ['ffffff', '', '', 'fdb827,27251f', '', 'none', '', 'fdb827', '27251f', 'fdb827'],
+    'mlb-pittsburghpirates-grey': ['b0b7bc', '', '', 'fdb827,27251f', '', 'none', '', 'fdb827', '27251f', 'fdb827'],
+    'mlb-sandiegopadres-white': ['ffffff', '', '', '2f241d,ffc425,2f241d', '', 'pinstripe', '2f241d', '2f241d', '2f241d', 'ffc425'],
+    'mlb-sandiegopadres-grey': ['b9b098', '', '', '2f241d,ffc425,2f241d', '', 'pinstripe', '2f241d', '2f241d', '2f241d', 'ffc425'],
+    'mlb-sanfranciscogiants-white': ['f3e6cc', '', '', 'fd5a1e,27251f', '', 'none', '', 'fd5a1e', '27251f', 'fd5a1e'],
+    'mlb-sanfranciscogiants-grey': ['b0b7bc', '', '', 'fd5a1e,27251f', '', 'none', '', 'fd5a1e', '27251f', 'fd5a1e'],
+    'mlb-seattlemariners-white': ['ffffff', '', '', '0c2c56', '', 'none', '', '0c2c56', '0c2c56', '005c5c'],
+    'mlb-seattlemariners-grey': ['b0b7bc', '', '', '0c2c56', '', 'none', '', '0c2c56', '0c2c56', '005c5c'],
+    'mlb-stlouiscardinals-white': ['ffffff', '', '', '', '', 'none', '', 'c41e3a', 'c41e3a', '0c2340'],
+    'mlb-stlouiscardinals-grey': ['b0b7bc', '', '', '', '', 'none', '', 'c41e3a', 'c41e3a', '0c2340'],
+    'mlb-tampabayrays-white': ['ffffff', '', '', '092c5c', '', 'none', '', '092c5c', '092c5c', '8fbce6'],
+    'mlb-tampabayrays-grey': ['b0b7bc', '', '', '092c5c', '', 'none', '', '092c5c', '092c5c', '8fbce6'],
+    'mlb-texasrangers-white': ['ffffff', '', '', '003278,c0111f', '', 'none', '', '003278', '003278', 'c0111f'],
+    'mlb-texasrangers-grey': ['b0b7bc', '', '', '003278,c0111f', '', 'none', '', '003278', '003278', 'c0111f'],
+    'mlb-torontobluejays-white': ['ffffff', '', '', '134a8e,ffffff,134a8e', '', 'none', '', '134a8e', '134a8e', 'e8291c'],
+    'mlb-torontobluejays-grey': ['b0b7bc', '', '', '134a8e,ffffff,134a8e', '', 'none', '', '134a8e', '134a8e', 'e8291c'],
+    'mlb-washingtonnationals-white': ['ffffff', '', '', 'ab0003,14225a,ab0003', '', 'none', '', 'ab0003', 'ab0003', '14225a'],
+    'mlb-washingtonnationals-grey': ['b0b7bc', '', '', 'ab0003,14225a,ab0003', '', 'none', '', 'ab0003', 'ab0003', '14225a']}
+# which picker list is Home and which is Away in each league
+_CS_SIDE = {"nhl": ("", "-white"), "nfl": ("", "-white"), "nba": ("-white", ""), "mlb": ("-white", "-grey")}
+
+
+def _cs_hls(c):
+    import colorsys
+    return colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+
+
+def _cs_pale(c):
+    _h, light, sat = _cs_hls(c)
+    return light > .8 or (sat < .3 and light > .55)
+
+
+def _cs_kit_theme(kit, fallback):
+    """(banner, banner shade, page, box, inner, trim): the jersey's colour is the page, its stripes the trim."""
+    import colorsys
+    body, sleeve, yoke, stripes, hem, _ct, chest, collar, number, edge = kit
+    marks = [c for c in [sleeve, yoke, chest] + stripes.split(",") + [number, edge, collar] + hem.split(",") if c]
+    light_jersey = _cs_pale(body)
+    team = next((c for c in marks if not _cs_pale(c) and _cs_hls(c)[1] > .04), fallback) if light_jersey else body
+    h, l, s = _cs_hls(team)
+    if s < .15 or l < .04:
+        s = 0.0
+
+    def at(light, sat):
+        return "".join("%02x" % round(v * 255) for v in colorsys.hls_to_rgb(h, light, sat))
+
+    if light_jersey:                      # white or grey jersey: deep team page, white or grey trim
+        trim = body
+        page, box, inner = at(.07, s * .55), at(.115, s * .55), at(.048, s * .55)
+    else:                                 # coloured jersey: rich team page
+        def differs(c):
+            return sum(abs(int(c[i:i + 2], 16) - int(body[i:i + 2], 16)) for i in (0, 2, 4)) > 120
+        trim = next((c for c in marks if differs(c) and _cs_hls(c)[2] > .5 and .35 < _cs_hls(c)[1] < .72), None)
+        trim = trim or next((c for c in marks if differs(c) and _cs_hls(c)[1] > .55), "ffffff")
+        k = min(s, .8)
+        page, box, inner = (at(.135, k), at(.2, k), at(.095, k)) if s else (at(.085, 0), at(.135, 0), at(.06, 0))
+    return (body, body if light_jersey else at(max(.04, l * .65), s), page, box, inner, trim)
+
+
+for _lg, _sides in _CS_SIDE.items():
+    for _i, _sfx in enumerate(_sides):
+        _rows = _CS_TEAMS[_lg + _sfx]
+        for _n, _row in enumerate(_rows):
+            _base = _row[0][:-len(_sfx)] if _sfx else _row[0]
+            _kit = _CS_KIT.get(_row[0])
+            if not _kit:
+                continue
+            _fb = next(r[2] for r in _CS_TEAMS[_lg] if r[0] == _base)
+            _rows[_n] = (_row[0], _row[1]) + _cs_kit_theme(_kit, _fb)
+
+
+def _cs_kit_bar(choice):
+    """A thin strip across the top of the page in the jersey's own colour and stripes."""
+    kit = _CS_KIT.get(choice)
+    if not kit:
+        return ""
+    body, stripes = kit[0], [c for c in (kit[3] or kit[4]).split(",") if c] or [kit[6] or kit[8]]
+    bands = [body] * 2 + stripes + [body] * 2
+    step = 12 / len(bands)
+    stops = ",".join("#%s %.2fpx %.2fpx" % (c, i * step, (i + 1) * step) for i, c in enumerate(bands))
+    return ("<style>html::before{content:'';position:fixed;left:0;right:0;top:0;height:12px;z-index:2147482000;"
+            "pointer-events:none;background:linear-gradient(%s)}</style>" % stops)
+
+
 _CS_TEAM = {t[0]: t[1:] for rows in _CS_TEAMS.values() for t in rows}
 _CS_RE = re.compile(r"(?<![&\w])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])|(?<![\w-])rgba?\(\s*\d{1,3}(?:\s*,\s*|\s+)\d{1,3}(?:\s*,\s*|\s+)\d{1,3}(?=\s*[,)/])")
 
@@ -24050,100 +24366,7 @@ def _cs_recolour(page, theme):
     return _CS_RE.sub(one, page)
 
 
-# white jersey / road grey: a light page. Colours are swapped by what they are used for.
-_CS_LDECL = re.compile(r"(?<![\w-])(background(?:-color|-image)?|border(?:-[a-z]+)*|box-shadow|color|-webkit-text-fill-color|outline(?:-color)?|--[\w-]+)(\s*:\s*)([^;{}\"'<>\n]*)")
-_CS_LJS = re.compile(r"(\.style\.(background(?:Color)?|color|borderColor)\s*=)([^;\n]*)")
-_CS_LCOL = re.compile(_CS_RE.pattern + r"|(?<![\w-])(?:white|black)(?![\w-])")
-
-
-def _cs_light(page, theme):
-    import colorsys
-    _, _b1, _b2, body, box, inner, acc = theme[:7]
-    rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-    hls = lambda c: colorsys.rgb_to_hls(*(v / 255 for v in c))
-    to = lambda h, l, s: tuple(int(round(v * 255)) for v in colorsys.hls_to_rgb(h, l, s))
-    ah, al, asat = hls(rgb(acc))
-    ink, rule = (23, 24, 27), (196, 200, 207)
-    edge = rgb(theme[7])                                   # second jersey colour, for lines
-
-    def new(c, a, role):
-        h, l, s = hls(c)
-        gold = 30 <= h * 360 <= 55 and s >= .45 and .12 <= l <= .9
-        pale = s < .5 and l > .62 or l > .93
-        if role == "bg":
-            if a < .6:
-                return (0, 0, 0) if pale else c
-            if gold:
-                return to(ah, max(.06, min(.6, al + (l - .475) * .6)), asat)
-            if l < .03 and a < .97:
-                return c                                   # dimmed overlay behind pop-ups
-            if s > .45 and .22 <= l <= .75:
-                return c                                   # Over / Under and status fills
-            if l < .22 and s > .25:
-                return to(h, .9, min(s, .6))
-            if l < .09:
-                return rgb(inner)
-            if l < .135:
-                return rgb(body)
-            if l < .2:
-                return rgb(box)
-            return rgb(inner) if l < .45 else c
-        if gold:
-            return edge if role == "line" else to(ah, min(al, .4), asat)
-        if role == "text":
-            if pale:
-                return ink
-            return to(h, .28, s) if l > .42 else c
-        if pale:
-            return (0, 0, 0) if a < .6 else rule
-        return rule if l < .3 and s < .45 else c
-
-    def colours(value, role):
-        def one(m):
-            t = m.group(0)
-            alpha = 1.0
-            if t in ("white", "black"):
-                c = (255, 255, 255) if t == "white" else (0, 0, 0)
-            elif t[0] == "#":
-                h, tail = t[1:], ""
-                if len(h) == 3:
-                    h = "".join(x * 2 for x in h)
-                c, tail = rgb(h[:6]), h[6:]
-                if tail:
-                    alpha = int(tail, 16) / 255
-            else:
-                c = tuple(int(x) for x in re.findall(r"\d+", t))
-                am = re.match(r"\s*[,/]\s*([\d.]+)(%?)", m.string[m.end():])
-                if am:
-                    try:
-                        alpha = float(am.group(1)) / (100 if am.group(2) else 1)
-                    except ValueError:
-                        pass
-            o = new(c, alpha, role)
-            if o == c:
-                return t
-            if t in ("white", "black"):
-                return "#%02x%02x%02x" % o
-            if t[0] == "#":
-                return "#%02x%02x%02x" % o + tail
-            sep = "," if "," in t else " "
-            return t[:t.index("(") + 1] + sep.join(map(str, o))
-        return _CS_LCOL.sub(one, value)
-
-    def role_of(prop):
-        if prop.startswith("background"):
-            return "bg"
-        if prop in ("color", "-webkit-text-fill-color"):
-            return "text"
-        return "line"
-
-    page = _CS_LDECL.sub(lambda m: m.group(1) + m.group(2) + colours(m.group(3), role_of(m.group(1))), page)
-    page = _CS_LJS.sub(lambda m: m.group(1) + colours(m.group(3), "bg" if m.group(2).startswith("background") else
-                                                       "text" if m.group(2) == "color" else "line"), page)
-    return page.replace("</head>", _CS_GUARD + "</head>", 1)
-
-
-# safety net on light looks: any writing that would be hard to read is switched to black or white
+# safety net: any writing that would be hard to read is switched to black or white
 _CS_GUARD = '''<style>:root{color-scheme:light}*,*::before,*::after{transition:none!important}input[type=date]::-webkit-calendar-picker-indicator{filter:none!important}</style><script>
 (function(){
 var wait=0;
@@ -24196,7 +24419,53 @@ addEventListener('load',later);
 # added after recolouring, so the picker always shows each theme's true colours (hex kept without "#")
 _CS_UI = """<script>
 (function(){
-var T=__DATA__,TEAMS=__TEAMS__,NOW=__NOW__,CUR=__CUR__;
+var T=__DATA__,TEAMS=__TEAMS__,NOW=__NOW__,CUR=__CUR__,KIT=__KIT__;
+// draws one jersey for the picker: sport = nhl, nba, nfl or mlb
+var KIT_SHAPE={nhl:'M112 30 Q150 44 188 30 L238 46 L292 150 L252 170 L222 122 L226 274 Q150 290 74 274 L78 122 L48 170 L8 150 L62 46 Z',
+  nba:'M98 22 Q100 78 150 82 Q200 78 202 22 L228 28 Q222 96 250 128 L250 276 Q150 286 50 276 L50 128 Q78 96 72 28 Z',
+  nfl:'M108 28 Q150 60 192 28 L244 42 Q286 66 292 130 L238 140 L230 112 L220 278 Q150 288 80 278 L70 112 L62 140 L8 130 Q14 66 56 42 Z',
+  mlb:'M112 26 Q150 50 188 26 L246 44 L286 128 L238 150 L222 118 L222 262 Q188 262 182 282 Q150 292 118 282 Q112 262 78 262 L78 118 L62 150 L14 128 L54 44 Z'};
+var kitCount=0;
+function jersey(sport,k){
+  var NS='http://www.w3.org/2000/svg',body=k[0],sleeve=k[1],yoke=k[2],stripes=k[3]?k[3].split(','):[],hem=k[4]?k[4].split(','):[],
+    type=k[5],chest=k[6],collar=k[7],num=k[8],edge=k[9],shape=KIT_SHAPE[sport],id='mpaKit'+(++kitCount);
+  function n(tag,a,to){var e=document.createElementNS(NS,tag);for(var x in a)e.setAttribute(x,a[x]);if(to)to.appendChild(e);return e;}
+  var svg=n('svg',{viewBox:'0 10 300 290',width:'100%',height:'130','aria-hidden':'true'});
+  n('path',{d:shape},n('clipPath',{id:id},n('defs',{},svg)));
+  n('path',{d:shape,fill:'#'+body},svg);
+  var g=n('g',{'clip-path':'url(#'+id+')'},svg);
+  function rect(x,y,w,h,c,to){n('rect',{x:x,y:y,width:w,height:h,fill:'#'+c},to||g);}
+  if(yoke)n('path',{d:'M0 0H300V72Q150 100 0 72Z',fill:'#'+yoke},g);
+  if(sleeve){
+    if(sport==='nba'){rect(40,110,22,180,sleeve);rect(238,110,22,180,sleeve);}
+    else{var s={nhl:'M66 46 L0 150 L48 180 L80 122 Z',nfl:'M62 40 L0 60 V150 L62 146 L72 112 Z',mlb:'M70 42 L0 128 L62 160 L78 118 Z'}[sport];
+      n('path',{d:s,fill:'#'+sleeve},g);n('path',{d:s,fill:'#'+sleeve,transform:'translate(300 0) scale(-1 1)'},g);}
+  }
+  if(type==='pinstripe'&&chest)for(var x=14;x<300;x+=13)rect(x,0,2,300,chest);
+  if(type==='band'&&chest)rect(0,sport==='nba'?122:150,300,46,chest);
+  if(type==='side'&&chest){var sx=sport==='nba'?[50,234]:[sport==='nfl'?74:78,sport==='nfl'?210:208];rect(sx[0],112,16,190,chest);rect(sx[1],112,16,190,chest);}
+  if(type==='chevron'&&chest)n('path',{d:'M40 176 L150 92 L260 176 L260 226 L150 142 L40 226 Z',fill:'#'+chest},g);
+  if(type==='sash'&&chest){n('path',{d:'M40 96 L260 250 L260 290 L40 136 Z',fill:'#'+chest},g);n('path',{d:'M40 118 L260 272',stroke:'#111111','stroke-width':9,fill:'none'},g);}
+  var at={nhl:[40,138,28],nfl:[36,100,0],mlb:[38,132,26]}[sport];
+  if(at&&stripes.length){
+    var h=Math.max(5,Math.min(12,38/stripes.length)),top=at[1]-h*stripes.length/2;
+    [1,-1].forEach(function(side){
+      var cx=side>0?at[0]:300-at[0],sg=n('g',{transform:'rotate('+(side*at[2])+' '+cx+' '+at[1]+')'},g);
+      stripes.forEach(function(c,i){rect(cx-46,top+i*h,92,h+.5,c,sg);});
+    });
+  }
+  if(sport==='nba'&&stripes.length){var w=Math.max(4,12/stripes.length);stripes.forEach(function(c,i){rect(50+i*w,130,w,160,c);rect(250-(i+1)*w,130,w,160,c);});}
+  if(hem.length){var hh=Math.max(6,Math.min(12,28/hem.length));hem.forEach(function(c,i){rect(0,262-hh*hem.length+i*hh,300,hh+.5,c);});}
+  var neck={nhl:'M112 30 L150 70 L188 30',nba:'M98 22 Q100 78 150 82 Q200 78 202 22',nfl:'M108 28 Q150 60 192 28',mlb:'M112 26 Q150 50 188 26'}[sport];
+  n('path',{d:neck,fill:'none',stroke:'#'+(collar||body),'stroke-width':sport==='mlb'?8:11},g);
+  if(sport==='mlb'){n('path',{d:'M151 40V288',stroke:'#'+(collar||'888888'),'stroke-width':3,fill:'none'},svg);
+    for(var y=64;y<270;y+=34)n('circle',{cx:151,cy:y,r:3.5,fill:'#ffffff',stroke:'#444444'},svg);}
+  var t=n('text',{x:sport==='mlb'?194:150,y:sport==='mlb'?190:sport==='nba'?228:192,'text-anchor':'middle','font-family':'Arial Black,Impact,sans-serif',
+    'font-weight':900,'font-size':sport==='mlb'?44:sport==='nba'?64:80,fill:'#'+num,stroke:'#'+(edge||num),'stroke-width':7,'paint-order':'stroke'},svg);
+  t.textContent='97';
+  n('path',{d:shape,fill:'none',stroke:'#8a8f98','stroke-width':2.5},svg);
+  return svg;
+}
 function el(tag,css,text){var e=document.createElement(tag);if(css)e.style.cssText=css;if(text!=null)e.textContent=text;return e;}
 function choose(n){
   var secure=location.protocol==='https:';
@@ -24206,8 +24475,13 @@ function choose(n){
 function card(t,label,on,key){
   var b=el('button','text-align:left;padding:0;overflow:hidden;cursor:pointer;border-radius:10px;background:#'+t[3]+';border:'+(on?'4px solid #fff':'2px solid #'+t[6]));
   b.type='button';b.setAttribute('data-theme',key);
+  if(KIT[key]){
+    b.style.textAlign='center';b.appendChild(jersey(key.slice(0,3),KIT[key]));
+    b.appendChild(el('div','padding:6px 8px 10px;color:#fff;font-size:13px;font-weight:800',label+(on?'  \\u2713':'')));
+    b.onclick=function(){choose(key);};return b;
+  }
   b.appendChild(el('div','height:26px;background:linear-gradient(135deg,#'+t[1]+',#'+t[2]+');border-bottom:4px solid #'+t[6]));
-  b.appendChild(el('div','padding:9px 10px;color:'+(/-(white|grey)$/.test(key)?'#17181b':'#fff')+';font-size:13px;font-weight:800',label+(on?'  \\u2713':'')));
+  b.appendChild(el('div','padding:9px 10px;color:#fff;font-size:13px;font-weight:800',label+(on?'  \\u2713':'')));
   if(t[7])b.insertBefore(el('div','height:5px;background:#'+t[7]),b.lastChild);
   b.onclick=function(){choose(key);};return b;
 }
@@ -24355,20 +24629,17 @@ def _cs_page(page, choice):
     if theme is None:
         n = int(choice) if choice.isdigit() and 1 <= int(choice) <= len(_CS) else 2
         choice, theme = str(n), _CS[n - 1]
-    if choice.endswith(("-white", "-grey")):
-        page = _cs_light(page, theme)
-    elif choice != "2":
+    if choice != "2":
         page = _cs_recolour(page, theme)
-    if choice in _CS_TEAM and not choice.endswith(("-white", "-grey")):
+    if choice in _CS_TEAM:
         import colorsys
         _h, light, sat = colorsys.rgb_to_hls(*(int(theme[6][i:i + 2], 16) / 255 for i in (0, 2, 4)))
         if light > .55 and sat < .55:          # silver / ice trims: black writing on the filled buttons
             extra = "".join(":not(#z%d)" % i for i in range(5))
             page = page.replace("</head>", "<style>.ncx-pbtn.jw-all" + extra + "{color:#111!important;text-shadow:none!important}</style></head>", 1)
-    if not choice.endswith(("-white", "-grey")):
-        page = page.replace("</head>", _cs_guard_dark(theme) + "</head>", 1)
+    page = page.replace("</head>", _cs_guard_dark(theme) + _cs_kit_bar(choice) + "</head>", 1)
     ui = (_CS_UI.replace("__DATA__", json.dumps(_CS)).replace("__TEAMS__", json.dumps(_CS_TEAMS))
-          .replace("__NOW__", json.dumps(choice)).replace("__CUR__", json.dumps(theme)))
+          .replace("__KIT__", json.dumps(_CS_KIT)).replace("__NOW__", json.dumps(choice)).replace("__CUR__", json.dumps(theme)))
     # keep the sign-in part of the address so the reload after picking stays signed in
     page = page.replace("<head>", "<head>" + _PCT1_JS + _cs_open(theme) + "<script>window.__mpaQ=location.search;</script>" + _CS_NAME, 1)
     return page.replace("</head>", ui + "</head>", 1)
