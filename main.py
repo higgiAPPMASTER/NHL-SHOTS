@@ -47004,3 +47004,165 @@ async def _tips_inject(request: Request, call_next):
 # after the other page steps in the list, so the colour-theme step recolours this too
 app.user_middleware.append(_mt_Middleware(_mt_Base, dispatch=_tips_inject))
 # ═══ END MENU DESCRIPTIONS ═══
+
+
+# ═══ MEMORY SAVER ═══
+# Frees memory sooner. Changes no picks, categories or records: it only makes the
+# biggest record loads take turns, drops temporary copies that are re-read when
+# needed, hands freed memory back to the server and logs how much is in use.
+import asyncio as _mem_aio
+import contextlib as _mem_ctx
+import contextvars as _mem_cv
+import functools as _mem_ft
+import gc as _mem_gc
+import threading as _mem_th
+import time as _mem_time
+
+_MEM_LOAD = _mem_th.RLock()                      # one big saved-board load at a time
+_MEM_IN_RUN = _mem_cv.ContextVar("mpa_in_run", default=False)
+_MEM_STATE = {"runs": 0, "last_run": _mem_time.time(), "logged": 0.0}
+_MEM_STATE_LOCK = _mem_th.Lock()
+_MEM_WAIT = 90                                   # never wait longer than this
+_MEM_IDLE = 600                                  # player histories go after 10 quiet minutes
+
+
+def _mem_libc():
+    import ctypes
+    return ctypes.CDLL("libc.so.6")
+
+
+try:
+    _mem_libc().mallopt(-8, 2)                   # M_ARENA_MAX: fewer half-empty pools
+except Exception:
+    pass
+
+
+def _mem_mb():
+    now = peak = 0
+    try:
+        with open("/proc/self/status") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    now = int(line.split()[1]) // 1024
+                elif line.startswith("VmHWM:"):
+                    peak = int(line.split()[1]) // 1024
+    except Exception:
+        pass
+    return now, peak
+
+
+def _mem_release(label):
+    _mem_gc.collect()
+    try:
+        _mem_libc().malloc_trim(0)
+    except Exception:
+        pass
+    now, peak = _mem_mb()
+    print(f"[mem] after {label}: using {now} MB, highest so far {peak} MB", flush=True)
+
+
+def _mem_load(fn):
+    @_mem_ft.wraps(fn)
+    def load(*args, **kwargs):
+        try:                                     # never stall the web server's own loop
+            _mem_aio.get_running_loop()
+            can_wait = False
+        except RuntimeError:
+            can_wait = True
+        give_up = _mem_time.time() + _MEM_WAIT
+        if can_wait and not _MEM_IN_RUN.get():
+            while _MEM_STATE["runs"] > 0 and _mem_time.time() < give_up:
+                _mem_time.sleep(2)
+        held = (_MEM_LOAD.acquire(timeout=max(1.0, give_up - _mem_time.time()))
+                if can_wait else _MEM_LOAD.acquire(blocking=False))
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            if held:
+                _MEM_LOAD.release()
+            _mem_release(fn.__name__)
+    return load
+
+
+@_mem_ctx.contextmanager
+def _mem_running():
+    with _MEM_STATE_LOCK:
+        _MEM_STATE["runs"] += 1
+    token = _MEM_IN_RUN.set(True)
+    try:
+        yield
+    finally:
+        _MEM_IN_RUN.reset(token)
+        with _MEM_STATE_LOCK:
+            _MEM_STATE["runs"] -= 1
+            _MEM_STATE["last_run"] = _mem_time.time()
+
+
+def _mem_run(fn):
+    @_mem_ft.wraps(fn)
+    async def run(*args, **kwargs):
+        if not _MEM_IN_RUN.get():                # let a load that is under way finish first
+            give_up = _mem_time.time() + 60
+            while _mem_time.time() < give_up:
+                if _MEM_LOAD.acquire(blocking=False):
+                    _MEM_LOAD.release()
+                    break
+                await _mem_aio.sleep(1)
+        try:
+            with _mem_running():
+                return await fn(*args, **kwargs)
+        finally:
+            _mem_release(fn.__name__)
+    return run
+
+
+def _mem_sweep():
+    """One pass of the cleaner. Everything dropped here is re-read on demand."""
+    g, now, dropped = globals(), _mem_time.time(), []
+    ttl = g.get("_X_TTL", 300)
+    docs, lock = g.get("_X_DOCS"), g.get("_X_LOCK")
+    if docs and lock and docs.get("docs") is not None and now - docs["ts"] > ttl + 60:
+        if lock.acquire(blocking=False):
+            try:
+                docs.update(ts=0.0, docs=None)
+                dropped.append("extra boards")
+            finally:
+                lock.release()
+    extra = g.get("_XM_DOCS") or {}
+    for key, ent in list(extra.items()):
+        if now - ent[0] > ttl + 60:
+            extra.pop(key, None)
+            dropped.append("extra boards")
+    quotes = g.get("_R30_BQ_CACHE")
+    if quotes and quotes.get("data") is not None and now - quotes["ts"] > g.get("_R30_BQ_TTL", 900) + 60:
+        quotes.update(ts=0.0, data=None)
+        dropped.append("book lines")
+    if _MEM_STATE["runs"] == 0 and now - _MEM_STATE["last_run"] >= _MEM_IDLE:
+        # swapped for fresh ones, so anything still reading the old copy is unaffected
+        for name in ("_NBA_GAMELOG_CACHE", "_NBA_GAMELOG_CUR_TS", "_EL_LOGS", "_NHL_CAREER_GL_CACHE"):
+            if g.get(name):
+                g[name] = {}
+                dropped.append("player histories")
+    return sorted(set(dropped))
+
+
+def _mem_cleaner():
+    while True:
+        _mem_time.sleep(60)
+        try:
+            dropped = _mem_sweep()
+            if dropped:
+                _mem_release("clearing " + ", ".join(dropped))
+            elif _mem_time.time() - _MEM_STATE["logged"] >= 900:
+                _MEM_STATE["logged"] = _mem_time.time()
+                now, peak = _mem_mb()
+                print(f"[mem] using {now} MB, highest so far {peak} MB", flush=True)
+        except Exception as exc:
+            print(f"[mem] cleaner skipped: {exc!r}", flush=True)
+
+
+for _mem_name in ("_t3_history_boards", "_r30_boards_today"):
+    globals()[_mem_name] = _mem_load(globals()[_mem_name])
+_mem_th.Thread(target=_mem_cleaner, daemon=True, name="mpa-memory").start()
+run_picks = _mem_run(run_picks)
+# ═══ END MEMORY SAVER ═══
