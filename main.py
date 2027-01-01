@@ -32007,6 +32007,39 @@ def _r30_base_ts():
     return _R30_BASE["ts"] or 0
 
 
+# In-game boards never rank in the ROI screens. Copies saved before they were
+# taken out are cleaned as they are read.
+_NO_RANK_BOARDS = ("Live Plays", "Odd Number")
+
+
+def _r30_drop_live(x):
+    def live(key):
+        return isinstance(key, str) and any("\u241f%s\u241f" % b in key for b in _NO_RANK_BOARDS)
+
+    def gone(v):
+        if live(v):
+            return True
+        if not isinstance(v, dict):
+            return False
+        return (v.get("board") in _NO_RANK_BOARDS or live(v.get("key"))
+                or live((v.get("keys") or [None])[0] if isinstance(v.get("keys"), list) else None))
+
+    if isinstance(x, dict):
+        return {k: _r30_drop_live(v) for k, v in x.items() if not live(k) and not (isinstance(v, dict) and gone(v))}
+    if isinstance(x, list):
+        if x and isinstance(x[0], (int, float)):
+            return x
+        out = [_r30_drop_live(v) for v in x if not gone(v)]
+        if len(out) < len(x):                      # close the gaps in the numbering
+            n = 0
+            for v in out:
+                if isinstance(v, dict) and isinstance(v.get("rank"), int):
+                    n += 1
+                    v["rank"] = n
+        return out
+    return x
+
+
 def _r30_saved_get(key):
     import gzip as _gz, base64 as _b64, json as _js
     try:
@@ -32020,7 +32053,10 @@ def _r30_saved_get(key):
         det = row.get("detail")
         if isinstance(det, dict) and det.get("gz"):
             try:
-                payload = _js.loads(_gz.decompress(_b64.b64decode(det["gz"])).decode("utf-8"))
+                raw = _gz.decompress(_b64.b64decode(det["gz"])).decode("utf-8")
+                payload = _js.loads(raw)
+                if any(b in raw for b in _NO_RANK_BOARDS):
+                    payload = _r30_drop_live(payload)
             except Exception as exc:
                 print(f"[top30-roi] saved report unreadable ({key}): {exc!r}")
                 return None
@@ -40298,17 +40334,6 @@ def _xm_tickets(base, wanted, add):
                 add(label, day, rows, groups=(group,))
 
 
-def _xm_live(app_name, cat, label, order, only, wanted, add):
-    """In-game boards: past results rank; there is nothing to suggest pregame."""
-    if only:
-        return
-    for r in _xm_rows(app_name, cat):
-        day = str(r.get("date"))
-        if wanted(day) and isinstance(r.get("detail"), list):
-            add(label, day, sorted((p for p in r["detail"] if isinstance(p, dict)),
-                                   key=lambda p: -(p.get(order) or 0)))
-
-
 def _xm_ranked(rows) -> list:
     return sorted((p for p in rows or [] if isinstance(p, dict)), key=lambda p: p.get("rank") or 999)
 
@@ -40325,7 +40350,6 @@ def _xm_boards(base, only, wanted, add):
             add("Streaks vs Opponent: " + market, day, rows, sec="Streaks")
     _xm_top_dogs(base, only, wanted, add)
     _xm_tickets(base, wanted, add)
-    _xm_live(_nhl_LIVE_LEDGER_APP, _nhl_LIVE_LEDGER_CAT, "Live Plays", "liveEdge", only, wanted, add)
 
 
 def _x_boards(base: dict, only: str = "") -> dict:
