@@ -24392,6 +24392,7 @@ function fix(){
   for(var j=0;j<all.length;j++){
     var e=all[j],tag=e.tagName;
     if(tag==='SCRIPT'||tag==='STYLE')continue;
+    if(e.hasAttribute('data-loss'))continue;
     var has=tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA';
     for(var n=e.firstChild;n&&!has;n=n.nextSibling)if(n.nodeType===3&&n.nodeValue.trim())has=true;
     if(!has||!e.getClientRects().length)continue;
@@ -47166,3 +47167,71 @@ for _mem_name in ("_t3_history_boards", "_r30_boards_today"):
 _mem_th.Thread(target=_mem_cleaner, daemon=True, name="mpa-memory").start()
 run_picks = _mem_run(run_picks)
 # ═══ END MEMORY SAVER ═══
+
+
+# ═══ LOSING MONEY IN RED ═══
+# Every losing dollar amount shows red on a small dark backing, on every colour theme.
+_LOSS_UI = r"""<style>[data-loss][data-loss][data-loss]{color:#ff5c5c!important;-webkit-text-fill-color:#ff5c5c!important;background:#14090b!important;border-radius:4px;padding:0 5px;text-shadow:none!important}</style>
+<script>
+(function(){
+var HIT=/(^|[^\w$.,])([-\u2212]\$\s?\d[\d,]*(?:\.\d+)?|\$[-\u2212]\d[\d,]*(?:\.\d+)?)/;
+var WHOLE=/^\s*\(?([-\u2212]\$\s?\d[\d,]*(?:\.\d+)?|\$[-\u2212]\d[\d,]*(?:\.\d+)?)\)?\s*$/;
+var SKIP='script,style,textarea,option,select,input,svg';
+function losing(text){var m=HIT.exec(text);return !!m&&/[1-9]/.test(m[2]);}
+function mark(node){
+  var el=node.parentElement;
+  if(!el||el.closest(SKIP))return;
+  var own=el.closest('[data-loss]');
+  if(own){if(!losing(own.textContent))own.removeAttribute('data-loss');else return;}
+  var text=node.nodeValue,m=HIT.exec(text);
+  if(!m||!/[1-9]/.test(m[2]))return;
+  if(/^(SPAN|B|STRONG|EM|I|SMALL)$/.test(el.tagName)&&el.childNodes.length===1&&WHOLE.test(text)){el.setAttribute('data-loss','');return;}
+  var amount=node.splitText(m.index+m[1].length),rest=amount.splitText(m[2].length);
+  var span=document.createElement('span');span.setAttribute('data-loss','');
+  amount.parentNode.insertBefore(span,amount);span.appendChild(amount);
+  if(rest.nodeValue)mark(rest);
+}
+function sweep(root){
+  if(root.nodeType===3){mark(root);return;}
+  if(root.nodeType!==1)return;
+  var w=document.createTreeWalker(root,4),n,list=[];
+  while((n=w.nextNode()))list.push(n);
+  list.forEach(mark);
+}
+function start(){
+  sweep(document.body);
+  new MutationObserver(function(changes){
+    changes.forEach(function(c){
+      if(c.type==='characterData'){mark(c.target);return;}
+      var own=c.target.nodeType===1&&c.target.closest('[data-loss]');
+      if(own&&!losing(own.textContent))own.removeAttribute('data-loss');
+      c.addedNodes.forEach(function(n){if(n.isConnected)sweep(n);});
+    });
+  }).observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>"""
+
+
+async def _loss_inject(request, call_next):
+    response = await call_next(request)
+    kind = response.headers.get("content-type", "")
+    if (request.method != "GET" or response.status_code != 200 or "text/html" not in kind
+            or response.headers.get("content-encoding")):
+        return response
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    cut = body.rfind(b"</body>")
+    if cut >= 0:
+        body = body[:cut] + _LOSS_UI.encode("utf-8") + body[cut:]
+    from starlette.responses import Response as _Raw
+    out = _Raw(content=body, status_code=200)
+    out.raw_headers = [h for h in response.raw_headers
+                       if h[0].lower() not in (b"content-length", b"etag", b"last-modified")]
+    out.raw_headers.append((b"content-length", str(len(body)).encode()))
+    return out
+
+
+# first in the list = last to touch the page, so the colour theme cannot recolour this
+app.user_middleware.insert(0, _mt_Middleware(_mt_Base, dispatch=_loss_inject))
+# ═══ END LOSING MONEY IN RED ═══
