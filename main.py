@@ -44708,6 +44708,123 @@ def _os_add(page):
 HTML = _os_add(HTML)
 # ═══ END ONE-SCREEN PARLAY BUILDER ═══
 
+# ═══ HUB PARLAY FEED ═══
+_FEED_UI = r"""<script id="hub-feed">
+/* The hub's Parlay Lab loads this page hidden and asks for its builder lists. Read-only: saved picks only. */
+(function(){
+var SPORT='NHL',HUBS=['https://mpa-hub.onrender.com','https://moneypicksarena.com','https://www.moneypicksarena.com'];
+function el(id){return document.getElementById(id);}
+function text(h){var d=document.createElement('textarea');d.innerHTML=String(h==null?'':h).replace(/<[^>]*>/g,'');return d.value.trim();}
+function num(v){var x=Number(String(v==null?'':v).replace('+',''));return isFinite(x)?x:null;}
+function today(){return new Date().toLocaleDateString('en-CA',{timeZone:'America/Toronto'});}
+function wait(test){return new Promise(function(ok,no){var n=0;(function go(){var r=false;try{r=test();}catch(e){}if(r)return ok();if(++n>100)return no(new Error('No saved picks for that date yet.'));setTimeout(go,300);})();});}
+function quickOf(list){return (list||[]).map(function(q){return {id:q.id,icon:text(q.icon),name:q.name,desc:q.desc,legs:q.legs,sort:q.sort,keys:q.keys||[],markets:q.markets||''};});}
+var seen,plays;
+function put(cat,x){
+  var odds=num(x.odds),side=String(x.side||'').toUpperCase();
+  if(!x.player||(side!=='OVER'&&side!=='UNDER')||!odds||odds<-1000||x.line==null||x.line==='')return;
+  var key=[x.player,x.category,side,x.line].join('|').toLowerCase(),r=seen[key];
+  if(!r){r=seen[key]={sport:SPORT,player:x.player,team:x.team||'',opp:x.opp||'',category:x.category,side:side,line:x.line,odds:odds,book:x.book||'',
+    prob:x.prob==null||!isFinite(x.prob)?null:x.prob,edge:x.edge==null||!isFinite(x.edge)?null:x.edge,signal:Number(x.signal||0),
+    game:x.game||'',gameName:x.gameName||'',date:x.date||'',starter:!!x.starter,key:x.key||'',cats:[]};plays.push(r);}
+  if(r.cats.indexOf(cat)<0)r.cats.push(cat);
+}
+/* NHL and NFL */
+async function fromBuilder(date){
+  var S=window['__PBX_'+SPORT+'__'];
+  await wait(function(){return S.ready();});
+  var names={};(S.games()||[]).forEach(function(g){names[g.key]=g.label;});
+  S.pool().forEach(function(x){
+    var raw=x.raw||{},det=raw.detail||{},coach=raw.coachDetail||{},g=S.gameKey(x),when=raw.slate_date||coach.slate_date||det.slate_date||date;
+    Object.keys(x.cats).forEach(function(cat){put(cat,{player:x.player,team:x.team,opp:x.opp,category:x.category,side:x.side,line:x.line,odds:x.odds,book:x.book,
+      prob:x.model_probability,edge:x.edge,signal:x._signal,game:g,gameName:names[g]||[x.team,x.opp].filter(Boolean).join(' vs '),date:String(when).slice(0,10)});});
+  });
+  return {items:S.items(),quick:S.quick};
+}
+async function fromNba(date){
+  await wait(function(){return window.__NBA_BOARD_DATE__===date&&allPicksData&&allPicksData.length;});
+  /* coach lists answer from saved lines only here, so loading the Lab costs no odds credits */
+  var plain=window.fetch;
+  window.fetch=function(u,o){if(String(u).indexOf('/api/nba/coach-edge')>=0){o=o||{};o.headers=Object.assign({'X-Saved-Only':'1'},o.headers||{});}return plain.call(this,u,o);};
+  var items=_pbItems();
+  for(var i=0;i<items.length;i++){
+    var it=items[i],sides=_pbFixed(it.key)?[_pbFixed(it.key)]:['OVER','UNDER'];
+    for(var j=0;j<sides.length;j++){
+      var rows=[];
+      try{rows=(it.kind==='server'||it.kind==='consensus'||it.kind==='fade')?await _pbRemoteRows(it,sides[j],date):_pbLocalRows(it,sides[j]);}catch(e){console.warn('feed skipped',it.key,e);}
+      (rows||[]).forEach(function(x){
+        var info=_pbPlayerInfo(x.player)||{},opp=x.opp||info.opp||'',g=_pbGameKey(x);
+        put(it.key,{player:x.player,team:x.team,opp:opp,category:x.category,side:x.side,line:x.line,odds:x.odds,book:x.book,prob:x.model_probability,edge:x.edge,
+          signal:x._signal,game:g,gameName:g,date:date,starter:_nbaPerfectParlayStarter(x)});
+      });
+    }
+  }
+  return {items:items,quick:_PB_QUICK};
+}
+var BOARDS={HOT:1,COLD:1,LOCKS:1,HRR_SP:1,TSC:1,FSS:1,CLUB:1};
+async function fromMlb(date){
+  await wait(function(){return window._lastResult&&String(window._lastResult.date||date).slice(0,10)===date;});
+  var items=[],all={},coachAll={};
+  var boxes=Array.prototype.slice.call(document.querySelectorAll('.parlay-cat-cb')),coach=Array.prototype.slice.call(document.querySelectorAll('.parlay-coach-cb'));
+  window.PARLAY_UNDERS=window.PARLAY_OVERS=window.PARLAY_MINUS=window.PARLAY_PLUS=false;window.PARLAY_ODDS_RANGE='all';window.PARLAY_GAMES={};
+  function off(){boxes.forEach(function(b){all[b.value]=false;});coach.forEach(function(b){coachAll[b.value]=false;});window.PARLAY_CATS=all;window.PARLAY_COACH_CATS=coachAll;}
+  function take(cat,onlyCoach){
+    _mlbPool().forEach(function(c){
+      if(onlyCoach!==!!c.isCoach)return;
+      var src=c.src||{},sk=_legStatKey(c),market=c.stat;
+      if(sk==='strikeOuts')market='Pitcher Strikeouts';else if(sk==='bat_strikeOuts')market='Batter Strikeouts';else if(sk==='walks')market='Walks Allowed';
+      var over=c.dir==='OVER';
+      put(cat,{player:c.player,team:c.team,opp:c.opp,category:market,side:c.dir,line:c.line,odds:c.odds,book:c.book||src.book||(over?src.over_book:src.under_book)||'',
+        prob:c.isCoach?c.conf/100:null,signal:c.conf,game:gameKey(src.team?src:c),gameName:gameKey(src.team?src:c),date:date,key:sk});
+    });
+  }
+  boxes.forEach(function(b){
+    var v=b.value,m=/_(O|U)$/.exec(v);off();all[v]=true;take(v,false);
+    items.push({key:v,label:text(b.parentNode.textContent),tab:BOARDS[v]?'boards':'markets',fixed:v==='HRR_SP'||v==='TSC'||v==='FSS'||v==='CLUB'||v==='HOT'||(m&&m[1]==='O')?'OVER':(v==='COLD'||(m&&m[1]==='U')?'UNDER':'')});
+  });
+  coach.forEach(function(b){off();coachAll[b.value]=true;take('C_'+b.value,true);items.push({key:'C_'+b.value,label:text(b.parentNode.textContent),tab:'coach',fixed:''});});
+  var K=function(f){return items.filter(f).map(function(i){return i.key;});};
+  return {items:items,quick:[
+    {id:'safe2',keys:['C_hitter_safest','C_pitcher_safest','LOCKS']},{id:'steady3',markets:'ALL'},{id:'value3',keys:['C_hitter_edge','C_pitcher_edge']},
+    {id:'hot3',keys:['HOT','TSC','FSS']},{id:'under3',markets:'UNDER'},{id:'over3',markets:'OVER'},{id:'coach3',keys:['C_hitter_edge','C_pitcher_edge']},
+    {id:'spots4',keys:['CLUB','HRR_SP']},{id:'lotto6',markets:'ALL'}]};
+}
+var busy=false;
+addEventListener('message',async function(e){
+  var m=e.data||{};
+  if(e.source!==window.parent||HUBS.indexOf(e.origin)<0||m.mpaFeed!=='load'||busy)return;
+  busy=true;
+  var out={mpaFeed:'data',sport:SPORT,ok:false};
+  try{
+    var date=/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')?m.date:today();
+    if(date<today())throw new Error('Pick today or a later date.');
+    var picker=el('datePicker')||el('date-picker');if(picker){picker.value=date;}
+    seen={};plays=[];
+    window.alert=function(){};
+    await getPicks();
+    var got=SPORT==='NBA'?await fromNba(date):SPORT==='MLB'?await fromMlb(date):await fromBuilder(date);
+    out.ok=true;out.date=date;out.plays=plays;
+    out.items=got.items.map(function(i){return {key:i.key,label:text(i.label),tab:i.tab,fixed:i.fixed||''};});
+    out.quick=quickOf(got.quick);
+  }catch(err){out.error=String((err&&err.message)||err);}
+  busy=false;
+  window.parent.postMessage(out,e.origin);
+});
+function hello(){setTimeout(function(){HUBS.forEach(function(o){try{window.parent.postMessage({mpaFeed:'ready',sport:SPORT},o);}catch(x){}});},50);}
+if(window.name.indexOf('mpafeed')===0&&window.parent!==window){if(document.readyState==='complete')hello();else addEventListener('load',hello);}
+})();
+</script>
+"""
+
+
+def _feed_add(page):
+    i = page.rfind("</body>")
+    return page[:i] + _FEED_UI + page[i:] if i >= 0 else page
+
+
+HTML = _feed_add(HTML)
+# ═══ END HUB PARLAY FEED ═══
+
 
 # ===== Readable card small print =====
 _RD_UI = r"""
@@ -46703,7 +46820,7 @@ window.mptDay=function(v){
   if(d&&!isNaN(d))return d.toLocaleDateString('en-CA',{timeZone:'America/New_York'});
   var m=/^\d{4}-\d{2}-\d{2}/.exec(v);return m?m[0]:today();
 };
-function legFrom(l){return {sport:SPORT,date:window.mptDay(l.date),name:l.name,team:l.team,opp:l.opp,market:l.market,side:l.side,line:l.line,odds:l.odds,book:l.book,key:l.key};}
+function legFrom(l){return {sport:l.sport||SPORT,date:window.mptDay(l.date),name:l.name,team:l.team,opp:l.opp,market:l.market,side:l.side,line:l.line,odds:l.odds,book:l.book,key:l.key};}
 window.mptTrack=function(l,source){openAsk([[legFrom(l)]],source||'');};
 window.mptTrackTicket=function(legs,source){openAsk([legs.map(legFrom)],source||'');};
 
@@ -46714,7 +46831,7 @@ function pickedDay(o){
   var el=$('datePicker')||$('date-picker');return window.mptDay(el&&el.value);
 }
 function built(legs,field){
-  return (legs||[]).map(function(o){return {sport:SPORT,date:pickedDay(o),name:o.player||o.name,team:o.team,opp:o.opp||o.opponent,
+  return (legs||[]).map(function(o){return {sport:o.sport||SPORT,date:pickedDay(o),name:o.player||o.name,team:o.team,opp:o.opp||o.opponent,
     market:o[field],side:o.side||o.dir,line:o.line,odds:o.odds,book:o.book,key:o.key};});
 }
 window.mptAddBuilt=function(tickets,field,source){openAsk(tickets.map(function(t){return built(t,field);}),source||'Parlay Builder');};
