@@ -46154,3 +46154,425 @@ from starlette.middleware import Middleware as _mt_Middleware
 from starlette.middleware.base import BaseHTTPMiddleware as _mt_Base
 app.user_middleware.append(_mt_Middleware(_mt_Base, dispatch=_mt_inject))
 # ═══ END BET TRACKER ═══
+
+
+# ═══ HIT FINDER (shared by all four apps) ═══
+# Read-only: book prices plus game logs. Saves nothing and touches no record.
+import asyncio as _csh_aio, math as _csh_math, os as _csh_os, time as _csh_time, unicodedata as _csh_ud, uuid as _csh_uuid
+from datetime import datetime as _csh_dt, timezone as _csh_tz
+from zoneinfo import ZoneInfo as _csh_Zone
+
+_CSH_ODDS = "https://api.the-odds-api.com/v4/sports/"
+# Ten keys or fewer costs the same as one odds region.
+_CSH_BOOKS = [("bet99_ca_on", "Bet99"), ("thescore", "theScore Bet"), ("bet365", "bet365"), ("draftkings", "DraftKings"),
+              ("fanduel", "FanDuel"), ("betmgm", "BetMGM"), ("williamhill_us", "Caesars"), ("betrivers", "BetRivers"),
+              ("ballybet", "Bally Bet"), ("sportsinteraction_ca_on", "Sports Interaction")]
+_CSH_CACHE = {}
+_CSH_JOBS = {}
+
+
+def _csh_norm(name):
+    s = _csh_ud.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower()
+    s = "".join(c if c.isalnum() else " " for c in s.replace(".", "").replace("'", ""))
+    return " ".join(w for w in s.split() if w not in ("jr", "sr", "ii", "iii", "iv", "v"))
+
+
+_CSH_KEY = "icehockey_nhl"
+_CSH_CAP = -1000
+_CSH_MARKETS = [("player_shots_on_goal", "Shots on Goal", "shots", True, "skater"), ("player_points", "Points", "points", True, "skater"),
+                ("player_assists", "Assists", "assists", True, "skater"), ("player_goals", "Goals", "goals", True, "skater"),
+                ("player_goal_scorer_anytime", "Anytime Goal", "goals", False, "skater"),
+                ("player_power_play_points", "Power Play Points", "powerPlayPoints", True, "skater"),
+                ("player_total_saves", "Goalie Saves", "saves", True, "goalie")]
+
+
+async def _csh_players(client, game, wanted, groups):
+    status, data = await _csh_get(client, "https://api-web.nhle.com/v1/standings/now", ttl=86400)
+    teams = {_csh_norm(t["teamName"]["default"]): t["teamAbbrev"]["default"] for t in (data or {}).get("standings", [])}
+    teams.setdefault("utah hockey club", "UTA")
+    home, away = teams.get(_csh_norm(game["home"])), teams.get(_csh_norm(game["away"]))
+    if not home or not away:
+        return {}
+    season = str(get_season_for_date(game["start"].astimezone(_csh_Zone("America/Toronto")).date()))
+    last = str(int(season[:4]) - 1) + season[:4]
+    sem, out = _csh_aio.Semaphore(6), {}
+
+    async def one(pid, name, team, opp, is_home):
+        logs = []
+        async with sem:
+            for year in (season, last):
+                for kind in (2, 3):
+                    _, log = await _csh_get(client, f"https://api-web.nhle.com/v1/player/{pid}/game-log/{year}/{kind}", ttl=1800)
+                    for g in (log or {}).get("gameLog", []):
+                        v = dict(g)
+                        if "shotsAgainst" in g:
+                            if not g.get("gamesStarted"):
+                                continue
+                            v["saves"] = g["shotsAgainst"] - g.get("goalsAgainst", 0)
+                        logs.append({"date": g.get("gameDate", ""), "opp": g.get("opponentAbbrev"),
+                                     "home": g.get("homeRoadFlag") == "H", "season": year, "v": v})
+        logs.sort(key=lambda g: g["date"], reverse=True)
+        out[_csh_norm(name)] = {"name": name, "team": team, "opp": opp, "opp_label": opp, "home": is_home,
+                                "season": season, "logs": logs}
+
+    jobs = []
+    for mine, other, is_home in ((home, away, True), (away, home, False)):
+        _, roster = await _csh_get(client, f"https://api-web.nhle.com/v1/roster/{mine}/current", ttl=3600)
+        for spot in ("forwards", "defensemen", "goalies"):
+            for p in (roster or {}).get(spot, []):
+                name = p["firstName"]["default"] + " " + p["lastName"]["default"]
+                if _csh_norm(name) in wanted:
+                    jobs.append(one(p["id"], name, mine, other, is_home))
+    await _csh_aio.gather(*jobs)
+    return out
+
+
+async def _csh_get(client, url, params=None, ttl=900):
+    """Cached GET returning (status, json). Failures are not cached."""
+    key = url + "?" + "&".join(f"{k}={v}" for k, v in sorted((params or {}).items()) if k != "apiKey")
+    hit = _CSH_CACHE.get(key)
+    if hit and _csh_time.time() - hit[0] < hit[2]:
+        return 200, hit[1]
+    for attempt in range(3):
+        try:
+            r = await client.get(url, params=params)
+        except Exception:
+            r = None
+        if r is not None and r.status_code == 200:
+            data = r.json()
+            if len(_CSH_CACHE) > 2500:
+                _CSH_CACHE.clear()
+            _CSH_CACHE[key] = (_csh_time.time(), data, ttl)
+            return 200, data
+        if r is not None and r.status_code not in (429, 500, 502, 503):
+            return r.status_code, None
+        await _csh_aio.sleep(1 + attempt)
+    return 0, None
+
+
+async def _csh_games(client):
+    """Games not started yet: today's (the whole week for football), else the next game day."""
+    key = _csh_os.environ.get("ODDS_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError("Odds are not set up on this app.")
+    status, events = await _csh_get(client, _CSH_ODDS + _CSH_KEY + "/events", {"apiKey": key}, ttl=120)
+    if status != 200:
+        raise RuntimeError("The games list could not be loaded. Please try again.")
+    zone, now = _csh_Zone("America/Toronto"), _csh_dt.now(_csh_tz.utc)
+    upcoming = []
+    for e in events or []:
+        start = _csh_dt.fromisoformat(str(e.get("commence_time")).replace("Z", "+00:00"))
+        if start > now:
+            upcoming.append({"id": e["id"], "home": e["home_team"], "away": e["away_team"], "start": start,
+                             "day": start.astimezone(zone).date()})
+    upcoming.sort(key=lambda g: g["start"])
+    if not upcoming:
+        return []
+    first = upcoming[0]["day"]
+    return [g for g in upcoming if (g["day"] - first).days <= (6 if _CSH_KEY.startswith("americanfootball") else 0)]
+
+
+async def _csh_event_odds(client, event_id, keys, books):
+    """One game's prices. If the feed rejects a market name, ask one market at a time."""
+    url = _CSH_ODDS + _CSH_KEY + "/events/" + event_id + "/odds"
+    base = {"apiKey": _csh_os.environ.get("ODDS_API_KEY", "").strip(), "bookmakers": ",".join(books),
+            "oddsFormat": "american"}
+    status, data = await _csh_get(client, url, dict(base, markets=",".join(keys)))
+    if status == 200:
+        return [data]
+    if status != 422:
+        raise RuntimeError("Book prices could not be loaded. Please try again.")
+    out = []
+    for k in keys:
+        status, data = await _csh_get(client, url, dict(base, markets=k))
+        if status == 200:
+            out.append(data)
+    return out
+
+
+def _csh_quotes(payloads, side, books):
+    """Best price for each player, market and line on the chosen side."""
+    labels, best = dict(_CSH_BOOKS), {}
+    for data in payloads:
+        for book in data.get("bookmakers") or []:
+            if book.get("key") not in books:
+                continue
+            for market in book.get("markets") or []:
+                key = str(market.get("key") or "").replace("_alternate", "")
+                for o in market.get("outcomes") or []:
+                    word = str(o.get("name") or "").lower()
+                    if word not in (("over", "yes") if side == "OVER" else ("under", "no")):
+                        continue
+                    player, price = o.get("description"), o.get("price")
+                    line = o.get("point", 0.5 if word in ("yes", "no") else None)
+                    if not player or price is None or line is None or price < _CSH_CAP:
+                        continue
+                    slot = (_csh_norm(player), key, float(line))
+                    if slot not in best or price > best[slot]["odds"]:
+                        best[slot] = {"odds": int(price), "book": labels.get(book["key"], book["key"])}
+    return best
+
+
+def _csh_rate(player, stat, line, side, basis):
+    """(hits, games) for the chosen timeframe, or None. A tie with the line is left out."""
+    logs = player["logs"]
+    if basis == "opp":
+        logs = [g for g in logs if g["opp"] == player["opp"]]
+    elif basis == "venue":
+        same = [g for g in logs if g["home"] is not None and g["home"] == player["home"]]
+        now = [g for g in same if g["season"] == player["season"]]
+        logs = now if len(now) >= 5 else same
+    results = []
+    for g in logs:
+        value = g["v"].get(stat)
+        if value is None or value == line:
+            continue
+        results.append(value > line if side == "OVER" else value < line)
+    if not results:
+        return None
+    if basis == "recent":
+        streak = 0
+        while streak < len(results) and results[streak]:
+            streak += 1
+        results = results[:streak] if streak >= 5 else results[:10]
+    return sum(results), len(results)
+
+
+async def _csh_build(job, side, lines, basis, game_ids, markets, books):
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+        games = [g for g in await _csh_games(client) if g["id"] in game_ids]
+        if not games:
+            raise RuntimeError("Those games have already started. Open the Hit Finder again.")
+        chosen = {m[0]: m for m in _CSH_MARKETS if m[0] in markets}
+        keys = [k + "_alternate" if lines == "alt" else k for k, m in chosen.items() if lines == "main" or m[3]]
+        keys += [k for k, m in chosen.items() if lines == "alt" and not m[3]]   # yes/no markets have one line
+        rows, skipped = [], 0
+        for number, game in enumerate(games, 1):
+            job["status"] = f"Checking game {number} of {len(games)}: {game['away']} at {game['home']}"
+            quotes = _csh_quotes(await _csh_event_odds(client, game["id"], keys, books), side, books)
+            if not quotes:
+                continue
+            groups = {chosen[k][4] for _, k, _ in quotes if k in chosen}
+            players = await _csh_players(client, game, {n for n, _, _ in quotes}, groups)
+            for (name, key, line), quote in quotes.items():
+                if key not in chosen:
+                    continue
+                player = players.get((name, chosen[key][4])) or players.get(name)   # baseball: hitter or pitcher log
+                if not player:
+                    skipped += 1
+                    continue
+                rate = _csh_rate(player, chosen[key][2], line, side, basis)
+                if rate:
+                    hits, total = rate
+                    rows.append({"name": player["name"], "team": player["team"], "opp": player["opp_label"],
+                                 "market": chosen[key][1], "line": line, "side": side, "odds": quote["odds"],
+                                 "book": quote["book"], "hits": hits, "games": total,
+                                 "pct": round(hits / total * 100, 1)})
+        rows.sort(key=lambda r: (-r["pct"], -r["games"], -r["odds"], r["name"]))
+        return {"rows": rows[:200], "found": len(rows), "skipped": skipped}
+
+
+async def _csh_run(job, args):
+    try:
+        job.update(await _csh_build(job, *args), done=True)
+    except RuntimeError as exc:
+        job.update(error=str(exc), done=True)
+    except Exception as exc:
+        print(f"[hit finder] failed: {exc!r}")
+        job.update(error="The Hit Finder could not be built. Please try again.", done=True)
+
+
+@app.get("/api/hitfinder/options")
+async def cheatsheet_options(request: Request):
+    _mt_user(request)
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            games = await _csh_games(client)
+    except RuntimeError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=503)
+    zone = _csh_Zone("America/Toronto")
+    return JSONResponse({
+        "games": [{"id": g["id"], "name": f"{g['away']} at {g['home']}",
+                   "when": g["start"].astimezone(zone).strftime("%a %b %d, %I:%M %p").replace(" 0", " ")} for g in games],
+        "markets": [[m[0], m[1]] for m in _CSH_MARKETS],
+        "books": [[k, v] for k, v in _CSH_BOOKS]}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/hitfinder/start")
+async def cheatsheet_start(request: Request):
+    user = _mt_user(request)
+    body = await request.json()
+    side, lines, basis = str(body.get("side")), str(body.get("lines")), str(body.get("basis"))
+    games = [str(x) for x in body.get("games") or []]
+    markets = [str(x) for x in body.get("markets") or []]
+    books = [k for k, _ in _CSH_BOOKS if k in (body.get("books") or [])]
+    if side not in ("OVER", "UNDER") or lines not in ("main", "alt") or basis not in ("recent", "opp", "venue") \
+            or not games or not markets or not books:
+        return JSONResponse({"error": "Choose an option on every step."}, status_code=400)
+    for old, job in list(_CSH_JOBS.items()):
+        if _csh_time.time() - job["at"] > 1800:
+            _CSH_JOBS.pop(old, None)
+    running = [j for j in _CSH_JOBS.values() if not j.get("done")]
+    if len(running) >= 2 or any(j["user"] == user for j in running):
+        return JSONResponse({"error": "A Hit Finder is still being built. Try again in a minute."}, status_code=429)
+    job_id = _csh_uuid.uuid4().hex
+    job = _CSH_JOBS[job_id] = {"at": _csh_time.time(), "user": user, "status": "Starting...", "done": False}
+    job["task"] = _csh_aio.create_task(_csh_run(job, (side, lines, basis, games, markets, books)))
+    return {"job": job_id}
+
+
+@app.get("/api/hitfinder/job/{job_id}")
+async def cheatsheet_job(job_id: str, request: Request):
+    user = _mt_user(request)
+    job = _CSH_JOBS.get(job_id)
+    if not job or job["user"] != user:
+        return JSONResponse({"error": "That Hit Finder expired. Please generate it again."}, status_code=404)
+    return JSONResponse({k: v for k, v in job.items() if k not in ("task", "user", "at")},
+                        headers={"Cache-Control": "no-store"})
+
+
+_CSH_UI = r"""
+<style>
+#cshOv{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:10140;overflow:auto;display:none;color:#ffffff;font-family:inherit;-webkit-overflow-scrolling:touch}
+#cshBox{max-width:760px;margin:14px auto;background:#111111;border:2px solid #c29530;border-radius:14px;padding:16px;box-sizing:border-box}
+#cshBox *{box-sizing:border-box;color:#ffffff}
+.csh-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.csh-title{font-size:1.3rem;font-weight:900}
+#cshBox button.csh-b{background:#1c1c1c;border:1px solid #c29530;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer;font-family:inherit;font-size:.88rem}
+#cshBox button.csh-b.on{background:#c29530;color:#111111}
+#cshBox button.csh-b:disabled{opacity:.45;cursor:default}
+.csh-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.csh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0}
+.csh-row{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #374151}
+.csh-row small{display:block;font-size:.8rem;margin-top:3px}
+.csh-rate{text-align:right;white-space:nowrap;font-weight:900}
+.csh-row .mpa-pl-btn{background:none;border:0;padding:0;font-weight:800;font-size:inherit}
+</style>
+<div id="cshOv" role="dialog" aria-modal="true" aria-label="Hit Finder"><div id="cshBox">
+  <div class="csh-bar"><span class="csh-title">&#128221; Hit Finder</span><button type="button" class="csh-b" id="cshClose">&#10005; Close</button></div>
+  <div id="cshBody" aria-live="polite"></div>
+</div></div>
+<script>
+(function(){
+var opt=null,step=0,pick,rows=null,run=0;
+var STEPS=[
+  {k:'side',t:'What are you looking for?',o:[['OVER','Over'],['UNDER','Under']]},
+  {k:'lines',t:'Which lines do you want?',o:[['main','Main lines'],['alt','Alternate lines']]},
+  {k:'basis',t:'What should we base it on?',o:[['recent','Recent form'],['opp','Versus opponent'],['venue','Home / Away splits']]},
+  {k:'games',t:'Which games to include?',many:1},
+  {k:'markets',t:'Which props do you want?',many:1},
+  {k:'books',t:'Which sportsbooks?',many:1}];
+function fresh(){pick={side:'',lines:'',basis:'',games:[],markets:[],books:[]};step=0;rows=null;run++;}
+function $(i){return document.getElementById(i);}
+function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function url(path){
+  var q=new URLSearchParams(window.location.search),p=new URLSearchParams(),t='';
+  try{t=localStorage.getItem('__mpa_token')||'';}catch(x){}
+  t=t||q.get('token')||q.get('_tok')||'';
+  if(t)p.set('token',t);if(q.get('admin'))p.set('admin',q.get('admin'));
+  var s=p.toString();return path+(s?'?'+s:'');
+}
+function call(path,body){
+  return fetch(url(path),{method:body?'POST':'GET',credentials:'include',cache:'no-store',
+    headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):null})
+    .then(function(r){return r.json();}).then(function(j){if(j.error||j.detail&&!j.job)throw new Error(j.error||j.detail);return j;});
+}
+function choices(s){
+  if(s.k==='games')return opt.games.map(function(g){return [g.id,g.name,g.when];});
+  if(s.k==='markets')return opt.markets;
+  if(s.k==='books')return opt.books;
+  return s.o;
+}
+function button(v,label,on,sub){return '<button type="button" class="csh-b'+(on?' on':'')+'" aria-pressed="'+!!on+'" data-v="'+esc(v)+'">'+esc(label)+(sub?'<br><small>'+esc(sub)+'</small>':'')+'</button>';}
+function draw(){
+  var s=STEPS[step],list=choices(s),sel=pick[s.k],h='<p>Step '+(step+1)+' of '+STEPS.length+'</p><h3>'+esc(s.t)+'</h3>';
+  if(s.k==='games'&&!list.length)h+='<p>No upcoming games are listed right now.</p>';
+  h+='<div class="'+(s.k==='markets'||s.k==='books'?'csh-grid':'csh-list')+'">';
+  if(s.many&&list.length)h+=button('*','All',sel.length===list.length);
+  h+=list.map(function(o){return button(o[0],o[1],s.many?sel.indexOf(o[0])>=0:sel===o[0],o[2]);}).join('')+'</div>';
+  h+='<div class="csh-bar"><button type="button" class="csh-b" data-go="-1"'+(step?'':' disabled')+'>&#8592; Back</button>'
+    +'<button type="button" class="csh-b on" data-go="1"'+(sel.length?'':' disabled')+'>'+(step===STEPS.length-1?'Generate':'Continue')+'</button></div>';
+  $('cshBody').innerHTML=h;
+}
+function market(r){return r.market.indexOf('Anytime')===0?r.market:(r.side==='OVER'?'Over ':'Under ')+r.line+' '+r.market;}
+function result(j){
+  var h='<h3>Your Hit Finder</h3><p>'+j.rows.length+' plays shown'+(j.found>j.rows.length?' of '+j.found:'')+', highest hit rate first. The count shows how many games it is based on. A high rate does not guarantee a win.</p>';
+  if(!j.rows.length)h+='<p>No plays matched. Try more games, props or sportsbooks, or a different timeframe.</p>';
+  h+=j.rows.map(function(r){
+    var l={name:r.name,team:r.team,opp:r.opp,market:r.market,side:r.side,line:r.line,odds:r.odds,book:r.book};
+    var who=typeof window.mpaPlBtn==='function'?window.mpaPlBtn(l):'<b>'+esc(r.name)+'</b>';
+    return '<div class="csh-row"><div>'+who+' <span>('+esc(r.team)+' vs '+esc(r.opp)+')</span><small>'+esc(market(r))+' &middot; '+(r.odds>0?'+':'')+r.odds+' '+esc(r.book)+'</small></div><div class="csh-rate">'+r.pct+'%<small>'+r.hits+'/'+r.games+'</small></div></div>';
+  }).join('');
+  $('cshBody').innerHTML=h+'<p><button type="button" class="csh-b on" data-new="1">New Hit Finder</button></p>';
+}
+function fail(e){$('cshBody').innerHTML='<p>'+esc(e&&e.message||'Unavailable right now.')+'</p><button type="button" class="csh-b" data-back="1">Back</button>';}
+function generate(){
+  var mine=++run;
+  $('cshBody').innerHTML='<p id="cshNote">Starting...</p>';
+  call('/api/hitfinder/start',pick).then(function(j){
+    (function poll(){
+      if(mine!==run)return;
+      call('/api/hitfinder/job/'+j.job).then(function(s){
+        if(mine!==run)return;
+        if(s.done){result(s);return;}
+        $('cshNote').textContent=s.status;setTimeout(poll,2000);
+      }).catch(function(e){if(mine===run)fail(e);});
+    })();
+  }).catch(function(e){if(mine===run)fail(e);});
+}
+window.cshOpen=function(){
+  fresh();var mine=run;$('cshOv').style.display='block';$('cshBody').innerHTML='<p>Loading games...</p>';
+  call('/api/hitfinder/options').then(function(j){if(mine===run){opt=j;draw();}}).catch(function(e){if(mine===run){opt=null;fail(e);}});
+};
+function close(){run++;$('cshOv').style.display='none';}
+$('cshClose').onclick=close;
+$('cshBody').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b||b.classList.contains('mpa-pl-btn'))return;
+  if(b.hasAttribute('data-new')){fresh();draw();return;}
+  if(b.hasAttribute('data-back')){if(opt){run++;draw();}else window.cshOpen();return;}
+  if(b.hasAttribute('data-go')){
+    var d=Number(b.getAttribute('data-go'));
+    if(d>0&&step===STEPS.length-1){generate();return;}
+    step+=d;draw();return;
+  }
+  var s=STEPS[step],v=b.getAttribute('data-v');if(v==null)return;
+  if(!s.many)pick[s.k]=v;
+  else if(v==='*')pick[s.k]=pick[s.k].length===choices(s).length?[]:choices(s).map(function(o){return o[0];});
+  else{var i=pick[s.k].indexOf(v);if(i<0)pick[s.k].push(v);else pick[s.k].splice(i,1);}
+  draw();
+});
+function menu(){
+  if(document.querySelector('.csh-menu'))return;
+  var item=document.querySelector('[role="menuitem"]');if(!item)return;
+  var b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.className=item.className.replace('mpt-menu','')+' csh-menu';
+  b.style.cssText=item.style.cssText;b.style.setProperty('--c','#c29530');b.innerHTML='&#128221; Hit Finder';b.onclick=function(){window.cshOpen();};
+  var head=document.querySelector('[class*="-menu-head"].tools');
+  if(head)head.parentNode.insertBefore(b,head.nextSibling);else item.parentNode.appendChild(b);
+}
+var timer=0;
+new MutationObserver(function(){if(!timer)timer=requestAnimationFrame(function(){timer=0;menu();});}).observe(document.body,{childList:true,subtree:true});
+menu();
+})();
+</script>
+"""
+
+
+async def _csh_inject(request: Request, call_next):
+    response = await call_next(request)
+    kind = response.headers.get("content-type", "")
+    if (request.method != "GET" or response.status_code != 200 or "text/html" not in kind
+            or response.headers.get("content-encoding")):
+        return response
+    text = b"".join([chunk async for chunk in response.body_iterator]).decode("utf-8", "replace")
+    headers = {k: v for k, v in response.headers.items() if k.lower() not in ("content-length", "etag", "last-modified")}
+    cut = text.rfind("</body>")
+    if cut >= 0 and 'role="menuitem"' in text:
+        text = text[:cut] + _CSH_UI + text[cut:]
+        headers["cache-control"] = "no-store"
+    from starlette.responses import Response as _Raw
+    return _Raw(content=text.encode("utf-8"), status_code=200, headers=headers)
+
+
+# after the tracker in the list, so the colour-theme step recolours this page too
+app.user_middleware.append(_mt_Middleware(_mt_Base, dispatch=_csh_inject))
+# ═══ END HIT FINDER ═══
