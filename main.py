@@ -46167,7 +46167,7 @@ _CSH_ODDS = "https://api.the-odds-api.com/v4/sports/"
 _CSH_BOOKS = [("bet99_ca_on", "Bet99"), ("thescore", "theScore Bet"), ("bet365", "bet365"), ("draftkings", "DraftKings"),
               ("fanduel", "FanDuel"), ("betmgm", "BetMGM"), ("williamhill_us", "Caesars"), ("betrivers", "BetRivers"),
               ("ballybet", "Bally Bet"), ("sportsinteraction_ca_on", "Sports Interaction")]
-_CSH_ALT_CAP = -550   # shortest price shown for alternate lines
+_CSH_FLOOR = -550     # shortest price listed, main and alternate lines
 _CSH_MIN_PCT = 70     # lowest hit rate listed
 _CSH_CACHE = {}
 _CSH_JOBS = {}
@@ -46354,7 +46354,7 @@ async def _csh_build(job, side, lines, basis, game_ids, markets, books):
             payloads = await _csh_event_odds(client, game["id"], keys, books)
             quotes = {(pick,) + slot: quote for pick in (("OVER", "UNDER") if side == "BOTH" else (side,))
                       for slot, quote in _csh_quotes(payloads, pick, books).items()
-                      if lines != "alt" or quote["odds"] >= _CSH_ALT_CAP}
+                      if quote["odds"] >= _CSH_FLOOR}
             if not quotes:
                 continue
             groups = {chosen[k][4] for _, _, k, _ in quotes if k in chosen}
