@@ -46211,6 +46211,22 @@ def _mt_save_bank(user, raw):
         banks.setdefault(book, {})
     elif raw.get("clear"):
         banks[book] = {}
+    elif raw.get("move") is not None or raw.get("unmove") is not None:
+        # money the member put in or took out: changes the bank, never the profit
+        bank = banks.get(book) or {}
+        if not bank.get("start"):
+            raise HTTPException(status_code=400, detail="Save a starting bank first.")
+        moves = [m for m in bank.get("moves") or [] if isinstance(m, dict)]
+        if raw.get("unmove") is not None:
+            moves = [m for m in moves if m.get("id") != str(raw.get("unmove"))]
+        else:
+            amount = round(_mt_num(raw.get("move"), 0), 2)
+            if not 0 < abs(amount) <= 100000000:
+                raise HTTPException(status_code=400, detail="Enter an amount more than 0.")
+            if len(moves) >= 500:
+                raise HTTPException(status_code=400, detail="This bank has too many money changes.")
+            moves.append({"id": _mt_dt.now().strftime("%Y%m%d%H%M%S%f"), "date": _mt_today(), "amount": amount})
+        banks[book] = dict(bank, moves=moves)
     else:
         start = _mt_num(raw.get("start"), 0)
         if not 0 < start <= 100000000:
@@ -46219,7 +46235,8 @@ def _mt_save_bank(user, raw):
         if not _mt_re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
             since = _mt_today()
         risk = raw.get("risk") if raw.get("risk") in ("safe", "standard", "aggressive") else "standard"
-        banks[book] = {"start": round(start, 2), "from": since, "risk": risk}
+        banks[book] = {"start": round(start, 2), "from": since, "risk": risk,
+                       "moves": (banks.get(book) or {}).get("moves") or []}
     _mt_call("POST", params={"on_conflict": "app,date,category,side"},
              json=[{"app": _MT_APP, "date": "2000-01-01", "category": user + ":__bank", "side": "ALL",
                     "wins": 0, "losses": 0, "locked": False, "detail": {"books": banks}}],
@@ -46564,6 +46581,46 @@ button.mpt-picked{background:#c29530!important;color:#111111!important}
 #mptSlip .mpt-chip{background:#1f1f1f;color:#ffffff;border:1px solid #c29530;border-radius:999px;padding:4px 10px;font-size:.74rem;font-weight:800;cursor:pointer;font-family:inherit}
 #mptSlip .mpt-chip i{font-style:normal;margin-left:4px}
 @media(min-width:701px){#mptSlip{top:6px;bottom:auto;left:10px;transform:none;width:min(640px,calc(100vw - 20px))}}
+.mpt-box h4{text-transform:none;letter-spacing:0}
+.mpt-head{position:sticky;top:0;z-index:5;background:#111111;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0 10px;border-bottom:1px solid #c29530}
+.mpt-headacts{display:flex;gap:8px;flex-wrap:wrap}
+.mpt-box .mpt-big{padding:11px 18px;font-size:.95rem}
+.mpt-box .mpt-btn:disabled{opacity:.6;cursor:wait}
+.mpt-box .mpt-btn.mpt-del{border-color:#f87171;color:#f87171}
+.mpt-status{margin:10px 0 0;font-size:.85rem;font-weight:700;color:#ffffff}
+.mpt-box .mpt-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #444444;margin:10px 0 14px}
+.mpt-box .mpt-tab{background:transparent;color:#ffffff;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;font-weight:900;font-size:.92rem;cursor:pointer;font-family:inherit;margin:0}
+.mpt-box .mpt-tab.on{border-bottom-color:#c29530;color:#c29530}
+.mpt-tab i{font-style:normal;background:#c29530;color:#111111;border-radius:999px;padding:0 7px;font-size:.72rem;margin-left:4px}
+.mpt-box .mpt-filters{background:#1c1c1c;border:1px solid #444444;border-radius:12px;padding:10px 12px}
+.mpt-box .mpt-hero .mpt-tile .v{font-size:1.9rem}
+.mpt-box .mpt-mini{margin-top:10px}.mpt-mini .mpt-tile{padding:10px 13px}.mpt-box .mpt-mini .mpt-tile .v{font-size:1.15rem;margin:4px 0 2px}
+.mpt-box button.mpt-tap{display:block;width:100%;text-align:left;cursor:pointer;color:#ffffff;font-family:inherit}.mpt-tap span{display:block}
+.mpt-sec{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 4px}.mpt-box .mpt-sec h4{margin:0;color:#c29530;font-size:1.05rem}
+.mpt-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:10px;align-items:start}
+.mpt-box .mpt-list .mpt-bet{margin:8px 0 0;border:1px solid #444444;border-left:5px solid #c29530;border-radius:12px;background:#1c1c1c;padding:12px;min-width:0}
+.mpt-box .mpt-list .mpt-bet.win{border-left-color:#4ade80}.mpt-box .mpt-list .mpt-bet.loss{border-left-color:#f87171}
+.mpt-list .mpt-bet .h{align-items:center;margin-bottom:4px}
+.mpt-odds{color:#c29530;font-weight:900;margin-left:4px}.mpt-when{font-size:.76rem;font-weight:700}
+.mpt-list .mpt-leg{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #333333;font-size:.86rem}
+.mpt-sp{font-size:.72rem;font-weight:700;color:#c29530;margin-left:4px}
+.mpt-legr{text-align:right}.mpt-legr small{display:block;font-size:.72rem;margin-top:3px}
+.mpt-badge{display:inline-block;border:1px solid #c29530;border-radius:999px;padding:2px 10px;font-size:.7rem;font-weight:900;text-transform:uppercase;margin-right:4px;white-space:nowrap}
+.mpt-badge.win{background:#4ade80;border-color:#4ade80;color:#111111}.mpt-badge.loss{background:#f87171;border-color:#f87171;color:#111111}
+.mpt-foot{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}.mpt-foot div span{display:block;font-size:.66rem;font-weight:800;text-transform:uppercase}.mpt-foot div b{font-size:1.05rem}
+.mpt-foot .mpt-btn{margin-left:auto;padding:6px 14px}
+.mpt-src{font-size:.7rem;color:#c29530;font-weight:700;margin-top:8px}
+.mpt-manage{border-top:1px dashed #c29530;margin-top:10px;padding-top:10px}.mpt-manage .mpt-row{margin-bottom:6px}
+.mpt-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.mpt-box .mpt-grow{flex:1 1 220px}.mpt-grow input{width:100%}
+.mpt-note{font-size:.78rem;font-weight:700;margin-top:8px}
+.mpt-box .mpt-empty{text-align:center;padding:22px 12px}.mpt-empty .mpt-btn{margin-top:12px}
+.mpt-box svg.mpt-svg{width:100%!important;height:190px!important;display:block;margin-top:6px}.mpt-box svg.mpt-bars{height:90px!important}
+.mpt-dow{text-align:center;font-size:.68rem;font-weight:900;color:#c29530}
+.mpt-box button.mpt-day{background:transparent;color:#ffffff;font-family:inherit;text-align:left;width:auto;margin:0}.mpt-box button.mpt-day.has{border-color:#c29530}.mpt-box button.mpt-day.sel{background:#2a2414}
+.mpt-box button.mpt-day.won{background:#12261a}.mpt-box button.mpt-day.lost{background:#2a1414}
+.mpt-form{border-width:2px}.mpt-legform{border-bottom:1px solid #444444;padding-bottom:12px}
+@media (max-width:600px){.mpt-box .mpt-hero,.mpt-box .mpt-mini{grid-template-columns:repeat(2,minmax(0,1fr))}.mpt-box .mpt-hero .mpt-tile .v{font-size:1.35rem}.mpt-head{position:static}.mpt-box .mpt-big{padding:9px 12px;font-size:.84rem}.mpt-box .mpt-tab{padding:8px 9px;font-size:.82rem}}
 .mpt-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:100700;background:#c29530;color:#111111;font-weight:900;padding:11px 18px;border-radius:10px;max-width:90vw}
 </style>
 <div id="mptOv" role="dialog" aria-modal="true" aria-label="Bet Tracker"><div class="mpt-box" id="mptBox"></div></div>
@@ -46622,7 +46679,8 @@ function bankNow(book){
     if(s.book!==book||s.date<b.from)return;
     if(s.result==='PENDING'||s.profit==null)pend+=s.stake;else net+=s.profit;
   });
-  return {start:b.start,from:b.from,risk:b.risk||'standard',net:net,pending:pend,now:b.start+net,free:b.start+net-pend};
+  var moves=(b.moves||[]).filter(function(m){return m.date>=b.from;}),moved=moves.reduce(function(t,m){return t+Number(m.amount||0);},0);
+  return {start:b.start,from:b.from,risk:b.risk||'standard',net:net,pending:pend,moves:moves,moved:moved,now:b.start+moved+net,free:b.start+moved+net-pend};
 }
 function pctFor(n,risk){return PCT[Math.min(5,Math.max(1,n))]*RISK[risk||'standard'];}
 function recStake(n,book){
@@ -46631,8 +46689,8 @@ function recStake(n,book){
 }
 function bankBooks(){return myBooks().filter(function(k){return bankNow(k);});}
 function bankTotal(){
-  var t={start:0,net:0,pending:0,now:0,free:0};
-  bankBooks().forEach(function(k){var b=bankNow(k);t.start+=b.start;t.net+=b.net;t.pending+=b.pending;t.now+=b.now;t.free+=b.free;});
+  var t={start:0,net:0,pending:0,moved:0,now:0,free:0};
+  bankBooks().forEach(function(k){var b=bankNow(k);t.start+=b.start;t.net+=b.net;t.pending+=b.pending;t.moved+=b.moved;t.now+=b.now;t.free+=b.free;});
   return t;
 }
 function record(a){var r=stats(a);return r.w+'W - '+r.l+'L &middot; '+sgn(r.net);}
@@ -46646,9 +46704,10 @@ function bookBar(){
   +(left.length?'<div class="mpt-newbook">'+left.map(function(k){return '<button type="button" class="mpt-btn" onclick="mptAddBook(\''+k+'\')">+ '+k+'</button>';}).join('')+'</div>':'');
 }
 function bankTiles(b){
+  var base=b.start+b.moved>0?b.start+b.moved:b.start,inout=b.moved?' &middot; '+(b.moved>0?'added ':'took out ')+money(Math.abs(b.moved)):'';
   return '<div class="mpt-tiles">'
-    +tile('Current bank',money(b.now),'Started with '+money(b.start),cl(b.net))
-    +tile('Profit since start',sgn(b.net),(b.from?'Since '+esc(b.from)+' &middot; ':'')+(b.start?(b.net>0?'+':'')+(b.net/b.start*100).toFixed(1)+'%':''),cl(b.net))
+    +tile('Current bank',money(b.now),'Started with '+money(b.start)+inout,cl(b.net))
+    +tile('Profit since start',sgn(b.net),(b.from?'Since '+esc(b.from)+' &middot; ':'')+(base?(b.net>0?'+':'')+(b.net/base*100).toFixed(1)+'%':''),cl(b.net))
     +tile('In play',money(b.pending),'Pending bets')
     +tile('Available',money(b.free),'Bank less pending')
     +'</div>';
@@ -46678,7 +46737,10 @@ function bankPanel(){
       +(betsAt(BK).length?'':'<button type="button" class="mpt-btn" onclick="mptBookRemove()">Remove this book</button>')+'</div>';
   }
   if(!b)return h+'<div>Enter your starting bank at '+esc(BK)+' to see its running balance and how much to bet on each ticket.</div>'+inputs('',D.today,'standard','Save bank')+'</div>';
-  h+=bankTiles(b)+'<h4 style="margin-top:14px">Recommended bet size</h4><div style="overflow-x:auto"><table class="mpt-perf"><tr><th>Ticket</th><th>% of bank</th><th>Bet</th></tr>';
+  var moneyRow='<div class="mpt-row" style="margin-top:12px"><label>Money you put in or took out ($)<input type="number" min="0.01" step="0.01" id="mptBankMove" style="width:160px"></label>'
+    +'<button type="button" class="mpt-btn gold" onclick="mptBankMove(1)">+ Add money</button><button type="button" class="mpt-btn" onclick="mptBankMove(-1)">Take money out</button></div>'
+    +b.moves.slice().reverse().map(function(m){return '<div style="margin-top:6px">'+esc(m.date)+' &middot; '+(m.amount>0?'Added ':'Took out ')+money(Math.abs(m.amount))+' <button type="button" class="mpt-btn" onclick="mptBankUndo(\''+esc(m.id)+'\')">Undo</button></div>';}).join('');
+  h+=bankTiles(b)+moneyRow+'<h4 style="margin-top:14px">Recommended bet size</h4><div style="overflow-x:auto"><table class="mpt-perf"><tr><th>Ticket</th><th>% of bank</th><th>Bet</th></tr>';
   [1,2,3,4,5].forEach(function(n){
     var s=recStake(n,BK);
     h+='<tr><td>'+(n===1?'Single':n+'-leg parlay'+(n===5?' or more':''))+'</td><td>'+(Math.round(pctFor(n,b.risk)*100)/100)+'%</td><td>'+(s==null?'-':money(s))+'</td></tr>';
@@ -46698,8 +46760,15 @@ function sportCards(){
 }
 
 /* ── tracker screen ── */
+var ST='ALL',Q='',SORT='new',RANGE='all',OPEN='',EDIT='',FORM=null,CHECKED='',BUSY=false;
+var PAGES=[['dash','Overview'],['hist','My Bets'],['cal','Calendar'],['bank','My Bank'],['rep','Reports']];
+var MARKETS={NBA:['Points','Rebounds','Assists','3-Pointers','Pts+Reb+Ast','Pts+Reb','Pts+Ast','Reb+Ast','Blocks','Steals','Double Double'],
+  NHL:['Shots on Goal','Points','Goals','Assists','Goalie Saves','Power Play Points','Plus/Minus'],
+  NFL:['Pass Yds','Pass TDs','Completions','Pass Att','INT Thrown','Rush Yds','Rush Att','RB Total Yds','Rec Yds','Receptions','Anytime TD','Pass+Rush Yds','Longest Pass','Longest Rec','Longest Rush','Tackles+Ast','Solo Tackles','Tackle Assists','Sacks','Def INT','Kick Pts','FG Made'],
+  MLB:['Hits','Total Bases','Runs','RBI','H+R+RBI','Home Runs','Batter Walks','Strikeouts','Pitcher Ks','Pitcher Outs','Hits Allowed','Earned Runs','Walks Allowed']};
 function list(){return (D.slips||[]).filter(function(s){
   return inBook(s)&&(!FROM||s.date>=FROM)&&(!TO||s.date<=TO)&&(!SPT||s.legs.some(function(l){return l.sport===SPT;}));}).sort(function(x,y){return x.date<y.date?1:x.date>y.date?-1:0;});}
+function open_(s){return s.result==='PENDING'||s.profit==null;}
 function stats(a){
   var r={w:0,l:0,p:0,pe:0,net:0,risk:0,pending:0,today:0,units:0,odds:0,no:0,stake:0};
   a.forEach(function(s){
@@ -46713,15 +46782,28 @@ function stats(a){
   return r;
 }
 function tile(k,v,s,c){return '<div class="mpt-tile"><div class="k">'+k+'</div><div class="v '+(c||'')+'">'+v+'</div><div class="s">'+s+'</div></div>';}
+function roi(r){return r.risk?(r.net>0?'+':'')+(r.net/r.risk*100).toFixed(1)+'%':'-';}
+function rate(r){var n=r.w+r.l;return n?(r.w/n*100).toFixed(1)+'%':'-';}
+function rec(r){return r.w+'-'+r.l+(r.p?'-'+r.p:'');}
+function toWin(s){return s.odds?s.stake*(dec(s.odds)-1):null;}
+function streak(a){
+  var t='',n=0,done=a.filter(function(s){return !open_(s)&&(s.result==='WIN'||s.result==='LOSS');});
+  for(var i=0;i<done.length;i++){if(!t)t=done[i].result;if(done[i].result!==t)break;n++;}
+  return n?{n:n,win:t==='WIN'}:null;
+}
 function tiles(a){
-  var r=stats(a),n=r.w+r.l;
-  return '<div class="mpt-tiles">'
-    +tile('Total profit',sgn(r.net),'Pending '+money(r.pending),cl(r.net))
-    +tile("Today's profit",sgn(r.today),D.today,cl(r.today))
-    +tile('Win rate',n?(r.w/n*100).toFixed(1)+'%':'-',r.w+'W - '+r.l+'L'+(r.p?' - '+r.p+'P':''))
-    +tile('ROI',r.risk?(r.net/r.risk*100).toFixed(1)+'%':'-',a.length+' total bets',cl(r.net))
-    +tile('Units',(r.net>0?'+':'')+(r.net/(D.unit||1)).toFixed(1),'Unit '+money(D.unit),cl(r.net))
-    +tile('Average odds',r.no?am(amer(r.odds/r.no)):'-',a.length?'Avg stake '+money(r.stake/a.length):'No bets yet')
+  var r=stats(a),k=streak(a),b=BK?bankNow(BK):(bankBooks().length?bankTotal():null);
+  var bank=b?tile(BK?esc(BK)+' bank':'My bank',money(b.now),'Available '+money(b.free),cl(b.net))
+    :'<button type="button" class="mpt-tile mpt-tap" onclick="mptSet(\'tab\',\'bank\')"><span class="k">My bank</span><span class="v">Set up</span><span class="s">Tap to enter your starting bank</span></button>';
+  return '<div class="mpt-tiles mpt-hero">'+bank
+    +tile('Profit',sgn(r.net),'Today '+sgn(r.today),cl(r.net))
+    +tile('ROI',roi(r),'On '+money(r.risk)+' settled',cl(r.net))
+    +tile('Win rate',rate(r),rec(r)+' record')
+    +'</div><div class="mpt-tiles mpt-mini">'
+    +tile('Open bets',String(r.pe),money(r.pending)+' in play')
+    +tile('Streak',k?(k.win?'W':'L')+k.n:'-',k?(k.win?'Wins':'Losses')+' in a row':'No results yet',k?(k.win?'mpt-up':'mpt-dn'):'')
+    +tile('Units',(r.net>0?'+':'')+(r.net/(D.unit||1)).toFixed(1),'1 unit = '+money(D.unit),cl(r.net))
+    +tile('Average odds',r.no?am(amer(r.odds/r.no)):'-',a.length?'Avg bet '+money(r.stake/a.length):'No bets yet')
     +'</div>';
 }
 function bucket(d){
@@ -46730,84 +46812,228 @@ function bucket(d){
   return d;
 }
 function chart(a){
-  var m={};a.forEach(function(s){if(s.profit!=null&&s.result!=='PENDING'){var k=bucket(s.date);m[k]=(m[k]||0)+s.profit;}});
+  var m={};a.forEach(function(s){if(!open_(s)){var k=bucket(s.date);m[k]=(m[k]||0)+s.profit;}});
   var keys=Object.keys(m).sort().slice(-60);
-  var h='<div class="mpt-card"><div class="mpt-top"><h4>Profit &amp; Loss</h4><select aria-label="Chart period" onchange="mptSet(\'grp\',this.value)">'
+  var h='<div class="mpt-card"><div class="mpt-top"><h4>Profit over time</h4><select aria-label="Chart period" onchange="mptSet(\'grp\',this.value)">'
     +['day|Daily','week|Weekly','month|Monthly'].map(function(o){var p=o.split('|');return '<option value="'+p[0]+'"'+(GRP===p[0]?' selected':'')+'>'+p[1]+'</option>';}).join('')+'</select></div>';
-  if(!keys.length)return h+'<div>No graded bets yet. Your chart starts after your first result.</div></div>';
-  var max=Math.max.apply(null,keys.map(function(k){return Math.abs(m[k]);}))||1,W=1000,H=220,step=W/keys.length,bw=Math.max(2,Math.min(40,step*.7));
-  h+='<div style="font-size:.7rem">'+money(max)+'</div><svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:220px;display:block"><line x1="0" y1="'+H/2+'" x2="'+W+'" y2="'+H/2+'" stroke="#c29530" stroke-width="1"/>';
-  keys.forEach(function(k,i){var v=m[k],ph=Math.abs(v)/max*(H/2-4);h+='<rect x="'+(i*step+(step-bw)/2)+'" y="'+(v>=0?H/2-ph:H/2)+'" width="'+bw+'" height="'+Math.max(1,ph)+'" fill="'+(v>=0?'#4ade80':'#f87171')+'"><title>'+k+': '+sgn(v)+'</title></rect>';});
-  return h+'</svg><div class="mpt-top" style="font-size:.7rem"><span>'+keys[0]+'</span><span>-'+money(max)+'</span><span>'+keys[keys.length-1]+'</span></div></div>';
+  if(!keys.length)return h+'<div class="mpt-empty">Your chart starts after your first result.</div></div>';
+  var run=[],t=0;keys.forEach(function(k){t+=m[k];run.push(t);});
+  var W=1000,H=200,hi=Math.max.apply(null,run.concat([0])),lo=Math.min.apply(null,run.concat([0])),span=(hi-lo)||1,step=W/keys.length;
+  function y(v){return 6+(hi-v)/span*(H-12);}
+  var pts=run.map(function(v,i){return (i*step+step/2).toFixed(1)+','+y(v).toFixed(1);});
+  h+='<div class="mpt-note">Running total <b class="'+cl(t)+'">'+sgn(t)+'</b></div><svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" class="mpt-svg">'
+    +'<line x1="0" x2="'+W+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#c29530" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>'
+    +'<polyline fill="none" stroke="#c29530" stroke-width="3" vector-effect="non-scaling-stroke" points="'+(pts.length>1?pts.join(' '):'0,'+y(0)+' '+pts[0])+'"/></svg>';
+  var max=Math.max.apply(null,keys.map(function(k){return Math.abs(m[k]);}))||1,bw=Math.max(2,Math.min(40,step*.7));
+  h+='<div class="mpt-note">Each '+GRP+': green won, red lost</div><svg viewBox="0 0 '+W+' 100" preserveAspectRatio="none" class="mpt-svg mpt-bars">';
+  keys.forEach(function(k,i){var v=m[k],ph=Math.abs(v)/max*46;h+='<rect x="'+(i*step+(step-bw)/2)+'" y="'+(v>=0?50-ph:50)+'" width="'+bw+'" height="'+Math.max(1,ph)+'" fill="'+(v>=0?'#4ade80':'#f87171')+'"><title>'+k+': '+sgn(v)+'</title></rect>';});
+  return h+'</svg><div class="mpt-top mpt-note"><span>'+keys[0]+'</span><span>'+keys[keys.length-1]+'</span></div></div>';
 }
-function analytics(a){
-  var done=a.filter(function(s){return s.profit!=null&&s.result!=='PENDING';}).slice().sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0;});
-  var w=0,l=0,bw=0,bl=0;
-  done.forEach(function(s){if(s.result==='WIN'){w++;l=0;bw=Math.max(bw,w);}else if(s.result==='LOSS'){l++;w=0;bl=Math.max(bl,l);}});
-  var names={NBA:'Basketball',NFL:'Football',NHL:'Hockey',MLB:'Baseball'},by={},tracked={};
-  a.forEach(function(s){
-    var set={};s.legs.forEach(function(x){set[x.sport]=1;tracked[x.sport]=1;});
-    var k=Object.keys(set),n=k.length>1?'Multi-sport':(names[k[0]]||k[0]);(by[n]=by[n]||[]).push(s);
-  });
-  var rows=Object.keys(by).map(function(n){var r=stats(by[n]);r.name=n;return r;}).sort(function(x,y){return y.net-x.net;});
-  var h='<div class="mpt-card"><h4>Analytics</h4><div style="margin-bottom:10px">Deep dive into your betting performance</div><div class="mpt-tiles">'
-    +tile('&#127942; Best win streak',bw,'Wins in a row','mpt-up')
-    +tile('&#9888;&#65039; Worst loss streak',bl,'Losses in a row','mpt-dn')
-    +tile('&#127919; Total bets',a.length,done.length+' graded')
-    +tile('&#128200; Sports tracked',Object.keys(tracked).length,Object.keys(tracked).join(', ')||'None yet')
-    +'</div></div><div class="mpt-card"><h4>Performance by Sport</h4>';
-  if(!rows.length)return h+'<div>No bets yet.</div></div>';
-  h+='<div style="overflow-x:auto"><table class="mpt-perf"><tr><th>Sport</th><th>W-L</th><th>Win%</th><th>Profit</th><th>ROI</th></tr>';
-  rows.forEach(function(r){var n=r.w+r.l;
-    h+='<tr><td>'+esc(r.name)+'</td><td>'+r.w+'-'+r.l+'</td><td>'+(n?(r.w/n*100).toFixed(1)+'%':'-')+'</td><td class="'+cl(r.net)+'">'+sgn(r.net)+'</td><td class="'+cl(r.net)+'">'+(r.risk?(r.net>0?'+':'')+(r.net/r.risk*100).toFixed(1)+'%':'-')+'</td></tr>';});
-  return h+'</table></div></div>';
-}
+function badge(r){var t={WIN:'Won',LOSS:'Lost',PUSH:'Push',VOID:'Void',PENDING:'Open'}[r]||r;return '<span class="mpt-badge '+String(r).toLowerCase()+'">'+t+'</span>';}
 function tag(r){return '<span class="mpt-tag '+(r==='WIN'?'mpt-up':r==='LOSS'?'mpt-dn':'')+'">'+r+'</span>';}
+function legText(l){return [l.side,l.line==null?'':l.line,l.market].join(' ').replace(/\s+/g,' ').trim();}
 function bet(s){
-  return '<div class="mpt-bet"><div class="h"><span>'+s.date+' &middot; '+(s.legs.length>1?s.legs.length+'-leg parlay':'Single')+' &middot; '+esc(s.book)+' &middot; '+am(s.odds)+' &middot; '+money(s.stake)+'</span><span>'+tag(s.result)+(s.profit!=null&&s.result!=='PENDING'?' <span class="'+cl(s.profit)+'">'+sgn(s.profit)+'</span>':'')+'</span></div>'
-    +(s.source?'<div style="font-size:.72rem;color:#c29530;font-weight:700;margin:3px 0">'+esc(s.source)+'</div>':'')
-    +s.legs.map(function(l){return '<div class="mpt-leg">'+(window.mpaPlBtn?window.mpaPlBtn(l):'<b>'+esc(l.name)+'</b>')+' '+esc(l.sport)+(l.team?' &middot; '+esc(l.team)+(l.opp?' vs '+esc(l.opp):''):'')+' &mdash; '+esc([l.side,l.line==null?'':l.line,l.market].join(' ').trim())+' &middot; '+am(l.odds)+(l.book?' '+esc(l.book):'')+' '+(l.result!=='PENDING'?tag(l.result)+(l.actual!=null?' actual '+l.actual:''):'')+'</div>';}).join('')
-    +'<div class="mpt-acts"><select aria-label="Sportsbook" onchange="mptBook(\''+s.id+'\',this.value)">'+allBooks().map(function(k){return '<option'+(s.book===k?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select>'+['WIN','LOSS','PUSH'].map(function(r){return '<button type="button" class="mpt-btn" onclick="mptMark(\''+s.id+'\',\''+r+'\')">Mark '+r.toLowerCase()+'</button>';}).join('')
-    +(s.manual?'<button type="button" class="mpt-btn" onclick="mptMark(\''+s.id+'\',\'PENDING\')">Auto grade</button>':'')
-    +'<button type="button" class="mpt-btn" onclick="mptEdit(\''+s.id+'\')">Edit stake / odds</button>'
-    +'<button type="button" class="mpt-btn" onclick="mptDel(\''+s.id+'\')">Delete</button></div></div>';
+  var pend=open_(s),w=toWin(s),shown=OPEN===s.id;
+  var h='<div class="mpt-bet '+String(s.result).toLowerCase()+'"><div class="h"><span>'+badge(s.result)+' <b>'+(s.legs.length>1?s.legs.length+'-leg parlay':'Single')+'</b> <span class="mpt-odds">'+am(s.odds)+'</span></span><span class="mpt-when">'+esc(s.date)+' &middot; '+esc(s.book)+'</span></div>'
+    +s.legs.map(function(l){return '<div class="mpt-leg"><div>'+(window.mpaPlBtn?window.mpaPlBtn(l):'<b>'+esc(l.name)+'</b>')+' <span class="mpt-sp">'+esc(l.sport)+(l.team?' &middot; '+esc(l.team)+(l.opp?' vs '+esc(l.opp):''):'')+'</span><div>'+esc(legText(l))+' &middot; '+am(l.odds)+'</div></div>'
+      +(l.result&&l.result!=='PENDING'?'<div class="mpt-legr">'+badge(l.result)+(l.actual!=null?'<small>Actual '+l.actual+'</small>':'')+'</div>':'')+'</div>';}).join('')
+    +'<div class="mpt-foot"><div><span>Bet</span><b>'+money(s.stake)+'</b></div>'
+    +'<div><span>'+(pend?'To win':'Returned')+'</span><b>'+(pend?(w==null?'-':money(w)):money(Math.max(0,s.stake+s.profit)))+'</b></div>'
+    +'<div><span>'+(pend?'Total payout':'Profit')+'</span><b class="'+(pend?'':cl(s.profit))+'">'+(pend?(w==null?'-':money(s.stake+w)):sgn(s.profit))+'</b></div>'
+    +'<button type="button" class="mpt-btn" aria-expanded="'+shown+'" onclick="mptOpenBet(\''+s.id+'\')">'+(shown?'Done':'Edit')+'</button></div>'
+    +(s.source?'<div class="mpt-src">'+esc(s.source)+'</div>':'');
+  if(shown){
+    h+='<div class="mpt-manage"><div class="mpt-row"><label>Bet ($)<input type="number" min="0.01" step="0.01" id="mptEditStake" value="'+s.stake+'" style="width:120px"></label>'
+      +'<label>Odds you got<input type="text" inputmode="numeric" id="mptEditOdds" value="'+(s.odds==null?'':am(s.odds))+'" style="width:110px"></label>'
+      +'<button type="button" class="mpt-btn gold" onclick="mptEdit(\''+s.id+'\')">Save changes</button>'
+      +'<label>Sportsbook<select onchange="mptBook(\''+s.id+'\',this.value)">'+allBooks().map(function(k){return '<option'+(s.book===k?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select></label></div>'
+      +'<div class="mpt-acts">'+[['WIN','Mark won'],['LOSS','Mark lost'],['PUSH','Mark push']].map(function(r){return '<button type="button" class="mpt-btn" onclick="mptMark(\''+s.id+'\',\''+r[0]+'\')">'+r[1]+'</button>';}).join('')
+      +(s.manual?'<button type="button" class="mpt-btn" onclick="mptMark(\''+s.id+'\',\'PENDING\')">Auto grade</button>':'')
+      +'<button type="button" class="mpt-btn mpt-del" onclick="mptDel(\''+s.id+'\')">Delete bet</button></div></div>';
+  }
+  return h+'</div>';
 }
 function bets(a){
-  if(!a.length)return '<div class="mpt-card">No bets here yet. Open a picks list and tap <b>Add</b> to track a ticket.</div>';
-  return a.slice(0,SHOWN).map(bet).join('')+(a.length>SHOWN?'<div class="mpt-acts"><button type="button" class="mpt-btn gold" onclick="mptMore()">Show more ('+(a.length-SHOWN)+')</button></div>':'');
+  if(!a.length)return '<div class="mpt-card mpt-empty"><b>No bets here yet.</b><div>Tap <b>Track Bet</b> on any pick, or add one yourself.</div><button type="button" class="mpt-btn gold" onclick="mptNew()">+ Add a bet</button></div>';
+  return '<div class="mpt-list">'+a.slice(0,SHOWN).map(bet).join('')+'</div>'+(a.length>SHOWN?'<div class="mpt-acts"><button type="button" class="mpt-btn gold" onclick="mptMore()">Show more ('+(a.length-SHOWN)+')</button></div>':'');
+}
+function narrowed(a){
+  var q=norm(Q);
+  var r=a.filter(function(s){
+    if(ST==='OPEN'&&!open_(s))return false;
+    if(ST!=='ALL'&&ST!=='OPEN'&&(open_(s)||(ST==='PUSH'?s.result!=='PUSH'&&s.result!=='VOID':s.result!==ST)))return false;
+    return !q||norm(s.legs.map(function(l){return [l.name,l.team,l.opp,l.market].join(' ');}).join(' ')+' '+s.book).indexOf(q)>=0;
+  });
+  if(SORT==='old')r.reverse();
+  else if(SORT==='profit')r.sort(function(x,y){return (y.profit||0)-(x.profit||0);});
+  else if(SORT==='stake')r.sort(function(x,y){return y.stake-x.stake;});
+  return r;
+}
+function history(a){
+  var n={ALL:a.length,OPEN:0,WIN:0,LOSS:0,PUSH:0};
+  a.forEach(function(s){if(open_(s))n.OPEN++;else if(s.result==='WIN'||s.result==='LOSS')n[s.result]++;else n.PUSH++;});
+  return '<div class="mpt-chips">'+[['ALL','All'],['OPEN','Open'],['WIN','Won'],['LOSS','Lost'],['PUSH','Push']].map(function(p){return '<button type="button" class="mpt-btn'+(ST===p[0]?' gold':'')+'" aria-pressed="'+(ST===p[0])+'" onclick="mptSet(\'st\',\''+p[0]+'\')">'+p[1]+' ('+n[p[0]]+')</button>';}).join('')+'</div>'
+    +'<div class="mpt-row"><label class="mpt-grow">Search<input type="search" value="'+esc(Q)+'" placeholder="Player, team, market or sportsbook" oninput="mptFind(this.value)"></label>'
+    +'<label>Sort<select onchange="mptSet(\'sort\',this.value)">'+[['new','Newest first'],['old','Oldest first'],['profit','Biggest win first'],['stake','Biggest bet first']].map(function(o){return '<option value="'+o[0]+'"'+(SORT===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label></div>'
+    +'<div id="mptFound">'+bets(narrowed(a))+'</div>';
 }
 function calendar(a){
   if(!MONTH)MONTH=D.today.slice(0,7);
   var y=+MONTH.slice(0,4),mo=+MONTH.slice(5,7),days=new Date(y,mo,0).getDate(),lead=new Date(y,mo-1,1).getDay(),m={},n={},total=0;
-  a.forEach(function(s){if(s.date.slice(0,7)!==MONTH)return;n[s.date]=(n[s.date]||0)+1;if(s.profit!=null&&s.result!=='PENDING'){m[s.date]=(m[s.date]||0)+s.profit;total+=s.profit;}});
+  a.forEach(function(s){if(s.date.slice(0,7)!==MONTH)return;n[s.date]=(n[s.date]||0)+1;if(!open_(s)){m[s.date]=(m[s.date]||0)+s.profit;total+=s.profit;}});
   var h='<div class="mpt-card"><div class="mpt-top"><button type="button" class="mpt-btn" onclick="mptMonth(-1)">&#8249; Previous</button><b>'+new Date(y,mo-1,1).toLocaleString('en-US',{month:'long',year:'numeric'})+' <span class="'+cl(total)+'">'+sgn(total)+'</span></b><button type="button" class="mpt-btn" onclick="mptMonth(1)">Next &#8250;</button></div><div class="mpt-cal" style="margin-top:10px">'
-    +['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(d){return '<div style="text-align:center;font-size:.68rem;font-weight:900;color:#c29530">'+d+'</div>';}).join('');
+    +['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(d){return '<div class="mpt-dow">'+d+'</div>';}).join('');
   for(var i=0;i<lead;i++)h+='<div></div>';
   for(var d=1;d<=days;d++){var k=MONTH+'-'+('0'+d).slice(-2);
-    h+='<div class="mpt-day'+(n[k]?' has':'')+(DAY===k?' sel':'')+'" onclick="mptSet(\'day\',\''+k+'\')">'+d+(m[k]!=null?'<div class="'+cl(m[k])+'">'+(m[k]>0?'+':'')+Math.round(m[k])+'</div>':'')+(n[k]?'<div>'+n[k]+' bet'+(n[k]>1?'s':'')+'</div>':'')+'</div>';}
-  h+='</div></div>';
+    h+='<button type="button" class="mpt-day'+(n[k]?' has':'')+(DAY===k?' sel':'')+(m[k]>0?' won':m[k]<0?' lost':'')+'" onclick="mptSet(\'day\',\''+k+'\')">'+d+(m[k]!=null?'<div class="'+cl(m[k])+'">'+(m[k]>0?'+':'')+Math.round(m[k])+'</div>':'')+(n[k]?'<div>'+n[k]+' bet'+(n[k]>1?'s':'')+'</div>':'')+'</button>';}
+  h+='</div><div class="mpt-note">Tap a day to see its bets.</div></div>';
   if(DAY&&DAY.slice(0,7)===MONTH)h+=bets(a.filter(function(s){return s.date===DAY;}));
   return h;
 }
+function groups(a,keys){
+  var g={};a.forEach(function(s){keys(s).forEach(function(k){(g[k]=g[k]||[]).push(s);});});
+  return Object.keys(g).map(function(k){var r=stats(g[k]);r.name=k;r.n=g[k].length;return r;}).sort(function(x,y){return y.net-x.net;});
+}
+function table(title,head,rows){
+  if(!rows.length)return '';
+  return '<div class="mpt-card"><h4>'+title+'</h4><div style="overflow-x:auto"><table class="mpt-perf"><tr><th>'+head+'</th><th>Bets</th><th>W-L</th><th>Win %</th><th>Profit</th><th>ROI</th></tr>'
+    +rows.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+r.n+'</td><td>'+rec(r)+'</td><td>'+rate(r)+'</td><td class="'+cl(r.net)+'">'+sgn(r.net)+'</td><td class="'+cl(r.net)+'">'+roi(r)+'</td></tr>';}).join('')+'</table></div></div>';
+}
+function analytics(a){
+  var done=a.filter(function(s){return !open_(s);}).reverse(),w=0,l=0,bw=0,bl=0,best=null,worst=null;
+  done.forEach(function(s){
+    if(s.result==='WIN'){w++;l=0;bw=Math.max(bw,w);}else if(s.result==='LOSS'){l++;w=0;bl=Math.max(bl,l);}
+    if(!best||s.profit>best.profit)best=s;if(!worst||s.profit<worst.profit)worst=s;
+  });
+  if(!a.length)return bets(a);
+  var names={NBA:'Basketball',NFL:'Football',NHL:'Hockey',MLB:'Baseball'};
+  function uniq(x){return x.filter(function(v,i){return x.indexOf(v)===i;});}
+  var who=function(s){return s?s.date+' &middot; '+esc(s.legs.map(function(x){return x.name;}).join(', ')).slice(0,60):'No results yet';};
+  return '<div class="mpt-acts" style="margin-bottom:4px"><button type="button" class="mpt-btn gold" onclick="mptExport()">&#11015; Download my bets (spreadsheet)</button></div>'
+    +'<div class="mpt-tiles">'
+    +tile('Best win streak',bw,'Wins in a row','mpt-up')
+    +tile('Worst loss streak',bl,'Losses in a row','mpt-dn')
+    +tile('Biggest win',best&&best.profit>0?sgn(best.profit):'-',who(best&&best.profit>0?best:null),'mpt-up')
+    +tile('Biggest loss',worst&&worst.profit<0?sgn(worst.profit):'-',who(worst&&worst.profit<0?worst:null),'mpt-dn')
+    +'</div>'
+    +table('By sport','Sport',groups(a,function(s){var k=uniq(s.legs.map(function(x){return x.sport;}));return [k.length>1?'Multi-sport':(names[k[0]]||k[0])];}))
+    +table('By ticket size','Ticket',groups(a,function(s){return [s.legs.length>1?s.legs.length+'-leg parlay':'Single'];}))
+    +table('By sportsbook','Sportsbook',groups(a,function(s){return [s.book];}))
+    +table('By market (parlays count under each leg)','Market',groups(a,function(s){return uniq(s.legs.map(function(x){return x.market||'Other';}));}))
+    +table('By side (parlays count under each leg)','Side',groups(a,function(s){return uniq(s.legs.map(function(x){return x.side||'Other';}));}));
+}
+function bankPage(){
+  return bookBar()+'<div class="mpt-note" style="margin:10px 0">'+(BK?'Showing '+esc(BK)+'. Tap <b>All Books</b> to see every bank.':'Tap a sportsbook to add money, take money out, or change its bank.')+'</div>'+bankPanel()
+    +'<div class="mpt-card"><h4>Unit size</h4><div class="mpt-row" style="margin:0"><label>My unit size ($)<input type="number" min="1" step="1" value="'+D.unit+'" style="width:130px" onchange="mptUnit(this.value)"></label><div class="mpt-note">Used to show your profit in units.</div></div></div>';
+}
+function filters(){
+  var day=function(n){var d=new Date((D.today)+'T12:00:00');d.setDate(d.getDate()-n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);};
+  var opt=function(v,t,on){return '<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(t)+'</option>';};
+  var h='<div class="mpt-row mpt-filters">';
+  if(TAB!=='cal')h+='<label>Dates<select onchange="mptRange(this.value)">'+[['all','All time'],['today','Today'],['yday','Yesterday'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['custom','Pick dates']].map(function(o){return opt(o[0],o[1],RANGE===o[0]);}).join('')+'</select></label>';
+  if(TAB!=='cal'&&RANGE==='custom')h+='<label>From<input type="date" value="'+FROM+'" onchange="mptSet(\'from\',this.value)"></label><label>To<input type="date" value="'+TO+'" onchange="mptSet(\'to\',this.value)"></label>';
+  h+='<label>Sport<select onchange="mptSet(\'sport\',this.value)">'+SPORTS.map(function(p){return opt(p[0],p[1],SPT===p[0]);}).join('')+'</select></label>'
+    +'<label>Sportsbook<select onchange="mptSet(\'book\',this.value)">'+opt('','All books',!BK)+myBooks().map(function(k){return opt(k,k,BK===k);}).join('')+'</select></label>';
+  if(SPT||BK||RANGE!=='all')h+='<button type="button" class="mpt-btn" onclick="mptReset()">Clear filters</button>';
+  return h+'</div>';
+}
+function formHtml(){
+  if(!FORM)return '';
+  var opt=function(v,on){return '<option'+(on?' selected':'')+'>'+esc(v)+'</option>';};
+  var h='<div class="mpt-card mpt-form"><div class="mpt-top"><h4>Add a bet</h4><button type="button" class="mpt-btn" onclick="mptNew(false)">Cancel</button></div>';
+  FORM.legs.forEach(function(g,i){
+    var f=function(k){return ' data-leg="'+i+'" data-k="'+k+'"';};
+    h+='<div class="mpt-row mpt-legform"><label>Sport<select'+f('sport')+' onchange="mptFormSport()">'+['NBA','NHL','NFL','MLB'].map(function(v){return opt(v,g.sport===v);}).join('')+'</select></label>'
+      +'<label class="mpt-grow">Player<input type="text"'+f('name')+' value="'+esc(g.name)+'" placeholder="Full name"></label>'
+      +'<label>Team<input type="text" maxlength="4"'+f('team')+' value="'+esc(g.team)+'" placeholder="e.g. '+{NBA:'DEN',NHL:'TOR',NFL:'KC',MLB:'NYY'}[g.sport]+'" style="width:90px"></label>'
+      +'<label>Market<select'+f('market')+'>'+MARKETS[g.sport].map(function(v){return opt(v,g.market===v);}).join('')+'</select></label>'
+      +'<label>Pick<select'+f('side')+'>'+['OVER','UNDER'].map(function(v){return opt(v,g.side===v);}).join('')+'</select></label>'
+      +'<label>Line<input type="number" step="0.5"'+f('line')+' value="'+esc(g.line)+'" style="width:90px"></label>'
+      +(FORM.legs.length>1?'<label>Leg odds<input type="text" inputmode="numeric"'+f('odds')+' value="'+esc(g.odds)+'" placeholder="-110" style="width:90px"></label><button type="button" class="mpt-btn" onclick="mptLegDrop('+i+')">Remove leg</button>':'')+'</div>';
+  });
+  h+='<button type="button" class="mpt-btn" onclick="mptLegAdd()">+ Add another leg (parlay)</button>'
+    +'<div class="mpt-row" style="margin-top:12px"><label>Game date<input type="date" data-b="date" value="'+FORM.date+'"></label>'
+    +'<label>Sportsbook<input type="text" data-b="book" list="mptBookList" value="'+esc(FORM.book)+'" placeholder="Sportsbook name"><datalist id="mptBookList">'+allBooks().map(function(k){return '<option value="'+esc(k)+'">';}).join('')+'</datalist></label>'
+    +'<label>'+(FORM.legs.length>1?'Parlay odds':'Odds')+'<input type="text" inputmode="numeric" data-b="odds" value="'+esc(FORM.odds)+'" placeholder="-110" style="width:110px"></label>'
+    +'<label>Bet ($)<input type="number" min="0.01" step="0.01" data-b="stake" value="'+esc(FORM.stake)+'" style="width:110px"></label>'
+    +'<button type="button" class="mpt-btn gold" onclick="mptFormSave()">Save bet</button></div>'
+    +'<div class="mpt-note">If a bet you typed in does not grade itself, open it in My Bets and mark it won or lost.</div></div>';
+  return h;
+}
+function readForm(){
+  if(!FORM)return;
+  Array.prototype.forEach.call($('mptBox').querySelectorAll('[data-leg]'),function(e){var g=FORM.legs[+e.getAttribute('data-leg')];if(g)g[e.getAttribute('data-k')]=e.value;});
+  Array.prototype.forEach.call($('mptBox').querySelectorAll('[data-b]'),function(e){FORM[e.getAttribute('data-b')]=e.value;});
+}
+function blankLeg(sport){return {sport:sport,name:'',team:'',market:MARKETS[sport][0],side:'OVER',line:'',odds:''};}
 function render(){
   var box=$('mptBox');
-  var h='<div class="mpt-top"><div class="mpt-title">My Bet <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptClose()">&#10005; Close</button></div>';
-  if(!D){box.innerHTML=h+'<div class="mpt-card">Loading your tracker...</div>';return;}
-  h+=bookBar()+sportCards()+bankPanel();
-  h+='<div class="mpt-tabs">'+['dash|Dashboard','cal|Calendar View','hist|Bet History'].map(function(t){var p=t.split('|');return '<button type="button" class="mpt-btn'+(TAB===p[0]?' gold':'')+'" onclick="mptSet(\'tab\',\''+p[0]+'\')">'+p[1]+'</button>';}).join('')+'</div>';
-  h+='<div class="mpt-row"><label>Start date<input type="date" value="'+FROM+'" onchange="mptSet(\'from\',this.value)"></label><label>End date<input type="date" value="'+TO+'" onchange="mptSet(\'to\',this.value)"></label>'
-    +'<label>My unit size ($)<input type="number" min="1" step="1" value="'+D.unit+'" style="width:110px" onchange="mptUnit(this.value)"></label>'
-    +'<button type="button" class="mpt-btn" onclick="mptGrade()">Get Results</button></div>';
-  var a=list();
-  if(TAB==='dash')h+=tiles(a)+chart(a)+analytics(a)+'<div class="mpt-card"><h4>Latest bets</h4>'+bets(a.slice(0,5))+'</div>';
-  else if(TAB==='cal')h+=calendar(a);
-  else h+=bets(a);
+  var head='<div class="mpt-head"><div class="mpt-title">My Bet <b>Tracker</b></div><div class="mpt-headacts">'
+    +(D?'<button type="button" class="mpt-btn gold mpt-big" onclick="mptGrade()"'+(BUSY?' disabled':'')+'>&#8635; '+(BUSY?'Checking...':'Get Results')+'</button><button type="button" class="mpt-btn mpt-big" onclick="mptNew()">+ Add bet</button>':'')
+    +(typeof window.mptClose==='function'?'<button type="button" class="mpt-btn mpt-big" onclick="mptClose()">&#10005; Close</button>':'<a class="mpt-btn mpt-big" href="/dashboard">&#8592; Dashboard</a>')+'</div></div>';
+  if(!D){box.innerHTML=head+'<div class="mpt-card">Loading your tracker...</div>';return;}
+  var waiting=(D.slips||[]).filter(open_).length;
+  var h=head+'<div class="mpt-status">'+(CHECKED||(waiting?waiting+' open bet'+(waiting===1?'':'s')+'. Tap <b>Get Results</b> to check '+(waiting===1?'it.':'them.'):'All your bets are settled.'))+'</div>'
+    +'<div class="mpt-tabs" role="tablist">'+PAGES.map(function(p){return '<button type="button" role="tab" aria-selected="'+(TAB===p[0])+'" class="mpt-tab'+(TAB===p[0]?' on':'')+'" onclick="mptSet(\'tab\',\''+p[0]+'\')">'+p[1]+(p[0]==='hist'&&waiting?' <i>'+waiting+'</i>':'')+'</button>';}).join('')+'</div>'
+    +formHtml();
+  if(TAB==='bank')h+=bankPage();
+  else{
+    h+=filters();
+    var a=list();
+    if(TAB==='dash'){
+      var op=a.filter(open_);
+      h+=tiles(a)+(op.length?'<div class="mpt-sec"><h4>Open bets ('+op.length+')</h4><button type="button" class="mpt-btn" onclick="mptSeeOpen()">See all</button></div><div class="mpt-list">'+op.slice(0,4).map(bet).join('')+'</div>':'')
+        +chart(a)+'<div class="mpt-sec"><h4>Results by sport</h4></div>'+sportCards()
+        +'<div class="mpt-sec"><h4>Latest results</h4></div>'+bets(a.filter(function(s){return !open_(s);}).slice(0,5));
+    }
+    else if(TAB==='cal')h+=calendar(a);
+    else if(TAB==='rep')h+=analytics(a);
+    else h+=history(a);
+  }
   box.innerHTML=h;
 }
 function fail(e){toast(e.message||'Something went wrong.');}
 window.mptOpen=function(){$('mptOv').style.display='block';render();load().then(render).catch(function(e){$('mptBox').innerHTML='<div class="mpt-top"><div class="mpt-title">My Bet <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptClose()">&#10005; Close</button></div><div class="mpt-card">'+esc(e.message)+'</div>';});};
 window.mptClose=function(){$('mptOv').style.display='none';};
-window.mptSet=function(k,v){if(k==='tab'){TAB=v;SHOWN=60;}else if(k==='from')FROM=v;else if(k==='to')TO=v;else if(k==='sport')SPT=v;else if(k==='book')BK=v;else if(k==='grp')GRP=v;else if(k==='day')DAY=v;render();};
+window.mptSet=function(k,v){readForm();if(k==='tab'){TAB=v;SHOWN=60;OPEN='';}else if(k==='from')FROM=v;else if(k==='to')TO=v;else if(k==='sport')SPT=v;else if(k==='book')BK=v;else if(k==='grp')GRP=v;else if(k==='day')DAY=v;else if(k==='st'){ST=v;SHOWN=60;}else if(k==='sort')SORT=v;render();};
+window.mptFind=function(v){Q=v;var e=$('mptFound');if(e)e.innerHTML=bets(narrowed(list()));};
+window.mptSeeOpen=function(){ST='OPEN';Q='';mptSet('tab','hist');};
+window.mptRange=function(v){
+  var t=D.today,back=function(n){var d=new Date(t+'T12:00:00');d.setDate(d.getDate()-n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);};
+  readForm();RANGE=v;
+  if(v==='all'){FROM=TO='';}else if(v==='today'){FROM=TO=t;}else if(v==='yday'){FROM=TO=back(1);}else if(v==='7'){FROM=back(6);TO=t;}else if(v==='30'){FROM=back(29);TO=t;}else if(v==='month'){FROM=t.slice(0,8)+'01';TO=t;}
+  render();
+};
+window.mptReset=function(){readForm();SPT=BK=FROM=TO='';RANGE='all';render();};
+window.mptOpenBet=function(id){readForm();OPEN=OPEN===id?'':id;render();};
+window.mptNew=function(on){
+  if(on===false){FORM=null;render();return;}
+  if(!FORM)FORM={legs:[blankLeg(SPT||(typeof SPORT==='string'&&MARKETS[SPORT]?SPORT:'NBA'))],date:D.today,book:BK||myBooks()[0]||'',odds:'',stake:''};
+  render();var e=$('mptBox').querySelector('.mpt-form');if(e)e.scrollIntoView({block:'nearest'});
+};
+window.mptLegAdd=function(){readForm();if(FORM.legs.length<12)FORM.legs.push(blankLeg(FORM.legs[FORM.legs.length-1].sport));render();};
+window.mptLegDrop=function(i){readForm();FORM.legs.splice(i,1);render();};
+window.mptFormSport=function(){readForm();FORM.legs.forEach(function(g){if(MARKETS[g.sport].indexOf(g.market)<0)g.market=MARKETS[g.sport][0];});render();};
+window.mptFormSave=function(){
+  readForm();
+  var odds=Number(String(FORM.odds).replace('+','')),stake=Number(FORM.stake),multi=FORM.legs.length>1;
+  if(FORM.legs.some(function(g){return !norm(g.name)||g.line==='';})){toast('Fill in the player and line for each leg.');return;}
+  if(!norm(FORM.book)){toast('Type the sportsbook name.');return;}
+  if(!(Math.abs(odds)>=100)){toast('Enter the odds, like -110 or +150.');return;}
+  if(!(stake>0)){toast('Enter how much you bet.');return;}
+  var legs=FORM.legs.map(function(g){var o=multi?Number(String(g.odds).replace('+','')):odds;
+    return {sport:g.sport,date:FORM.date,name:g.name.trim(),team:g.team.trim().toUpperCase(),market:g.market,side:g.side,line:Number(g.line),odds:Math.abs(o)>=100?o:null,book:FORM.book};});
+  api('/api/tracker/add',{slips:[{legs:legs,stake:stake,odds:odds,book:FORM.book,source:'Added by hand'}]}).then(function(j){
+    if(j.added){FORM=null;toast('Bet saved.');}else toast(j.duplicates?'You already have that bet at that sportsbook.':'That bet could not be saved. Check each box.');
+    return load().then(render);}).catch(fail);
+};
+window.mptExport=function(){
+  var cell=function(v){var s=String(v==null?'':v);if(/^[=+@\t]/.test(s)||/^-[^0-9]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+  var rows=[['Date','Sportsbook','Type','Picks','Odds','Bet','Result','Profit','Source']].concat(list().map(function(s){
+    return [s.date,s.book,s.legs.length>1?s.legs.length+'-leg parlay':'Single',s.legs.map(function(l){return l.name+' '+legText(l)+' ('+l.sport+')';}).join(' / '),s.odds,s.stake,s.result,open_(s)?'':s.profit,s.source||''];}));
+  var url=URL.createObjectURL(new Blob([rows.map(function(r){return r.map(cell).join(',');}).join('\r\n')],{type:'text/csv'}));
+  var e=document.createElement('a');e.href=url;e.download='my-bets-'+D.today+'.csv';document.body.appendChild(e);e.click();e.remove();setTimeout(function(){URL.revokeObjectURL(url);},2000);
+};
 window.mptMore=function(){SHOWN+=60;render();};
 window.mptMonth=function(n){var d=new Date(+MONTH.slice(0,4),+MONTH.slice(5,7)-1+n,1);MONTH=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);DAY='';render();};
 function change(body){return api('/api/tracker/update',body).then(load).then(render).catch(fail);}
@@ -46817,6 +47043,12 @@ window.mptBankSave=function(){
   if(!(v>0)){toast('Enter your starting bank first.');return;}
   change({bank:{book:BK,start:v,from:$('mptBankFrom').value,risk:$('mptBankRisk').value}});
 };
+window.mptBankMove=function(dir){
+  var v=Number($('mptBankMove').value);
+  if(!(v>0)){toast('Type how much money first.');return;}
+  change({bank:{book:BK,move:dir*v}});
+};
+window.mptBankUndo=function(id){if(confirm('Undo this money change?'))change({bank:{book:BK,unmove:id}});};
 window.mptBankRemove=function(){if(confirm('Remove the '+BK+' bank? Your bets stay in the tracker.'))change({bank:{book:BK,clear:true}});};
 window.mptBookRemove=function(){if(!confirm('Remove '+BK+' from your books?'))return;var k=BK;BK='';change({bank:{book:k,remove:true}});};
 window.mptAddBook=function(v){
@@ -46826,10 +47058,17 @@ window.mptAddBook=function(v){
 window.mptBook=function(id,v){change({id:id,book:v});};
 window.mptMark=function(id,r){change({id:id,result:r});};
 window.mptDel=function(id){if(confirm('Delete this bet from your tracker?'))change({id:id,delete:true});};
-window.mptEdit=function(id){var s=D.slips.filter(function(x){return x.id===id;})[0];if(!s)return;
-  var st=prompt('Stake ($)',s.stake);if(st===null)return;var od=prompt('Odds you got (like -110 or +150)',s.odds==null?'':s.odds);if(od===null)return;
-  var b={id:id,stake:st};if(od!=='')b.odds=od;change(b);};
-window.mptGrade=function(){toast('Checking results...');api('/api/tracker/grade',{},{everywhere:1}).then(function(j){return load().then(function(){render();toast(j.graded+' bet'+(j.graded===1?'':'s')+' updated'+(j.failed.length?'. Could not check '+j.failed.join(', '):''));});}).catch(fail);};
+window.mptEdit=function(id){
+  var st=$('mptEditStake').value,od=String($('mptEditOdds').value).replace('+','').trim(),b={id:id,stake:st};
+  if(!(Number(st)>0)){toast('Enter how much you bet.');return;}
+  if(od!=='')b.odds=od;OPEN='';change(b);};
+window.mptGrade=function(){
+  if(BUSY)return;BUSY=true;readForm();render();
+  api('/api/tracker/grade',{},{everywhere:1}).then(function(j){return load().then(function(){
+    var left=(D.slips||[]).filter(open_).length;
+    CHECKED='Results checked at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+': <b>'+j.graded+'</b> bet'+(j.graded===1?'':'s')+' updated, <b>'+left+'</b> still open.'+(j.failed&&j.failed.length?' Could not check '+esc(j.failed.join(', '))+'.':'');
+    BUSY=false;readForm();render();});}).catch(function(e){BUSY=false;render();fail(e);});
+};
 
 /* ── one-click adding ── */
 function info(b){try{var i=JSON.parse(b.getAttribute('data-mpapl')||'{}');return (i.n&&i.s&&i.l!=null&&i.l!==''&&!i.auto)?i:null;}catch(x){return null;}}
