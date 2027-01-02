@@ -47081,53 +47081,30 @@ tick();
 })();
 </script>
 <script>
-/* weekday beside every date shown on the page */
+/* weekday beside the date rows in the bank and strategy record pop-ups, nowhere else */
 (function(){
 if(window.__mpaDow)return;window.__mpaDow=1;
-var D=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],M='JanFebMarAprMayJunJulAugSepOctNovDec';
-var ISO=/(^|[^\w\/=.\-])(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\w\/]|[\-:.]\d)(?! ?\((?:Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day\))/g;
-var TXT=/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? (\d{1,2}), (20\d\d)\b(?! ?\()/g;
-function day(y,m,d){var t=new Date(Date.UTC(+y,m-1,+d));return t.getUTCDate()===+d?D[t.getUTCDay()]:'';}
-function add(s){
-  if(s.indexOf('20')<0)return s;
-  s=s.replace(ISO,function(all,pre,y,m,d){var w=day(y,+m,d);return w?all+' ('+w+')':all;});
-  return s.replace(TXT,function(all,mon,d,y,at,str){
-    if(/(?:day|Mon|Tue|Wed|Thu|Fri|Sat|Sun),? $/.test(str.slice(0,at)))return all;
-    var w=day(y,M.indexOf(mon.slice(0,3))/3+1,d);return w?all+' ('+w+')':all;});
-}
+var D=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var ROWS='.t3-day>summary,.bp-day>summary,.cp-day>summary,.nbtp-day>summary,.slg-day>summary,.ea-day>summary,.o1-day>summary,.bp-rt td,.r30-table td';
+var ISO=/\b(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b(?! ?\()/g;
+function add(s){return s.replace(ISO,function(all,y,m,d){return all+' ('+D[new Date(Date.UTC(+y,m-1,+d)).getUTCDay()]+')';});}
 function text(n){
-  var p=n.parentNode;
-  if(!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)||p.isContentEditable)return;
+  var p=n.parentElement;
+  if(!p||!p.closest(ROWS))return;
   var s=add(n.nodeValue);
-  if(s===n.nodeValue)return;
-  if(p.nodeName==='OPTION'&&!p.hasAttribute('value'))p.setAttribute('value',p.value);
-  n.nodeValue=s;
+  if(s!==n.nodeValue)n.nodeValue=s;
 }
 function walk(n){
   if(n.nodeType===3){text(n);return;}
-  if(n.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.nodeName))return;
+  if(n.nodeType!==1||/^(SCRIPT|STYLE)$/.test(n.nodeName))return;
   var w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),t,all=[];
   while((t=w.nextNode()))all.push(t);
   all.forEach(text);
 }
-/* the date pickers cannot hold extra text, so the day sits right after them */
-function pickers(){
-  Array.prototype.forEach.call(document.querySelectorAll('input[type=date]'),function(i){
-    var v=/^(\d{4})-(\d\d)-(\d\d)$/.exec(i.value),w=v?'('+day(v[1],+v[2],v[3])+')':'',e=i.nextElementSibling;
-    if(!e||e.className!=='mpa-dow-in'){
-      if(!w)return;
-      e=document.createElement('span');e.className='mpa-dow-in';e.style.cssText='margin-left:6px;font-weight:800;white-space:nowrap;color:#ffffff';
-      i.parentNode.insertBefore(e,i.nextSibling);
-    }
-    if(e.textContent!==w)e.textContent=w;
-  });
-}
 new MutationObserver(function(list){
   list.forEach(function(r){if(r.type==='characterData')text(r.target);else Array.prototype.forEach.call(r.addedNodes,walk);});
 }).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
-walk(document.body);pickers();
-document.addEventListener('change',pickers,true);
-setInterval(pickers,700);
+walk(document.body);
 })();
 </script>
 """
