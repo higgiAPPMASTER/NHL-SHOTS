@@ -45356,6 +45356,7 @@ def _rr_stats(name: str, datas: list) -> dict:
     wins = sum(r[2] == "WIN" for r in done)
     return {"name": name, "w": wins, "l": len(done) - wins, "since": min(days) if days else "",
             "pending": sum(r[2] == "PENDING" for r in rows), "roi": None if roi is None else round(roi, 1),
+            "flat": round(sum(r[3] for r in done) / len(done) * 100, 1) if done else None,
             "size": rows[0][1] if len({r[1] for r in rows}) == 1 else None}
 
 
@@ -45534,9 +45535,16 @@ _RR_UI = """
     return '<table><thead><tr><th>#</th><th>Strategy</th><th>Won-Lost</th><th>Win %</th><th>ROI</th></tr></thead><tbody>'+list.map(function(r,i){
       return '<tr class="rr-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="rr-name">'+esc(r.name)+'</span></td><td>'+r.w+'-'+r.l+'</td><td>'+winPct(r).toFixed(1)+'%</td><td class="rr-roi">+'+Number(r.roi).toFixed(1)+'%</td></tr>';}).join('')+'</tbody></table>';
   }
-  var shown=[],sortBy='roi',fullOnly=false,legs=0,last=null;
+  var shown=[],sortBy='roi',fullOnly=false,whole=false,legs=0,last=null;
   function winPct(r){return r.w+r.l?r.w/(r.w+r.l)*100:0;}
-  function fullButton(on,label){var sel=fullOnly===on;return '<button type="button" data-rrfull="'+(on?1:0)+'" aria-pressed="'+sel+'"'+(sel?'':' style="background:transparent;color:#ffffff;border:1px solid #c29530"')+'>'+label+'</button>';}
+  function wholeButton(){return '<button type="button" data-rrwhole="1" aria-pressed="'+whole+'"'+(whole?'':' style="background:transparent;color:#ffffff;border:1px solid #c29530"')+'>Whole Plans</button>';}
+  function pct(v){return v==null?'&mdash;':'<span style="color:'+(v<0?'#f87171':'#4ade80')+';font-weight:800">'+(v<0?'':'+')+Number(v).toFixed(1)+'%</span>';}
+  function flatRoi(r){return r.flat==null?r.roi:r.flat;}
+  function planTable(list){
+    return '<table><thead><tr><th>#</th><th>Whole plan</th><th>Won-Lost</th><th>Win %</th><th>ROI same bet</th><th>ROI app sizes</th></tr></thead><tbody>'+list.map(function(r,i){
+      return '<tr class="rr-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="rr-name">'+esc(r.name)+'</span></td><td>'+r.w+'-'+r.l+'</td><td>'+winPct(r).toFixed(1)+'%</td><td>'+pct(r.flat)+'</td><td>'+pct(r.roi)+'</td></tr>';}).join('')+'</tbody></table>';
+  }
+  function fullButton(on,label){var sel=!whole&&fullOnly===on;return '<button type="button" data-rrfull="'+(on?1:0)+'" aria-pressed="'+sel+'"'+(sel?'':' style="background:transparent;color:#ffffff;border:1px solid #c29530"')+'>'+label+'</button>';}
   function legsOf(r){var m=/([1-5])[- ]legs?(?![a-z])/i.exec(r.name||'');return r.legs||r.size||(m?+m[1]:/singles/i.test(r.name||'')?1:0);}
   function legButton(n){var on=legs===n;return '<button type="button" data-rrleg="'+n+'" aria-pressed="'+on+'"'+(on?'':' style="background:transparent;color:#ffffff;border:1px solid #c29530"')+'>'+(n?n+(n>1?' legs':' leg'):'All legs')+'</button>';}
   function sortButton(k,label){var on=sortBy===k;return '<button type="button" data-rrsort="'+k+'" aria-pressed="'+on+'"'+(on?'':' style="background:transparent;color:#ffffff;border:1px solid #c29530"')+'>'+label+'</button>';}
@@ -45576,15 +45584,16 @@ _RR_UI = """
     if(open&&open.className==='rr-open'){open.remove();return;}
     var r=shown[Number(row.getAttribute('data-i'))],tr=document.createElement('tr');
     if(!r)return;
-    tr.className='rr-open';tr.innerHTML='<td colspan="5"></td>';
+    tr.className='rr-open';tr.innerHTML='<td colspan="'+(whole?6:5)+'"></td>';
     row.parentNode.insertBefore(tr,row.nextSibling);
     plays(tr.firstChild,r.key);
   }
   document.getElementById('rrBody').addEventListener('click',function(e){
     var pick=e.target.closest('[data-rrsort]');
     if(pick){sortBy=pick.getAttribute('data-rrsort');if(last)paint(last);return;}
+    if(e.target.closest('[data-rrwhole]')){whole=true;fullOnly=false;if(last)paint(last);return;}
     var kind=e.target.closest('[data-rrfull]');
-    if(kind){fullOnly=kind.getAttribute('data-rrfull')==='1';if(last)paint(last);return;}
+    if(kind){whole=false;fullOnly=kind.getAttribute('data-rrfull')==='1';if(last)paint(last);return;}
     var size=e.target.closest('[data-rrleg]');
     if(size){legs=Number(size.getAttribute('data-rrleg'));if(last)paint(last);return;}
     var row=e.target.closest('tr.rr-row');if(row)toggle(row);
@@ -45603,12 +45612,14 @@ _RR_UI = """
       if(fullOnly)main=main.filter(function(r){return /full category/i.test(r.name);});
       if(legs)main=main.filter(function(r){return legsOf(r)===legs;});
       if(sortBy==='win')main.sort(function(a,b){return winPct(b)-winPct(a)||b.roi-a.roi;});
+      if(whole)main=(rep.rows||[]).filter(function(r){return !r.legs&&r.roi!=null&&r.w+r.l>=10;}).sort(function(a,b){return sortBy==='win'?winPct(b)-winPct(a)||flatRoi(b)-flatRoi(a):flatRoi(b)-flatRoi(a);});
       shown=main;
       h+='<p>Last updated '+esc(rep.updated)+'. Shows only results with 10 or more settled bets. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
-      h+='<div class="rr-bar">'+fullButton(false,'All tools')+fullButton(true,'Full Category')+'</div>';
-      h+='<div class="rr-bar">'+[0,1,2,3,4,5].map(legButton).join('')+'</div>';
+      h+='<div class="rr-bar">'+fullButton(false,'All tools')+fullButton(true,'Full Category')+wholeButton()+'</div>';
+      if(!whole)h+='<div class="rr-bar">'+[0,1,2,3,4,5].map(legButton).join('')+'</div>';
+      else h+='<p>Each line is an entire plan, every ticket it bet, winning or losing. <b>ROI same bet</b> puts the same amount on every ticket. <b>ROI app sizes</b> bets less on bigger parlays.'+(main.some(function(r){return r.flat==null;})?' <b>Press Refresh to fill in the same-bet numbers.</b>':'')+'</p>';
       h+='<div class="rr-bar">'+sortButton('roi','Rank by ROI')+sortButton('win','Rank by Win %')+'</div>';
-      h+=main.length?table(main):'<p>No '+(legs?legs+'-leg ':'')+(fullOnly?'Full Category ':'')+'strategy with 10 or more settled bets is positive.</p>';
+      h+=main.length?(whole?planTable(main):table(main)):'<p>No '+(legs?legs+'-leg ':'')+(fullOnly?'Full Category ':'')+'strategy with 10 or more settled bets is positive.</p>';
       if(rep.missing&&rep.missing.length)h+='<p>Did not load: '+esc(rep.missing.join(', '))+'.</p>';
     }else if(!j.running&&!j.error){h+='<p>No saved rankings yet. Press Refresh.</p>';}
     body.innerHTML=h;
@@ -45628,7 +45639,7 @@ _RR_UI = """
       })
       .catch(function(){if(mine===seq)document.getElementById('rrBody').innerHTML='<p>Unavailable right now. Please try Refresh.</p>';});
   };
-  window.openRoiRank=function(){sortBy='roi';legs=0;last=null;document.getElementById('rrOv').style.display='block';document.getElementById('rrBody').innerHTML='<p>Loading...</p>';rrLoad(false);};
+  window.openRoiRank=function(){sortBy='roi';legs=0;whole=false;last=null;document.getElementById('rrOv').style.display='block';document.getElementById('rrBody').innerHTML='<p>Loading...</p>';rrLoad(false);};
   window.closeRoiRank=function(){document.getElementById('rrOv').style.display='none';clearTimeout(timer);seq++;};
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('rrOv').style.display==='block')closeRoiRank();});
 })();
