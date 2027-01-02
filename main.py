@@ -46037,19 +46037,60 @@ def _mt_grade_fields(leg):
         if words in m:
             key = k
             break
-    name = leg["name"].lower()
+    if "linemate" in m and " + " in leg["name"]:
+        # a two-player ticket: each one needs the line
+        return {"stat_key": "POINTS", "pid": "", "pair": [n.strip() for n in leg["name"].split(" + ")]}
+    return {"stat_key": key, "pid": _mt_pid(leg["name"])}
+def _mt_plain(name):
+    """Player name without accents, periods or Jr/III, so "Jr" matches "Jr."."""
+    import unicodedata
+    text = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower()
+    words = "".join(c for c in text.replace("-", " ") if c.isalnum() or c == " ").split()
+    if len(words) > 2 and words[-1] in ("jr", "sr", "ii", "iii", "iv"):
+        words.pop()
+    return " ".join(words)
+def _mt_pid(player):
+    name = _mt_plain(player)
     if name not in _MT_PIDS:
         hits = httpx.get("https://search.d3.nhle.com/api/v1/search/player",
-                         params={"culture": "en-us", "limit": 20, "q": leg["name"]}, timeout=10).json()
-        ids = [h.get("playerId") for h in hits if str(h.get("name") or "").lower() == name]
+                         params={"culture": "en-us", "limit": 20, "q": player}, timeout=10).json()
+        ids = [h.get("playerId") for h in hits if _mt_plain(h.get("name")) == name]
         if len(ids) != 1:
-            ids = [h.get("playerId") for h in hits if str(h.get("name") or "").lower() == name and h.get("active")]
+            ids = [h.get("playerId") for h in hits if _mt_plain(h.get("name")) == name and h.get("active")]
         if len(ids) != 1:
-            return {"stat_key": key, "pid": ""}
+            return ""
         _MT_PIDS[name] = str(ids[0])
-    return {"stat_key": key, "pid": _MT_PIDS[name]}
+    return _MT_PIDS[name]
+def _mt_nhl_sat(pid, day):
+    """True only when the player's team finished that day and he is not in the box score."""
+    def get(path):
+        return httpx.get(NHL_API + path, timeout=15, follow_redirects=True).json()
+    team = get(f"/player/{pid}/landing").get("currentTeamAbbrev")
+    for g in get(f"/score/{day}").get("games", []):
+        if (team and g.get("gameDate", day) == day and g.get("gameState") in ("OFF", "FINAL")
+                and team in (g["awayTeam"]["abbrev"], g["homeTeam"]["abbrev"])):
+            stats = get(f"/gamecenter/{g['id']}/boxscore").get("playerByGameStats", {})
+            ids = [p.get("playerId") for side in stats.values() for grp in side.values() for p in grp]
+            return len(ids) >= 36 and int(pid) not in ids
+    return False
 def _mt_grade_batch(bets):
     _nhl_settle_batch(bets)
+    for bet in bets:
+        if bet.get("result") in _MT_DONE or not bet["date"] < _mt_today():
+            continue
+        try:
+            if bet.get("pair"):
+                each = [dict(bet, name=n, pid=_mt_pid(n), pair=None) for n in bet["pair"]]
+                _nhl_settle_batch(each)
+                results = [e.get("result") for e in each]
+                if "LOSS" in results:
+                    bet["result"] = "LOSS"
+                elif all(r == "WIN" for r in results):
+                    bet["result"] = "WIN"
+            elif bet.get("pid") and _mt_nhl_sat(bet["pid"], bet["date"]):
+                bet["result"] = "VOID"
+        except Exception as exc:
+            print(f"[tracker] recheck failed {bet['name']}: {exc}")
 
 _MT_APP = "mpa_tracker"
 _MT_PEERS = {
