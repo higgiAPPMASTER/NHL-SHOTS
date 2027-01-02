@@ -46522,6 +46522,7 @@ button.mpt-picked{background:#c29530!important;color:#111111!important}
 #mptSlip .mpt-slip-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:84px;overflow:auto}
 #mptSlip .mpt-chip{background:#1f1f1f;color:#ffffff;border:1px solid #c29530;border-radius:999px;padding:4px 10px;font-size:.74rem;font-weight:800;cursor:pointer;font-family:inherit}
 #mptSlip .mpt-chip i{font-style:normal;margin-left:4px}
+@media(min-width:701px){#mptSlip{top:6px;bottom:auto;left:10px;transform:none;width:min(640px,calc(100vw - 20px))}}
 .mpt-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:100700;background:#c29530;color:#111111;font-weight:900;padding:11px 18px;border-radius:10px;max-width:90vw}
 </style>
 <div id="mptOv" role="dialog" aria-modal="true" aria-label="Bet Tracker"><div class="mpt-box" id="mptBox"></div></div>
@@ -46957,9 +46958,9 @@ function slipDraw(){
   bar.innerHTML='<div class="mpt-slip-top"><b>'+(n>1?n+'-leg parlay'+(ok?' &middot; '+am(amer(d)):''):'1 pick &middot; tap Track Bet on another player')+'</b>'
     +'<span>'+(cardList(LISTBTN).length>n&&n<20?'<button type="button" class="mpt-btn" onclick="mptSlipAll()">+ Add all '+Math.min(20,cardList(LISTBTN).length)+'</button>':'')+'<button type="button" class="mpt-btn gold" onclick="mptSlipGo()">'+(n>1?'Add parlay':'Add as single')+'</button><button type="button" class="mpt-btn" onclick="mptSlipClear()">Clear</button></span></div>'
     +'<div class="mpt-slip-picks">'+SLIP.map(function(l,i){return '<button type="button" class="mpt-chip" title="Remove" aria-label="Remove '+esc(l.name)+'" onclick="mptSlipDrop('+i+')">'+esc([l.name,l.side,l.line,l.market].join(' '))+' <i>&#10005;</i></button>';}).join('')+'</div>';
-  document.body.style.paddingBottom=(bar.offsetHeight+24)+'px';
+  document.body.style.paddingBottom=window.innerWidth>700?'':(bar.offsetHeight+24)+'px';
 }
-window.mptAskParlay=function(){if(!ASK)return;var l=ASK.tickets[0][0];mptAskClose();slipToggle(l);};
+window.mptAskParlay=function(){if(!ASK)return;var l=ASK.tickets[0][0],b=ASK.from;mptAskClose();TAPPED=b;slipToggle(l);};
 window.mptSlipDrop=function(i){var l=SLIP.splice(i,1)[0];if(l)slipUnmark(slipKey(l));slipDraw();};
 window.mptSlipClear=function(){SLIP=[];slipUnmark();slipDraw();};
 window.mptSlipGo=function(){openAsk([SLIP.slice()],'Parlay',true);};
@@ -47077,6 +47078,56 @@ var timer=0;
 function tick(){timer=0;try{menu();decorate();}catch(x){console.error('tracker',x);}}
 new MutationObserver(function(){if(!timer)timer=requestAnimationFrame(tick);}).observe(document.body,{childList:true,subtree:true});
 tick();
+})();
+</script>
+<script>
+/* weekday beside every date shown on the page */
+(function(){
+if(window.__mpaDow)return;window.__mpaDow=1;
+var D=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],M='JanFebMarAprMayJunJulAugSepOctNovDec';
+var ISO=/(^|[^\w\/=.\-])(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\w\/]|[\-:.]\d)(?! ?\((?:Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day\))/g;
+var TXT=/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? (\d{1,2}), (20\d\d)\b(?! ?\()/g;
+function day(y,m,d){var t=new Date(Date.UTC(+y,m-1,+d));return t.getUTCDate()===+d?D[t.getUTCDay()]:'';}
+function add(s){
+  if(s.indexOf('20')<0)return s;
+  s=s.replace(ISO,function(all,pre,y,m,d){var w=day(y,+m,d);return w?all+' ('+w+')':all;});
+  return s.replace(TXT,function(all,mon,d,y,at,str){
+    if(/(?:day|Mon|Tue|Wed|Thu|Fri|Sat|Sun),? $/.test(str.slice(0,at)))return all;
+    var w=day(y,M.indexOf(mon.slice(0,3))/3+1,d);return w?all+' ('+w+')':all;});
+}
+function text(n){
+  var p=n.parentNode;
+  if(!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)||p.isContentEditable)return;
+  var s=add(n.nodeValue);
+  if(s===n.nodeValue)return;
+  if(p.nodeName==='OPTION'&&!p.hasAttribute('value'))p.setAttribute('value',p.value);
+  n.nodeValue=s;
+}
+function walk(n){
+  if(n.nodeType===3){text(n);return;}
+  if(n.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.nodeName))return;
+  var w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),t,all=[];
+  while((t=w.nextNode()))all.push(t);
+  all.forEach(text);
+}
+/* the date pickers cannot hold extra text, so the day sits right after them */
+function pickers(){
+  Array.prototype.forEach.call(document.querySelectorAll('input[type=date]'),function(i){
+    var v=/^(\d{4})-(\d\d)-(\d\d)$/.exec(i.value),w=v?'('+day(v[1],+v[2],v[3])+')':'',e=i.nextElementSibling;
+    if(!e||e.className!=='mpa-dow-in'){
+      if(!w)return;
+      e=document.createElement('span');e.className='mpa-dow-in';e.style.cssText='margin-left:6px;font-weight:800;white-space:nowrap;color:#ffffff';
+      i.parentNode.insertBefore(e,i.nextSibling);
+    }
+    if(e.textContent!==w)e.textContent=w;
+  });
+}
+new MutationObserver(function(list){
+  list.forEach(function(r){if(r.type==='characterData')text(r.target);else Array.prototype.forEach.call(r.addedNodes,walk);});
+}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+walk(document.body);pickers();
+document.addEventListener('change',pickers,true);
+setInterval(pickers,700);
 })();
 </script>
 """
