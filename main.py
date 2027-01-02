@@ -46514,6 +46514,14 @@ button.mpt-dot.mpt-dot{width:22px!important;height:22px!important;min-width:22px
 .mpt-cell .mpt-book{width:100%}.mpt-cell input{width:100%}
 .mpt-box .mpt-cell label,.mpt-prices label{font-size:.68rem;font-weight:800;text-transform:uppercase;display:flex;flex-direction:column;gap:3px;margin:0;color:#ffffff}
 .mpt-prices{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.mpt-prices input{width:130px}
+.mpt-more{display:block;width:100%;margin-top:10px;border:1px dashed #c29530}
+button.mpt-picked{background:#c29530!important;color:#111111!important}
+#mptSlip{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:100550;width:min(760px,calc(100vw - 20px));box-sizing:border-box;background:#121212;color:#ffffff;border:1px solid #c29530;border-radius:14px;padding:10px 12px;box-shadow:0 12px 40px rgba(0,0,0,.6);font-family:inherit}
+#mptSlip .mpt-slip-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.9rem}
+#mptSlip .mpt-slip-top span{display:flex;gap:6px}
+#mptSlip .mpt-slip-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:84px;overflow:auto}
+#mptSlip .mpt-chip{background:#1f1f1f;color:#ffffff;border:1px solid #c29530;border-radius:999px;padding:4px 10px;font-size:.74rem;font-weight:800;cursor:pointer;font-family:inherit}
+#mptSlip .mpt-chip i{font-style:normal;margin-left:4px}
 .mpt-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:100700;background:#c29530;color:#111111;font-weight:900;padding:11px 18px;border-radius:10px;max-width:90vw}
 </style>
 <div id="mptOv" role="dialog" aria-modal="true" aria-label="Bet Tracker"><div class="mpt-box" id="mptBox"></div></div>
@@ -46789,10 +46797,13 @@ function dayOf(b){
   return today();
 }
 function legOf(b){var i=info(b);return {sport:SPORT,date:(i.r&&i.r!=='PENDING')?dayOf(b):today(),name:i.n,team:i.t,opp:i.o,market:i.m,side:i.s,line:i.l,odds:i.od,book:i.b,result:i.r,actual:i.a};}
-function openAsk(tickets,source){
+function openAsk(tickets,source,review){
   tickets=tickets.filter(function(t){return t.length;});
   if(!tickets.length){toast('There are no picks to add here.');return;}
-  ASK={tickets:tickets,source:source||'',mode:'ticket',books:null,stakes:{},prices:{},busy:false};
+  if(COLLECT){if(tickets.length===1&&tickets[0].length===1)COLLECT.push(tickets[0][0]);return;}
+  /* while a parlay is being built, one tap puts the next pick in it */
+  if(!review&&SLIP.length&&tickets.length===1&&tickets[0].length===1){slipToggle(tickets[0][0]);return;}
+  ASK={review:!!review,from:TAPPED,tickets:tickets,source:source||'',mode:'ticket',books:null,stakes:{},prices:{},busy:false};
   $('mptAsk').style.display='block';
   $('mptAskBox').innerHTML='<div>Loading...</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Cancel</button></div>';
   load().then(function(){if(!ASK)return;ASK.books=startBooks();askRender();}).catch(function(e){$('mptAskBox').innerHTML='<div>'+esc(e.message)+'</div><div class="mpt-acts"><button type="button" class="mpt-btn" onclick="mptAskClose()">Close</button></div>';});
@@ -46859,6 +46870,8 @@ function askRender(){
     return h+'</div>';
   }).join('');
   $('mptAskBox').innerHTML='<div class="mpt-top"><div class="mpt-title" style="font-size:1.15rem">Add to <b>Tracker</b></div><button type="button" class="mpt-btn" onclick="mptAskClose()">&#10005;</button></div>'
+    +(!ASK.review&&ASK.tickets.length===1&&ASK.tickets[0].length===1?'<button type="button" class="mpt-btn mpt-more" onclick="mptAskParlay()">+ Add another player (parlay)</button>'
+      +(cardList(ASK.from).length>1?'<button type="button" class="mpt-btn mpt-more" onclick="mptAskAll()">+ Add all '+Math.min(20,cardList(ASK.from).length)+' players on this list</button>':''):'')
     +'<div style="font-size:.8rem;font-weight:800;margin-top:10px">Tick every sportsbook you bet this at. Change the amount or odds to match what each book gave you.</div>'
     +'<div class="mpt-pick">'+cells+'</div>'
     +'<div class="mpt-row">'+(rest.length?'<label>Another book<select onchange="mptAskBook(this.value)"><option value="">Choose...</option>'+rest.map(function(k){return '<option>'+esc(k)+'</option>';}).join('')+'</select></label>':'')
@@ -46879,9 +46892,77 @@ window.mptAskSave=function(){
   if(!s.length){toast('Tick a sportsbook first.');return;}
   if(!s.every(function(x){return x.stake>0;})){toast('Enter an amount first.');return;}
   for(var k in ASK.prices)if(!(Math.abs(Number(ASK.prices[k]))>=100)){toast('Odds must look like -110 or +150.');return;}
-  ASK.busy=true;var ticked=ASK.books.slice();
-  api('/api/tracker/add',{slips:s}).then(function(j){LAST=ticked;mptAskClose();toast(j.added+' added to your tracker'+(j.duplicates?'. '+j.duplicates+' already there':''));}).catch(function(e){if(ASK)ASK.busy=false;fail(e);});
+  ASK.busy=true;var ticked=ASK.books.slice(),review=ASK.review;
+  api('/api/tracker/add',{slips:s}).then(function(j){LAST=ticked;mptAskClose();if(review)mptSlipClear();toast(j.added+' added to your tracker'+(j.duplicates?'. '+j.duplicates+' already there':''));}).catch(function(e){if(ASK)ASK.busy=false;fail(e);});
 };
+
+/* ── parlay builder: pick players one tap at a time, cards stay as they are ── */
+var SLIP=[],TAPPED=null,COLLECT=null,LISTBTN=null;
+/* every Track Bet button in the same list of cards as the one tapped */
+function cardList(btn){
+  var el=btn&&btn.isConnected?btn.parentElement:null;
+  for(var k=0;k<4&&el&&el!==document.body;k++){
+    var a=Array.prototype.filter.call(el.querySelectorAll('button'),function(b){
+      return b.offsetParent&&(b.hasAttribute('data-mpt-picked')||b.textContent.replace(/\s+/g,' ').trim()==='Track Bet');});
+    if(a.length>1)return a;
+    el=el.parentElement;
+  }
+  return [];
+}
+function slipAll(btn){
+  var list=cardList(btn),cut=false;
+  list.forEach(function(b){
+    COLLECT=[];try{b.click();}finally{var got=COLLECT[0];COLLECT=null;}
+    if(!got)return;
+    var key=slipKey(got);
+    if(SLIP.some(function(x){return slipKey(x)===key;}))return;
+    if(SLIP.length>=20){cut=true;return;}
+    SLIP.push(got);slipMark(b,key);
+  });
+  TAPPED=null;slipDraw();
+  if(cut)toast('A parlay can hold up to 20 picks, so the first 20 were added.');
+  if(SLIP.length)mptSlipGo();
+}
+window.mptAskAll=function(){if(!ASK)return;var b=ASK.from;mptAskClose();slipAll(b);};
+window.mptSlipAll=function(){slipAll(LISTBTN);};
+document.addEventListener('click',function(ev){TAPPED=ev.target&&ev.target.closest?ev.target.closest('button'):null;},true);
+function slipKey(l){return [l.sport,l.date,norm(l.name),norm(l.market)].join('|');}
+function slipMark(btn,key){
+  if(!btn||btn.textContent.replace(/\s+/g,' ').trim()!=='Track Bet')return;
+  btn.setAttribute('data-mpt-picked',key);btn.classList.add('mpt-picked');btn.innerHTML='&#10003; In parlay';
+}
+function slipUnmark(key){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mpt-picked]'),function(b){
+    if(key&&b.getAttribute('data-mpt-picked')!==key)return;
+    b.removeAttribute('data-mpt-picked');b.classList.remove('mpt-picked');b.textContent='Track Bet';
+  });
+}
+function slipToggle(l){
+  var key=slipKey(l),at=-1;
+  SLIP.forEach(function(x,i){if(slipKey(x)===key)at=i;});
+  if(at>=0){
+    var same=SLIP[at].side===l.side&&String(SLIP[at].line)===String(l.line);
+    SLIP.splice(at,1);slipUnmark(key);
+    if(same){slipDraw();return;}
+  }
+  if(SLIP.length>=20){toast('A parlay can hold up to 20 picks.');return;}
+  SLIP.push(l);if(cardList(TAPPED).length>1)LISTBTN=TAPPED;slipMark(TAPPED,key);slipDraw();
+}
+function slipDraw(){
+  var bar=$('mptSlip');
+  if(!SLIP.length){if(bar)bar.remove();document.body.style.paddingBottom='';return;}
+  if(!bar){bar=document.createElement('div');bar.id='mptSlip';bar.className='mpa-pl-skip';bar.setAttribute('role','region');bar.setAttribute('aria-label','Parlay being built');document.body.appendChild(bar);}
+  var d=1,ok=true;SLIP.forEach(function(l){var o=Number(l.odds);if(!o||Math.abs(o)<100)ok=false;else d*=dec(o);});
+  var n=SLIP.length;
+  bar.innerHTML='<div class="mpt-slip-top"><b>'+(n>1?n+'-leg parlay'+(ok?' &middot; '+am(amer(d)):''):'1 pick &middot; tap Track Bet on another player')+'</b>'
+    +'<span>'+(cardList(LISTBTN).length>n&&n<20?'<button type="button" class="mpt-btn" onclick="mptSlipAll()">+ Add all '+Math.min(20,cardList(LISTBTN).length)+'</button>':'')+'<button type="button" class="mpt-btn gold" onclick="mptSlipGo()">'+(n>1?'Add parlay':'Add as single')+'</button><button type="button" class="mpt-btn" onclick="mptSlipClear()">Clear</button></span></div>'
+    +'<div class="mpt-slip-picks">'+SLIP.map(function(l,i){return '<button type="button" class="mpt-chip" title="Remove" aria-label="Remove '+esc(l.name)+'" onclick="mptSlipDrop('+i+')">'+esc([l.name,l.side,l.line,l.market].join(' '))+' <i>&#10005;</i></button>';}).join('')+'</div>';
+  document.body.style.paddingBottom=(bar.offsetHeight+24)+'px';
+}
+window.mptAskParlay=function(){if(!ASK)return;var l=ASK.tickets[0][0];mptAskClose();slipToggle(l);};
+window.mptSlipDrop=function(i){var l=SLIP.splice(i,1)[0];if(l)slipUnmark(slipKey(l));slipDraw();};
+window.mptSlipClear=function(){SLIP=[];slipUnmark();slipDraw();};
+window.mptSlipGo=function(){openAsk([SLIP.slice()],'Parlay',true);};
 
 /* the Track Bet button on pick cards */
 window.mptDay=function(v){
@@ -46914,7 +46995,7 @@ window.mptAddPerfect=function(){
 };
 
 /* put the add buttons on every ticket that shows full picks */
-var SKIP='#mptOv,#mptAsk,#mpaPlOv,#nflLadOv,#nhlLadOv,#ladderOverlay';
+var SKIP='#mptSlip,#mptOv,#mptAsk,#mpaPlOv,#nflLadOv,#nhlLadOv,#ladderOverlay';
 function ticketOf(b){
   var tr=b.closest('tr');
   if(tr&&!tr.classList.contains('fc-open')&&!tr.classList.contains('rr-open'))return tr.closest('table');
