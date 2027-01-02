@@ -45283,6 +45283,22 @@ def _rr_num(value):
         return None
 
 
+def _rr_after_push(legs):
+    """Decimal odds of the legs left after pushes; None if no leg pushed or a price is missing."""
+    if not isinstance(legs, list):
+        return None
+    left = [x for x in legs if isinstance(x, dict) and str(x.get("result") or "").upper() not in ("PUSH", "VOID")]
+    if len(left) == len(legs) or not left:
+        return None
+    dec = 1.0
+    for x in left:
+        price = next((v for v in (_rr_num(x.get(k)) for k in ("odds_num", "odds", "best_odds")) if v), None)
+        if price is None:
+            return None
+        dec *= 1 + (price / 100 if price > 0 else 100 / -price)
+    return dec
+
+
 def _rr_tickets(node, day=None, stake=None):
     """Every saved bet in a record: (date, legs, result, profit per $1 bet)."""
     if isinstance(node, dict):
@@ -45298,7 +45314,14 @@ def _rr_tickets(node, day=None, stake=None):
                 dec = _rr_num(node.get("dec"))
                 net = _rr_num(node.get("net"))
                 price = _rr_num(node.get("parlay_odds", node.get("comb_odds", node.get("odds"))))
-                if dec and dec > 1:
+                # A pushed leg drops out, so the ticket paid less than its full odds.
+                paid = _rr_num(node.get("net_units"))
+                pushed = _rr_after_push(node.get("legs"))
+                if paid is not None and paid > 0:
+                    profit = paid
+                elif pushed is not None:
+                    profit = pushed - 1
+                elif dec and dec > 1:
                     profit = dec - 1
                 elif net is not None and net > 0 and stake:
                     profit = net / stake
