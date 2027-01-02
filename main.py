@@ -45541,7 +45541,7 @@ _RR_UI = """
   function pct(v){return v==null?'&mdash;':'<span style="color:'+(v<0?'#f87171':'#4ade80')+';font-weight:800">'+(v<0?'':'+')+Number(v).toFixed(1)+'%</span>';}
   function flatRoi(r){return r.flat==null?r.roi:r.flat;}
   function planTable(list){
-    return '<table><thead><tr><th>#</th><th>Whole plan</th><th>Won-Lost</th><th>Win %</th><th>ROI same bet</th><th>ROI app sizes</th></tr></thead><tbody>'+list.map(function(r,i){
+    return '<table><thead><tr><th>#</th><th>Whole plan</th><th>Won-Lost</th><th>Win %</th><th>ROI same bet</th><th>ROI Bankroll</th></tr></thead><tbody>'+list.map(function(r,i){
       return '<tr class="rr-row" data-i="'+i+'" tabindex="0"><td>'+(i+1)+'</td><td><span class="rr-name">'+esc(r.name)+'</span></td><td>'+r.w+'-'+r.l+'</td><td>'+winPct(r).toFixed(1)+'%</td><td>'+pct(r.flat)+'</td><td>'+pct(r.roi)+'</td></tr>';}).join('')+'</tbody></table>';
   }
   function fullButton(on,label){var sel=!whole&&fullOnly===on;return '<button type="button" data-rrfull="'+(on?1:0)+'" aria-pressed="'+sel+'"'+(sel?'':' style="background:transparent;color:#ffffff;border:1px solid #c29530"')+'>'+label+'</button>';}
@@ -45617,7 +45617,7 @@ _RR_UI = """
       h+='<p>Last updated '+esc(rep.updated)+'. Shows only results with 10 or more settled bets. Uses the app&#39;s bet sizes; pending bets are left out. Records are short, so a high number is not proven. NHL figures use System A.</p>';
       h+='<div class="rr-bar">'+fullButton(false,'All tools')+fullButton(true,'Full Category')+wholeButton()+'</div>';
       if(!whole)h+='<div class="rr-bar">'+[0,1,2,3,4,5].map(legButton).join('')+'</div>';
-      else h+='<p>Each line is an entire plan, every ticket it bet, winning or losing. <b>ROI same bet</b> puts the same amount on every ticket. <b>ROI app sizes</b> bets less on bigger parlays.'+(main.some(function(r){return r.flat==null;})?' <b>Press Refresh to fill in the same-bet numbers.</b>':'')+'</p>';
+      else h+='<p>Each line is an entire plan, every ticket it bet, winning or losing. <b>ROI same bet</b> puts the same amount on every ticket. <b>ROI Bankroll</b> uses your bankroll bet sizes, which are smaller on bigger parlays.'+(main.some(function(r){return r.flat==null;})?' <b>Press Refresh to fill in the same-bet numbers.</b>':'')+'</p>';
       h+='<div class="rr-bar">'+sortButton('roi','Rank by ROI')+sortButton('win','Rank by Win %')+'</div>';
       h+=main.length?(whole?planTable(main):table(main)):'<p>No '+(legs?legs+'-leg ':'')+(fullOnly?'Full Category ':'')+'strategy with 10 or more settled bets is positive.</p>';
       if(rep.missing&&rep.missing.length)h+='<p>Did not load: '+esc(rep.missing.join(', '))+'.</p>';
